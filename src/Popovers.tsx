@@ -67,19 +67,26 @@ import {
 } from "./media"
 
 const FULL_MONTHS = [
-  "enero",
-  "febrero",
-  "marzo",
-  "abril",
-  "mayo",
-  "junio",
-  "julio",
-  "agosto",
-  "septiembre",
-  "octubre",
-  "noviembre",
-  "diciembre",
+  "Enero",
+  "Febrero",
+  "Marzo",
+  "Abril",
+  "Mayo",
+  "Junio",
+  "Julio",
+  "Agosto",
+  "Septiembre",
+  "Octubre",
+  "Noviembre",
+  "Diciembre",
 ]
+
+interface CalendarCell {
+  day: string
+  isToday: boolean
+  isWeekend: boolean
+  isAdjacent: boolean
+}
 
 function buildCalendarData(monthOffset: number) {
   const now = new Date()
@@ -90,21 +97,38 @@ function buildCalendarData(monthOffset: number) {
   const today = now.getDate()
   const firstDay = target.getDay()
   const offset = firstDay === 0 ? 6 : firstDay - 1
+  const prevMonthDays = new Date(year, month, 0).getDate()
   const daysInMonth = new Date(year, month + 1, 0).getDate()
-  const cells: { day: string; isToday: boolean; isWeekend: boolean }[] = []
-  for (let i = 0; i < offset; i++)
-    cells.push({ day: "", isToday: false, isWeekend: false })
+  const cells: CalendarCell[] = []
+  for (let i = offset - 1; i >= 0; i--) {
+    const col = cells.length % 7
+    cells.push({
+      day: String(prevMonthDays - i),
+      isToday: false,
+      isWeekend: col >= 5,
+      isAdjacent: true,
+    })
+  }
   for (let d = 1; d <= daysInMonth; d++) {
-    const col = (offset + d - 1) % 7
+    const col = cells.length % 7
     cells.push({
       day: String(d),
       isToday: isCurrentMonth && d === today,
       isWeekend: col >= 5,
+      isAdjacent: false,
     })
   }
-  while (cells.length % 7 !== 0)
-    cells.push({ day: "", isToday: false, isWeekend: false })
-  const weeks: { day: string; isToday: boolean; isWeekend: boolean }[][] = []
+  let nextDay = 1
+  while (cells.length % 7 !== 0) {
+    const col = cells.length % 7
+    cells.push({
+      day: String(nextDay++),
+      isToday: false,
+      isWeekend: col >= 5,
+      isAdjacent: true,
+    })
+  }
+  const weeks: CalendarCell[][] = []
   for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7))
   return {
     header: `${FULL_MONTHS[month]} ${year}`,
@@ -149,18 +173,35 @@ function SysMetricRow({
   title,
   value,
   fraction,
+  level,
 }: {
   title: string
   value: Accessor<string>
   fraction: Accessor<number>
+  level?: Accessor<"" | "warn" | "crit">
 }) {
   return (
-    <box orientation={Gtk.Orientation.VERTICAL} spacing={5}>
+    <box orientation={Gtk.Orientation.VERTICAL} spacing={6}>
       <centerbox>
         <label $type="start" cssClasses={["metric-lbl"]} label={title} />
-        <label $type="end" cssClasses={["metric-val"]} label={value} />
+        <label
+          $type="end"
+          cssClasses={
+            level
+              ? level((lv) => (lv ? ["metric-val", lv] : ["metric-val"]))
+              : ["metric-val"]
+          }
+          label={value}
+        />
       </centerbox>
-      <Gtk.ProgressBar cssClasses={["thin-bar"]} fraction={fraction} />
+      <Gtk.ProgressBar
+        cssClasses={
+          level
+            ? level((lv) => (lv ? ["thin-bar", lv] : ["thin-bar"]))
+            : ["thin-bar"]
+        }
+        fraction={fraction}
+      />
     </box>
   )
 }
@@ -179,19 +220,20 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
 
   void (
     <>
-      {/* 0a. ESCRITORIOS EXTRA (6-10) */}
+      {/* 0a. MAPA DE ESCRITORIOS 5x2 (clic derecho en indicador) */}
       <window
-        name={`typetest-mod-ws-extra-${connector}`}
+        name={`typetest-mod-workspaces-${connector}`}
+        namespace="typetest-popover-workspaces"
         cssClasses={["TransparentWindow"]}
         gdkmonitor={monitor}
         exclusivity={Astal.Exclusivity.IGNORE}
         layer={Astal.Layer.TOP}
         anchor={Astal.WindowAnchor.TOP | Astal.WindowAnchor.LEFT}
-        marginTop={46}
-        marginLeft={135}
+        marginTop={44}
+        marginLeft={8}
         keymode={Astal.Keymode.ON_DEMAND}
         visible={activeModule(
-          (m) => m?.id === "ws-extra" && m.connector === connector,
+          (m) => m?.id === "workspaces" && m.connector === connector,
         )}
         $={(self: Astal.Window) => {
           windows.push(self)
@@ -210,35 +252,63 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
         <box cssClasses={["popover-pad"]}>
           <Gtk.EventControllerMotion
             $={(ctrl: Gtk.EventControllerMotion) => {
-              bindMotion(ctrl, (i) => onCardHover("ws-extra", i, connector))
+              bindMotion(ctrl, (i) => onCardHover("workspaces", i, connector))
             }}
           />
           <box
-            cssClasses={["dropdown-card", "ws-extra-card"]}
+            cssClasses={["dropdown-card", "ws-map-card"]}
+            orientation={Gtk.Orientation.VERTICAL}
             spacing={8}
-            valign={Gtk.Align.CENTER}
           >
-            {[6, 7, 8, 9, 10].map((ws) => (
-              <button
-                focusable={false}
-                cssClasses={["ws-btn", "ws-extra-item"]}
-                tooltipText={`Escritorio ${ws}`}
-                onClicked={() => {
-                  execAsync([CORE_BIN, "ws", String(ws)]).catch(() => {})
-                  closeAllModules()
-                }}
-              >
-                <box
-                  valign={Gtk.Align.CENTER}
-                  halign={Gtk.Align.CENTER}
-                  cssClasses={state((s) => {
-                    const cls = ["ws-dot"]
-                    if (s.active_ws === ws) cls.push("active")
-                    else if (s.occupied_ws.includes(ws)) cls.push("occupied")
-                    return cls
-                  })}
-                />
-              </button>
+            <label
+              cssClasses={["cal-month"]}
+              halign={Gtk.Align.START}
+              label="Escritorios"
+            />
+            {[
+              [1, 2, 3, 4, 5],
+              [6, 7, 8, 9, 10],
+            ].map((row) => (
+              <box homogeneous spacing={8}>
+                {row.map((ws) => (
+                  <button
+                    cssClasses={state((s) => {
+                      const cls = ["ws-map-tile"]
+                      if (s.active_ws === ws) cls.push("active")
+                      else if (!s.occupied_ws.includes(ws)) cls.push("empty")
+                      return cls
+                    })}
+                    tooltipText={state((s) => {
+                      const apps = s.ws_apps[String(ws)] ?? []
+                      const count = s.ws_windows[String(ws)] ?? 0
+                      if (count === 0) return `Escritorio ${ws} · vacío`
+                      return apps.length > 0
+                        ? `Escritorio ${ws} · ${apps.join(", ")}`
+                        : `Escritorio ${ws} · ${count} ventanas`
+                    })}
+                    onClicked={() => {
+                      execAsync([CORE_BIN, "ws", String(ws)]).catch(() => {})
+                      closeAllModules()
+                    }}
+                  >
+                    <box
+                      orientation={Gtk.Orientation.VERTICAL}
+                      halign={Gtk.Align.CENTER}
+                      valign={Gtk.Align.CENTER}
+                      spacing={2}
+                    >
+                      <label cssClasses={["ws-map-num"]} label={String(ws)} />
+                      <label
+                        cssClasses={["ws-map-count"]}
+                        label={state((s) => {
+                          const n = s.ws_windows[String(ws)] ?? 0
+                          return n > 0 ? `${n}` : "·"
+                        })}
+                      />
+                    </box>
+                  </button>
+                ))}
+              </box>
             ))}
           </box>
         </box>
@@ -247,12 +317,13 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
       {/* 0b. MULTIMEDIA (MPRIS: Spotify, navegador, etc.) */}
       <window
         name={`typetest-mod-media-${connector}`}
+        namespace="typetest-popover-media"
         cssClasses={["TransparentWindow"]}
         gdkmonitor={monitor}
         exclusivity={Astal.Exclusivity.IGNORE}
         layer={Astal.Layer.TOP}
         anchor={Astal.WindowAnchor.TOP | Astal.WindowAnchor.LEFT}
-        marginTop={46}
+        marginTop={44}
         marginLeft={160}
         keymode={Astal.Keymode.ON_DEMAND}
         visible={activeModule(
@@ -510,12 +581,13 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
       {/* 1. RELOJ (solo calendario con navegación de mes) */}
       <window
         name={`typetest-mod-clock-${connector}`}
+        namespace="typetest-popover-calendar"
         cssClasses={["TransparentWindow"]}
         gdkmonitor={monitor}
         exclusivity={Astal.Exclusivity.IGNORE}
         layer={Astal.Layer.TOP}
         anchor={Astal.WindowAnchor.TOP}
-        marginTop={46}
+        marginTop={44}
         keymode={Astal.Keymode.ON_DEMAND}
         visible={activeModule(
           (m) => m?.id === "clock" && m.connector === connector,
@@ -542,33 +614,37 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
             spacing={12}
           >
             <centerbox>
-              <button
+              <label
                 $type="start"
-                focusable={false}
-                cssClasses={["cal-nav-btn"]}
-                tooltipText="Mes anterior"
-                onClicked={() => setCalOffset((o) => o - 1)}
-              >
-                <label label="‹" />
-              </button>
-              <button
-                $type="center"
-                focusable={false}
-                cssClasses={["cal-title-btn"]}
-                tooltipText="Volver a hoy"
-                onClicked={() => setCalOffset(0)}
-              >
-                <label cssClasses={["cal-month"]} label={calendarHeader} />
-              </button>
-              <button
-                $type="end"
-                focusable={false}
-                cssClasses={["cal-nav-btn"]}
-                tooltipText="Mes siguiente"
-                onClicked={() => setCalOffset((o) => o + 1)}
-              >
-                <label label="›" />
-              </button>
+                cssClasses={["cal-month"]}
+                label={calendarHeader}
+              />
+              <box $type="end" spacing={4} valign={Gtk.Align.CENTER}>
+                <button
+                  focusable={false}
+                  cssClasses={["cal-today-btn"]}
+                  visible={calOffset((o) => o !== 0)}
+                  onClicked={() => setCalOffset(0)}
+                >
+                  <label label="Hoy" />
+                </button>
+                <button
+                  focusable={false}
+                  cssClasses={["cal-nav-btn"]}
+                  tooltipText="Mes anterior"
+                  onClicked={() => setCalOffset((o) => o - 1)}
+                >
+                  <label label="‹" />
+                </button>
+                <button
+                  focusable={false}
+                  cssClasses={["cal-nav-btn"]}
+                  tooltipText="Mes siguiente"
+                  onClicked={() => setCalOffset((o) => o + 1)}
+                >
+                  <label label="›" />
+                </button>
+              </box>
             </centerbox>
             <box orientation={Gtk.Orientation.VERTICAL} spacing={4}>
               <box homogeneous spacing={4}>
@@ -589,13 +665,12 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                       <label
                         halign={Gtk.Align.CENTER}
                         valign={Gtk.Align.CENTER}
-                        cssClasses={
-                          c.isToday
-                            ? ["cal-day", "today"]
-                            : c.isWeekend
-                              ? ["cal-day", "weekend"]
-                              : ["cal-day"]
-                        }
+                        cssClasses={[
+                          "cal-day",
+                          ...(c.isToday ? ["today"] : []),
+                          ...(c.isWeekend && !c.isToday ? ["weekend"] : []),
+                          ...(c.isAdjacent ? ["adjacent"] : []),
+                        ]}
                         label={c.day}
                       />
                     ))}
@@ -610,12 +685,13 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
       {/* 2. SISTEMA */}
       <window
         name={`typetest-mod-system-${connector}`}
+        namespace="typetest-popover-system"
         cssClasses={["TransparentWindow"]}
         gdkmonitor={monitor}
         exclusivity={Astal.Exclusivity.IGNORE}
         layer={Astal.Layer.TOP}
         anchor={Astal.WindowAnchor.TOP | Astal.WindowAnchor.RIGHT}
-        marginTop={46}
+        marginTop={44}
         marginRight={systemMarginRight}
         keymode={Astal.Keymode.ON_DEMAND}
         visible={activeModule(
@@ -642,28 +718,45 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
             cssClasses={["dropdown-card", "sys-card"]}
             spacing={12}
           >
+            <label
+              cssClasses={["cal-month"]}
+              halign={Gtk.Align.START}
+              label="Sistema"
+            />
             <SysMetricRow
               title="CPU"
-              value={state((s) => `${s.cpu}% · ${s.temp}°`)}
+              value={state((s) => `${s.cpu}%`)}
               fraction={state((s) => Math.min(1, s.cpu / 100))}
+              level={state((s) =>
+                s.cpu >= 95 ? "crit" : s.cpu >= 80 ? "warn" : "",
+              )}
             />
             <SysMetricRow
-              title="GPU"
-              value={state((s) => `${s.gpu}%`)}
-              fraction={state((s) => Math.min(1, s.gpu / 100))}
+              title="Temperatura"
+              value={state((s) => `${s.temp}°C`)}
+              fraction={state((s) => Math.min(1, s.temp / 100))}
+              level={state((s) =>
+                s.temp >= 85 ? "crit" : s.temp >= 75 ? "warn" : "",
+              )}
             />
             <SysMetricRow
-              title="RAM"
+              title="Memoria"
               value={state(
                 (s) =>
                   `${s.mem_used_gb.toFixed(1)} / ${s.mem_total_gb.toFixed(0)} GB`,
               )}
               fraction={state((s) => Math.min(1, s.mem_pct / 100))}
+              level={state((s) =>
+                s.mem_pct >= 92 ? "crit" : s.mem_pct >= 80 ? "warn" : "",
+              )}
             />
             <SysMetricRow
               title="Disco"
               value={state((s) => `${s.disk_pct}%`)}
               fraction={state((s) => Math.min(1, s.disk_pct / 100))}
+              level={state((s) =>
+                s.disk_pct >= 95 ? "crit" : s.disk_pct >= 85 ? "warn" : "",
+              )}
             />
           </box>
         </box>
@@ -672,13 +765,14 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
       {/* 3. AUDIO, WI-FI Y BLUETOOTH */}
       <window
         name={`typetest-mod-io-${connector}`}
+        namespace="typetest-popover-audio"
         cssClasses={["TransparentWindow"]}
         gdkmonitor={monitor}
         exclusivity={Astal.Exclusivity.IGNORE}
         layer={Astal.Layer.TOP}
         anchor={Astal.WindowAnchor.TOP | Astal.WindowAnchor.RIGHT}
-        marginTop={46}
-        marginRight={12}
+        marginTop={44}
+        marginRight={8}
         keymode={Astal.Keymode.ON_DEMAND}
         visible={activeModule(
           (m) => m?.id === "io" && m.connector === connector,
