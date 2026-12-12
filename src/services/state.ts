@@ -259,6 +259,12 @@ export function closeAllModules() {
   setActiveModule(null)
 }
 
+export function openModule(id: ModuleKey, connector = "") {
+  clearTimers()
+  hoveredBar = { id, connector }
+  showModule(id, connector)
+}
+
 export function toggleModule(id: ModuleKey, connector = "") {
   clearTimers()
   hoveredBar = null

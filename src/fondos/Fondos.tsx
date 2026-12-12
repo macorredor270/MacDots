@@ -5,8 +5,8 @@ import { createState, For } from "ags"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
 import app from "ags/gtk4/app"
 import { execAsync } from "ags/process"
-import { FONDO_BIN, PROJECT_DIR } from "./state"
-import { refreshLockBackdrop } from "./LockScreen"
+import { FONDO_BIN, PROJECT_DIR } from "../services/state"
+import { refreshLockBackdrop } from "../lockscreen/LockScreen"
 
 const SCAN_SCRIPT = `${PROJECT_DIR}/scripts/scan_walls.py`
 

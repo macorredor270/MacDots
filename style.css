@@ -10,11 +10,11 @@
   --fg-tertiary: #666666;
 
   /* Superficies Liquid Glass (#0A0A0A con alfa; plan B opaco en .reduced-transparency) */
-  --glass-bar: rgba(10, 10, 10, 0.62);
-  --glass-popover: rgba(10, 10, 10, 0.82);
-  --glass-lock: rgba(10, 10, 10, 0.62);
-  --glass-lock-auth: rgba(10, 10, 10, 0.72);
-  --glass-fondos: rgba(10, 10, 10, 0.86);
+  --glass-bar: rgba(10, 10, 10, 0.9);
+  --glass-popover: rgba(10, 10, 10, 0.95);
+  --glass-lock: rgba(10, 10, 10, 0.88);
+  --glass-lock-auth: rgba(10, 10, 10, 0.94);
+  --glass-fondos: rgba(10, 10, 10, 0.96);
   --surface-subtle: rgba(255, 255, 255, 0.04);
   --surface-input: rgba(0, 0, 0, 0.36);
 
@@ -58,11 +58,11 @@
   --space-8: 32px;
   --space-12: 48px;
 
-  /* Radios (Geist) */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  /* Radios más cuadrados (Vercel crisp) */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
   --radius-pill: 999px;
 
   /* Sombras en capas (Vercel + Apple) */
@@ -166,7 +166,7 @@ tooltip {
   background-color: var(--glass-bar);
   color: var(--fg-primary);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-lg);
   min-height: 34px;
   padding: 0 var(--space-3);
   box-shadow: var(--glass-inset);
@@ -184,7 +184,7 @@ tooltip {
   min-width: 24px;
   min-height: 24px;
   padding: 0 var(--space-1);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   transition: background-color var(--dur-hover) ease-out;
 }
 .logo-btn:hover {
@@ -213,7 +213,7 @@ tooltip {
   min-width: 24px;
   min-height: 24px;
   padding: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   transition: background-color var(--dur-hover) ease-out;
 }
 .ws-btn:hover {
@@ -262,7 +262,7 @@ tooltip {
 .bar-pill {
   padding: 0 var(--space-2);
   min-height: 26px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   transition: background-color var(--dur-hover) ease-out;
 }
 .bar-pill:hover,
@@ -315,13 +315,13 @@ tooltip {
   color: var(--fg-primary);
   font-size: var(--text-bar);
   font-weight: 500;
-  min-width: 34px;
+  min-width: 30px;
 }
 .stat-val.vol {
-  min-width: 38px;
+  min-width: 34px;
 }
 .stat-val.net {
-  min-width: 74px;
+  min-width: 64px;
 }
 .stat-val.warn {
   color: var(--sem-amber);
@@ -395,8 +395,10 @@ tooltip {
   border-color: var(--border-hover);
 }
 .cal-nav-btn {
-  color: var(--fg-secondary);
-  min-width: 24px;
+  color: var(--fg-primary);
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border-default);
+  min-width: 26px;
   min-height: 24px;
   border-radius: var(--radius-sm);
   font-size: var(--text-lg);
@@ -405,6 +407,7 @@ tooltip {
 .cal-nav-btn:hover {
   color: var(--fg-primary);
   background-color: var(--state-hover);
+  border-color: var(--border-hover);
 }
 .cal-header {
   color: var(--fg-secondary);
@@ -564,7 +567,7 @@ tooltip {
 .media-play-btn {
   color: var(--action-fg);
   background-color: var(--action-bg);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   min-width: 36px;
   min-height: 36px;
   transition: opacity var(--dur-hover) ease-out;
@@ -996,7 +999,7 @@ tooltip {
 .lock-media-play {
   min-width: 36px;
   min-height: 36px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
 }
 
 .arch-avatar {

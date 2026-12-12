@@ -18,7 +18,7 @@ import {
   closeAllModules,
   onCardHover,
   bindMotion,
-} from "./state"
+} from "../services/state"
 import {
   wifiEnabled,
   wifiNetworks,
@@ -51,9 +51,10 @@ import {
   toggleBtPower,
   scanBluetooth,
   toggleBtDevice,
-} from "./network"
+} from "../services/network"
 import {
   mediaState,
+  mediaPlayers,
   formatMediaTime,
   prettyPlayerName,
   mediaSelectPlayer,
@@ -64,7 +65,7 @@ import {
   mediaToggleShuffle,
   mediaCycleLoop,
   mediaSetVolume,
-} from "./media"
+} from "../services/media"
 
 const FULL_MONTHS = [
   "Enero",
@@ -211,10 +212,10 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
   const windows: Astal.Window[] = []
   const weekDays = ["L", "M", "X", "J", "V", "S", "D"]
   const [calOffset, setCalOffset] = createState(0)
-  const calendarData = createComputed(() => {
-    void calendarDayKey.get()
-    return buildCalendarData(calOffset.get())
-  })
+  const calendarData = createComputed(
+    [calendarDayKey, calOffset],
+    (_day, offset) => buildCalendarData(offset),
+  )
   const calendarWeeks = calendarData((d) => d.weeks)
   const calendarHeader = calendarData((d) => d.header)
 
@@ -357,7 +358,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
             {/* Cabecera: selector de reproductores + estado */}
             <centerbox>
               <box $type="start" spacing={6} valign={Gtk.Align.CENTER}>
-                <For each={mediaState((m) => m.players)}>
+                <For each={mediaPlayers}>
                   {(player: string) => (
                     <button
                       focusable={false}
@@ -599,7 +600,19 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
       >
         <Gtk.EventControllerKey
           onKeyPressed={(_, keyval) => {
-            if (keyval === Gdk.KEY_Escape) closeAllModules()
+            if (keyval === Gdk.KEY_Escape) {
+              closeAllModules()
+              return true
+            }
+            if (keyval === Gdk.KEY_Left) {
+              setCalOffset((o) => o - 1)
+              return true
+            }
+            if (keyval === Gdk.KEY_Right) {
+              setCalOffset((o) => o + 1)
+              return true
+            }
+            return false
           }}
         />
         <box cssClasses={["popover-pad"]}>
@@ -704,7 +717,11 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
       >
         <Gtk.EventControllerKey
           onKeyPressed={(_, keyval) => {
-            if (keyval === Gdk.KEY_Escape) closeAllModules()
+            if (keyval === Gdk.KEY_Escape) {
+              closeAllModules()
+              return true
+            }
+            return false
           }}
         />
         <box cssClasses={["popover-pad"]}>

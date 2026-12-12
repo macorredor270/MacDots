@@ -17,11 +17,12 @@ import {
   removeIoBoxRef,
   onBarHover,
   bindMotion,
+  openModule,
   toggleModule,
-} from "./state"
-import { wifiEnabled } from "./network"
-import { barHiddenForLock } from "./LockScreen"
-import { mediaState, mediaPlayPause, mediaNext, mediaPrev } from "./media"
+} from "../services/state"
+import { wifiEnabled } from "../services/network"
+import { barHiddenForLock } from "../lockscreen/LockScreen"
+import { mediaState, mediaPlayPause, mediaNext, mediaPrev } from "../services/media"
 
 function BarMetric({
   icon,
@@ -42,7 +43,7 @@ function BarMetric({
         valign={Gtk.Align.CENTER}
         cssClasses={["stat-icon"]}
       />
-      <label cssClasses={cssClasses} xalign={1} label={label} />
+      <label cssClasses={cssClasses} xalign={0} label={label} />
     </box>
   )
 }
@@ -176,7 +177,7 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
               />
               <Gtk.GestureClick
                 button={1}
-                onPressed={() => toggleModule("media", connector)}
+                onPressed={() => openModule("media", connector)}
               />
               <Gtk.GestureClick button={2} onPressed={() => mediaPlayPause()} />
               <Gtk.EventControllerScroll
@@ -358,7 +359,7 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
               )}
             />
             <label
-              xalign={1}
+              xalign={0}
               cssClasses={volState((v) =>
                 v.muted ? ["stat-val", "vol", "muted"] : ["stat-val", "vol"],
               )}
@@ -379,7 +380,7 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
               )}
             />
             <label
-              xalign={1}
+              xalign={0}
               cssClasses={["stat-val", "net"]}
               label={state((s) => s.net_text)}
             />

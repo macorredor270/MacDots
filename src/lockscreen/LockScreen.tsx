@@ -7,14 +7,14 @@ import { createPoll } from "ags/time"
 import { Gtk, Gdk } from "ags/gtk4"
 import { execAsync } from "ags/process"
 import app from "ags/gtk4/app"
-import { ICONS_DIR, state, volState, toggleMuteLive } from "./state"
+import { ICONS_DIR, state, volState, toggleMuteLive } from "../services/state"
 import {
   mediaState,
   mediaPlayPause,
   mediaNext,
   mediaPrev,
   formatMediaTime,
-} from "./media"
+} from "../services/media"
 
 const SCRIPTS_DIR = `${GLib.get_home_dir()}/TypeTest/scripts`
 const PASS_SCRIPT = `${SCRIPTS_DIR}/check_pass.py`

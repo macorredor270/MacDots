@@ -7,7 +7,6 @@ export type LoopStatus = "None" | "Track" | "Playlist"
 
 export interface MediaState {
   hasPlayer: boolean
-  players: string[]
   selectedPlayer: string
   playerName: string
   status: PlaybackStatus
@@ -25,7 +24,6 @@ export interface MediaState {
 
 const EMPTY_MEDIA: MediaState = {
   hasPlayer: false,
-  players: [],
   selectedPlayer: "",
   playerName: "",
   status: "Stopped",
@@ -42,6 +40,8 @@ const EMPTY_MEDIA: MediaState = {
 }
 
 export const [mediaState, setMediaState] = createState<MediaState>(EMPTY_MEDIA)
+// Lista de reproductores separada para que <For> no reconstruya las pestañas cada segundo.
+export const [mediaPlayers, setMediaPlayers] = createState<string[]>([])
 
 const ART_CACHE_DIR = `${GLib.get_user_cache_dir()}/typetest-media`
 GLib.mkdir_with_parents(ART_CACHE_DIR, 0o700)
@@ -51,8 +51,16 @@ let lastArtUrl = ""
 let cachedArtPath = ""
 let fetchingArtUrl = ""
 let pollBusy = false
+let pollQueued = false
+let statusLockUntil = 0
 let seekLockUntil = 0
 let volLockUntil = 0
+
+// Coalescing para sliders (seek y volumen): evita ráfagas de procesos playerctl al arrastrar.
+let pendingSeekSec: number | null = null
+let seekBusy = false
+let pendingMediaVol: number | null = null
+let mediaVolBusy = false
 
 export function prettyPlayerName(raw: string): string {
   const base = raw.split(".")[0] || raw
@@ -73,6 +81,14 @@ export function formatMediaTime(sec: number): string {
   const m = Math.floor(total / 60)
   const s = total % 60
   return `${m}:${String(s).padStart(2, "0")}`
+}
+
+function sameList(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false
+  }
+  return true
 }
 
 function resolveArtUrl(url: string) {
@@ -134,7 +150,10 @@ function playerArgs(): string[] {
 }
 
 async function pollMedia() {
-  if (pollBusy) return
+  if (pollBusy) {
+    pollQueued = true
+    return
+  }
   pollBusy = true
   try {
     const listOut = await execAsync(["playerctl", "-l"]).catch(() => "")
@@ -142,6 +161,10 @@ async function pollMedia() {
       .split("\n")
       .map((s) => s.trim())
       .filter((s) => s.length > 0)
+
+    if (!sameList(mediaPlayers.get(), players)) {
+      setMediaPlayers(players)
+    }
 
     if (players.length === 0) {
       preferredPlayer = ""
@@ -183,7 +206,6 @@ async function pollMedia() {
       setMediaState((curr) => ({
         ...EMPTY_MEDIA,
         hasPlayer: true,
-        players,
         selectedPlayer: selected,
         playerName: prettyPlayerName(selected),
         artPath: curr.artPath,
@@ -199,10 +221,17 @@ async function pollMedia() {
         : rawStatus === "Paused"
           ? "Paused"
           : "Stopped"
-    const title = (parts[1] ?? "").trim()
-    const artist = (parts[2] ?? "").trim()
+    let title = (parts[1] ?? "").trim()
+    let artist = (parts[2] ?? "").trim()
     const album = (parts[3] ?? "").trim()
     const artUrl = (parts[4] ?? "").trim()
+
+    // Spotify Web durante interludios de Spotify DJ limpia MediaSession y Firefox
+    // devuelve el título genérico de la pestaña ("Spotify - Web Player: ...").
+    if (/^Spotify\s*[-–]\s*Web Player/i.test(title) && !artist) {
+      title = "Spotify DJ"
+      artist = "Spotify"
+    }
     const lengthUs = Number.parseFloat(parts[5] ?? "0") || 0
     const posUs = Number.parseFloat(parts[6] ?? "0") || 0
     const volRaw = Number.parseFloat(parts[7] ?? "1")
@@ -231,10 +260,9 @@ async function pollMedia() {
 
     setMediaState({
       hasPlayer: true,
-      players,
       selectedPlayer: selected,
       playerName: prettyPlayerName(selected),
-      status,
+      status: now < statusLockUntil ? prev.status : status,
       title: title || prettyPlayerName(selected),
       artist,
       album,
@@ -248,15 +276,51 @@ async function pollMedia() {
     })
   } finally {
     pollBusy = false
+    if (pollQueued) {
+      pollQueued = false
+      void pollMedia()
+    }
   }
 }
 
-// Poll cada 1 s: ligero (~3 ms) y mantiene sincronizados posición, estado y reproductores.
 void pollMedia()
 GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
   void pollMedia()
   return GLib.SOURCE_CONTINUE
 })
+
+function pumpSeek() {
+  if (seekBusy || pendingSeekSec === null) return
+  const target = pendingSeekSec
+  pendingSeekSec = null
+  seekBusy = true
+  execAsync(["playerctl", ...playerArgs(), "position", String(target)])
+    .catch(() => {})
+    .finally(() => {
+      seekBusy = false
+      seekLockUntil = Date.now() + 450
+      if (pendingSeekSec !== null) pumpSeek()
+    })
+}
+
+function pumpMediaVolume() {
+  if (mediaVolBusy || pendingMediaVol === null) return
+  const target = pendingMediaVol
+  pendingMediaVol = null
+  mediaVolBusy = true
+  execAsync([
+    "playerctl",
+    ...playerArgs(),
+    "volume",
+    (target / 100).toFixed(2),
+  ])
+    .catch(() => {})
+    .finally(() => {
+      mediaVolBusy = false
+      volLockUntil = Date.now() + 400
+      if (pendingMediaVol !== null) pumpMediaVolume()
+    })
+}
 
 export function mediaSelectPlayer(player: string) {
   preferredPlayer = player
@@ -266,20 +330,26 @@ export function mediaSelectPlayer(player: string) {
 }
 
 export function mediaPlayPause() {
+  statusLockUntil = Date.now() + 650
   setMediaState((curr) => ({
     ...curr,
     status: curr.status === "Playing" ? "Paused" : "Playing",
   }))
   execAsync(["playerctl", ...playerArgs(), "play-pause"])
     .catch(() => {})
-    .finally(() => void pollMedia())
+    .finally(() => {
+      GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+        void pollMedia()
+        return GLib.SOURCE_REMOVE
+      })
+    })
 }
 
 export function mediaNext() {
   execAsync(["playerctl", ...playerArgs(), "next"])
     .catch(() => {})
     .finally(() => {
-      GLib.timeout_add(GLib.PRIORITY_DEFAULT, 180, () => {
+      GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
         void pollMedia()
         return GLib.SOURCE_REMOVE
       })
@@ -290,7 +360,7 @@ export function mediaPrev() {
   execAsync(["playerctl", ...playerArgs(), "previous"])
     .catch(() => {})
     .finally(() => {
-      GLib.timeout_add(GLib.PRIORITY_DEFAULT, 180, () => {
+      GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
         void pollMedia()
         return GLib.SOURCE_REMOVE
       })
@@ -298,12 +368,13 @@ export function mediaPrev() {
 }
 
 export function mediaSeekTo(seconds: number) {
-  const clamped = Math.max(0, Math.round(seconds))
+  const max = mediaState.get().lengthSec
+  const clamped = Math.max(0, Math.min(max || seconds, Math.round(seconds)))
+  if (Math.abs(clamped - mediaState.get().positionSec) < 2) return
   seekLockUntil = Date.now() + 900
   setMediaState((curr) => ({ ...curr, positionSec: clamped }))
-  execAsync(["playerctl", ...playerArgs(), "position", String(clamped)]).catch(
-    () => {},
-  )
+  pendingSeekSec = clamped
+  pumpSeek()
 }
 
 export function mediaToggleShuffle() {
@@ -311,7 +382,12 @@ export function mediaToggleShuffle() {
   setMediaState((curr) => ({ ...curr, shuffle: next }))
   execAsync(["playerctl", ...playerArgs(), "shuffle", next ? "On" : "Off"])
     .catch(() => {})
-    .finally(() => void pollMedia())
+    .finally(() => {
+      GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
+        void pollMedia()
+        return GLib.SOURCE_REMOVE
+      })
+    })
 }
 
 export function mediaCycleLoop() {
@@ -321,17 +397,19 @@ export function mediaCycleLoop() {
   setMediaState((s) => ({ ...s, loop: next }))
   execAsync(["playerctl", ...playerArgs(), "loop", next])
     .catch(() => {})
-    .finally(() => void pollMedia())
+    .finally(() => {
+      GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
+        void pollMedia()
+        return GLib.SOURCE_REMOVE
+      })
+    })
 }
 
 export function mediaSetVolume(pct: number) {
   const clamped = Math.max(0, Math.min(100, Math.round(pct)))
+  if (clamped === mediaState.get().volume) return
   volLockUntil = Date.now() + 700
   setMediaState((curr) => ({ ...curr, volume: clamped }))
-  execAsync([
-    "playerctl",
-    ...playerArgs(),
-    "volume",
-    (clamped / 100).toFixed(2),
-  ]).catch(() => {})
+  pendingMediaVol = clamped
+  pumpMediaVolume()
 }

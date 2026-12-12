@@ -3,17 +3,17 @@ import app from "ags/gtk4/app"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
 import { execAsync } from "ags/process"
 import style from "./style.css"
-import { Bar } from "./src/Bar"
-import { Popovers } from "./src/Popovers"
-import { removeIoBoxRef } from "./src/state"
-import { LockScreen, openLockScreen } from "./src/LockScreen"
+import { Bar } from "./src/bar/Bar"
+import { Popovers } from "./src/popovers/Popovers"
+import { removeIoBoxRef } from "./src/services/state"
+import { LockScreen, openLockScreen } from "./src/lockscreen/LockScreen"
 import {
   Fondos,
   applyRandomWallpaper,
   openFondosModal,
   setFondosMonitor,
   toggleFondosModal,
-} from "./src/Fondos"
+} from "./src/fondos/Fondos"
 
 const monitorWindows = new Map<string, Astal.Window[]>()
 let fondosCreated = false
