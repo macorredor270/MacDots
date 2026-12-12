@@ -1,0 +1,5 @@
+node_modules/
+@girs/
+rust-backend/target/
+__pycache__/
+*.pyc

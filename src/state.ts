@@ -1,0 +1,342 @@
+import GLib from "gi://GLib"
+import { Gtk } from "ags/gtk4"
+import { createState } from "ags"
+import { createPoll } from "ags/time"
+import { execAsync, subprocess, Process } from "ags/process"
+import { refreshConnectivity, setWifiPassSsid, wifiPassSsid } from "./network"
+
+export const PROJECT_DIR = `${GLib.get_home_dir()}/TypeTest`
+export const CORE_BIN = `${PROJECT_DIR}/rust-backend/target/release/shell-core`
+export const FONDO_BIN = `${GLib.get_home_dir()}/.local/bin/fondo`
+export const ICONS_DIR = `${PROJECT_DIR}/assets/icons`
+
+export interface ShellState {
+  active_ws: number
+  occupied_ws: number[]
+  cpu: number
+  temp: number
+  gpu: number
+  mem_pct: number
+  mem_used_gb: number
+  mem_total_gb: number
+  disk_pct: number
+  net_text: string
+  vol: number
+  muted: boolean
+}
+
+const DEFAULT_SHELL_STATE: ShellState = {
+  active_ws: 1,
+  occupied_ws: [1],
+  cpu: 0,
+  temp: 0,
+  gpu: 0,
+  mem_pct: 0,
+  mem_used_gb: 0,
+  mem_total_gb: 32,
+  disk_pct: 0,
+  net_text: "0 KB/s",
+  vol: 50,
+  muted: false,
+}
+
+export const [state, setState] = createState<ShellState>(DEFAULT_SHELL_STATE)
+
+let coreProc: Process | null = null
+let coreBackoffMs = 1000
+let coreRestartTimer: number | null = null
+
+function startShellCore() {
+  if (!GLib.file_test(CORE_BIN, GLib.FileTest.IS_EXECUTABLE)) {
+    console.error(
+      `[typetest] no existe el backend en ${CORE_BIN} (¿cargo build --release?); valores por defecto`,
+    )
+    return
+  }
+  if (coreRestartTimer !== null) {
+    GLib.source_remove(coreRestartTimer)
+    coreRestartTimer = null
+  }
+  coreProc = subprocess(
+    [CORE_BIN],
+    (out) => {
+      try {
+        const parsed = JSON.parse(out) as ShellState
+        setState(parsed)
+        coreBackoffMs = 1000
+      } catch {
+        // Conservar el último estado válido ante líneas parciales/corruptas.
+      }
+    },
+    (err) => {
+      if (err) console.error(`[typetest] shell-core:`, err)
+    },
+  )
+  coreProc.connect("exit", (proc, code, signaled) => {
+    if (coreProc !== proc) return
+    coreProc = null
+    console.warn(
+      `[typetest] shell-core terminó (code=${code}, signaled=${signaled}); reiniciando en ${coreBackoffMs}ms`,
+    )
+    const delay = coreBackoffMs
+    coreBackoffMs = Math.min(10000, coreBackoffMs * 2)
+    coreRestartTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
+      coreRestartTimer = null
+      startShellCore()
+      return GLib.SOURCE_REMOVE
+    })
+  })
+}
+
+startShellCore()
+
+export const [volState, setVolState] = createState({ vol: 50, muted: false })
+let volLockUntil = 0
+let audioBusy = false
+let pendingVolTarget: number | null = null
+let pendingMuteToggle = false
+
+state.subscribe(() => {
+  if (
+    Date.now() < volLockUntil ||
+    audioBusy ||
+    pendingVolTarget !== null ||
+    pendingMuteToggle
+  )
+    return
+  const s = state.get()
+  setVolState({ vol: s.vol, muted: s.muted })
+})
+
+// Una sola cola para volumen y mute: nunca corren en paralelo, así el
+// estado optimista y el real no se cruzan en orden.
+function pumpAudio() {
+  if (audioBusy) return
+  if (pendingVolTarget !== null) {
+    const target = pendingVolTarget
+    pendingVolTarget = null
+    audioBusy = true
+    execAsync([
+      "wpctl",
+      "set-volume",
+      "-l",
+      "1.0",
+      "@DEFAULT_AUDIO_SINK@",
+      `${target}%`,
+    ])
+      .catch(() => {})
+      .finally(() => {
+        audioBusy = false
+        volLockUntil = Date.now() + 250
+        pumpAudio()
+      })
+    return
+  }
+  if (pendingMuteToggle) {
+    pendingMuteToggle = false
+    audioBusy = true
+    execAsync(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"])
+      .catch(() => {})
+      .finally(() => {
+        audioBusy = false
+        volLockUntil = Date.now() + 250
+        pumpAudio()
+      })
+  }
+}
+
+export function setVolumeLive(pct: number) {
+  const clamped = Math.max(0, Math.min(100, Math.round(pct)))
+  setVolState((curr) => ({ ...curr, vol: clamped }))
+  pendingVolTarget = clamped
+  pumpAudio()
+}
+
+export function stepVolumeLive(delta: number) {
+  setVolumeLive(volState.get().vol + delta)
+}
+
+export function toggleMuteLive() {
+  setVolState((curr) => ({ ...curr, muted: !curr.muted }))
+  // Dos toggles rápidos se cancelan, manteniendo paridad con la UI.
+  pendingMuteToggle = !pendingMuteToggle
+  pumpAudio()
+}
+
+export const clockState = createPoll(
+  { date: "", time: "", monthHeader: "" },
+  1000,
+  () => {
+    const now = new Date()
+    const days = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"]
+    const months = [
+      "ene",
+      "feb",
+      "mar",
+      "abr",
+      "may",
+      "jun",
+      "jul",
+      "ago",
+      "sep",
+      "oct",
+      "nov",
+      "dic",
+    ]
+    const fullMonths = [
+      "enero",
+      "febrero",
+      "marzo",
+      "abril",
+      "mayo",
+      "junio",
+      "julio",
+      "agosto",
+      "septiembre",
+      "octubre",
+      "noviembre",
+      "diciembre",
+    ]
+    return {
+      date: `${days[now.getDay()]} ${String(now.getDate()).padStart(2, "0")} ${months[now.getMonth()]}`,
+      time: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
+      monthHeader: `${fullMonths[now.getMonth()]} ${now.getFullYear()}`,
+    }
+  },
+)
+
+export type ModuleKey = "clock" | "system" | "io" | "media" | "ws-extra"
+export interface ActiveModule {
+  id: ModuleKey
+  connector: string
+}
+export type ModuleId = ActiveModule | null
+
+export const [activeModule, setActiveModule] = createState<ModuleId>(null)
+export const [systemMarginRight, setSystemMarginRight] = createState(196)
+
+// Caja IO por monitor (conector): el margen del popover "system" se mide
+// en el monitor correcto, no en el último Bar construido.
+const ioBoxes = new Map<string, Gtk.Box>()
+export function setIoBoxRef(box: Gtk.Box, connector: string) {
+  ioBoxes.set(connector, box)
+}
+export function removeIoBoxRef(connector: string) {
+  ioBoxes.delete(connector)
+}
+
+let hoveredBar: ModuleId = null
+let hoveredCard: ModuleId = null
+let openTimer: number | null = null
+let closeTimer: number | null = null
+
+function sameModule(a: ModuleId, b: ModuleId): boolean {
+  return (
+    a !== null && b !== null && a.id === b.id && a.connector === b.connector
+  )
+}
+
+function clearTimers() {
+  if (openTimer !== null) {
+    GLib.source_remove(openTimer)
+    openTimer = null
+  }
+  if (closeTimer !== null) {
+    GLib.source_remove(closeTimer)
+    closeTimer = null
+  }
+}
+
+export function closeAllModules() {
+  clearTimers()
+  hoveredBar = null
+  hoveredCard = null
+  setWifiPassSsid(null)
+  setActiveModule(null)
+}
+
+export function toggleModule(id: ModuleKey, connector = "") {
+  clearTimers()
+  hoveredBar = null
+  hoveredCard = null
+  const curr = activeModule.get()
+  if (curr !== null && curr.id === id && curr.connector === connector) {
+    setActiveModule(null)
+  } else {
+    showModule(id, connector)
+  }
+}
+
+function showModule(id: ModuleKey, connector = "") {
+  if (id === "system") {
+    const box = ioBoxes.get(connector) ?? ioBoxes.values().next().value
+    const w = box?.get_width() ?? 0
+    if (w > 40) setSystemMarginRight(w + 42)
+  }
+  if (id === "io") {
+    refreshConnectivity()
+  }
+  setActiveModule({ id, connector })
+}
+
+export function onBarHover(id: ModuleKey, inside: boolean, connector = "") {
+  const target: ActiveModule = { id, connector }
+  if (inside) {
+    hoveredBar = target
+    clearTimers()
+    const curr = activeModule.get()
+    if (curr !== null) {
+      if (!sameModule(curr, target) && wifiPassSsid.get() === null) {
+        hoveredCard = null
+        showModule(id, connector)
+      }
+      return
+    }
+    openTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
+      openTimer = null
+      if (sameModule(hoveredBar, target)) showModule(id, connector)
+      return GLib.SOURCE_REMOVE
+    })
+  } else {
+    if (sameModule(hoveredBar, target)) hoveredBar = null
+    scheduleClose()
+  }
+}
+
+export function onCardHover(id: ModuleKey, inside: boolean, connector = "") {
+  const target: ActiveModule = { id, connector }
+  if (inside) {
+    hoveredCard = target
+    clearTimers()
+  } else {
+    if (sameModule(hoveredCard, target)) hoveredCard = null
+    scheduleClose()
+  }
+}
+
+function scheduleClose() {
+  if (closeTimer !== null) GLib.source_remove(closeTimer)
+  closeTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
+    closeTimer = null
+    if (
+      hoveredBar === null &&
+      hoveredCard === null &&
+      wifiPassSsid.get() === null
+    ) {
+      setActiveModule(null)
+    }
+    return GLib.SOURCE_REMOVE
+  })
+}
+
+export function bindMotion(
+  ctrl: Gtk.EventControllerMotion,
+  onChange: (inside: boolean) => void,
+) {
+  ctrl.connect("notify::contains-pointer", () =>
+    onChange(ctrl.contains_pointer),
+  )
+}
+
+// Sincronizar estado inicial de Wi-Fi y Bluetooth al arrancar
+refreshConnectivity()
