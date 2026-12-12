@@ -13,6 +13,8 @@ export const ICONS_DIR = `${PROJECT_DIR}/assets/icons`
 export interface ShellState {
   active_ws: number
   occupied_ws: number[]
+  ws_windows: Record<string, number>
+  ws_apps: Record<string, string[]>
   cpu: number
   temp: number
   gpu: number
@@ -28,6 +30,8 @@ export interface ShellState {
 const DEFAULT_SHELL_STATE: ShellState = {
   active_ws: 1,
   occupied_ws: [1],
+  ws_windows: {},
+  ws_apps: {},
   cpu: 0,
   temp: 0,
   gpu: 0,
@@ -35,7 +39,7 @@ const DEFAULT_SHELL_STATE: ShellState = {
   mem_used_gb: 0,
   mem_total_gb: 32,
   disk_pct: 0,
-  net_text: "0 KB/s",
+  net_text: "0 B/s",
   vol: 50,
   muted: false,
 }
@@ -205,7 +209,7 @@ export const clockState = createPoll(
   },
 )
 
-export type ModuleKey = "clock" | "system" | "io" | "media" | "ws-extra"
+export type ModuleKey = "clock" | "system" | "io" | "media" | "workspaces"
 export interface ActiveModule {
   id: ModuleKey
   connector: string

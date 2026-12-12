@@ -1,7 +1,7 @@
 import Pango from "gi://Pango"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
 import app from "ags/gtk4/app"
-import { Accessor } from "ags"
+import { Accessor, For } from "ags"
 import { execAsync } from "ags/process"
 import {
   CORE_BIN,
@@ -26,30 +26,41 @@ import { mediaState, mediaPlayPause, mediaNext, mediaPrev } from "./media"
 function BarMetric({
   icon,
   label,
+  tooltip,
   cssClasses,
 }: {
   icon: string
   label: Accessor<string>
+  tooltip: Accessor<string>
   cssClasses: Accessor<string[]>
 }) {
   return (
-    <box spacing={5} valign={Gtk.Align.CENTER}>
+    <box spacing={4} valign={Gtk.Align.CENTER} tooltipText={tooltip}>
       <image
         file={`${ICONS_DIR}/${icon}`}
+        pixelSize={14}
         valign={Gtk.Align.CENTER}
         cssClasses={["stat-icon"]}
       />
-      <label cssClasses={cssClasses} label={label} />
+      <label cssClasses={cssClasses} xalign={1} label={label} />
     </box>
   )
 }
 
 export function Bar(monitor: Gdk.Monitor): Astal.Window {
   const connector = monitor.get_connector() ?? ""
+  const visibleWorkspaces = state((s) => {
+    const base = [1, 2, 3, 4, 5]
+    const extras = Array.from(new Set([s.active_ws, ...s.occupied_ws]))
+      .filter((ws) => ws >= 6 && ws <= 10)
+      .sort((a, b) => a - b)
+    return [...base, ...extras]
+  })
   let barWin!: Astal.Window
 
   ;<window
     name={`typetest-bar-${connector}`}
+    namespace="typetest-bar"
     cssClasses={["TransparentWindow"]}
     gdkmonitor={monitor}
     exclusivity={Astal.Exclusivity.EXCLUSIVE}
@@ -65,43 +76,59 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
       self.present()
     }}
   >
-    <box
+    <centerbox
       cssClasses={barHiddenForLock((hidden) =>
         hidden ? ["bar-wrap", "bar-hidden"] : ["bar-wrap"],
       )}
+      hexpand
     >
-      <centerbox cssClasses={["bar-island"]} hexpand>
-        {/* 1. Izquierda: Arch + workspaces 1-5 + extras 6-10 + media */}
-        <box $type="start" spacing={10} valign={Gtk.Align.CENTER}>
-          <button
-            cssClasses={["logo-btn"]}
-            focusable={false}
-            tooltipText="Aplicaciones"
-            onClicked={() =>
-              execAsync(["rofi", "-show", "drun"]).catch(() => {})
-            }
-          >
-            <image
-              file={`${PROJECT_DIR}/assets/arch.svg`}
-              pixelSize={13}
-              cssClasses={["arch-logo-icon"]}
-            />
-          </button>
-          <box cssClasses={["ws-list"]} spacing={4} valign={Gtk.Align.CENTER}>
-            <Gtk.EventControllerScroll
-              flags={Gtk.EventControllerScrollFlags.VERTICAL}
-              onScroll={(_, __, dy) => {
-                execAsync([CORE_BIN, "ws", dy < 0 ? "r-1" : "r+1"]).catch(
-                  () => {},
-                )
-                return true
-              }}
-            />
-            {[1, 2, 3, 4, 5].map((ws) => (
+      {/* 1. ISLA IZQUIERDA: Arch + Apple Page Control (1–5 + extras dinámicos) + Chip de música */}
+      <box
+        $type="start"
+        cssClasses={["bar-island"]}
+        spacing={8}
+        valign={Gtk.Align.CENTER}
+      >
+        <button
+          cssClasses={["logo-btn"]}
+          focusable={false}
+          tooltipText="Aplicaciones"
+          onClicked={() => execAsync(["rofi", "-show", "drun"]).catch(() => {})}
+        >
+          <image
+            file={`${PROJECT_DIR}/assets/arch.svg`}
+            pixelSize={16}
+            cssClasses={["arch-logo-icon"]}
+          />
+        </button>
+
+        <box cssClasses={["ws-list"]} spacing={2} valign={Gtk.Align.CENTER}>
+          <Gtk.EventControllerScroll
+            flags={Gtk.EventControllerScrollFlags.VERTICAL}
+            onScroll={(_, __, dy) => {
+              execAsync([CORE_BIN, "ws", dy < 0 ? "r-1" : "r+1"]).catch(
+                () => {},
+              )
+              return true
+            }}
+          />
+          <Gtk.GestureClick
+            button={3}
+            onPressed={() => toggleModule("workspaces", connector)}
+          />
+          <For each={visibleWorkspaces}>
+            {(ws) => (
               <button
                 focusable={false}
                 cssClasses={["ws-btn"]}
-                tooltipText={`Escritorio ${ws}`}
+                tooltipText={state((s) => {
+                  const count = s.ws_windows[String(ws)] ?? 0
+                  const apps = s.ws_apps[String(ws)] ?? []
+                  if (count === 0) return `Escritorio ${ws} · vacío`
+                  const winWord = count === 1 ? "ventana" : "ventanas"
+                  const suffix = apps.length > 0 ? ` (${apps.join(", ")})` : ""
+                  return `Escritorio ${ws} · ${count} ${winWord}${suffix}`
+                })}
                 onClicked={() =>
                   execAsync([CORE_BIN, "ws", String(ws)]).catch(() => {})
                 }
@@ -117,95 +144,91 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
                   })}
                 />
               </button>
-            ))}
-            <button
-              focusable={false}
-              cssClasses={state((s) =>
-                s.active_ws >= 6 && s.active_ws <= 10
-                  ? ["ws-extra-btn", "active"]
-                  : ["ws-extra-btn"],
-              )}
-              tooltipText="Escritorios 6–10"
-              onClicked={() => toggleModule("ws-extra", connector)}
-            >
-              <box
-                spacing={4}
-                valign={Gtk.Align.CENTER}
-                halign={Gtk.Align.CENTER}
-              >
-                {[0, 1, 2].map((idx) => (
-                  <image
-                    file={`${ICONS_DIR}/ws-dot-gold.svg`}
-                    pixelSize={4}
-                    valign={Gtk.Align.CENTER}
-                    cssClasses={state((s) => {
-                      const active = s.active_ws
-                      if (active < 6 || active > 10)
-                        return ["ws-gold-dot", "idle"]
-                      const litIdx = active <= 7 ? 0 : active === 8 ? 1 : 2
-                      return idx === litIdx
-                        ? ["ws-gold-dot"]
-                        : ["ws-gold-dot", "dim"]
-                    })}
-                  />
-                ))}
-              </box>
-            </button>
-          </box>
-
-          {/* Reproductor activo (Spotify, navegador, mpv, etc.) */}
-          <box
-            spacing={7}
-            valign={Gtk.Align.CENTER}
-            visible={mediaState((m) => m.hasPlayer)}
-            cssClasses={activeModule((m) =>
-              m?.id === "media" && m.connector === connector
-                ? ["bar-pill", "media-pill", "active"]
-                : ["bar-pill", "media-pill"],
             )}
-          >
-            <Gtk.EventControllerMotion
-              $={(ctrl: Gtk.EventControllerMotion) => {
-                bindMotion(ctrl, (i) => onBarHover("media", i, connector))
-              }}
-            />
-            <Gtk.GestureClick button={1} onPressed={() => mediaPlayPause()} />
-            <Gtk.EventControllerScroll
-              flags={Gtk.EventControllerScrollFlags.VERTICAL}
-              onScroll={(_, __, dy) => {
-                if (dy < 0) mediaPrev()
-                else mediaNext()
-                return true
-              }}
-            />
-            <image
-              file={`${ICONS_DIR}/music.svg`}
-              pixelSize={13}
-              valign={Gtk.Align.CENTER}
-              cssClasses={mediaState((m) =>
-                m.status === "Playing"
-                  ? ["stat-icon", "media-icon-playing"]
-                  : ["stat-icon", "dim-icon"],
-              )}
-            />
-            <label
-              cssClasses={mediaState((m) =>
-                m.status === "Playing"
-                  ? ["media-bar-title"]
-                  : ["media-bar-title", "paused"],
-              )}
-              ellipsize={Pango.EllipsizeMode.END}
-              maxWidthChars={18}
-              label={mediaState((m) =>
-                m.artist ? `${m.title} — ${m.artist}` : m.title,
-              )}
-            />
-          </box>
+          </For>
         </box>
 
-        {/* 2. Centro: Hora y fecha */}
+        <Gtk.Revealer
+          revealChild={mediaState((m) => m.hasPlayer)}
+          transitionType={Gtk.RevealerTransitionType.SLIDE_RIGHT}
+          transitionDuration={180}
+        >
+          <box spacing={8} valign={Gtk.Align.CENTER}>
+            <box cssClasses={["bar-vsep"]} valign={Gtk.Align.CENTER} />
+            <box
+              spacing={6}
+              valign={Gtk.Align.CENTER}
+              cssClasses={activeModule((m) =>
+                m?.id === "media" && m.connector === connector
+                  ? ["bar-pill", "active"]
+                  : ["bar-pill"],
+              )}
+              tooltipText={mediaState((m) =>
+                m.artist
+                  ? `${m.title} — ${m.artist} (clic: controles · clic central: pausa)`
+                  : m.title,
+              )}
+            >
+              <Gtk.EventControllerMotion
+                $={(ctrl: Gtk.EventControllerMotion) => {
+                  bindMotion(ctrl, (i) => onBarHover("media", i, connector))
+                }}
+              />
+              <Gtk.GestureClick
+                button={1}
+                onPressed={() => toggleModule("media", connector)}
+              />
+              <Gtk.GestureClick
+                button={2}
+                onPressed={() => mediaPlayPause()}
+              />
+              <Gtk.EventControllerScroll
+                flags={Gtk.EventControllerScrollFlags.VERTICAL}
+                onScroll={(_, __, dy) => {
+                  if (dy < 0) mediaPrev()
+                  else mediaNext()
+                  return true
+                }}
+              />
+              <image
+                file={`${ICONS_DIR}/music.svg`}
+                pixelSize={14}
+                valign={Gtk.Align.CENTER}
+                cssClasses={mediaState((m) =>
+                  m.status === "Playing"
+                    ? ["stat-icon"]
+                    : ["stat-icon", "dim-icon"],
+                )}
+              />
+              <label
+                cssClasses={mediaState((m) =>
+                  m.status === "Playing"
+                    ? ["media-bar-title"]
+                    : ["media-bar-title", "paused"],
+                )}
+                ellipsize={Pango.EllipsizeMode.END}
+                maxWidthChars={16}
+                label={mediaState((m) => m.title)}
+              />
+              <label
+                cssClasses={["media-bar-artist"]}
+                visible={mediaState((m) => m.artist.length > 0)}
+                ellipsize={Pango.EllipsizeMode.END}
+                maxWidthChars={14}
+                label={mediaState((m) => m.artist)}
+              />
+            </box>
+          </box>
+        </Gtk.Revealer>
+      </box>
+
+      {/* 2. ISLA CENTRAL: Hora y fecha */}
+      <box
+        $type="center"
+        cssClasses={["bar-island", "bar-island-center"]}
+        valign={Gtk.Align.CENTER}
+      >
         <box
-          $type="center"
           valign={Gtk.Align.CENTER}
           cssClasses={activeModule((m) =>
             m?.id === "clock" && m.connector === connector
@@ -231,110 +254,142 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
             label={clockState((c) => c.date)}
           />
         </box>
+      </box>
 
-        {/* 3. Derecha: Sistema + Audio/Red */}
-        <box $type="end" spacing={12} valign={Gtk.Align.CENTER}>
+      {/* 3. ISLA DERECHA: Métricas (CPU, Temp, RAM) + Volumen y Red */}
+      <box
+        $type="end"
+        cssClasses={["bar-island"]}
+        spacing={14}
+        valign={Gtk.Align.CENTER}
+      >
+        <box
+          spacing={14}
+          valign={Gtk.Align.CENTER}
+          cssClasses={activeModule((m) =>
+            m?.id === "system" && m.connector === connector
+              ? ["bar-pill", "active"]
+              : ["bar-pill"],
+          )}
+        >
+          <Gtk.EventControllerMotion
+            $={(ctrl: Gtk.EventControllerMotion) => {
+              bindMotion(ctrl, (i) => onBarHover("system", i, connector))
+            }}
+          />
+          <Gtk.GestureClick
+            button={1}
+            onPressed={() => toggleModule("system", connector)}
+          />
+          <BarMetric
+            icon="cpu.svg"
+            tooltip={state((s) => `CPU: ${s.cpu}%`)}
+            cssClasses={state((s) => [
+              "stat-val",
+              ...(s.cpu >= 95 ? ["crit"] : s.cpu >= 80 ? ["warn"] : []),
+            ])}
+            label={state((s) => `${s.cpu}%`)}
+          />
+          <BarMetric
+            icon="temp.svg"
+            tooltip={state((s) => `Temperatura CPU: ${s.temp}°C`)}
+            cssClasses={state((s) => [
+              "stat-val",
+              ...(s.temp >= 85 ? ["crit"] : s.temp >= 75 ? ["warn"] : []),
+            ])}
+            label={state((s) => `${s.temp}°`)}
+          />
+          <BarMetric
+            icon="mem.svg"
+            tooltip={state(
+              (s) =>
+                `Memoria: ${s.mem_used_gb.toFixed(1)} / ${s.mem_total_gb.toFixed(0)} GB (${s.mem_pct}%)`,
+            )}
+            cssClasses={state((s) => [
+              "stat-val",
+              ...(s.mem_pct >= 92 ? ["crit"] : s.mem_pct >= 80 ? ["warn"] : []),
+            ])}
+            label={state((s) => `${s.mem_pct}%`)}
+          />
+        </box>
+
+        <box
+          spacing={14}
+          valign={Gtk.Align.CENTER}
+          $={(box: Gtk.Box) => {
+            setIoBoxRef(box, connector)
+            box.connect("destroy", () => removeIoBoxRef(connector))
+          }}
+          cssClasses={activeModule((m) =>
+            m?.id === "io" && m.connector === connector
+              ? ["bar-pill", "active"]
+              : ["bar-pill"],
+          )}
+        >
+          <Gtk.EventControllerMotion
+            $={(ctrl: Gtk.EventControllerMotion) => {
+              bindMotion(ctrl, (i) => onBarHover("io", i, connector))
+            }}
+          />
+          <Gtk.GestureClick
+            button={1}
+            onPressed={() => toggleModule("io", connector)}
+          />
+          <Gtk.GestureClick button={2} onPressed={() => toggleMuteLive()} />
+          <Gtk.EventControllerScroll
+            flags={Gtk.EventControllerScrollFlags.VERTICAL}
+            onScroll={(_, __, dy) => {
+              stepVolumeLive(dy < 0 ? 5 : -5)
+              return true
+            }}
+          />
           <box
-            spacing={12}
-            cssClasses={activeModule((m) =>
-              m?.id === "system" && m.connector === connector
-                ? ["bar-pill", "active"]
-                : ["bar-pill"],
+            spacing={4}
+            valign={Gtk.Align.CENTER}
+            tooltipText={volState((v) =>
+              v.muted ? "Audio silenciado (clic central: activar)" : `Volumen: ${v.vol}%`,
             )}
           >
-            <Gtk.EventControllerMotion
-              $={(ctrl: Gtk.EventControllerMotion) => {
-                bindMotion(ctrl, (i) => onBarHover("system", i, connector))
-              }}
+            <image
+              file={`${ICONS_DIR}/vol.svg`}
+              pixelSize={14}
+              valign={Gtk.Align.CENTER}
+              cssClasses={volState((v) =>
+                v.muted ? ["stat-icon", "dim-icon"] : ["stat-icon"],
+              )}
             />
-            <BarMetric
-              icon="cpu.svg"
-              cssClasses={state((s) => [
-                "stat-val",
-                ...(s.cpu >= 95 ? ["crit"] : s.cpu >= 80 ? ["warn"] : []),
-              ])}
-              label={state((s) => `${s.cpu}%`)}
-            />
-            <BarMetric
-              icon="temp.svg"
-              cssClasses={state((s) => [
-                "stat-val",
-                ...(s.temp >= 85 ? ["crit"] : s.temp >= 75 ? ["warn"] : []),
-              ])}
-              label={state((s) => `${s.temp}°`)}
-            />
-            <BarMetric
-              icon="mem.svg"
-              cssClasses={state((s) => [
-                "stat-val",
-                ...(s.mem_pct >= 92
-                  ? ["crit"]
-                  : s.mem_pct >= 80
-                    ? ["warn"]
-                    : []),
-              ])}
-              label={state((s) => `${s.mem_pct}%`)}
+            <label
+              xalign={1}
+              cssClasses={volState((v) =>
+                v.muted
+                  ? ["stat-val", "vol", "muted"]
+                  : ["stat-val", "vol"],
+              )}
+              label={volState((v) => (v.muted ? "mute" : `${v.vol}%`))}
             />
           </box>
-
           <box
-            spacing={12}
-            $={(box: Gtk.Box) => {
-              setIoBoxRef(box, connector)
-              box.connect("destroy", () => removeIoBoxRef(connector))
-            }}
-            cssClasses={activeModule((m) =>
-              m?.id === "io" && m.connector === connector
-                ? ["bar-pill", "active"]
-                : ["bar-pill"],
-            )}
+            spacing={4}
+            valign={Gtk.Align.CENTER}
+            tooltipText={state((s) => `Red: ${s.net_text}`)}
           >
-            <Gtk.EventControllerMotion
-              $={(ctrl: Gtk.EventControllerMotion) => {
-                bindMotion(ctrl, (i) => onBarHover("io", i, connector))
-              }}
+            <image
+              file={`${ICONS_DIR}/wifi.svg`}
+              pixelSize={14}
+              valign={Gtk.Align.CENTER}
+              cssClasses={wifiEnabled((on) =>
+                on ? ["stat-icon"] : ["stat-icon", "dim-icon"],
+              )}
             />
-            <Gtk.GestureClick button={2} onPressed={() => toggleMuteLive()} />
-            <Gtk.EventControllerScroll
-              flags={Gtk.EventControllerScrollFlags.VERTICAL}
-              onScroll={(_, __, dy) => {
-                stepVolumeLive(dy < 0 ? 5 : -5)
-                return true
-              }}
+            <label
+              xalign={1}
+              cssClasses={["stat-val", "net"]}
+              label={state((s) => s.net_text)}
             />
-            <box spacing={5} valign={Gtk.Align.CENTER}>
-              <image
-                file={`${ICONS_DIR}/vol.svg`}
-                valign={Gtk.Align.CENTER}
-                cssClasses={volState((v) =>
-                  v.muted ? ["stat-icon", "dim-icon"] : ["stat-icon"],
-                )}
-              />
-              <label
-                cssClasses={volState((v) =>
-                  v.muted ? ["stat-val", "vol", "muted"] : ["stat-val", "vol"],
-                )}
-                label={volState((v) => (v.muted ? "mute" : `${v.vol}%`))}
-              />
-            </box>
-            <box spacing={4} valign={Gtk.Align.CENTER}>
-              <image
-                file={`${ICONS_DIR}/wifi.svg`}
-                valign={Gtk.Align.CENTER}
-                cssClasses={wifiEnabled((on) =>
-                  on ? ["stat-icon"] : ["stat-icon", "dim-icon"],
-                )}
-              />
-              <label
-                cssClasses={["stat-val", "net"]}
-                xalign={0}
-                label={state((s) => s.net_text)}
-              />
-            </box>
           </box>
         </box>
-      </centerbox>
-    </box>
+      </box>
+    </centerbox>
   </window>
 
   return barWin

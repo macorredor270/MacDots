@@ -1,7 +1,8 @@
-use hyprland::data::{Monitors, Workspace, Workspaces};
+use hyprland::data::{Clients, Monitors, Workspace, Workspaces};
 use hyprland::event_listener::EventListener;
 use hyprland::prelude::*;
 use serde_json::json;
+use std::collections::BTreeMap;
 use std::io::Write;
 use std::os::unix::process::CommandExt;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -25,6 +26,8 @@ struct MetricsState {
     last_net_check: Instant,
     active_ws: i32,
     occupied_ws: Vec<i32>,
+    ws_windows: BTreeMap<i32, u16>,
+    ws_apps: BTreeMap<i32, Vec<String>>,
 }
 
 fn format_speed(bytes_per_sec: f64) -> String {
@@ -143,12 +146,48 @@ fn filter_occupied_workspaces<I: IntoIterator<Item = i32>>(ids: I) -> Vec<i32> {
     ids.into_iter().filter(|id| *id > 0).collect()
 }
 
-fn read_workspaces() -> (Option<i32>, Option<Vec<i32>>) {
+type WorkspaceSnapshot = (
+    Option<i32>,
+    Option<Vec<i32>>,
+    Option<BTreeMap<i32, u16>>,
+    Option<BTreeMap<i32, Vec<String>>>,
+);
+
+fn read_workspaces() -> WorkspaceSnapshot {
     let active = Workspace::get_active().ok().map(|w| w.id);
-    let occupied = Workspaces::get()
-        .ok()
-        .map(|wss| filter_occupied_workspaces(wss.iter().map(|w| w.id)));
-    (active, occupied)
+    let mut occupied = None;
+    let mut ws_windows = None;
+    if let Ok(wss) = Workspaces::get() {
+        let mut counts = BTreeMap::new();
+        let mut ids = Vec::new();
+        for w in wss.iter() {
+            if w.id > 0 {
+                ids.push(w.id);
+                counts.insert(w.id, w.windows);
+            }
+        }
+        occupied = Some(filter_occupied_workspaces(ids));
+        ws_windows = Some(counts);
+    }
+    let ws_apps = Clients::get().ok().map(|clients| {
+        let mut map: BTreeMap<i32, Vec<String>> = BTreeMap::new();
+        for c in clients.iter() {
+            let ws_id = c.workspace.id;
+            if ws_id <= 0 {
+                continue;
+            }
+            let cls = c.class.trim();
+            if cls.is_empty() {
+                continue;
+            }
+            let entry = map.entry(ws_id).or_default();
+            if entry.len() < 4 && !entry.iter().any(|x| x.eq_ignore_ascii_case(cls)) {
+                entry.push(cls.to_string());
+            }
+        }
+        map
+    });
+    (active, occupied, ws_windows, ws_apps)
 }
 
 /// Coalesce ráfagas de eventos (Hyprland/PipeWire) en un único snapshot cada ~40 ms.
@@ -181,7 +220,7 @@ fn emit_snapshot(
     // SIN retener el lock para que los hilos de eventos no se bloqueen.
     let tick = tick_counter.load(Ordering::Relaxed);
     let (vol, muted) = read_volume();
-    let (active_ext, occupied_ext) = read_workspaces();
+    let (active_ext, occupied_ext, ws_windows_ext, ws_apps_ext) = read_workspaces();
     let gpu_ext = if refresh_hw && tick % 2 == 1 {
         read_gpu()
     } else {
@@ -249,10 +288,18 @@ fn emit_snapshot(
     if let Some(o) = occupied_ext {
         s.occupied_ws = o;
     }
+    if let Some(w) = ws_windows_ext {
+        s.ws_windows = w;
+    }
+    if let Some(apps) = ws_apps_ext {
+        s.ws_apps = apps;
+    }
 
     let out = json!({
         "active_ws": s.active_ws,
         "occupied_ws": s.occupied_ws,
+        "ws_windows": s.ws_windows,
+        "ws_apps": s.ws_apps,
         "cpu": s.cpu_value as u32,
         "temp": s.temp_value as u32,
         "gpu": s.gpu_value,
@@ -331,6 +378,8 @@ fn main() {
         last_net_check: Instant::now(),
         active_ws: 1,
         occupied_ws: vec![],
+        ws_windows: BTreeMap::new(),
+        ws_apps: BTreeMap::new(),
     }));
     let tick_counter = Arc::new(AtomicU64::new(0));
     let notifier = Arc::new(SnapshotNotifier::new());
