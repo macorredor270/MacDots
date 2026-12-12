@@ -357,14 +357,14 @@ function WallpaperCell(item: WallpaperItem | null) {
             )}
             onClicked={() => applyWallpaper(item)}
         >
-            <box orientation={Gtk.Orientation.VERTICAL} spacing={7}>
+            <box orientation={Gtk.Orientation.VERTICAL} spacing={8}>
                 <box cssClasses={["wall-frame"]} overflow={Gtk.Overflow.HIDDEN}>
                     <Gtk.Picture
                         file={gfile}
                         canShrink={true}
                         contentFit={Gtk.ContentFit.COVER}
                         widthRequest={260}
-                        heightRequest={146}
+                        heightRequest={162}
                         hexpand
                     />
                 </box>
@@ -392,6 +392,7 @@ export function Fondos(monitor: Gdk.Monitor) {
     return (
         <window
             name="typetest-fondos"
+            namespace="typetest-fondos"
             cssClasses={["TransparentWindow"]}
             gdkmonitor={monitor}
             exclusivity={Astal.Exclusivity.IGNORE}
@@ -507,7 +508,7 @@ export function Fondos(monitor: Gdk.Monitor) {
                     </box>
 
                     {/* Filtros rápidos por carpeta */}
-                    <box spacing={6} visible={wallDirs((d) => d.length > 0)}>
+                    <box spacing={8} visible={wallDirs((d) => d.length > 0)}>
                         <button
                             cssClasses={activeRoot((ar) => (ar === "ALL" ? ["chip-btn", "active"] : ["chip-btn"]))}
                             onClicked={() => {
