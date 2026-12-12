@@ -107,17 +107,8 @@
 }
 
 /* Interacción universal y accesibilidad de teclado */
-button,
-.bar-pill,
-.device-row,
-.wall-item,
-.ws-map-tile {
-  cursor: pointer;
-}
-
 button:disabled {
   opacity: 0.5;
-  cursor: default;
 }
 
 entry:focus-visible,

@@ -178,10 +178,7 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
                 button={1}
                 onPressed={() => toggleModule("media", connector)}
               />
-              <Gtk.GestureClick
-                button={2}
-                onPressed={() => mediaPlayPause()}
-              />
+              <Gtk.GestureClick button={2} onPressed={() => mediaPlayPause()} />
               <Gtk.EventControllerScroll
                 flags={Gtk.EventControllerScrollFlags.VERTICAL}
                 onScroll={(_, __, dy) => {
@@ -347,7 +344,9 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
             spacing={4}
             valign={Gtk.Align.CENTER}
             tooltipText={volState((v) =>
-              v.muted ? "Audio silenciado (clic central: activar)" : `Volumen: ${v.vol}%`,
+              v.muted
+                ? "Audio silenciado (clic central: activar)"
+                : `Volumen: ${v.vol}%`,
             )}
           >
             <image
@@ -361,9 +360,7 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
             <label
               xalign={1}
               cssClasses={volState((v) =>
-                v.muted
-                  ? ["stat-val", "vol", "muted"]
-                  : ["stat-val", "vol"],
+                v.muted ? ["stat-val", "vol", "muted"] : ["stat-val", "vol"],
               )}
               label={volState((v) => (v.muted ? "mute" : `${v.vol}%`))}
             />
