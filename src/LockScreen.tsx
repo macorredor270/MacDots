@@ -120,31 +120,31 @@ const lockClock = createPoll(
   () => {
     const now = new Date()
     const days = [
-      "DOMINGO",
-      "LUNES",
-      "MARTES",
-      "MIÉRCOLES",
-      "JUEVES",
-      "VIERNES",
-      "SÁBADO",
+      "domingo",
+      "lunes",
+      "martes",
+      "miércoles",
+      "jueves",
+      "viernes",
+      "sábado",
     ]
     const months = [
-      "ENE",
-      "FEB",
-      "MAR",
-      "ABR",
-      "MAY",
-      "JUN",
-      "JUL",
-      "AGO",
-      "SEP",
-      "OCT",
-      "NOV",
-      "DIC",
+      "enero",
+      "febrero",
+      "marzo",
+      "abril",
+      "mayo",
+      "junio",
+      "julio",
+      "agosto",
+      "septiembre",
+      "octubre",
+      "noviembre",
+      "diciembre",
     ]
     return {
       time: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
-      fullDate: `${days[now.getDay()]}  •  ${now.getDate()} ${months[now.getMonth()]}`,
+      fullDate: `${days[now.getDay()]}, ${now.getDate()} de ${months[now.getMonth()]}`,
       uptime: readUptimeShort(),
     }
   },
@@ -670,19 +670,35 @@ function LockSurface({
   compact: boolean
 }) {
   const userName = GLib.get_user_name() || "usuario"
+  const [capsLockOn, setCapsLockOn] = createState(false)
+  const syncCapsLock = () => {
+    try {
+      const kb = Gdk.Display.get_default()?.get_default_seat()?.get_keyboard()
+      if (kb) setCapsLockOn(kb.get_caps_lock_state())
+    } catch {}
+  }
+  syncCapsLock()
 
   return (
     <Gtk.Overlay hexpand vexpand>
       <Gtk.EventControllerKey
-        onKeyPressed={(_, keyval, __, state) => {
+        onKeyPressed={(_, keyval, __, mod) => {
+          if (keyval === Gdk.KEY_Caps_Lock) {
+            GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+              syncCapsLock()
+              return GLib.SOURCE_REMOVE
+            })
+          } else {
+            setCapsLockOn((mod & Gdk.ModifierType.LOCK_MASK) !== 0)
+          }
           if (keyval === Gdk.KEY_Escape && pendingPower.get() !== null) {
             cancelPower()
             focusPrimaryEntry()
             return true
           }
-          const ctrl = (state & Gdk.ModifierType.CONTROL_MASK) !== 0
-          const alt = (state & Gdk.ModifierType.ALT_MASK) !== 0
-          const sup = (state & Gdk.ModifierType.SUPER_MASK) !== 0
+          const ctrl = (mod & Gdk.ModifierType.CONTROL_MASK) !== 0
+          const alt = (mod & Gdk.ModifierType.ALT_MASK) !== 0
+          const sup = (mod & Gdk.ModifierType.SUPER_MASK) !== 0
           const isS = keyval === Gdk.KEY_s || keyval === Gdk.KEY_S
           if (
             keyval === Gdk.KEY_Print ||
@@ -725,24 +741,23 @@ function LockSurface({
       <box $type="overlay" cssClasses={["lock-live-glass"]} hexpand vexpand>
         {/* Composición con aire: columnas laterales a 64px de los bordes y reloj+login protagonista en el centro */}
         <centerbox cssClasses={["lock-stage"]} hexpand vexpand>
-          {/* COLUMNA IZQUIERDA (300px × 440px): Arch Linux + Multimedia */}
+          {/* COLUMNA IZQUIERDA (300px): Arch Linux + Multimedia (solo monitor principal) */}
           <box
             $type="start"
             cssClasses={["lock-col"]}
             orientation={Gtk.Orientation.VERTICAL}
             valign={Gtk.Align.CENTER}
             widthRequest={300}
-            heightRequest={440}
             spacing={16}
             homogeneous
-            visible={!compact}
+            visible={isPrimary && !compact}
           >
             {/* Tarjeta Arch Linux */}
             <box
               cssClasses={["lock-card"]}
               orientation={Gtk.Orientation.VERTICAL}
               valign={Gtk.Align.FILL}
-              spacing={14}
+              spacing={12}
             >
               <centerbox>
                 <box $type="start" spacing={8} valign={Gtk.Align.CENTER}>
@@ -752,7 +767,7 @@ function LockSurface({
                     cssClasses={["lock-arch-icon"]}
                     valign={Gtk.Align.CENTER}
                   />
-                  <label cssClasses={["lock-section-tag"]} label="ARCH LINUX" />
+                  <label cssClasses={["lock-section-tag"]} label="Arch Linux" />
                 </box>
                 <label
                   $type="end"
@@ -763,10 +778,9 @@ function LockSurface({
               <box cssClasses={["lock-sep"]} />
               <box
                 orientation={Gtk.Orientation.VERTICAL}
-                valign={Gtk.Align.FILL}
+                valign={Gtk.Align.CENTER}
                 vexpand
-                homogeneous
-                spacing={6}
+                spacing={10}
               >
                 <centerbox valign={Gtk.Align.CENTER}>
                   <label
@@ -819,7 +833,7 @@ function LockSurface({
                   $type="start"
                   cssClasses={["lock-section-tag"]}
                   label={mediaState((m) =>
-                    m.hasPlayer ? m.playerName.toUpperCase() : "MULTIMEDIA",
+                    m.hasPlayer ? m.playerName : "Multimedia",
                   )}
                 />
                 <label
@@ -967,12 +981,13 @@ function LockSurface({
               />
             </box>
 
-            {/* Tarjeta de acceso protagonista (380px) */}
+            {/* Tarjeta de acceso protagonista (400px, solo monitor principal) */}
             <box
               cssClasses={["lock-card", "lock-auth-card"]}
               orientation={Gtk.Orientation.VERTICAL}
-              widthRequest={380}
+              widthRequest={400}
               spacing={16}
+              visible={isPrimary}
             >
               <box
                 spacing={12}
@@ -981,14 +996,14 @@ function LockSurface({
               >
                 <box
                   cssClasses={["arch-avatar"]}
-                  widthRequest={38}
-                  heightRequest={38}
+                  widthRequest={40}
+                  heightRequest={40}
                   halign={Gtk.Align.START}
                   valign={Gtk.Align.CENTER}
                 >
                   <image
                     file={ARCH_ASSET}
-                    pixelSize={16}
+                    pixelSize={18}
                     cssClasses={["lock-arch-icon"]}
                     halign={Gtk.Align.CENTER}
                     valign={Gtk.Align.CENTER}
@@ -1091,6 +1106,14 @@ function LockSurface({
               </box>
 
               <label
+                cssClasses={["lock-caps-warn"]}
+                halign={Gtk.Align.CENTER}
+                xalign={0.5}
+                visible={capsLockOn}
+                label="Bloq Mayús activado"
+              />
+
+              <label
                 cssClasses={["win-lock-err"]}
                 halign={Gtk.Align.CENTER}
                 xalign={0.5}
@@ -1100,42 +1123,40 @@ function LockSurface({
             </box>
           </box>
 
-          {/* COLUMNA DERECHA (300px × 440px): Sistema + Audio y Energía */}
+          {/* COLUMNA DERECHA (300px): Sistema + Audio y energía (solo monitor principal) */}
           <box
             $type="end"
             cssClasses={["lock-col"]}
             orientation={Gtk.Orientation.VERTICAL}
             valign={Gtk.Align.CENTER}
             widthRequest={300}
-            heightRequest={440}
             spacing={16}
             homogeneous
-            visible={!compact}
+            visible={isPrimary && !compact}
           >
             {/* Tarjeta Sistema */}
             <box
               cssClasses={["lock-card"]}
               orientation={Gtk.Orientation.VERTICAL}
               valign={Gtk.Align.FILL}
-              spacing={14}
+              spacing={12}
             >
               <centerbox>
                 <label
                   $type="start"
                   cssClasses={["lock-section-tag"]}
-                  label="SISTEMA"
+                  label="Sistema"
                 />
                 <label
                   $type="end"
-                  cssClasses={["lock-user-sub"]}
+                  cssClasses={["lock-user-sub", "mono"]}
                   label={state((s) => `${s.temp}°C`)}
                 />
               </centerbox>
               <box
                 orientation={Gtk.Orientation.VERTICAL}
-                valign={Gtk.Align.FILL}
+                valign={Gtk.Align.CENTER}
                 vexpand
-                homogeneous
                 spacing={10}
               >
                 <LockResourceRow
@@ -1144,7 +1165,7 @@ function LockSurface({
                   fraction={state((s) => Math.max(0, Math.min(1, s.cpu / 100)))}
                 />
                 <LockResourceRow
-                  label="RAM"
+                  label="Memoria"
                   value={state(
                     (s) =>
                       `${s.mem_used_gb.toFixed(1)} / ${s.mem_total_gb.toFixed(0)} GB`,
@@ -1163,18 +1184,18 @@ function LockSurface({
               </box>
             </box>
 
-            {/* Tarjeta Audio + Energía */}
+            {/* Tarjeta Audio y energía (botones cuadrados 72px, sin estirar) */}
             <box
               cssClasses={["lock-card"]}
               orientation={Gtk.Orientation.VERTICAL}
               valign={Gtk.Align.FILL}
-              spacing={14}
+              spacing={12}
             >
               <centerbox>
                 <label
                   $type="start"
                   cssClasses={["lock-section-tag"]}
-                  label="AUDIO Y ENERGÍA"
+                  label="Audio y energía"
                 />
                 <button
                   focusable={false}
@@ -1197,7 +1218,7 @@ function LockSurface({
                 </button>
               </centerbox>
 
-              <box spacing={10} homogeneous valign={Gtk.Align.FILL} vexpand>
+              <box spacing={8} homogeneous valign={Gtk.Align.CENTER} vexpand>
                 <button
                   cssClasses={pendingPower((p) =>
                     p === "suspend"
