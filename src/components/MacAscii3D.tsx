@@ -186,7 +186,7 @@ export function MacAscii3D({
 }: MacAscii3DProps) {
   const buf = new Uint8Array(W * H)
   let areaRef: Gtk.DrawingArea | null = null
-  let timerId: number | null = null
+  let tickId: number | null = null
   let startMs = 0
   let settled = false
 
@@ -194,29 +194,31 @@ export function MacAscii3D({
   const SHIMMER_MS = 260
   const TOTAL_MS = SPIN_MS + SHIMMER_MS
 
-  const stopTimer = () => {
-    if (timerId !== null) {
-      GLib.source_remove(timerId)
-      timerId = null
+  const stopTick = () => {
+    if (tickId !== null && areaRef) {
+      areaRef.remove_tick_callback(tickId)
+      tickId = null
     }
   }
 
   const startAnimation = () => {
-    stopTimer()
+    stopTick()
     settled = false
     startMs = GLib.get_monotonic_time() / 1000
-    areaRef?.queue_draw()
-    timerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => {
+    if (!areaRef) return
+    areaRef.queue_draw()
+    // add_tick_callback sincroniza cada frame al VSync / Hz nativo del monitor (75/120/144/240 Hz)
+    tickId = areaRef.add_tick_callback((widget) => {
       if (!active.get()) {
-        timerId = null
+        tickId = null
         return GLib.SOURCE_REMOVE
       }
       const elapsed = GLib.get_monotonic_time() / 1000 - startMs
-      areaRef?.queue_draw()
+      widget.queue_draw()
       if (elapsed >= TOTAL_MS) {
         settled = true
-        timerId = null
-        areaRef?.queue_draw()
+        tickId = null
+        widget.queue_draw()
         return GLib.SOURCE_REMOVE
       }
       return GLib.SOURCE_CONTINUE
@@ -225,9 +227,8 @@ export function MacAscii3D({
 
   const unsub = active.subscribe(() => {
     if (active.get()) startAnimation()
-    else stopTimer()
+    else stopTick()
   })
-  if (active.get()) startAnimation()
 
   return (
     <Gtk.DrawingArea
@@ -236,13 +237,14 @@ export function MacAscii3D({
       cssClasses={["mac-ascii-canvas"]}
       $={(a: Gtk.DrawingArea) => {
         areaRef = a
+        if (active.get()) startAnimation()
         const click = new Gtk.GestureClick()
         click.connect("released", () => {
           if (active.get()) startAnimation()
         })
         a.add_controller(click)
         a.connect("destroy", () => {
-          stopTimer()
+          stopTick()
           unsub()
         })
 

@@ -46,11 +46,13 @@
 
 | Pilar | Detalle técnico |
 | :--- | :--- |
-| **Ultra-ligero (~10 MB RAM)** | `crates/shell-core` (Rust) escucha sockets de Hyprland y `pactl subscribe` sin hacer *forks* en el tick de 1 Hz y deduplica snapshots JSON antes de emitir. |
-| **Panel de Ajustes en tiempo real** | Ventana nativa (`Super + ,` o icono derecho de la barra) con control en vivo de **Hyprland** (`gaps`, `rounding`, `blur`, `Game Mode`), **Barra**, **Monitores HiDPI**, **Mezclador de audio por app**, **Wi-Fi**, **Bluetooth** y **Energía**. |
-| **Diseño coherente** | Barra de 3 islas flotantes, popovers (calendario, sistema, audio/red, reproductor MPRIS, mapa de escritorios), OSD flotante, lockscreen nativo con PAM, selector de fondos 16:10, Rofi, Mako y Kitty compartiendo los mismos tokens. |
-| **Instalador `MAC` ultrarrobusto** | `install.sh` en **POSIX `sh` puro** (compatible con `sh`, `bash`, `zsh`, `fish`, TTY pura `tty1–tty6`, chroot y shell de emergencia) con banner 3D raycast en Rust puro. |
-| **Actualización inteligente** | `./actualizar.sh` (o `./install.sh --actualizar`) lee qué archivos cambiaron en git y solo recompila, re-enlaza o recarga en vivo (`ags`, `hyprctl`, `makoctl`) los módulos afectados. |
+| **Ultra-ligero (~10 MB RAM)** | `crates/shell-core` (Rust) escucha sockets de Hyprland y `pactl subscribe` (misma API en tiempo real que `pavucontrol`) sin hacer *forks* en el tick de 1 Hz y deduplica snapshots JSON antes de emitir. |
+| **Panel de Ajustes en tiempo real** | Ventana nativa (`Super + ,` o icono derecho de la barra) con control en vivo vía `hyprctl eval` (Hyprland Lua 0.57+) de **Hyprland** (`gaps`, `rounding`, `blur`, `Game Mode`), **Barra**, **Monitores HiDPI**, **Mezclador de audio por app**, **Wi-Fi**, **Bluetooth**, **Energía** y **Acerca de**. |
+| **Administrador de tareas (`btop`)** | Monitor nativo de CPU, barras por núcleo, RAM/Caché/Swap y tabla de procesos (`/proc`) con búsqueda, ordenación y señales POSIX (`STOP`/`CONT`/`TERM`/`KILL`), accesible en el menú rápido del logo Arch (0 % CPU/RAM al cerrarse). |
+| **Bienvenida (`Super + H`) y Actualizador nativo** | Modal de bienvenida, atajos, novedades y **Acerca de** con logo 3D `MAC` sincronizado al VSync nativo del monitor, comprobador discreto en segundo plano (cada 4 h + jitter) y actualizador nativo con consola terminal integrada. |
+| **Diseño coherente** | Barra de 3 islas flotantes, popovers (menú rápido, calendario, sistema, audio/red, reproductor MPRIS, mapa de escritorios), OSD flotante, lockscreen nativo con PAM, selector de fondos 16:10, Rofi, Mako y Kitty compartiendo los mismos tokens. |
+| **Instalador `MAC` ultrarrobusto** | `install.sh` en **POSIX `sh` puro** (compatible con `sh`, `bash`, `zsh`, `fish`, TTY pura `tty1–tty6`, chroot y shell de emergencia) con el mismo logo 3D raycast unificado en Rust puro. |
+| **Actualización inteligente** | `./actualizar.sh` (o `./install.sh --actualizar`) lee qué archivos cambiaron en `origin/main` y solo recompila, re-enlaza o recarga en vivo (`ags`, `hyprctl`, `makoctl`) los módulos afectados. |
 | **Claude Code integrado** | Configuración custom nativa en `extras/claude/` (`settings.json`, `CLAUDE.md`, agentes, comandos, skills, hooks y tema) enlazada automáticamente a `~/.claude/`. |
 
 ---
@@ -110,7 +112,9 @@ El instalador de `MacDots` detecta automáticamente el equipo y adapta drivers, 
 | :--- | :--- |
 | `Super + Enter` | Abrir terminal (`kitty`) |
 | `Super + D` | Lanzador de aplicaciones (`rofi` con búsqueda difusa `fzf`) |
-| `Super + ,` | Panel de Ajustes de `MacDots` (Hyprland, Barra, Audio, Red, BT, Energía) |
+| `Super + ,` | Panel de Ajustes de `MacDots` (Hyprland, Barra, Audio, Red, BT, Energía, Acerca de) |
+| `Super + H` | Bienvenida, atajos, novedades, actualizador nativo y Acerca de |
+| `Clic izq. logo Arch` | Menú rápido (Administrador de tareas `btop`, Apps, Ajustes, Fondos, Ayuda, Acerca de) |
 | `Super + Q` | Cerrar ventana activa |
 | `Super + 1–0` | Cambiar de escritorio (`Shift` mueve la ventana) |
 | `Ctrl + Alt + W` | Selector de fondos de pantalla (`Super + Shift + W` aleatorio) |

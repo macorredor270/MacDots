@@ -224,7 +224,7 @@ export function Welcome(monitor: Gdk.Monitor) {
           $type="overlay"
           halign={Gtk.Align.CENTER}
           valign={Gtk.Align.CENTER}
-          cssClasses={["set-window", "wlc-window"]}
+          cssClasses={["settings-card", "wlc-window"]}
           widthRequest={980}
           heightRequest={620}
           overflow={Gtk.Overflow.HIDDEN}
@@ -232,8 +232,9 @@ export function Welcome(monitor: Gdk.Monitor) {
           {/* Barra lateral izquierda */}
           <box
             orientation={Gtk.Orientation.VERTICAL}
-            cssClasses={["set-sidebar"]}
+            cssClasses={["settings-sidebar"]}
             widthRequest={242}
+            spacing={12}
           >
             <box
               orientation={Gtk.Orientation.VERTICAL}
@@ -244,7 +245,7 @@ export function Welcome(monitor: Gdk.Monitor) {
               <centerbox>
                 <label
                   $type="start"
-                  cssClasses={["set-brand-title"]}
+                  cssClasses={["settings-brand"]}
                   label="MacDots"
                 />
                 <label
@@ -255,18 +256,13 @@ export function Welcome(monitor: Gdk.Monitor) {
               </centerbox>
             </box>
 
-            <box
-              orientation={Gtk.Orientation.VERTICAL}
-              cssClasses={["set-nav-scroll"]}
-              spacing={4}
-              vexpand
-            >
+            <box orientation={Gtk.Orientation.VERTICAL} spacing={4} vexpand>
               {NAV_ITEMS.map((item) => (
                 <button
                   cssClasses={activeTab((cur) =>
                     cur === item.id
-                      ? ["set-nav-item", "active"]
-                      : ["set-nav-item"],
+                      ? ["set-nav-btn", "active"]
+                      : ["set-nav-btn"],
                   )}
                   onClicked={() => setActiveTab(item.id)}
                 >
@@ -275,7 +271,11 @@ export function Welcome(monitor: Gdk.Monitor) {
                       <image
                         file={`${ICONS_DIR}/${item.icon}`}
                         pixelSize={16}
-                        cssClasses={["set-nav-icon"]}
+                        cssClasses={activeTab((cur) =>
+                          cur === item.id
+                            ? ["set-nav-svg", "active"]
+                            : ["set-nav-svg"],
+                        )}
                       />
                       <label label={item.label} />
                     </box>
@@ -296,7 +296,7 @@ export function Welcome(monitor: Gdk.Monitor) {
 
             <box
               orientation={Gtk.Orientation.VERTICAL}
-              cssClasses={["set-side-foot"]}
+              cssClasses={["set-sidebar-foot"]}
               spacing={6}
             >
               <button
@@ -327,7 +327,7 @@ export function Welcome(monitor: Gdk.Monitor) {
           >
             <box
               orientation={Gtk.Orientation.VERTICAL}
-              cssClasses={["set-content"]}
+              cssClasses={["settings-body"]}
               spacing={18}
             >
               {/* ── 1. BIENVENIDA ── */}
