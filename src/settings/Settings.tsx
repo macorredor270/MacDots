@@ -37,7 +37,6 @@ import {
   btScanning,
   forgetBtDevice,
   forgetSavedWifi,
-  launchUpdaterInTerminal,
   micMuted,
   micVol,
   monitorsList,
@@ -82,6 +81,9 @@ import {
 } from "../services/settings"
 import { openFondosModal } from "../fondos/Fondos"
 import { openLockScreen } from "../lockscreen/LockScreen"
+import { openUpdaterModal } from "../updater/UpdaterModal"
+import { MacAscii3D } from "../components/MacAscii3D"
+import { updateStatus } from "../services/updater"
 
 type SettingsTab =
   | "escritorio"
@@ -91,6 +93,7 @@ type SettingsTab =
   | "red"
   | "bluetooth"
   | "sistema"
+  | "acerca"
 
 type PowerConfirm = "reboot" | "poweroff" | "logout" | null
 
@@ -118,7 +121,10 @@ const NAV_SECTIONS: NavSection[] = [
   },
   {
     title: "Equipo",
-    items: [{ id: "sistema", label: "Sistema y energía", icon: "power.svg" }],
+    items: [
+      { id: "sistema", label: "Sistema y energía", icon: "power.svg" },
+      { id: "acerca", label: "Acerca de MacDots", icon: "arch.svg" },
+    ],
   },
 ]
 
@@ -149,7 +155,7 @@ function refreshTabData(tab: SettingsTab) {
     void refreshWifi(false)
   } else if (tab === "bluetooth") {
     void refreshBluetooth()
-  } else if (tab === "sistema") {
+  } else if (tab === "sistema" || tab === "acerca") {
     void syncLiveSettings()
     void refreshPowerProfile()
     void refreshAboutInfo()
@@ -314,7 +320,7 @@ function SettingSlider(props: {
   )
 }
 
-function InfoRow(props: { label: string; value: Accessor<string> }) {
+function InfoRow(props: { label: string; value: string | Accessor<string> }) {
   return (
     <centerbox cssClasses={["set-info-row"]}>
       <label $type="start" cssClasses={["set-info-lbl"]} label={props.label} />
@@ -1714,12 +1720,104 @@ export function Settings(monitor: Gdk.Monitor) {
                       valign={Gtk.Align.CENTER}
                       onClicked={() => {
                         closeSettingsModal()
-                        launchUpdaterInTerminal()
+                        openUpdaterModal(true)
                       }}
                     >
                       <label label="Actualizar" />
                     </button>
                   </centerbox>
+                </box>
+              </box>
+
+              {/* ── 8. ACERCA DE MACDOTS ── */}
+              <box
+                orientation={Gtk.Orientation.VERTICAL}
+                spacing={16}
+                visible={activeTab((t) => t === "acerca")}
+              >
+                <PageHeader
+                  title="Acerca de MacDots"
+                  subtitle="Entorno Arch / CachyOS + Hyprland · Geist & Liquid Glass"
+                />
+
+                <box
+                  cssClasses={["upd-hero", "set-about-hero"]}
+                  orientation={Gtk.Orientation.VERTICAL}
+                >
+                  <MacAscii3D
+                    active={createComputed(
+                      [settingsVisible, activeTab],
+                      (vis, tab) => vis && tab === "acerca",
+                    )}
+                    height={142}
+                    cols={56}
+                    rows={20}
+                    subtitle="MACDOTS · CLIC EN EL LOGO PARA GIRAR"
+                  />
+                </box>
+
+                <box
+                  orientation={Gtk.Orientation.VERTICAL}
+                  cssClasses={["set-group"]}
+                >
+                  <InfoRow label="Proyecto" value="MacDots" />
+                  <InfoRow label="Autor" value="macorredor270" />
+                  <InfoRow
+                    label="Repositorio"
+                    value="github.com/macorredor270/MacDots"
+                  />
+                  <InfoRow
+                    label="Versión local"
+                    value={updateStatus((u) =>
+                      u.localSha ? `main · ${u.localSha}` : "main",
+                    )}
+                  />
+                  <InfoRow
+                    label="Arquitectura"
+                    value="AGS v3 + GTK4 + TypeScript · Rust workspace"
+                  />
+                </box>
+
+                <box
+                  orientation={Gtk.Orientation.VERTICAL}
+                  cssClasses={["set-group"]}
+                >
+                  <InfoRow label="Sistema" value={aboutInfo((a) => a.os)} />
+                  <InfoRow label="Kernel" value={aboutInfo((a) => a.kernel)} />
+                  <InfoRow
+                    label="Compositor"
+                    value={aboutInfo((a) => a.hypr)}
+                  />
+                  <InfoRow label="CPU" value={aboutInfo((a) => a.cpu)} />
+                  <InfoRow label="GPU" value={aboutInfo((a) => a.gpu)} />
+                  <InfoRow label="Memoria" value={aboutInfo((a) => a.ram)} />
+                  <InfoRow
+                    label="Tiempo activo"
+                    value={aboutInfo((a) => a.uptime)}
+                  />
+                </box>
+
+                <box spacing={10} halign={Gtk.Align.END}>
+                  <button
+                    cssClasses={["set-btn"]}
+                    onClicked={() => {
+                      execAsync([
+                        "xdg-open",
+                        "https://github.com/macorredor270/MacDots",
+                      ]).catch(() => {})
+                    }}
+                  >
+                    <label label="Abrir GitHub" />
+                  </button>
+                  <button
+                    cssClasses={["set-btn", "primary"]}
+                    onClicked={() => {
+                      closeSettingsModal()
+                      openUpdaterModal(false)
+                    }}
+                  >
+                    <label label="Abrir actualizador" />
+                  </button>
                 </box>
               </box>
             </box>

@@ -30,6 +30,11 @@ import {
   setWelcomeMonitor,
   toggleWelcomeModal,
 } from "./src/welcome/Welcome"
+import {
+  UpdaterModal,
+  openUpdaterModal,
+  setUpdaterMonitor,
+} from "./src/updater/UpdaterModal"
 import { Osd } from "./src/osd/Osd"
 import {
   initSettingsRuntime,
@@ -47,6 +52,7 @@ let fondosCreated = false
 let settingsCreated = false
 let taskManagerCreated = false
 let welcomeCreated = false
+let updaterCreated = false
 let blurDisabled = false
 
 function applyAccessibilityClasses(win: Gtk.Window) {
@@ -88,6 +94,10 @@ function addMonitorWindows(monitor: Gdk.Monitor, idx: number) {
   if (!welcomeCreated) {
     welcomeCreated = true
     Welcome(monitor)
+  }
+  if (!updaterCreated) {
+    updaterCreated = true
+    UpdaterModal(monitor)
   }
 }
 
@@ -155,6 +165,7 @@ app.start({
         setSettingsMonitor(monitors[0])
         setTaskManagerMonitor(monitors[0])
         setWelcomeMonitor(monitors[0])
+        setUpdaterMonitor(monitors[0])
       }
     }
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, 5000, () => {
@@ -194,6 +205,10 @@ app.start({
     if (verb === "toggle-taskmanager" || verb === "taskmanager") {
       toggleTaskManager()
       return res("taskmanager-toggled")
+    }
+    if (verb === "updater" || verb === "toggle-updater") {
+      openUpdaterModal(arg === "run")
+      return res("updater-opened")
     }
     if (cmd === "osd-brightness") {
       void refreshBrightness().then((pct) => {

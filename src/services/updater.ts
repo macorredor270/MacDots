@@ -92,12 +92,20 @@ export async function markWelcomeSeen() {
   if (head) writeTextFile(WELCOMED_FILE, head)
 }
 
+const OFFICIAL_REPO_URL = "https://github.com/macorredor270/MacDots.git"
+
 /** Comprueba en segundo plano (1 sola petición ligera git ls-remote) si hay commits nuevos. */
 export async function checkRemoteUpdate(silent = false): Promise<boolean> {
   try {
     const localFull = (
       await execAsync(["git", "-C", PROJECT_DIR, "rev-parse", "HEAD"])
     ).trim()
+    let remoteRef = "origin"
+    try {
+      await execAsync(["git", "-C", PROJECT_DIR, "remote", "get-url", "origin"])
+    } catch {
+      remoteRef = OFFICIAL_REPO_URL
+    }
     const out = await execAsync([
       "timeout",
       "10",
@@ -105,7 +113,7 @@ export async function checkRemoteUpdate(silent = false): Promise<boolean> {
       "-C",
       PROJECT_DIR,
       "ls-remote",
-      "origin",
+      remoteRef,
       "refs/heads/main",
     ])
     const remoteFull = out.trim().split(/\s+/)[0] ?? ""

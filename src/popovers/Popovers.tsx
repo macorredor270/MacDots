@@ -1384,6 +1384,26 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
               </centerbox>
             </button>
 
+            <button
+              cssClasses={["menu-item"]}
+              onClicked={() => {
+                closeAllModules()
+                openWelcomeModal("acerca")
+              }}
+            >
+              <centerbox>
+                <box $type="start" spacing={9} valign={Gtk.Align.CENTER}>
+                  <image
+                    file={`${ICONS_DIR}/arch.svg`}
+                    pixelSize={14}
+                    cssClasses={["stat-icon"]}
+                  />
+                  <label label="Acerca de MacDots" />
+                </box>
+                <label $type="end" cssClasses={["menu-kbd"]} label="MAC" />
+              </centerbox>
+            </button>
+
             <box cssClasses={["menu-sep"]} />
 
             <box spacing={4} homogeneous>

@@ -153,6 +153,7 @@ hl.layer_rule({ name = "blur-tt-fondos",            match = { namespace = "^type
 hl.layer_rule({ name = "blur-tt-settings",          match = { namespace = "^typetest-settings$" },         blur = true, ignore_alpha = 0.2, xray = false })
 hl.layer_rule({ name = "blur-tt-taskmanager",       match = { namespace = "^typetest-taskmanager$" },      blur = true, ignore_alpha = 0.2, xray = false })
 hl.layer_rule({ name = "blur-tt-welcome",           match = { namespace = "^typetest-welcome$" },          blur = true, ignore_alpha = 0.2, xray = false })
+hl.layer_rule({ name = "blur-tt-updater",           match = { namespace = "^typetest-updater$" },          blur = true, ignore_alpha = 0.2, xray = false })
 hl.layer_rule({ name = "blur-tt-pop-menu",          match = { namespace = "^typetest-popover-menu$" },     blur = true, ignore_alpha = 0.2, xray = false })
 hl.layer_rule({ name = "blur-tt-osd",               match = { namespace = "^typetest-osd$" },              blur = true, ignore_alpha = 0.2, xray = false })
 hl.layer_rule({ name = "blur-waybar",               match = { namespace = "waybar" },                      blur = false })

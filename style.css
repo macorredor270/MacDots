@@ -1866,13 +1866,12 @@ tooltip {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   BIENVENIDA, AYUDA Y NOVEDADES (SUPER + H)
+   BIENVENIDA (SUPER + H), ACERCA DE Y ACTUALIZADOR NATIVO
+   Estética Liquid Glass + consola técnica ASCII 3D
    ═══════════════════════════════════════════════════════════════ */
 
-.welcome-card {
-  min-width: 860px;
-  min-height: 600px;
-  padding: 20px 26px 24px 26px;
+.welcome-window,
+.upd-window {
   background-color: var(--glass-fondos);
   color: var(--fg-primary);
   border: 1px solid var(--border-default);
@@ -1881,9 +1880,181 @@ tooltip {
     var(--shadow-lg),
     inset 0 1px 0 var(--border-highlight);
 }
-.welcome-hero {
-  padding-bottom: 8px;
+
+.upd-topbar {
+  padding: 12px 18px;
+  background-color: rgba(255, 255, 255, 0.02);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.upd-title {
+  color: var(--fg-primary);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.upd-branch-pill {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background-color: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--fg-secondary);
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 11px;
+}
+.upd-status-txt {
+  color: var(--fg-tertiary);
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 11.5px;
+}
+.upd-dot {
+  min-width: 8px;
+  min-height: 8px;
+  border-radius: 999px;
+  background-color: var(--fg-tertiary);
+}
+.upd-dot.ok {
+  background-color: #4ade80;
+}
+.upd-dot.busy {
+  background-color: #fbbf24;
+}
+.upd-dot.err {
+  background-color: #f87171;
+}
+
+.upd-hero {
+  background-color: rgba(6, 6, 8, 0.78);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 6px 12px;
+}
+.set-about-hero {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+}
+
+.upd-term-frame {
+  margin: 14px 18px 0 18px;
+  background-color: rgba(7, 7, 9, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+}
+.upd-term-bar {
+  padding: 7px 12px;
+  background-color: rgba(255, 255, 255, 0.025);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.upd-term-prompt {
+  color: var(--fg-secondary);
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.upd-term-meta {
+  color: var(--fg-tertiary);
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 11px;
+}
+.upd-term-body {
+  padding: 12px 14px;
+}
+.upd-line {
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 12px;
+  color: #a1a1aa;
+}
+.upd-cmd {
+  color: var(--fg-primary);
+  font-weight: 600;
+}
+.upd-phase {
+  color: var(--fg-primary);
+  font-weight: 600;
+  margin-top: 4px;
+}
+.upd-ok {
+  color: #4ade80;
+}
+.upd-warn {
+  color: #fbbf24;
+}
+.upd-err {
+  color: #f87171;
+}
+.upd-dim {
+  color: var(--fg-tertiary);
+}
+
+.upd-footer {
+  padding: 14px 18px 16px 18px;
+}
+
+.welcome-tabs-bar {
+  padding: 12px 18px 0 18px;
 }
 .welcome-body {
-  padding: 4px 2px;
+  padding: 14px 18px 18px 18px;
+}
+.wlc-term-card {
+  padding: 14px 16px;
+  background-color: rgba(8, 8, 10, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+}
+.wlc-term-hdr {
+  color: var(--fg-tertiary);
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 11px;
+  font-weight: 600;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.wlc-k {
+  color: var(--fg-tertiary);
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 11.5px;
+}
+.wlc-v {
+  color: var(--fg-primary);
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 12px;
+}
+.wlc-action-row {
+  padding: 8px 10px;
+  border-radius: 7px;
+  background-color: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+.wlc-action-row:hover {
+  background-color: var(--state-hover);
+  border-color: var(--border-hover);
+}
+.wlc-kbd-row {
+  padding: 6px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+.welcome-kbd {
+  padding: 2px 8px;
+  border-radius: 5px;
+  background-color: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--fg-primary);
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 11px;
+  font-weight: 500;
+}
+.wlc-tip-bar {
+  padding: 10px 14px;
+  background-color: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+}
+.set-btn-primary {
+  padding: 7px 14px;
+  border-radius: 8px;
+  background-color: var(--fg-primary);
+  color: #09090b;
+  font-weight: 600;
+  font-size: 12.5px;
+}
+.set-btn-primary:hover {
+  background-color: #ffffff;
 }

@@ -86,27 +86,42 @@ fn git_out(repo: &Path, args: &[&str]) -> Option<String> {
     Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
+const REPO_OFICIAL_HTTPS: &str = "https://github.com/macorredor270/MacDots.git";
+
 pub fn ejecutar(ctx: &mut Ctx) -> Result<(), String> {
     ctx.fase("Actualización inteligente");
     if which("git").is_none() || !ctx.repo.join(".git").exists() {
         return Err("no es un repositorio git válido; no puedo comprobar cambios".to_string());
     }
 
+    let repo_s = ctx.repo.to_string_lossy().to_string();
     let head_antes = git_out(&ctx.repo, &["rev-parse", "HEAD"]).unwrap_or_default();
     let sucio = !git_out(&ctx.repo, &["status", "--porcelain"])
         .unwrap_or_default()
         .is_empty();
-    let tiene_remoto = git_out(&ctx.repo, &["rev-parse", "--abbrev-ref", "@{u}"]).is_some();
+
+    // Asegurar remoto origin apuntando al repositorio oficial si no existe ninguno
+    if git_out(&ctx.repo, &["remote", "get-url", "origin"]).is_none() && !ctx.opts.simular {
+        let _ = ctx.run(
+            "git",
+            &["-C", &repo_s, "remote", "add", "origin", REPO_OFICIAL_HTTPS],
+            false,
+        );
+    }
+
+    let upstream = git_out(&ctx.repo, &["rev-parse", "--abbrev-ref", "@{u}"]).or_else(|| {
+        git_out(&ctx.repo, &["remote", "get-url", "origin"]).map(|_| "origin/main".to_string())
+    });
 
     let mut archivos: Vec<String> = Vec::new();
 
-    if tiene_remoto {
+    if let Some(ref up) = upstream {
         if sucio {
             ctx.aviso("hay cambios locales sin commitear: no hago git pull para no pisarlos");
         } else if ctx.opts.simular {
-            let repo_s = ctx.repo.to_string_lossy().to_string();
-            let _ = ctx.run("git", &["-C", &repo_s, "fetch", "--quiet"], false);
-            if let Some(diff) = git_out(&ctx.repo, &["diff", "--name-only", "HEAD..@{u}"]) {
+            let _ = ctx.run("git", &["-C", &repo_s, "fetch", "--quiet", "origin"], false);
+            let rango = format!("HEAD..{up}");
+            if let Some(diff) = git_out(&ctx.repo, &["diff", "--name-only", &rango]) {
                 archivos.extend(
                     diff.lines()
                         .filter(|l| !l.trim().is_empty())
@@ -114,8 +129,17 @@ pub fn ejecutar(ctx: &mut Ctx) -> Result<(), String> {
                 );
             }
         } else {
-            let repo_s = ctx.repo.to_string_lossy().to_string();
-            if ctx.run("git", &["-C", &repo_s, "pull", "--ff-only"], false) {
+            let _ = ctx.run("git", &["-C", &repo_s, "fetch", "--quiet", "origin"], false);
+            let pull_ok = if git_out(&ctx.repo, &["rev-parse", "--abbrev-ref", "@{u}"]).is_some() {
+                ctx.run("git", &["-C", &repo_s, "pull", "--ff-only"], false)
+            } else {
+                ctx.run(
+                    "git",
+                    &["-C", &repo_s, "pull", "--ff-only", "origin", "main"],
+                    false,
+                )
+            };
+            if pull_ok {
                 let head_despues = git_out(&ctx.repo, &["rev-parse", "HEAD"]).unwrap_or_default();
                 if !head_antes.is_empty() && head_antes != head_despues {
                     let rango = format!("{head_antes}..{head_despues}");
@@ -127,20 +151,20 @@ pub fn ejecutar(ctx: &mut Ctx) -> Result<(), String> {
                         );
                     }
                     ctx.ok(&format!(
-                        "repositorio actualizado ({} archivos cambiados)",
+                        "repositorio actualizado desde {up} ({} archivos cambiados)",
                         archivos.len()
                     ));
                 } else {
-                    ctx.ok("repositorio ya está en la última versión remota");
+                    ctx.ok(&format!("repositorio ya está al día con {up}"));
                 }
             } else {
-                ctx.aviso(
-                    "git pull --ff-only no pudo avanzar (revisa tu rama); sincronizo lo local",
-                );
+                ctx.aviso(&format!(
+                    "no se pudo avanzar automáticamente desde {up} (historial divergente); sincronizo lo local"
+                ));
             }
         }
     } else {
-        ctx.nota("sin rama remota configurada: sincronizo configuración y binarios locales");
+        ctx.nota("modo offline o sin remoto: sincronizo configuración y binarios locales");
     }
 
     let mut plan = PlanActualizacion::desde_archivos(&archivos);
