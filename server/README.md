@@ -25,6 +25,10 @@ printf 'ADMIN_TOKEN=%s\n' "$(python3 -c 'import secrets;print(secrets.token_urls
 `http://comunidad:8787`, añade a `.env` `TUNNEL_TOKEN=…` y `TRAS_CLOUDFLARE=1`, y ejecuta
 `docker compose --profile publico up -d --build`.
 
+**Sin panel**, desde la línea de órdenes: `cloudflared tunnel login`, `tunnel create` y `tunnel route dns`; guarda en `tunel/`
+la credencial (`cred.json`) y un `config.yml` cuyo `ingress` apunte a `http://comunidad:8787` (y responda 404 a `^/admin`), y añade
+`-f compose.yaml -f compose.dominio.yaml` a la orden anterior.
+
 Después, cada equipo usa la dirección de `config/comunidad.url` o la suya en `~/.config/macdots/comunidad.url`.
 
 ## Moderar

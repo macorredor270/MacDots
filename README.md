@@ -190,7 +190,7 @@ Para quitar la animación: `sudo rm /etc/mkinitcpio.conf.d/90-macdots-plymouth.c
 
 El chat está **desactivado de fábrica**. Al activarlo se envían tu apodo, tu foto y lo que escribas, identificados por una clave al azar; nada sobre tu equipo. Los directos viajan cifrados con [`age`](https://age-encryption.org) y el servidor no puede leerlos. Todo se borra a los 30 días.
 
-Puedes montar **tu propio servidor** con Docker: [`server/README.md`](server/README.md). El proyecto todavía no publica uno en internet.
+Puedes montar **tu propio servidor** con Docker: [`server/README.md`](server/README.md). El oficial está en `chat.macorredor.dev`; para usar otro, pon su dirección en `~/.config/macdots/comunidad.url`.
 
 ---
 
