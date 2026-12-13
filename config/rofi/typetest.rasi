@@ -39,16 +39,7 @@ inputbar {
     border-color: @border-focus;
     border-radius: 8px;
     padding: 10px 14px;
-    spacing: 10px;
-    children: [ "textbox-search-icon", "entry" ];
-}
-
-textbox-search-icon {
-    expand: false;
-    str: "";
-    font: "JetBrainsMono Nerd Font 12";
-    text-color: @fg-dim;
-    vertical-align: 0.5;
+    children: [ "entry" ];
 }
 
 entry {
