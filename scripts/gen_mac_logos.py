@@ -16,8 +16,9 @@ from typing import Callable
 
 W = 24
 H = 26  # 13 filas de terminal exactas (compacta para splits estrechos)
-MX0, MX1 = 0.8, 20.6
-MY0, MY1 = 0.6, 23.2
+CX = (W - 1) / 2.0
+HALF_W = 10.0  # ancho total 20 cols centradas con simetría espejo exacta
+MY0, MY1 = 1.0, 22.8
 
 RGB = tuple[int, int, int]
 
@@ -54,49 +55,44 @@ def hsv_rgb(h: float, s: float, v: float) -> RGB:
     return (clamp8(r * 255), clamp8(g * 255), clamp8(b * 255))
 
 
-def shade_front(base: RGB, fx: float, fy: float) -> RGB:
-    """Aplica iluminación de estudio suave (brillo arriba-izquierda + borde especular)."""
-    light = 1.04 - 0.24 * fy - 0.07 * fx
+def shade_front(base: RGB, fx: float, fy: float, bevel: bool = False) -> RGB:
+    """Iluminación frontal simétrica 2.5D: bisel superior brillante + relieve central."""
+    ax_c = abs(fx - 0.5) * 2.0
+    light = 0.96 - 0.20 * fy - 0.06 * (ax_c ** 2)
     r = base[0] * light
     g = base[1] * light
     b = base[2] * light
-    if fy < 0.08:
-        # Bisel especular superior sutil
-        r = lerp(r, 255.0, 0.16)
-        g = lerp(g, 255.0, 0.16)
-        b = lerp(b, 255.0, 0.16)
+    if bevel:
+        r = lerp(r, 255.0, 0.22)
+        g = lerp(g, 255.0, 0.22)
+        b = lerp(b, 255.0, 0.22)
     return (clamp8(r), clamp8(g), clamp8(b))
 
 
-def shade_extrude(base: RGB, depth_t: float, fy: float, under: bool = False) -> RGB:
-    """Extrusión 2.5D con dos planos: pared lateral (tono medio) y cara inferior (profunda)."""
-    base_factor = 0.27 if under else 0.44
-    factor = base_factor - 0.13 * depth_t - 0.04 * fy
+def shade_extrude(base: RGB, depth_t: float, fy: float) -> RGB:
+    """Extrusión 2.5D recta hacia abajo (grosor esculpido sin sensación de giro)."""
+    factor = 0.38 - 0.16 * depth_t
     return (
-        clamp8(max(16, base[0] * factor)),
-        clamp8(max(16, base[1] * factor)),
-        clamp8(max(20, base[2] * factor)),
+        clamp8(max(18, base[0] * factor)),
+        clamp8(max(18, base[1] * factor)),
+        clamp8(max(22, base[2] * factor)),
     )
 
 
-# M arquitectónica moderna 2.5D:
-# - Cumbres biseladas limpias (ni bloque cuadrado ni aguja extrema)
-# - Patas con ligera apertura aerodinámica simétrica
-# - V central afilada y profunda
-# - Relieve 2.5D de doble plano (cara lateral derecha + cara inferior)
-M_POLY = [
-    (0.02, 1.00),   # pie exterior izq
-    (0.14, 0.00),   # cumbre exterior izq (bisel limpio)
-    (0.24, 0.00),   # cumbre interior izq
-    (0.50, 0.52),   # vértice interior de la V
-    (0.76, 0.00),   # cumbre interior der
-    (0.86, 0.00),   # cumbre exterior der (bisel limpio)
-    (0.98, 1.00),   # pie exterior der
-    (0.79, 1.00),   # pie interior der
-    (0.76, 0.36),   # interior pata der
-    (0.50, 0.83),   # punta afilada inferior de la V central
-    (0.24, 0.36),   # interior pata izq
-    (0.21, 1.00),   # pie interior izq
+# Mitad derecha de la M moderna 2.5D (espejada con simetría exacta en X -> 0 giro):
+# - Patas exteriores 100% verticales y rectas
+# - Hombros superiores con bisel moderno hacia el pico
+# - V central profunda y afilada
+# - Relieve 2.5D recto hacia abajo + bisel especular superior
+HALF_M = [
+    (0.00, 0.50),   # vértice interior superior de la V (en el centro)
+    (0.56, 0.00),   # cumbre afilada moderna
+    (0.84, 0.05),   # hombro exterior con bisel elegante
+    (1.00, 0.16),   # inicio de la pata exterior vertical
+    (1.00, 1.00),   # base exterior de la pata
+    (0.64, 1.00),   # base interior de la pata
+    (0.64, 0.38),   # cara interior vertical de la pata
+    (0.00, 0.86),   # punta afilada inferior de la V central
 ]
 
 
@@ -115,13 +111,13 @@ def point_in_poly(x: float, y: float, poly: list[tuple[float, float]]) -> bool:
     return inside
 
 
-def in_m_front(x: float, y: float) -> bool:
-    if x < 0.0 or x > 1.0 or y < 0.0 or y > 1.0:
+def in_m_front(ax: float, y: float) -> bool:
+    if ax < 0.0 or ax > 1.0 or y < 0.0 or y > 1.0:
         return False
-    return point_in_poly(x, y, M_POLY)
+    return point_in_poly(ax, y, HALF_M)
 
 
-# Precalcular máscara geométrica 2.5D una sola vez (instantáneo para 60+ variantes)
+# Precalcular máscara geométrica 2.5D simétrica una sola vez
 MASK: list[list[tuple[str, float, float, float] | None]] = [
     [None for _ in range(W)] for _ in range(H)
 ]
@@ -129,33 +125,31 @@ MASK: list[list[tuple[str, float, float, float] | None]] = [
 for _py in range(H):
     for _px in range(W):
         front_hits = 0
-        side_hits = 0
-        bot_hits = 0
+        bevel_hits = 0
+        under_hits = 0
         depth_acc = 0.0
         for sy in range(4):
             for sx in range(4):
-                fx = (_px + (sx + 0.5) / 4.0 - MX0) / (MX1 - MX0)
+                ax = abs((_px + (sx + 0.5) / 4.0 - 0.5) - CX) / HALF_W
                 fy = (_py + (sy + 0.5) / 4.0 - MY0) / (MY1 - MY0)
-                if in_m_front(fx, fy):
+                if in_m_front(ax, fy):
                     front_hits += 1
+                    if not in_m_front(ax, fy - 0.065):
+                        bevel_hits += 1
                 else:
                     for k in range(1, 11):
                         t = k / 10.0
-                        ex = fx - t * 0.135
-                        ey = fy - t * 0.095
-                        if in_m_front(ex, ey):
-                            side_hits += 1
+                        if in_m_front(ax, fy - t * 0.115):
+                            under_hits += 1
                             depth_acc += t
-                            if not in_m_front(fx - t * 0.135, fy - (t - 0.18) * 0.095):
-                                bot_hits += 1
                             break
-        fx_c = max(0.0, min(1.0, (_px + 0.5 - MX0) / (MX1 - MX0)))
+        fx_c = max(0.0, min(1.0, ((_px - CX) / HALF_W + 1.0) * 0.5))
         fy_c = max(0.0, min(1.0, (_py + 0.5 - MY0) / (MY1 - MY0)))
         if front_hits >= 7:
-            MASK[_py][_px] = ("F", fx_c, fy_c, 0.0)
-        elif front_hits + side_hits >= 7:
-            kind = "U" if bot_hits > side_hits * 0.5 else "S"
-            MASK[_py][_px] = (kind, fx_c, fy_c, depth_acc / max(1, side_hits))
+            kind = "B" if bevel_hits >= 5 else "F"
+            MASK[_py][_px] = (kind, fx_c, fy_c, 0.0)
+        elif front_hits + under_hits >= 7:
+            MASK[_py][_px] = ("U", fx_c, fy_c, depth_acc / max(1, under_hits))
 
 
 ColorFn = Callable[[float, float], RGB]
@@ -282,10 +276,10 @@ def render_grid(color_fn: ColorFn) -> list[list[RGB | None]]:
                 continue
             kind, fx, fy, depth_t = cell
             base = color_fn(fx, fy)
-            if kind == "F":
-                grid[py][px] = shade_front(base, fx, fy)
+            if kind in ("F", "B"):
+                grid[py][px] = shade_front(base, fx, fy, bevel=(kind == "B"))
             else:
-                grid[py][px] = shade_extrude(base, depth_t, fy, under=(kind == "U"))
+                grid[py][px] = shade_extrude(base, depth_t, fy)
     return grid
 
 
