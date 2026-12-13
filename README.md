@@ -46,7 +46,7 @@
 
 | Pilar | Detalle técnico |
 | :--- | :--- |
-| **Ultra-ligero (~10 MB RAM)** | `crates/shell-core` (Rust) escucha sockets de Hyprland y `pactl subscribe` (misma API en tiempo real que `pavucontrol`) sin hacer *forks* en el tick de 1 Hz y deduplica snapshots JSON antes de emitir. |
+| **Ligero y sin sondeos** (≈128 MB en total; el backend Rust, ~4 MB) | `crates/shell-core` (Rust) escucha sockets de Hyprland y `pactl subscribe` (misma API en tiempo real que `pavucontrol`) sin hacer *forks* en el tick de 1 Hz y deduplica snapshots JSON antes de emitir. |
 | **Panel de Ajustes en tiempo real** | Ventana nativa (`Super + ,` o icono derecho de la barra) con control en vivo vía `hyprctl eval` (Hyprland Lua 0.57+) de **Hyprland** (`gaps`, `rounding`, `blur`, `Game Mode`), **Barra**, **Monitores HiDPI**, **Mezclador de audio por app**, **Wi-Fi**, **Bluetooth**, **Energía** y **Acerca de**. |
 | **Administrador de tareas (`btop`)** | Monitor nativo de CPU, barras por núcleo, RAM/Caché/Swap y tabla de procesos (`/proc`) con búsqueda, ordenación y señales POSIX (`STOP`/`CONT`/`TERM`/`KILL`), accesible en el menú rápido del logo Arch (0 % CPU/RAM al cerrarse). |
 | **Bienvenida (`Super + H`) y Actualizador nativo** | Modal de bienvenida, atajos, novedades y **Acerca de** con logo 3D `MAC` sincronizado al VSync nativo del monitor, comprobador discreto en segundo plano (cada 4 h + jitter) y actualizador nativo con consola terminal integrada. |
@@ -145,7 +145,7 @@ MacDots/
 ├── app.tsx · style.css       # Shell AGS v3 + GTK4 y tokens Vercel/Geist + Liquid Glass
 ├── src/                      # Módulos TypeScript: bar, popovers, settings, osd, lockscreen, fondos, services
 ├── crates/
-│   ├── shell-core/           # Daemon Rust residente (~10 MB RAM): Hyprland, PipeWire, sysfs, batería
+│   ├── shell-core/           # Daemon Rust residente (~4 MB RAM): Hyprland, PipeWire, sysfs, batería
 │   ├── mac/                  # CLI MAC: fondo, screenshot, rofi-clipboard, fmt-code, claude-sessions
 │   └── instalador/           # Instalador + actualizador + banner 3D MAC en Rust puro
 ├── config/                   # Dotfiles enlazados a ~/.config/ (Hyprland, Kitty, Rofi, Mako, Starship…)

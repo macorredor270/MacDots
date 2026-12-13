@@ -111,8 +111,7 @@ fn relanzar_shell(ctx: &Ctx) -> std::io::Result<()> {
     std::fs::create_dir_all(&log_dir)?;
     let log = std::fs::File::create(log_dir.join("shell.log"))?;
     Command::new("setsid")
-        .args(["ags", "run"])
-        .arg(ctx.repo.join("app.tsx"))
+        .arg(ctx.repo.join("scripts/macdots-shell"))
         .stdin(Stdio::null())
         .stdout(log.try_clone()?)
         .stderr(log)

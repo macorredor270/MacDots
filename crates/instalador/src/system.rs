@@ -232,6 +232,7 @@ pub fn fase_sistema(ctx: &mut Ctx) {
         && !Path::new("/usr/lib/systemd/zram-generator.conf").exists()
     {
         if instalar_etc(ctx, "etc/systemd/zram-generator.conf") {
+            instalar_etc(ctx, "etc/sysctl.d/99-zram.conf");
             recargar = true;
         }
     } else {

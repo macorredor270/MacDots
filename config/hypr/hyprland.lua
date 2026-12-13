@@ -28,7 +28,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("fondo restaurar")   -- último fondo elegido (awww, o swaybg si no está)
     -- Shell MacDots: el proyecto puede estar en cualquier carpeta. Se deduce del
     -- enlace de este archivo o del acceso fijo que crea el instalador.
-    hl.exec_cmd([[sh -c 'r=$(readlink -f "$HOME/.config/hypr/hyprland.lua"); r=${r%/config/hypr/hyprland.lua}; [ -f "$r/app.tsx" ] || r=$(readlink -f "$HOME/.local/share/macdots"); if [ -f "$r/app.tsx" ]; then mkdir -p "$HOME/.local/state/typetest"; exec ags run "$r/app.tsx" >> "$HOME/.local/state/typetest/shell.log" 2>&1; else notify-send -u critical "MacDots: la barra no arranca" "No encuentro la carpeta del proyecto (¿la moviste o borraste?). Entra en ella y ejecuta ./install.sh"; fi']])
+    hl.exec_cmd([[sh -c 'r=$(readlink -f "$HOME/.config/hypr/hyprland.lua"); r=${r%/config/hypr/hyprland.lua}; [ -f "$r/app.tsx" ] || r=$(readlink -f "$HOME/.local/share/macdots"); if [ -f "$r/app.tsx" ]; then mkdir -p "$HOME/.local/state/typetest"; exec "$r/scripts/macdots-shell" >> "$HOME/.local/state/typetest/shell.log" 2>&1; else notify-send -u critical "MacDots: la barra no arranca" "No encuentro la carpeta del proyecto (¿la moviste o borraste?). Entra en ella y ejecuta ./install.sh"; fi']])
     hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1")
     hl.exec_cmd("wl-paste --type text --watch cliphist store")
     hl.exec_cmd("wl-paste --type image --watch cliphist store")

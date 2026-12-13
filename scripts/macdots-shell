@@ -1,0 +1,29 @@
+#!/bin/sh
+# Arranca la shell desde un paquete ya compilado (sin el envoltorio `ags run`,
+# ~40 MB menos). Solo se recompila cuando cambia el código o se mueve la carpeta.
+repo=$(CDPATH= cd -- "$(dirname -- "$(readlink -f -- "$0")")/.." && pwd)
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/macdots
+bundle=$cache/shell
+mkdir -p "$cache" || exec ags run "$repo/app.tsx"
+
+stale() {
+  [ ! -x "$bundle" ] && return 0
+  [ "$(cat "$bundle.repo" 2>/dev/null)" != "$repo" ] && return 0
+  [ -n "$(find "$repo/app.tsx" "$repo/style.css" "$repo/src" -newer "$bundle" -print 2>/dev/null)" ]
+}
+
+if stale; then
+  # La ruta va como cadena de JavaScript: escapar barras invertidas y comillas.
+  src=$(printf '%s' "$repo" | sed 's/\\/\\\\/g; s/"/\\"/g')
+  if ags bundle --define "SRC=\"$src\"" "$repo/app.tsx" "$bundle.new" &&
+    sed -i 's|^\(LD_PRELOAD="[^"]*"\) /usr/bin/gjs |\1 exec /usr/bin/gjs |' "$bundle.new"; then
+    mv "$bundle.new" "$bundle"
+    printf '%s' "$repo" >"$bundle.repo"
+  else
+    rm -f "$bundle.new"
+    notify-send -u critical "MacDots" "No pude compilar la shell; uso ags run. Detalle en ~/.local/state/typetest/shell.log" 2>/dev/null
+    exec ags run "$repo/app.tsx"
+  fi
+fi
+
+exec "$bundle"
