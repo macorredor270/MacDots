@@ -545,7 +545,7 @@ export function Settings(monitor: Gdk.Monitor) {
               >
                 <PageHeader
                   title="Escritorio y Hyprland"
-                  subtitle="Todos los cambios se aplican al instante y se guardan automáticamente"
+                  subtitle="Se aplican y se guardan al instante"
                   actionLabel="Restaurar valores"
                   onAction={() => resetHyprlandDefaults()}
                 />
@@ -655,7 +655,7 @@ export function Settings(monitor: Gdk.Monitor) {
               >
                 <PageHeader
                   title="Barra e interfaz"
-                  subtitle="Personaliza qué indicadores aparecen en la barra superior y cómo responde la UI"
+                  subtitle="Qué muestra la barra y cómo se mueve la interfaz"
                 />
 
                 <box orientation={Gtk.Orientation.VERTICAL} spacing={6}>
@@ -747,7 +747,7 @@ export function Settings(monitor: Gdk.Monitor) {
               >
                 <PageHeader
                   title="Pantallas y entrada"
-                  subtitle="Escalado HiDPI por monitor, brillo, teclado y ratón"
+                  subtitle="Escala, teclado y ratón"
                   actionLabel="Detectar"
                   onAction={() => void refreshMonitors()}
                 />
@@ -879,7 +879,7 @@ export function Settings(monitor: Gdk.Monitor) {
               >
                 <PageHeader
                   title="Audio y mezclador"
-                  subtitle="Control maestro, dispositivos PipeWire y volumen independiente por aplicación"
+                  subtitle="Volumen, dispositivos y ecualizador"
                   actionLabel="Actualizar"
                   onAction={() => void refreshAudioDetail()}
                 />
@@ -996,8 +996,8 @@ export function Settings(monitor: Gdk.Monitor) {
                     cssClasses={["set-group"]}
                   >
                     <SettingToggle
-                      title="MAC EQ (7 bandas + anti-clipping)"
-                      desc="Cadena PipeWire universal: corte subsónico 35 Hz, curva musical y techo -0.18 dBFS sin saturación"
+                      title="MAC EQ"
+                      desc="Siete bandas, corte de subgraves y límite para que nunca sature"
                       active={eqServiceActive}
                       onToggle={(v) => toggleMacEq(v)}
                     />
@@ -1561,7 +1561,7 @@ export function Settings(monitor: Gdk.Monitor) {
               >
                 <PageHeader
                   title="Sistema y energía"
-                  subtitle="Control de sesión, apagado seguro, actualizaciones e información del equipo"
+                  subtitle="Sesión, energía y datos del equipo"
                 />
 
                 <box orientation={Gtk.Orientation.VERTICAL} spacing={6}>
@@ -1853,7 +1853,7 @@ export function Settings(monitor: Gdk.Monitor) {
               >
                 <PageHeader
                   title="Diagnóstico del sistema"
-                  subtitle="Salud de servicios, integridad de MacDots y monitor de procesos"
+                  subtitle="Estado de los servicios y del escritorio"
                   actionLabel="Analizar"
                   onAction={() => {
                     void runSystemDiagnostics()
@@ -1997,7 +1997,7 @@ export function Settings(monitor: Gdk.Monitor) {
               >
                 <PageHeader
                   title="Acerca de MacDots"
-                  subtitle="Entorno Arch / CachyOS + Hyprland · Geist & Liquid Glass"
+                  subtitle="Arch / CachyOS con Hyprland"
                 />
 
                 <box

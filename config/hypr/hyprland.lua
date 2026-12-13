@@ -47,7 +47,9 @@ if has_nvidia then
     hl.env("GBM_BACKEND", "nvidia-drm")
     hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
 end
-hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
+-- Tema oscuro en apps Qt, solo si qt6ct está instalado.
+local qt6ct = io.open("/usr/bin/qt6ct", "r")
+if qt6ct then qt6ct:close(); hl.env("QT_QPA_PLATFORMTHEME", "qt6ct") end
 hl.env("XCURSOR_SIZE", "24")
 hl.env("XCURSOR_THEME", "Bibata-Modern-Ice")
 

@@ -208,7 +208,7 @@ export function TaskManager(monitor: Gdk.Monitor) {
           $type="overlay"
           orientation={Gtk.Orientation.VERTICAL}
           cssClasses={["tm-card"]}
-          widthRequest={1040}
+          widthRequest={1010}
           heightRequest={660}
           overflow={Gtk.Overflow.HIDDEN}
           halign={Gtk.Align.CENTER}

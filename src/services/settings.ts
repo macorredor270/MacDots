@@ -861,7 +861,7 @@ export async function refreshAboutInfo() {
       "-c",
       "grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs",
     ]),
-    safe(["sh", "-c", "lspci | grep -iE 'vga|3d' | head -n1 | sed 's/.*: //'"]),
+    safe(["sh", "-c", "lspci | grep -iE 'vga|3d' | head -n1 | sed -E 's/.*: //; s/ \\(rev .*//; s/.*\\[([^]]+)\\]$/\\1/'"]),
     safe([
       "awk",
       '/MemTotal/{t=$2} /MemAvailable/{a=$2} END{printf "%.1f / %.1f GiB", (t-a)/1048576, t/1048576}',

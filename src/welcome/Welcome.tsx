@@ -65,7 +65,7 @@ export async function loadAboutInfo(force = false) {
       `KERN=$(uname -r)`,
       `WM=$(hyprctl version 2>/dev/null | head -n 1 | awk '{print $1" "$2}')`,
       `CPU=$(awk -F': ' '/model name/{print $2; exit}' /proc/cpuinfo | sed 's/ (R)//g; s/ (TM)//g; s/ CPU @.*//')`,
-      `GPU=$(lspci 2>/dev/null | grep -iE 'vga|3d|display' | head -n 1 | sed 's/.*: //; s/ (rev .*//')`,
+      `GPU=$(lspci 2>/dev/null | grep -iE 'vga|3d|display' | head -n 1 | sed -E 's/.*: //; s/ \\(rev .*//; s/.*\\[([^]]+)\\]$/\\1/')`,
       `MEM=$(awk '/MemTotal/{printf "%.1f GiB", $2/1048576}' /proc/meminfo)`,
       `printf '%s\\n%s\\n%s\\n%s\\n%s\\n%s\\n' "$OS" "$KERN" "$WM" "$CPU" "$GPU" "$MEM"`,
     ].join("; ")
@@ -244,7 +244,7 @@ export function Welcome(monitor: Gdk.Monitor) {
           halign={Gtk.Align.CENTER}
           valign={Gtk.Align.CENTER}
           cssClasses={["settings-card", "wlc-window"]}
-          widthRequest={980}
+          widthRequest={1060}
           heightRequest={620}
           overflow={Gtk.Overflow.HIDDEN}
         >
@@ -362,7 +362,7 @@ export function Welcome(monitor: Gdk.Monitor) {
               >
                 <WlcPageHead
                   title="Bienvenido a MacDots"
-                  subtitle="Entorno Arch / CachyOS + Hyprland · Geist & Liquid Glass"
+                  subtitle="Arch / CachyOS con Hyprland"
                 />
 
                 <box
@@ -443,7 +443,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                       <label
                         cssClasses={["set-row-desc"]}
                         xalign={0}
-                        label="Galería rápida con transición suave y desenfoque automático"
+                        label="Cambia el fondo y los colores del escritorio"
                       />
                     </box>
                     <button
@@ -570,7 +570,7 @@ export function Welcome(monitor: Gdk.Monitor) {
               >
                 <WlcPageHead
                   title="Monitor de tareas y diagnóstico"
-                  subtitle="Telemetría en vivo de shell-core y comprobación rápida del entorno"
+                  subtitle="Estado del equipo y del escritorio"
                 />
 
                 <box
@@ -727,7 +727,7 @@ export function Welcome(monitor: Gdk.Monitor) {
               >
                 <WlcPageHead
                   title="Novedades y actualizaciones"
-                  subtitle="Comprobación discreta automática contra origin/main"
+                  subtitle="Se compara con origin/main"
                 />
 
                 <box
@@ -824,7 +824,7 @@ export function Welcome(monitor: Gdk.Monitor) {
               >
                 <WlcPageHead
                   title="Acerca de MacDots"
-                  subtitle="Diseño sobrio de escritorio para Arch Linux / CachyOS + Hyprland"
+                  subtitle="Escritorio para Arch / CachyOS con Hyprland"
                 />
 
                 <box

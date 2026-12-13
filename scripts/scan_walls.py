@@ -163,7 +163,19 @@ def clean_old_thumbs():
 def clean_display_name(stem: str) -> str:
     if re.fullmatch(r"[0-9a-fA-F]{12,}", stem):
         return ""
-    return re.sub(r"[-_]+", " ", stem).strip()
+    # Los generadores y galerías añaden identificadores que no dicen nada.
+    m = re.match(r"(Gemini)_Generated_Image_(\w{4})", stem)
+    if m:
+        return f"{m[1]} {m[2]}"
+    stem = re.sub(r"[-_ ]*(wallhaven)[-_ ]+(\w+)", r" \1 \2", stem)
+    stem = re.sub(r"[-_ ]*\d{3,4}x\d{3,4}(\(\d+\))?$", "", stem)
+    return re.sub(r"[-_ ]+", " ", stem).strip()
+
+
+def content_key(path: Path) -> tuple[int, str]:
+    """Tamaño y huella del principio: basta para descartar copias idénticas."""
+    with path.open("rb") as fh:
+        return path.stat().st_size, hashlib.sha1(fh.read(65536)).hexdigest()
 
 
 def make_thumb(src: Path) -> str:
@@ -216,6 +228,7 @@ def iter_wallpaper_paths(dirs: list):
     """Genera (path, real_path, root) deduplicados por real_path para todas las raíces."""
     subdirs_ok = want_subdirs()
     seen_real = set()
+    seen_content = set()
 
     for d in dirs:
         root = Path(d["path"])
@@ -234,6 +247,13 @@ def iter_wallpaper_paths(dirs: list):
                 if real in seen_real:
                     continue
                 seen_real.add(real)
+                try:
+                    key = content_key(p)
+                except OSError:
+                    continue
+                if key in seen_content:
+                    continue
+                seen_content.add(key)
                 yield p, real, root
 
 

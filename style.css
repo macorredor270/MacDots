@@ -1253,7 +1253,7 @@ tooltip {
   background-color: rgba(0, 0, 0, 0.5);
 }
 .fondos-card {
-  min-width: 960px;
+  min-width: 1026px;
   min-height: 620px;
   background-color: var(--glass-fondos);
   color: var(--fg-primary);
@@ -1507,7 +1507,7 @@ tooltip {
   box-shadow: var(--shadow-lg);
 }
 .wlc-window {
-  min-width: 980px;
+  min-width: 1060px;
   min-height: 620px;
   background-color: #0d0d10;
 }
@@ -1742,6 +1742,12 @@ tooltip {
   border-color: var(--sem-red);
   font-weight: 600;
 }
+.set-btn.warn:disabled,
+.set-btn.danger-solid:disabled {
+  color: var(--fg-tertiary);
+  background-color: var(--surface-subtle);
+  border-color: var(--border-default);
+}
 .set-power-card {
   min-height: 62px;
   padding: 10px 12px;
@@ -1903,7 +1909,7 @@ tooltip {
    ═══════════════════════════════════════════════════════════════ */
 
 .tm-card {
-  min-width: 1040px;
+  min-width: 1010px;
   min-height: 660px;
   padding: 20px 24px;
   background-color: var(--glass-fondos);
