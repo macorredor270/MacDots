@@ -1,0 +1,31 @@
+{
+  "name": "MAC Blue",
+  "base": "dark",
+  "overrides": {
+    "claude": "#5c9ae6",
+    "text": "#d0d4da",
+    "inactive": "#8b929c",
+    "subtle": "#3d4654",
+    "suggestion": "#8ab8f2",
+    "permission": "#5c9ae6",
+    "remember": "#c792ea",
+    "success": "#7ec699",
+    "error": "#e06c75",
+    "warning": "#e5c07b",
+    "promptBorder": "#3d5a80",
+    "planMode": "#56b6c2",
+    "autoAccept": "#c792ea",
+    "bashBorder": "#e5c07b",
+    "diffAdded": "#1d3b2a",
+    "diffRemoved": "#45232a",
+    "diffAddedWord": "#2f6b47",
+    "diffRemovedWord": "#7d343f",
+    "userMessageBackground": "#212a38",
+    "userMessageBackgroundHover": "#283346",
+    "selectionBg": "#2f4a70",
+    "rate_limit_fill": "#5c9ae6",
+    "rate_limit_empty": "#2f3a4a",
+    "briefLabelYou": "#7ec699",
+    "briefLabelClaude": "#5c9ae6"
+  }
+}

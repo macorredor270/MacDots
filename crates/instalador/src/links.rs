@@ -173,6 +173,7 @@ pub fn fase_enlaces(ctx: &mut Ctx) {
     }
 
     instalar_binarios(ctx);
+    enlazar_claude(ctx);
 
     for d in [
         "Pictures/wallpapers",
@@ -366,6 +367,33 @@ pub fn instalar_binarios(ctx: &mut Ctx) {
             ctx.aviso("falta npm para instalar las dependencias TypeScript de TypeTest");
         }
     }
+}
+
+fn enlazar_claude(ctx: &mut Ctx) {
+    let src = ctx.repo.join("extras/claude");
+    if !src.is_dir() {
+        return;
+    }
+    let dst = ctx.home.join(".claude");
+    if !ctx.opts.simular {
+        let _ = fs::create_dir_all(&dst);
+    }
+    for rel in [
+        "settings.json",
+        "CLAUDE.md",
+        "agents",
+        "commands",
+        "skills",
+        "themes",
+        "hooks",
+        "scripts",
+    ] {
+        let from = src.join(rel);
+        if from.exists() {
+            enlazar(ctx, &from, &dst.join(rel));
+        }
+    }
+    ctx.ok("Claude Code: configuración custom enlazada en ~/.claude");
 }
 
 fn destino_en_repo(repo: &Path, target: &Path) -> Option<PathBuf> {

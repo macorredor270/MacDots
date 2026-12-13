@@ -207,8 +207,8 @@ impl Ctx {
         )
     }
 
-    // ── mensajes ──────────────────────────────────────────────────────────
-    fn color(&self) -> bool {
+    // ── mensajes (estética monocroma Vercel/Geist) ────────────────────────
+    pub fn color(&self) -> bool {
         std::io::stdout().is_terminal()
             && env::var_os("NO_COLOR").is_none()
             && env::var("TERM").map(|t| t != "dumb").unwrap_or(false)
@@ -234,7 +234,9 @@ impl Ctx {
         let out = if self.utf8() {
             msg.to_string()
         } else {
-            msg.replace('▌', ">").replace('·', "-").replace('→', "->")
+            msg.replace(['▌', '◆'], ">")
+                .replace('·', "-")
+                .replace('→', "->")
         };
         println!("{out}");
         self.log_line(&out);
@@ -242,25 +244,33 @@ impl Ctx {
 
     pub fn nota(&mut self, msg: &str) {
         if self.color() {
-            println!("  \x1b[2m{msg}\x1b[0m");
+            let bullet = if self.utf8() { "·" } else { "-" };
+            println!("  \x1b[90m{bullet} {msg}\x1b[0m");
         } else {
-            println!("  {msg}");
+            println!("  - {msg}");
         }
     }
 
     pub fn fase(&mut self, nombre: &str) {
         self.log_line(&format!("\n== {nombre} =="));
-        let mark = if self.utf8() { "▌" } else { ">" };
-        if self.color() {
-            println!("\n\x1b[1;36m{mark} {nombre}\x1b[0m");
+        if self.color() && self.utf8() {
+            println!("\n\x1b[90m────────────────────────────────────────────────────\x1b[0m");
+            println!("\x1b[1;97m◆ {nombre}\x1b[0m");
+        } else if self.color() {
+            println!("\n\x1b[90m----------------------------------------------------\x1b[0m");
+            println!("\x1b[1;97m> {nombre}\x1b[0m");
+        } else if self.utf8() {
+            println!("\n◆ {nombre}");
         } else {
-            println!("\n{mark} {nombre}");
+            println!("\n> {nombre}");
         }
     }
 
     pub fn ok(&mut self, msg: &str) {
         self.counts.ok += 1;
-        if self.color() {
+        if self.color() && self.utf8() {
+            println!("  \x1b[32m✓\x1b[0m  {msg}");
+        } else if self.color() {
             println!("  \x1b[32mOK\x1b[0m     {msg}");
         } else {
             println!("  OK     {msg}");
@@ -270,7 +280,9 @@ impl Ctx {
 
     pub fn aviso(&mut self, msg: &str) {
         self.counts.avisos += 1;
-        if self.color() {
+        if self.color() && self.utf8() {
+            println!("  \x1b[33m!\x1b[0m  \x1b[33m{msg}\x1b[0m");
+        } else if self.color() {
             println!("  \x1b[33mAVISO\x1b[0m  {msg}");
         } else {
             println!("  AVISO  {msg}");
@@ -280,7 +292,9 @@ impl Ctx {
 
     pub fn fallo(&mut self, msg: &str) {
         self.counts.fallos += 1;
-        if self.color() {
+        if self.color() && self.utf8() {
+            println!("  \x1b[31m×\x1b[0m  \x1b[31m{msg}\x1b[0m");
+        } else if self.color() {
             println!("  \x1b[31mFALLO\x1b[0m  {msg}");
         } else {
             println!("  FALLO  {msg}");

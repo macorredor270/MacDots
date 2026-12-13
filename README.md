@@ -43,6 +43,7 @@ TypeTest/
 │   ├── mac/                  # CLI unificada: fondo, screenshot, rofi-clipboard, fmt-code
 │   └── instalador/           # Instalador robusto para Arch / CachyOS
 ├── config/                   # Dotfiles enlazados a ~/.config/ (Hyprland, Kitty, Rofi, Mako…)
+├── extras/                   # Configuración custom de Claude Code (~/.claude) y PipeWire EQ
 ├── shell/                    # .zshrc y .bashrc
 ├── system/                   # Plantillas genéricas para /etc/ (sysctl, NetworkManager, systemd)
 ├── packages/                 # Listas de paquetes pacman y AUR

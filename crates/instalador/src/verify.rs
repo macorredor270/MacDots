@@ -141,6 +141,17 @@ pub fn fase_verificar(ctx: &mut Ctx) {
         ctx.aviso("faltan dependencias de TypeTest: ejecuta `npm install` en el repositorio");
     }
 
+    if ctx.repo.join("extras/claude").is_dir() {
+        let claude = ctx.home.join(".claude");
+        let ok_base = claude.join("settings.json").is_file() && claude.join("CLAUDE.md").is_file();
+        let ok_dirs = claude.join("skills").is_dir() && claude.join("agents").is_dir();
+        if ok_base && ok_dirs {
+            ctx.ok("Claude Code: configuración custom, agentes y skills enlazados");
+        } else {
+            ctx.aviso("Claude Code: falta enlazar ~/.claude (ejecuta --solo=enlaces)");
+        }
+    }
+
     let zshrc = ctx.repo.join("shell/.zshrc");
     if command_ok("zsh", &["-n", &zshrc.to_string_lossy()]) {
         ctx.ok(".zshrc sin errores de sintaxis");

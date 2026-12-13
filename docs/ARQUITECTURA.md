@@ -39,5 +39,6 @@ Hyprland IPC + PipeWire (pactl) + /proc + /sys
 
 ### 3. Configuración y sistema (`config/`, `shell/`, `system/`)
 - **`config/`**: enlazado a `~/.config/` (`hypr/hyprland.lua`, `hypr/hyprlock.conf`, `hypr/hypridle.conf`, `kitty/`, `rofi/`, `mako/`, `fastfetch/`, `starship.toml`, `gtk-3.0/`, `gtk-4.0/`, `pipewire/`, `bat/`, `nano/`).
+- **`extras/`**: configuración custom de **Claude Code** (`extras/claude/` → `~/.claude/`: `settings.json`, `CLAUDE.md`, `agents/`, `commands/`, `skills/`, `themes/`, `hooks/`, `scripts/`) y ecualización PipeWire (`extras/pipewire/`).
 - **`shell/`**: `.zshrc` y `.bashrc` enlazados a `~/`.
 - **`system/etc/`**: únicamente configuraciones genéricas seguras (`sysctl.d/99-rendimiento.conf`, `NetworkManager/conf.d/99-wifi-rendimiento.conf`, `systemd/system/max-performance.service`, `systemd/system/scx-sched.service`). Los ajustes específicos de hardware (módulos NVIDIA, opciones `modprobe.d` de Wi-Fi, monitores `equipo.lua`) se generan dinámicamente en tiempo de instalación.
