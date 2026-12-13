@@ -15,6 +15,18 @@ while [ -L "$SELF" ]; do
   esac
 done
 REPO_DIR=$(CDPATH= cd -- "$(dirname -- "$SELF")" && pwd)
+# Si la instalada es otra copia más nueva, una vieja no la pisa.
+otra=$(readlink -f -- "${HOME:-}/.local/share/macdots" 2>/dev/null || true)
+if [ -n "$otra" ] && [ "$otra" != "$(readlink -f -- "$REPO_DIR")" ] && [ -x "$otra/instalar.sh" ] &&
+  [ "${MACDOTS_AQUI:-}" != 1 ] && command -v git >/dev/null 2>&1; then
+  mio=$(git -C "$REPO_DIR" rev-parse HEAD 2>/dev/null || true)
+  suyo=$(git -C "$otra" rev-parse HEAD 2>/dev/null || true)
+  if [ -n "$mio" ] && [ "$mio" != "$suyo" ] && git -C "$otra" merge-base --is-ancestor "$mio" HEAD 2>/dev/null; then
+    echo "> Esta copia es más antigua que la instalada: uso $otra (MACDOTS_AQUI=1 para forzar esta)."
+    exec "$otra/instalar.sh" "$@"
+  fi
+fi
+
 # Compilar siempre dentro del proyecto, aunque exista CARGO_TARGET_DIR.
 CARGO_TARGET_DIR="$REPO_DIR/target"
 export CARGO_TARGET_DIR

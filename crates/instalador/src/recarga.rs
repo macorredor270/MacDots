@@ -28,7 +28,7 @@ pub fn fase_recarga(ctx: &mut Ctx) {
     ctx.fase("Recarga en vivo");
     // Lanzado desde la ventana del actualizador: relanzar la cerraría.
     if std::env::var_os("MACDOTS_GUI").is_some() {
-        ctx.nota("reinicia la sesión para aplicar los cambios de la barra");
+        ctx.nota("la barra se reinicia sola al terminar");
         return;
     }
     if which("hyprctl").is_some() && ctx.run("hyprctl", &["reload"], false) {

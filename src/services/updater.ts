@@ -96,29 +96,18 @@ export async function markWelcomeSeen() {
 const OFFICIAL_REPO_URL = "https://github.com/macorredor270/MacDots.git"
 
 /** Comprueba en segundo plano (1 sola petición ligera git ls-remote) si hay commits nuevos. */
-export async function checkRemoteUpdate(silent = false): Promise<boolean> {
+// Devuelve null si no se pudo preguntar: no es lo mismo que «estás al día».
+export async function checkRemoteUpdate(silent = false): Promise<boolean | null> {
   try {
     const localFull = (
       await execAsync(["git", "-C", PROJECT_DIR, "rev-parse", "HEAD"])
     ).trim()
-    let remoteRef = "origin"
-    try {
-      await execAsync(["git", "-C", PROJECT_DIR, "remote", "get-url", "origin"])
-    } catch {
-      remoteRef = OFFICIAL_REPO_URL
-    }
-    const out = await execAsync([
-      "timeout",
-      "10",
-      "git",
-      "-C",
-      PROJECT_DIR,
-      "ls-remote",
-      remoteRef,
-      "refs/heads/main",
-    ])
+    // Sin origin, o si pide una clave que no hay (SSH), vale el oficial.
+    const ask = (remote: string) =>
+      execAsync(["timeout", "10", "git", "-C", PROJECT_DIR, "ls-remote", remote, "refs/heads/main"])
+    const out = await ask("origin").catch(() => ask(OFFICIAL_REPO_URL))
     const remoteFull = out.trim().split(/\s+/)[0] ?? ""
-    if (!remoteFull || !localFull) return false
+    if (!remoteFull || !localFull) return null
 
     const localSha = localFull.slice(0, 7)
     const remoteSha = remoteFull.slice(0, 7)
@@ -165,7 +154,7 @@ export async function checkRemoteUpdate(silent = false): Promise<boolean> {
     }
     return available
   } catch {
-    return false
+    return null
   }
 }
 

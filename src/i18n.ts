@@ -85,6 +85,10 @@ export function setLang(id: Lang) {
   if (id === lang) return
   GLib.mkdir_with_parents(`${GLib.get_user_config_dir()}/macdots`, 0o755)
   GLib.file_set_contents(LANG_FILE, `${id}\n`)
+  restartShell()
+}
+
+export function restartShell() {
   const log = `${GLib.get_home_dir()}/.local/state/typetest/shell.log`
   execAsync([
     "setsid", "-f", "sh", "-c",

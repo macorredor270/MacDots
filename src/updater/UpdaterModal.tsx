@@ -1,4 +1,4 @@
-import { tx } from "../i18n"
+import { restartShell, tx } from "../i18n"
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import Pango from "gi://Pango"
@@ -6,7 +6,7 @@ import app from "ags/gtk4/app"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
 import { For, createState, createRoot } from "ags"
 import { PROJECT_DIR, activeModule, closeAllModules } from "../services/state"
-import { checkRemoteUpdate, updateStatus } from "../services/updater"
+import { checkRemoteUpdate, getLocalHeadSha, updateStatus } from "../services/updater"
 import { MacAscii3D } from "../components/MacAscii3D"
 
 type LineKind = "cmd" | "phase" | "ok" | "warn" | "err" | "dim" | "plain"
@@ -143,7 +143,7 @@ export async function runCheckOnly() {
       tx("! Actualización disponible: {0} → {1} (origin/main)", st.localSha || "local", st.remoteSha),
       "warn",
     )
-  } else if (st.remoteSha) {
+  } else if (hasUpd === false) {
     appendLine(
       tx("✓ Estás en la última versión de MacDots ({0} · origin/main)", st.localSha || st.remoteSha),
       "ok",
@@ -184,6 +184,11 @@ export function runNativeUpdate() {
     launcher.setenv("TERM", "dumb", true)
     launcher.setenv("MACDOTS_NONINTERACTIVE", "1", true)
     launcher.setenv("MACDOTS_GUI", "1", true)
+    // Sin terminal nadie puede contestar: que falle y pruebe el repositorio oficial.
+    launcher.setenv("GIT_TERMINAL_PROMPT", "0", true)
+    launcher.setenv("GIT_SSH_COMMAND", "ssh -o BatchMode=yes", true)
+
+    const before = getLocalHeadSha()
 
     const proc = launcher.spawnv(["sh", `${PROJECT_DIR}/actualizar.sh`])
     activeProc = proc
@@ -201,6 +206,15 @@ export function runNativeUpdate() {
         appendLine(tx("✓ Sincronización completada correctamente."), "ok")
         setRunPhase("done")
         checkRemoteUpdate(true).catch(() => {})
+        // La barra en marcha es la de antes: sin reiniciarla parece que no cambió nada.
+        void Promise.all([before, getLocalHeadSha()]).then(([old, now]) => {
+          if (old === now) return
+          appendLine(tx("La barra se reinicia para mostrar la versión nueva"), "ok")
+          GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 3, () => {
+            restartShell()
+            return GLib.SOURCE_REMOVE
+          })
+        })
       } else {
         appendLine(tx("✗ Proceso finalizado con error: {0}", procErr), "err")
         setRunPhase("error")
