@@ -177,6 +177,10 @@ fn si_falta(grub: &str, clave: &str, valor: &str) -> String {
 
 /// Que el menú liste los demás sistemas, y no un Windows que ya no existe.
 pub fn detectar_sistemas(ctx: &mut Ctx, grub: &str) -> String {
+    // El menú de un USB no debe listar los sistemas del equipo en el que está hoy.
+    if ctx.usb.is_some() {
+        return si_falta(grub, "GRUB_DISABLE_OS_PROBER", "true");
+    }
     let mut nuevo = si_falta(grub, "GRUB_DISABLE_OS_PROBER", "false");
     if nuevo != grub {
         instalar_pacman(ctx, &["os-prober".to_string()]);

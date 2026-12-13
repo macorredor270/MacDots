@@ -27,7 +27,7 @@ import {
 const SCRIPTS_DIR = `${PROJECT_DIR}/scripts`
 const PASS_SCRIPT = `${SCRIPTS_DIR}/check_pass.py`
 const BLUR_SCRIPT = `${SCRIPTS_DIR}/blur_lock_wall.py`
-const ARCH_ASSET = `${PROJECT_DIR}/assets/arch.svg`
+const ARCH_ASSET = `${PROJECT_DIR}/assets/mac-iso.svg`
 
 export const [lockVisible, setLockVisible] = createState(false)
 export const [barHiddenForLock, setBarHiddenForLock] = createState(false)

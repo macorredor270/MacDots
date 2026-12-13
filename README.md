@@ -9,7 +9,7 @@
 *Estructura y tipografía estilo Vercel Geist · Materiales Apple Liquid Glass · Núcleo e instalador en Rust (`MAC`).*
 
 <p>
-  <img src="https://img.shields.io/badge/MacDots-v4.0-EDEDED?style=flat-square&labelColor=111114" alt="MacDots v4.0" />
+  <img src="https://img.shields.io/badge/MacDots-v1.0%20Beta-EDEDED?style=flat-square&labelColor=111114" alt="MacDots v1.0 Beta" />
   <img src="https://img.shields.io/badge/OS-Arch%20%7C%20CachyOS-0C0C0E?style=flat-square&logo=archlinux&logoColor=EDEDED" alt="Arch / CachyOS" />
   <img src="https://img.shields.io/badge/WM-Hyprland-0C0C0E?style=flat-square&logo=wayland&logoColor=EDEDED" alt="Hyprland" />
   <img src="https://img.shields.io/badge/Shell-AGS%20v3%20%2B%20GTK4-0C0C0E?style=flat-square&logo=typescript&logoColor=EDEDED" alt="AGS v3 + GTK4" />
@@ -68,6 +68,10 @@ Para actualizar, escribe `actualizar` en cualquier terminal (o `./actualizar.sh`
 
 Eso es todo: paquetes, configuración, fondos, instantáneas y ajustes de arranque van incluidos. Pide la contraseña una vez y repetirlo es seguro.
 
+Si algún paso falla, el instalador sigue con lo demás, lo apunta en `~/.dotfiles-install.log` y lo verás en rojo en la Ayuda (`Super + H`), con un botón para abrir una issue ya rellenada. ¿Te gusta MacDots? [Dale una estrella](https://github.com/macorredor270/MacDots).
+
+Idioma de la barra, el inicio de sesión y GRUB: el del sistema, o `./instalar.sh --idioma=XX` (`es en pt fr de it ru pl tr zh ja ko`). La barra se cambia además en Ajustes, con todas las distribuciones de teclado.
+
 ---
 
 ### En qué carpeta clonarlo
@@ -104,6 +108,8 @@ El instalador de `MacDots` detecta automáticamente el equipo y adapta drivers, 
 
 | Entorno | Detección automática y ajustes aplicados |
 | :--- | :--- |
+| **Pendrive o disco USB** | Se detecta por el disco de la raíz (nunca un disco interno): registro en RAM, escrituras cortas, drivers de AMD e Intel para moverlo de equipo, sin instantáneas, sin resoluciones fijas y sin tocar el initramfs. |
+| **PlayStation 4, 4 Pro y 5** *(experimental, sin probar en consola)* | Se reconocen por la GPU de su APU. No se toca arranque, initramfs ni kernel. Slim y Pro de PS5 no se distinguen. |
 | **Sobremesa** | `max-performance.service`, `scx_lavd` (`sched_ext`), `ananicy-cpp`, `fstrim.timer`, `paccache.timer`, TCP BBR + `fq` y `zram` (`zstd`). |
 | **Laptops (Intel / AMD)** | Batería nativa en la barra (oculta en sobremesa), `upower`, `power-profiles-daemon`, `sof-firmware` + `alsa-ucm-conf` (audio interno), `tap-to-click`, brillo de pantalla/teclado y HiDPI automático (`1.5x` / `2x` en `eDP-*` ≥ 2560px). |
 | **Microsoft Surface** | Detección DMI, `iio-sensor-proxy` (sensores/rotación), `sof-firmware`, escalado HiDPI y aviso guiado para `linux-surface` + `iptsd`. |
@@ -115,7 +121,7 @@ El instalador de `MacDots` detecta automáticamente el equipo y adapta drivers, 
 
 ## Arranque y fondo
 
-El instalador pone la M-A-C en 3D al encender, reiniciar y apagar (Plymouth) y, si aún no has elegido fondo, la M de cristal.
+El instalador pone la M-A-C en 3D al encender, reiniciar y apagar (Plymouth) y, si aún no has elegido fondo, la M de cristal. Si usas SDDM, instala su pantalla de inicio de sesión propia (`extras/sddm`); con autologin en tty1 no añade ninguna.
 La barra se dibuja por CPU (menos RAM y la memoria de vídeo libre para juegos); `MACDOTS_GPU=1` la devuelve a la GPU.
 El menú de GRUB (`extras/grub`) lleva logos, la M-A-C girando al entrar, los USB con cargador real y «Buscar más USB». Para quitarlo:
 `sudo rm /etc/grub.d/99_macdots && sudo sed -i '/^GRUB_THEME=/d' /etc/default/grub && sudo grub-mkconfig -o /boot/grub/grub.cfg`.
@@ -169,7 +175,8 @@ MacDots/
 │   ├── mac/                  # CLI MAC: fondo, screenshot, rofi-clipboard, fmt-code, claude-sessions
 │   └── instalador/           # Instalador + actualizador + banner 3D MAC en Rust puro
 ├── config/                   # Dotfiles enlazados a ~/.config/ (Hyprland, Kitty, Rofi, Mako, Starship…)
-├── extras/                   # Claude Code custom (~/.claude) y ecualización PipeWire
+├── extras/                   # GRUB, inicio de sesión (SDDM), Plymouth, ecualizador y Claude Code
+├── i18n/                     # Traducciones (12 idiomas)
 ├── shell/                    # .zshrc y .bashrc
 ├── system/                   # Plantillas genéricas /etc/ (sysctl, NetworkManager, zram, systemd)
 ├── packages/                 # Listas de paquetes pacman y AUR

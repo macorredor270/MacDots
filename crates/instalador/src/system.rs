@@ -121,6 +121,8 @@ pub fn fase_servicios(ctx: &mut Ctx) {
     habilitar(ctx, "systemd-timesyncd.service");
     if command_ok("systemctl", &["is-enabled", "display-manager.service"]) {
         ctx.ok("ya hay un gestor de inicio de sesión habilitado");
+    } else if crate::login::entra_sin_login() {
+        ctx.nota("autologin en tty1: no habilito SDDM");
     } else {
         habilitar(ctx, "sddm.service");
     }
@@ -153,7 +155,11 @@ fn indice_de_ordenes(ctx: &mut Ctx) {
     if ctx.run("pkgfile", &["--update"], true) {
         ctx.ok("índice de órdenes actualizado (pkgfile)");
     }
-    let _ = ctx.run("systemctl", &["enable", "--now", "pkgfile-update.timer"], true);
+    let _ = ctx.run(
+        "systemctl",
+        &["enable", "--now", "pkgfile-update.timer"],
+        true,
+    );
 }
 
 pub fn fase_tema(ctx: &mut Ctx) {

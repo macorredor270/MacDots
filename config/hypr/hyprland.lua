@@ -178,6 +178,10 @@ hl.config({
     },
 })
 
+-- Panel y pantalla táctil: tres dedos para cambiar de escritorio. Sin táctil no hace nada.
+hl.config({ gestures = { workspace_swipe_touch = true } })
+hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+
 -- Animaciones: un solo motor (el compositor, a los Hz del monitor). Curva que
 -- arranca de golpe y frena suave; la velocidad va en décimas de segundo.
 hl.curve("fluid", { type = "bezier", points = { { 0.16, 1.0 }, { 0.3, 1.0 } } })

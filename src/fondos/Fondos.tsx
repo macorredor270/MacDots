@@ -232,6 +232,8 @@ async function addFolderPath(folderPath: string) {
 }
 
 async function removeFolderPath(folderPath: string) {
+  // Un escaneo a medias volvería a meter la carpeta quitada.
+  stopActiveScan()
   try {
     const out = await execAsync([
       "python3",
@@ -242,7 +244,8 @@ async function removeFolderPath(folderPath: string) {
     const dirs = JSON.parse(out) as WallDir[]
     setWallDirs(dirs)
     if (activeRoot.get() === folderPath) setActiveRoot("ALL")
-    loadWallpapersProgressive()
+    setAllWalls(allWalls.get().filter((w) => w.root !== folderPath))
+    recomputeFiltered()
   } catch (e) {
     console.error("[typetest] removeFolderPath:", String(e))
   }

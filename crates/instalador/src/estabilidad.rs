@@ -183,6 +183,10 @@ fn acortar_menu(ctx: &mut Ctx) {
 }
 
 pub fn fase_estabilidad(ctx: &mut Ctx) {
+    // Instantáneas y otro kernel llenan un USB y en consola no aplican.
+    if ctx.usb.is_some() || ctx.consola.is_some() {
+        return;
+    }
     if !ctx.quiere("estabilidad") || !ctx.do_sistema || !ctx.do_paquetes || ctx.es_vm {
         return;
     }

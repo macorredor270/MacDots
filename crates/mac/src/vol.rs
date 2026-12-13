@@ -129,7 +129,8 @@ fn ensure_backend_unity() {
 
 fn current_ui_vol() -> Result<u32, String> {
     let out = pactl(&["get-sink-volume", "@DEFAULT_SINK@"])?;
-    let raw = parse_pa_volume(&out).ok_or_else(|| "no se pudo leer el volumen actual".to_string())?;
+    let raw =
+        parse_pa_volume(&out).ok_or_else(|| "no se pudo leer el volumen actual".to_string())?;
     Ok(pa_to_ui(raw))
 }
 

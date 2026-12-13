@@ -11,7 +11,9 @@ mod grub;
 mod i18n_tabla;
 mod idioma;
 mod links;
+mod login;
 mod packages;
+mod plataforma;
 mod recarga;
 mod reconocimiento;
 mod system;
@@ -20,6 +22,7 @@ mod wifi;
 
 use std::fs;
 use std::io::{self, Write};
+use std::panic::AssertUnwindSafe;
 use std::process::Command;
 use std::thread;
 use std::time::Duration;
@@ -463,7 +466,7 @@ fn mostrar_banner(ctx: &mut Ctx) {
 
 fn main() {
     std::panic::set_hook(Box::new(|info| {
-        explicar(&format!("error interno del instalador: {info}"));
+        eprintln!("\n  error interno del instalador: {info}")
     }));
     if let Err(e) = run() {
         explicar(&e);
@@ -526,7 +529,7 @@ fn preflight(ctx: &mut Ctx) -> Result<(), String> {
         .filter(|p| which(p).is_none())
         .collect();
     if !faltan.is_empty() {
-        return Err(format!(
+        ctx.fallo(&format!(
             "faltan herramientas básicas: {} (instala base-devel, tar y rust)",
             faltan.join(", ")
         ));
@@ -572,10 +575,10 @@ fn preflight(ctx: &mut Ctx) -> Result<(), String> {
     if ctx.do_paquetes {
         let leer = |r: &str| std::fs::read_to_string(r).unwrap_or_default();
         if boot_sin_montar(&leer("/etc/fstab"), &leer("/proc/mounts")) {
-            return Err(
-                "/boot está en /etc/fstab pero no está montado: ejecuta «sudo mount /boot» y repite"
-                    .to_string(),
+            ctx.fallo(
+                "/boot está en /etc/fstab pero no está montado: no toco paquetes; ejecuta «sudo mount /boot» y repite",
             );
+            ctx.do_paquetes = false;
         }
     }
 
@@ -660,21 +663,31 @@ fn preflight(ctx: &mut Ctx) -> Result<(), String> {
 fn instalar(ctx: &mut Ctx) -> Result<(), String> {
     mostrar_banner(ctx);
     preflight(ctx)?;
-    reconocimiento::fase_reconocimiento(ctx);
-    equipo::fase_perfil(ctx);
-
-    backup::fase_copia(ctx)?;
-    packages::fase_paquetes(ctx);
-    links::fase_enlaces(ctx);
-    equipo::fase_equipo(ctx);
-    system::fase_shell(ctx);
-    system::fase_servicios(ctx);
-    system::fase_tema(ctx);
-    system::fase_sistema(ctx);
-    estabilidad::fase_estabilidad(ctx);
-    arranque::fase_arranque(ctx);
-    verify::fase_verificar(ctx);
-    recarga::fase_recarga(ctx);
+    ctx.log_line(&format!(
+        "== {} · {}",
+        ctx.stamp,
+        std::env::args().collect::<Vec<_>>().join(" ")
+    ));
+    paso(ctx, "reconocimiento", reconocimiento::fase_reconocimiento);
+    paso(ctx, "perfil", equipo::fase_perfil);
+    paso(ctx, "copia", |ctx| {
+        if backup::fase_copia(ctx).is_err() {
+            ctx.nota("sigo: cada archivo que sustituya se guarda aparte antes");
+        }
+    });
+    paso(ctx, "paquetes", packages::fase_paquetes);
+    paso(ctx, "plataforma", plataforma::fase_plataforma);
+    paso(ctx, "enlaces", links::fase_enlaces);
+    paso(ctx, "equipo", equipo::fase_equipo);
+    paso(ctx, "shell", system::fase_shell);
+    paso(ctx, "servicios", system::fase_servicios);
+    paso(ctx, "tema", system::fase_tema);
+    paso(ctx, "sistema", system::fase_sistema);
+    paso(ctx, "estabilidad", estabilidad::fase_estabilidad);
+    paso(ctx, "arranque", arranque::fase_arranque);
+    paso(ctx, "login", login::fase_login);
+    paso(ctx, "verificar", verify::fase_verificar);
+    paso(ctx, "recarga", recarga::fase_recarga);
     resumen(ctx);
 
     if ctx.counts.fallos == 0
@@ -688,6 +701,13 @@ fn instalar(ctx: &mut Ctx) -> Result<(), String> {
         std::process::exit(1);
     }
     Ok(())
+}
+
+/// Un error interno en una sección no deja sin hacer las demás.
+fn paso(ctx: &mut Ctx, nombre: &str, f: impl FnOnce(&mut Ctx)) {
+    if std::panic::catch_unwind(AssertUnwindSafe(|| f(ctx))).is_err() {
+        ctx.fallo(&format!("error interno en «{nombre}»: sigo con lo demás"));
+    }
 }
 
 fn resumen(ctx: &mut Ctx) {

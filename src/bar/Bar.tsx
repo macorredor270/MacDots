@@ -132,8 +132,8 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
             }
           />
           <image
-            file={`${PROJECT_DIR}/assets/arch.svg`}
-            pixelSize={16}
+            file={`${ICONS_DIR}/mac.svg`}
+            pixelSize={18}
             cssClasses={["arch-logo-icon"]}
           />
         </button>

@@ -35,8 +35,13 @@ pub fn guardar(home: &Path, idioma: &str) -> std::io::Result<()> {
 
 /// Frases del menú de arranque en ese idioma, por su texto en español.
 pub fn textos_grub(repo: &Path, idioma: &str) -> Vec<(String, String)> {
+    textos(repo, "i18n/grub.jsonl", idioma)
+}
+
+/// Pares (español, idioma) de una tabla de `i18n/`.
+pub fn textos(repo: &Path, tabla: &str, idioma: &str) -> Vec<(String, String)> {
     let columna = IDIOMAS.iter().position(|i| *i == idioma).unwrap_or(1);
-    fs::read_to_string(repo.join("i18n/grub.jsonl"))
+    fs::read_to_string(repo.join(tabla))
         .unwrap_or_default()
         .lines()
         .filter_map(|l| serde_json::from_str::<Vec<String>>(l).ok())

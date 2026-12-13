@@ -265,7 +265,9 @@ const DESCONOCIDO: Diagnostico = Diagnostico {
 
 pub fn reconocer(texto: &str) -> Option<&'static Diagnostico> {
     let texto = texto.to_lowercase();
-    TABLA.iter().find(|d| d.pistas.iter().any(|p| texto.contains(p)))
+    TABLA
+        .iter()
+        .find(|d| d.pistas.iter().any(|p| texto.contains(p)))
 }
 
 struct Problema {
@@ -286,7 +288,11 @@ impl Informe {
         let diag = reconocer(salida)
             .or_else(|| reconocer(mensaje))
             .unwrap_or(&DESCONOCIDO);
-        if let Some(p) = self.problemas.iter_mut().find(|p| p.diag.causa == diag.causa) {
+        if let Some(p) = self
+            .problemas
+            .iter_mut()
+            .find(|p| p.diag.causa == diag.causa)
+        {
             p.grave |= grave;
             p.afectados.push(mensaje.to_string());
             return None;
@@ -310,7 +316,10 @@ impl Informe {
             out.push(format!("{}. [{tipo}] {}", i + 1, p.diag.causa));
             out.push(format!("   Qué falló: {}", recortar(&p.afectados[0])));
             if p.afectados.len() > 1 {
-                out.push(format!("   ...y {} más por lo mismo", p.afectados.len() - 1));
+                out.push(format!(
+                    "   ...y {} más por lo mismo",
+                    p.afectados.len() - 1
+                ));
             }
             out.push("   Cómo arreglarlo:".to_string());
             out.extend(p.diag.arreglo.iter().map(|a| format!("     $ {a}")));
@@ -338,17 +347,39 @@ mod tests {
     #[test]
     fn reconoce_salidas_reales() {
         let casos = [
-            ("error: failed retrieving file 'core.db' from x : Could not resolve host: x", "conexión"),
-            ("error: failed to synchronize all databases (unable to lock database)", "bloqueado"),
+            (
+                "error: failed retrieving file 'core.db' from x : Could not resolve host: x",
+                "conexión",
+            ),
+            (
+                "error: failed to synchronize all databases (unable to lock database)",
+                "bloqueado",
+            ),
             ("error: target not found: no-existe-xyz", "no existe"),
-            ("fatal: unable to access 'https://github.com/x/y.git/': Could not resolve host", "conexión"),
-            ("curl: (6) Could not resolve host: archlinux.org", "conexión"),
-            ("warning: spurious network error: [6] Could not resolve hostname", "conexión"),
-            ("error: linker `cc` not found\n  = note: No such file or directory (os error 2)", "enlazador"),
+            (
+                "fatal: unable to access 'https://github.com/x/y.git/': Could not resolve host",
+                "conexión",
+            ),
+            (
+                "curl: (6) Could not resolve host: archlinux.org",
+                "conexión",
+            ),
+            (
+                "warning: spurious network error: [6] Could not resolve hostname",
+                "conexión",
+            ),
+            (
+                "error: linker `cc` not found\n  = note: No such file or directory (os error 2)",
+                "enlazador",
+            ),
             ("gzip: stdout: No space left on device", "espacio"),
         ];
         for (salida, esperado) in casos {
-            assert!(causa(salida).contains(esperado), "{salida} -> {}", causa(salida));
+            assert!(
+                causa(salida).contains(esperado),
+                "{salida} -> {}",
+                causa(salida)
+            );
         }
     }
 

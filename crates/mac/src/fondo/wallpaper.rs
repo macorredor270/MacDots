@@ -157,6 +157,18 @@ fn destinos(state: &State, target: Option<&str>) -> Result<Vec<Pantalla>, String
     Ok(activas)
 }
 
+fn con_bateria() -> bool {
+    fs::read_dir("/sys/class/power_supply")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|e| {
+            fs::read_to_string(e.path().join("status")).is_ok_and(|s| s.trim() == "Discharging")
+            // Las baterías de ratón y teclado llevan «scope» Device: no cuentan.
+            && fs::read_to_string(e.path().join("scope")).map_or(true, |s| s.trim() != "Device")
+        })
+}
+
 fn awww_img(
     img: &Path,
     mode: Mode,
@@ -176,13 +188,14 @@ fn awww_img(
     args.push(os("--fill-color"));
     args.push(os("101010"));
     args.push(os("--transition-type"));
-    args.push(os("fade"));
+    // Con batería, cambio directo: el fundido redibuja toda la pantalla.
+    args.push(os(if con_bateria() { "none" } else { "fade" }));
     args.push(os("--transition-bezier"));
     args.push(os(".22,1,.36,1"));
     args.push(os("--transition-duration"));
     args.push(os(&format!("{duration:.2}")));
     args.push(os("--transition-fps"));
-    args.push(os(&detect_fps().unwrap_or(60).to_string()));
+    args.push(os(&detect_fps().unwrap_or(60).min(60).to_string()));
 
     let mut last_error = String::new();
     for attempt in 0..20 {
@@ -299,9 +312,12 @@ pub fn bloquear(state: &State, img: &Path) -> Result<(), String> {
         src.push("[0]");
         let mut dst = OsString::from("png:");
         dst.push(tmp.as_os_str());
-        let ok = std::process::Command::new("magick")
+        // hyprlock es solo el respaldo del bloqueo: basta 1440p y sin comprimir a fondo.
+        let ok = super::resize::suave()
+            .args(["-define", "jpeg:size=2560x1440"])
             .arg(src)
-            .args(["-auto-orient", "-resize", "3840x2160>"])
+            .args(["-auto-orient", "-resize", "2560x1440>"])
+            .args(["-define", "png:compression-level=1"])
             .arg(dst)
             .stdin(Stdio::null())
             .stdout(Stdio::null())

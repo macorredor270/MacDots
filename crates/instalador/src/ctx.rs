@@ -20,8 +20,9 @@ pub const BINARIOS: [&str; 5] = [
     "claude-sessions",
 ];
 
-pub const FASES: [&str; 12] = [
+pub const FASES: [&str; 14] = [
     "perfil",
+    "plataforma",
     "copia",
     "paquetes",
     "enlaces",
@@ -32,6 +33,7 @@ pub const FASES: [&str; 12] = [
     "sistema",
     "estabilidad",
     "arranque",
+    "login",
     "verificar",
 ];
 
@@ -139,6 +141,11 @@ pub struct Ctx {
     /// Salida de la última orden que falló, para saber por qué.
     ultima_salida: String,
     pub es_portatil: bool,
+    pub consola: Option<&'static str>,
+    pub usb: Option<crate::plataforma::Usb>,
+    /// Sección en curso: con ella se anotan los fallos.
+    fase_actual: String,
+    estado_fallos: PathBuf,
     pub es_surface: bool,
     pub es_vm: bool,
     pub vm_tipo: Option<String>,
@@ -182,6 +189,10 @@ impl Ctx {
         let do_sistema = !opts.sin_sistema;
         let do_rendimiento = !opts.sin_rendimiento && do_sistema;
         Ok(Self {
+            consola: crate::plataforma::consola(),
+            usb: crate::plataforma::usb(),
+            fase_actual: String::new(),
+            estado_fallos: home.join(".local/state/macdots/instalacion.tsv"),
             opts,
             backup_dir: home.join(format!(".dotfiles-backup-{stamp}")),
             log: home.join(".dotfiles-install.log"),
@@ -313,6 +324,7 @@ impl Ctx {
     }
 
     pub fn nota(&mut self, msg: &str) {
+        self.log_line(&format!("  NOTA   {msg}"));
         if self.color() && self.utf8() {
             println!("  \x1b[38;5;239m│\x1b[0m  \x1b[38;5;243m· {msg}\x1b[0m");
         } else if self.color() {
@@ -322,7 +334,46 @@ impl Ctx {
         }
     }
 
+    /// Quita de la lista de fallos los de una sección que se va a repetir.
+    fn olvidar_fallos(&self, fase: &str) {
+        // El actualizador de la barra salta los pasos de sistema: no los da por buenos.
+        if self.opts.simular || std::env::var_os("MACDOTS_GUI").is_some() {
+            return;
+        }
+        let Ok(actual) = fs::read_to_string(&self.estado_fallos) else {
+            return;
+        };
+        let resto: String = actual
+            .lines()
+            .filter(|l| l.split_once('\t').is_none_or(|(f, _)| f != fase))
+            .map(|l| format!("{l}\n"))
+            .collect();
+        let _ = fs::write(&self.estado_fallos, resto);
+    }
+
+    fn guardar_fallo(&self, msg: &str) {
+        if self.opts.simular {
+            return;
+        }
+        if let Some(dir) = self.estado_fallos.parent() {
+            let _ = fs::create_dir_all(dir);
+        }
+        let linea = format!("{}\t{}", self.fase_actual, msg.replace(['\n', '\t'], " "));
+        let actual = fs::read_to_string(&self.estado_fallos).unwrap_or_default();
+        if !actual.lines().any(|l| l == linea) {
+            let _ = fs::write(&self.estado_fallos, format!("{actual}{linea}\n"));
+        }
+    }
+
+    /// Algo que se queda sin instalar sin ser un error: aviso y queda anotado.
+    pub fn pendiente(&mut self, msg: &str) {
+        self.aviso(msg);
+        self.guardar_fallo(msg);
+    }
+
     pub fn fase(&mut self, nombre: &str) {
+        self.fase_actual = nombre.to_string();
+        self.olvidar_fallos(nombre);
         self.log_line(&format!("\n== {nombre} =="));
         if self.color() && self.utf8() {
             let line_len = 46usize.saturating_sub(nombre.chars().count());
@@ -384,6 +435,7 @@ impl Ctx {
             println!("  FALLO  {msg}");
         }
         self.log_line(&format!("  FALLO  {msg}"));
+        self.guardar_fallo(msg);
         let salida = std::mem::take(&mut self.ultima_salida);
         if let Some(causa) = self.informe.anotar(msg, &salida, true) {
             self.nota(&format!("por qué: {causa}"));

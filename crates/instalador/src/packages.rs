@@ -123,7 +123,7 @@ pub fn instalar_pacman(ctx: &mut Ctx, nombres: &[String]) {
         }
     }
     if !noexiste.is_empty() {
-        ctx.aviso(&format!(
+        ctx.pendiente(&format!(
             "no existen en tus repos (se omiten): {}",
             noexiste.join(" ")
         ));
@@ -425,7 +425,9 @@ pub fn fase_paquetes(ctx: &mut Ctx) {
     if ctx.run("pacman", &["-Syyu", "--noconfirm"], true) {
         ctx.ok("sistema actualizado");
     } else {
-        ctx.fallo("no pude actualizar el sistema (¿sin conexión o sin espacio?): no instalo paquetes");
+        ctx.fallo(
+            "no pude actualizar el sistema (¿sin conexión o sin espacio?): no instalo paquetes",
+        );
         return;
     }
 
@@ -434,7 +436,10 @@ pub fn fase_paquetes(ctx: &mut Ctx) {
 
     let mut lista: Vec<String> = leer_lista(&lista_pacman);
     if lista.is_empty() {
-        ctx.fallo(&format!("lista de paquetes vacía o ilegible: {}", lista_pacman.display()));
+        ctx.fallo(&format!(
+            "lista de paquetes vacía o ilegible: {}",
+            lista_pacman.display()
+        ));
         return;
     }
     let multilib = crate::ctx::multilib_activo();

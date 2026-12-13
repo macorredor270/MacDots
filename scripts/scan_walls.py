@@ -90,8 +90,6 @@ def _seed_dirs(current_wall: str) -> list:
         HOME / "Imágenes" / "Wallpapers",
         HOME / "dotfiles" / "wallpapers",
         HOME / ".local" / "share" / "wallpapers",
-        HOME / "Pictures",
-        HOME / "Imágenes",
     ]:
         add_dir(candidate)
 
@@ -241,7 +239,7 @@ def iter_wallpaper_paths(dirs: list):
                 continue
             for fn in sorted(filenames):
                 p = Path(dirpath) / fn
-                if is_cache_path(p) or p.suffix.lower() not in EXTS:
+                if is_cache_path(p) or p.suffix.lower() not in EXTS or p.stem.lower().startswith("avatar"):
                     continue
                 real = os.path.realpath(p)
                 if real in seen_real:

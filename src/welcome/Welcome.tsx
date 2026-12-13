@@ -28,6 +28,7 @@ import { openSettingsModal } from "../settings/Settings"
 import { openFondosModal } from "../fondos/Fondos"
 import { openTaskManager } from "../taskmanager/TaskManager"
 import { openUpdaterModal } from "../updater/UpdaterModal"
+import { ProjectCard, refreshFailures } from "../components/ProjectCard"
 import { MacAscii3D } from "../components/MacAscii3D"
 
 export type WelcomeTab =
@@ -103,7 +104,7 @@ function ensureWindow() {
 
 
 const NAV_ITEMS: { id: WelcomeTab; label: string; icon: string }[] = [
-  { id: "bienvenida", label: tx("Bienvenida"), icon: "arch.svg" },
+  { id: "bienvenida", label: tx("Bienvenida"), icon: "mac.svg" },
   { id: "atajos", label: tx("Atajos de teclado"), icon: "desktop.svg" },
   { id: "monitor", label: tx("Monitor y diagnóstico"), icon: "cpu.svg" },
   { id: "novedades", label: tx("Novedades"), icon: "bar.svg" },
@@ -149,6 +150,7 @@ export function setWelcomeMonitor(monitor: Gdk.Monitor) {
 }
 
 export function openWelcomeModal(initialTab: WelcomeTab = "bienvenida") {
+  refreshFailures()
   ensureWindow()
   if (activeModule.get()) closeAllModules()
   setActiveTab(initialTab)
@@ -367,6 +369,8 @@ export function Welcome(monitor: Gdk.Monitor) {
                   title={tx("Bienvenido a MacDots")}
                   subtitle={tx("Arch / CachyOS con Hyprland")}
                 />
+
+                <ProjectCard />
 
                 <box
                   orientation={Gtk.Orientation.VERTICAL}

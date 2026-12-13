@@ -168,7 +168,11 @@ fn categorias(home: &Path) -> Vec<Categoria> {
     let cache = home.join(".cache");
     let mut aur = hijos(&cache.join("yay"));
     aur.extend(hijos(&cache.join("paru/clone")));
-    rutas("Compilaciones del AUR", "se vuelven a descargar al actualizar".into(), aur);
+    rutas(
+        "Compilaciones del AUR",
+        "se vuelven a descargar al actualizar".into(),
+        aur,
+    );
     rutas(
         "Caché de npm",
         "se vuelve a descargar cuando haga falta".into(),
@@ -343,7 +347,10 @@ mod tests {
         assert_eq!(humano(3 * 1024 * 1024), "3 MB");
         let real = "==> finished dry run: 3 candidates (disk space saved: 131.25 MiB)\n";
         assert_eq!(ahorro_paccache(real), 137_625_600);
-        assert_eq!(ahorro_paccache("==> no candidate packages found for pruning"), 0);
+        assert_eq!(
+            ahorro_paccache("==> no candidate packages found for pruning"),
+            0
+        );
     }
 
     #[test]

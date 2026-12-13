@@ -60,6 +60,13 @@ pub fn canonical(raw: &str, home: &Path) -> Result<PathBuf, String> {
     fs::canonicalize(&p).map_err(|_| format!("no existe: {}", p.display()))
 }
 
+/// La foto de usuario del bloqueo: nunca se ofrece ni se pone como fondo.
+pub fn es_avatar(path: &Path) -> bool {
+    path.file_stem()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.to_ascii_lowercase().starts_with("avatar"))
+}
+
 /// Imágenes de las carpetas, las más nuevas primero y sin repetir.
 /// Ignora archivos y carpetas ocultos y no sigue bucles de enlaces.
 pub fn scan(folders: &[String], recursive: bool) -> Vec<PathBuf> {
@@ -98,7 +105,7 @@ pub fn scan(folders: &[String], recursive: bool) -> Vec<PathBuf> {
                     if recursive && depth < MAX_DEPTH {
                         stack.push((path, depth + 1));
                     }
-                } else if meta.is_file() && is_image(&path) {
+                } else if meta.is_file() && is_image(&path) && !es_avatar(&path) {
                     let key = fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
                     if seen.insert(key) {
                         let mtime = meta.modified().unwrap_or(UNIX_EPOCH);

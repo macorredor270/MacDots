@@ -35,6 +35,18 @@ def blur_image(src: Path, dst: Path, *, sigma: int = 12, width: int = 1280, dark
     except Exception:
         tmp.unlink(missing_ok=True)
 
+    hint = f"jpeg:size={width}x{width}"
+    try:
+        subprocess.run(
+            ["nice", "-n", "10", "magick", "-limit", "thread", "2", "-define", hint, f"{src}[0]",
+             "-resize", f"{width}x", "-blur", f"0x{sigma}", "-quality", "88", str(tmp)],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        os.replace(tmp, dst)
+        return str(dst)
+    except Exception:
+        tmp.unlink(missing_ok=True)
+
     eq = ",eq=brightness=-0.04:saturation=1.0"
     colorize = ["-fill", "black", "-colorize", "10%"]
     for cmd in [
@@ -115,7 +127,7 @@ def main():
     src = Path(src_str)
     try:
         st = src.stat()
-        key = hashlib.sha1(f"v5:{src}:{st.st_mtime_ns}".encode()).hexdigest()[:16]
+        key = hashlib.sha1(f"v6:{src}:{st.st_mtime_ns}".encode()).hexdigest()[:16]
     except OSError:
         print("")
         return
@@ -125,7 +137,7 @@ def main():
         print(str(dst))
         return
 
-    result = blur_image(src, dst, sigma=7, width=1920, darken=False)
+    result = blur_image(src, dst, sigma=4, width=960, darken=False)
     if result:
         for old in OUT_DIR.glob("lock-*.jpg"):
             if old != dst:

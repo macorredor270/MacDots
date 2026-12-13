@@ -2266,3 +2266,20 @@ tooltip {
 .tray-btn > button:hover {
   background-color: var(--state-hover);
 }
+
+/* Fallos de la instalación (ayuda y ajustes) */
+.fail-card {
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background-color: rgba(229, 72, 77, 0.1);
+  border: 1px solid rgba(229, 72, 77, 0.45);
+}
+.fail-title {
+  color: #ff6369;
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+.fail-line {
+  color: #ffb3b5;
+  font-size: var(--text-xs);
+}

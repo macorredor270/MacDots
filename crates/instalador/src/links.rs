@@ -234,41 +234,7 @@ pub fn fase_enlaces(ctx: &mut Ctx) {
         }
     }
 
-    if !ctx.opts.simular {
-        let avatar = ctx.home.join("Pictures/avatar.png");
-        if !avatar.exists() && which("magick").is_some() {
-            let inicial = std::env::var("USER")
-                .unwrap_or_else(|_| "u".to_string())
-                .chars()
-                .next()
-                .unwrap_or('u')
-                .to_string();
-            let avatar_s = avatar.to_string_lossy().to_string();
-            let ok = ctx.run(
-                "magick",
-                &[
-                    "-size",
-                    "256x256",
-                    "xc:#2b2b2b",
-                    "-fill",
-                    "#d0d0d0",
-                    "-gravity",
-                    "center",
-                    "-pointsize",
-                    "120",
-                    "-annotate",
-                    "0",
-                    inicial.as_str(),
-                    avatar_s.as_str(),
-                ],
-                false,
-            );
-            if ok {
-                ctx.apuntar(&avatar);
-                ctx.nota("avatar de ejemplo en ~/Pictures/avatar.png (cámbialo por el tuyo)");
-            }
-        }
-    }
+    retirar_avatar_generado(ctx);
 
     if !ctx.opts.simular {
         let wallpapers = archivos(&ctx.repo.join("wallpapers"));
@@ -420,6 +386,27 @@ pub fn instalar_binarios(ctx: &mut Ctx) {
     }
 }
 
+/// Versiones anteriores dibujaban tu inicial en `~/Pictures/avatar.png` (256x256)
+/// y acababa puesta de fondo. Se retira solo si lo creó el instalador.
+fn retirar_avatar_generado(ctx: &mut Ctx) {
+    let avatar = ctx.home.join("Pictures/avatar.png");
+    let apuntado = fs::read_to_string(&ctx.manifest)
+        .unwrap_or_default()
+        .lines()
+        .any(|l| Path::new(l) == avatar);
+    if ctx.opts.simular || !apuntado || !es_de_256(&fs::read(&avatar).unwrap_or_default()) {
+        return;
+    }
+    if fs::remove_file(&avatar).is_ok() {
+        ctx.ok("retirado el avatar de ejemplo que creó una versión anterior");
+    }
+}
+
+/// Cabecera PNG: ancho y alto van en los bytes 16..24.
+fn es_de_256(png: &[u8]) -> bool {
+    png.starts_with(b"\x89PNG") && png.get(16..24) == Some(&[0, 0, 1, 0, 0, 0, 1, 0])
+}
+
 fn enlazar_claude(ctx: &mut Ctx) {
     let src = ctx.repo.join("extras/claude");
     if !src.is_dir() {
@@ -514,7 +501,10 @@ fn retirar_huerfanos(ctx: &mut Ctx) {
         return;
     }
     if ctx.opts.simular {
-        ctx.nota(&format!("[sim] retiraría {} enlaces que ya no apuntan a nada", rotos.len()));
+        ctx.nota(&format!(
+            "[sim] retiraría {} enlaces que ya no apuntan a nada",
+            rotos.len()
+        ));
         return;
     }
     let n = rotos.iter().filter(|l| fs::remove_file(l).is_ok()).count();

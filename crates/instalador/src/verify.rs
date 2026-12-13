@@ -66,7 +66,7 @@ pub fn fase_verificar(ctx: &mut Ctx) {
     if faltan.is_empty() {
         ctx.ok("todos los programas de la sesión están instalados");
     } else {
-        ctx.aviso(&format!("faltan programas: {}", faltan.join(" ")));
+        ctx.pendiente(&format!("faltan programas: {}", faltan.join(" ")));
     }
 
     let config = ctx.repo.join("config");
@@ -107,7 +107,9 @@ pub fn fase_verificar(ctx: &mut Ctx) {
         }
     }
 
-    if ctx.home.join(".config/hypr/equipo.lua").is_file() {
+    if ctx.usb.is_some() {
+        ctx.ok("USB: la resolución la elige cada pantalla");
+    } else if ctx.home.join(".config/hypr/equipo.lua").is_file() {
         ctx.ok("equipo.lua con las pantallas de este PC");
     } else {
         ctx.aviso("falta ~/.config/hypr/equipo.lua: vuelve a ejecutar el instalador");

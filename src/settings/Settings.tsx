@@ -99,6 +99,7 @@ import { openFondosModal } from "../fondos/Fondos"
 import { openLockScreen } from "../lockscreen/LockScreen"
 import { openUpdaterModal } from "../updater/UpdaterModal"
 import { openTaskManager } from "../taskmanager/TaskManager"
+import { ProjectCard, refreshFailures } from "../components/ProjectCard"
 import { MacAscii3D } from "../components/MacAscii3D"
 import { updateStatus } from "../services/updater"
 import {
@@ -149,7 +150,7 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { id: "sistema", label: tx("Sistema y energía"), icon: "power.svg" },
       { id: "diagnostico", label: tx("Diagnóstico"), icon: "cpu.svg" },
-      { id: "acerca", label: tx("Acerca de MacDots"), icon: "arch.svg" },
+      { id: "acerca", label: tx("Acerca de MacDots"), icon: "mac.svg" },
     ],
   },
 ]
@@ -206,6 +207,7 @@ function knownTab(tab?: string): SettingsTab | undefined {
 
 export function openSettingsModal(requested?: SettingsTab) {
   const tab = knownTab(requested)
+  refreshFailures()
   ensureWindow()
   if (activeModule.get()) closeAllModules()
   if (tab) setActiveTab(tab)
@@ -272,6 +274,12 @@ function LanguagePicker() {
             xalign={0}
             wrap
             label={tx("Al cambiarlo, la barra se reinicia en unos segundos")}
+          />
+          <label
+            cssClasses={["set-row-desc"]}
+            xalign={0}
+            wrap
+            label={tx("El menú de arranque cambia al ejecutar ./instalar.sh")}
           />
         </box>
       </box>
@@ -2131,6 +2139,8 @@ export function Settings(monitor: Gdk.Monitor) {
                   title={tx("Acerca de MacDots")}
                   subtitle={tx("Arch / CachyOS con Hyprland")}
                 />
+
+                <ProjectCard />
 
                 <box
                   cssClasses={["upd-hero", "set-about-hero"]}

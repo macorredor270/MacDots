@@ -219,13 +219,23 @@ pub fn fase_arranque(ctx: &mut Ctx) {
         return;
     }
     ctx.fase("Arranque");
-    let animacion = preparar_animacion(ctx);
+    if ctx.consola.is_some() {
+        ctx.nota("consola: el arranque lo pone su cargador, no lo toco");
+        return;
+    }
+    // En un USB, rehacer el initramfs en un equipo puede dejarlo sin arrancar en otro.
+    let animacion = if ctx.usb.is_some() {
+        ctx.nota("USB: sin animación de arranque, para que siga arrancando en otros equipos");
+        false
+    } else {
+        preparar_animacion(ctx)
+    };
     if grub::hay_grub() {
         ajustar_grub(ctx, animacion);
         return;
     }
     if let Some(gestor) = grub::gestor_ajeno() {
-        ctx.nota(&format!(
+        ctx.pendiente(&format!(
             "arrancas con {gestor}: el menú con logos y USBs es solo para GRUB, no lo cambio"
         ));
     }

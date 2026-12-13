@@ -444,7 +444,11 @@ fn fondo_inicial(ctx: &mut Ctx) {
     let elegido = fs::read_to_string(&estado)
         .ok()
         .and_then(|t| t.lines().next().map(str::to_string))
-        .is_some_and(|l| Path::new(&l).is_file());
+        // Un avatar puesto de fondo por una versión anterior no es una elección.
+        .is_some_and(|l| {
+            let p = Path::new(&l);
+            p.is_file() && !p.file_stem().is_some_and(|n| n == "avatar")
+        });
     let imagen = ctx.home.join("Pictures/wallpapers/samples/sample-01.jpg");
     if elegido || !imagen.is_file() {
         return;
@@ -474,7 +478,9 @@ pub fn fase_equipo(ctx: &mut Ctx) {
     let conf = ctx.home.join(".config/hypr/equipo.conf");
     let preguntar =
         io::stdin().is_terminal() && !ctx.opts.simular && !ctx.opts.si && ctx.do_pantallas();
-    if lua.is_file() && conf.is_file() && !ctx.opts.pantallas {
+    if ctx.usb.is_some() && !ctx.opts.pantallas {
+        ctx.nota("USB: no fijo resoluciones; cada equipo usa la de su pantalla");
+    } else if lua.is_file() && conf.is_file() && !ctx.opts.pantallas {
         ctx.ok("pantallas: equipo.lua y equipo.conf ya existen (borra equipo.lua para cambiarlas)");
     } else {
         let pantallas = leer_modos();
@@ -600,10 +606,6 @@ pub fn fase_equipo(ctx: &mut Ctx) {
             }
         }
     }
-    if !ctx.home.join("Pictures/avatar.png").exists() {
-        ctx.nota("pon tu foto en ~/Pictures/avatar.png para que salga en el bloqueo");
-    }
-
     // Regla soft-mixer para DACs USB Jieli (solo matchea ese VID/nombre, inocua en otros equipos)
     crate::links::enlazar(
         ctx,

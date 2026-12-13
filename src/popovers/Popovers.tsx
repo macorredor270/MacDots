@@ -1248,7 +1248,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
         exclusivity={Astal.Exclusivity.IGNORE}
         layer={Astal.Layer.OVERLAY}
         anchor={Astal.WindowAnchor.TOP | Astal.WindowAnchor.LEFT}
-        marginTop={4}
+        marginTop={44}
         marginLeft={8}
         keymode={Astal.Keymode.ON_DEMAND}
         visible={activeModule(
@@ -1394,7 +1394,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
               <centerbox>
                 <box $type="start" spacing={9} valign={Gtk.Align.CENTER}>
                   <image
-                    file={`${ICONS_DIR}/arch.svg`}
+                    file={`${ICONS_DIR}/mac.svg`}
                     pixelSize={14}
                     cssClasses={["stat-icon"]}
                   />
