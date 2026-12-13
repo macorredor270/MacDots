@@ -1398,9 +1398,17 @@ tooltip {
    PANEL DE AJUSTES (SUPER + , / ICONO EN BARRA)
    ═══════════════════════════════════════════════════════════════ */
 
-.bar-icon-btn {
-  padding: 0 7px;
-  min-width: 26px;
+.bar-settings-island {
+  padding: 0 11px;
+  min-width: 36px;
+  transition:
+    background-color var(--dur-hover) ease-out,
+    border-color var(--dur-hover) ease-out;
+}
+.bar-settings-island:hover,
+.bar-settings-island.active {
+  border-color: var(--border-hover);
+  background-color: rgba(24, 24, 28, 0.96);
 }
 .settings-card {
   background-color: var(--glass-fondos);

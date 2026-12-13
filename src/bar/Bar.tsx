@@ -255,13 +255,13 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
         </box>
       </box>
 
-      {/* 3. ISLA DERECHA: Métricas (CPU, Temp, RAM) + Volumen y Red */}
-      <box
-        $type="end"
-        cssClasses={["bar-island"]}
-        spacing={14}
-        valign={Gtk.Align.CENTER}
-      >
+      {/* 3. ISLA DERECHA: Métricas + mini-isla independiente de Ajustes */}
+      <box $type="end" spacing={8} valign={Gtk.Align.CENTER}>
+        <box
+          cssClasses={["bar-island"]}
+          spacing={14}
+          valign={Gtk.Align.CENTER}
+        >
         <box
           spacing={14}
           valign={Gtk.Align.CENTER}
@@ -426,14 +426,15 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
             />
           </box>
         </box>
-
-        <box cssClasses={["bar-sep"]} valign={Gtk.Align.CENTER} />
+        </box>
 
         <button
           valign={Gtk.Align.CENTER}
           tooltipText="Ajustes y energía (Super + ,)"
           cssClasses={settingsVisible((open) =>
-            open ? ["bar-pill", "bar-icon-btn", "active"] : ["bar-pill", "bar-icon-btn"],
+            open
+              ? ["bar-island", "bar-settings-island", "active"]
+              : ["bar-island", "bar-settings-island"],
           )}
           onClicked={() => toggleSettingsModal()}
         >
