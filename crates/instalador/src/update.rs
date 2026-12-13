@@ -1,0 +1,285 @@
+//! Actualización inteligente: detecta qué cambió en el repo y aplica solo lo necesario.
+
+use std::path::Path;
+use std::process::{Command, Stdio};
+
+use crate::ctx::{which, Ctx};
+
+#[derive(Default, Debug, PartialEq, Eq)]
+pub struct PlanActualizacion {
+    pub rebuild_shell_core: bool,
+    pub rebuild_mac: bool,
+    pub npm_install: bool,
+    pub reenlazar: bool,
+    pub reload_hypr: bool,
+    pub reload_mako: bool,
+    pub reload_shell: bool,
+    pub paquetes: bool,
+    pub sistema: bool,
+}
+
+impl PlanActualizacion {
+    pub fn desde_archivos(archivos: &[String]) -> Self {
+        let mut p = Self::default();
+        for f in archivos {
+            let f = f.trim();
+            if f.starts_with("crates/shell-core/") || f == "Cargo.toml" || f == "Cargo.lock" {
+                p.rebuild_shell_core = true;
+                p.reload_shell = true;
+            }
+            if f.starts_with("crates/mac/") || f == "Cargo.toml" || f == "Cargo.lock" {
+                p.rebuild_mac = true;
+            }
+            if f == "package.json" || f == "package-lock.json" {
+                p.npm_install = true;
+                p.reload_shell = true;
+            }
+            if f.starts_with("config/") || f.starts_with("shell/") || f.starts_with("extras/") {
+                p.reenlazar = true;
+            }
+            if f.starts_with("config/hypr/") {
+                p.reload_hypr = true;
+            }
+            if f.starts_with("config/mako/") {
+                p.reload_mako = true;
+            }
+            if f == "app.tsx"
+                || f == "style.css"
+                || f.starts_with("src/")
+                || f.starts_with("assets/")
+                || f.starts_with("scripts/")
+            {
+                p.reload_shell = true;
+            }
+            if f.starts_with("packages/") {
+                p.paquetes = true;
+            }
+            if f.starts_with("system/") {
+                p.sistema = true;
+            }
+        }
+        p
+    }
+
+    pub fn vacio(&self) -> bool {
+        !self.rebuild_shell_core
+            && !self.rebuild_mac
+            && !self.npm_install
+            && !self.reenlazar
+            && !self.reload_hypr
+            && !self.reload_mako
+            && !self.reload_shell
+            && !self.paquetes
+            && !self.sistema
+    }
+}
+
+fn git_out(repo: &Path, args: &[&str]) -> Option<String> {
+    let out = Command::new("git")
+        .current_dir(repo)
+        .args(args)
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+pub fn ejecutar(ctx: &mut Ctx) -> Result<(), String> {
+    ctx.fase("Actualización inteligente");
+    if which("git").is_none() || !ctx.repo.join(".git").exists() {
+        return Err("no es un repositorio git válido; no puedo comprobar cambios".to_string());
+    }
+
+    let head_antes = git_out(&ctx.repo, &["rev-parse", "HEAD"]).unwrap_or_default();
+    let sucio = !git_out(&ctx.repo, &["status", "--porcelain"])
+        .unwrap_or_default()
+        .is_empty();
+    let tiene_remoto = git_out(&ctx.repo, &["rev-parse", "--abbrev-ref", "@{u}"]).is_some();
+
+    let mut archivos: Vec<String> = Vec::new();
+
+    if tiene_remoto {
+        if sucio {
+            ctx.aviso("hay cambios locales sin commitear: no hago git pull para no pisarlos");
+        } else if ctx.opts.simular {
+            let repo_s = ctx.repo.to_string_lossy().to_string();
+            let _ = ctx.run("git", &["-C", &repo_s, "fetch", "--quiet"], false);
+            if let Some(diff) = git_out(&ctx.repo, &["diff", "--name-only", "HEAD..@{u}"]) {
+                archivos.extend(
+                    diff.lines()
+                        .filter(|l| !l.trim().is_empty())
+                        .map(str::to_string),
+                );
+            }
+        } else {
+            let repo_s = ctx.repo.to_string_lossy().to_string();
+            if ctx.run("git", &["-C", &repo_s, "pull", "--ff-only"], false) {
+                let head_despues = git_out(&ctx.repo, &["rev-parse", "HEAD"]).unwrap_or_default();
+                if !head_antes.is_empty() && head_antes != head_despues {
+                    let rango = format!("{head_antes}..{head_despues}");
+                    if let Some(diff) = git_out(&ctx.repo, &["diff", "--name-only", &rango]) {
+                        archivos.extend(
+                            diff.lines()
+                                .filter(|l| !l.trim().is_empty())
+                                .map(str::to_string),
+                        );
+                    }
+                    ctx.ok(&format!(
+                        "repositorio actualizado ({} archivos cambiados)",
+                        archivos.len()
+                    ));
+                } else {
+                    ctx.ok("repositorio ya está en la última versión remota");
+                }
+            } else {
+                ctx.aviso(
+                    "git pull --ff-only no pudo avanzar (revisa tu rama); sincronizo lo local",
+                );
+            }
+        }
+    } else {
+        ctx.nota("sin rama remota configurada: sincronizo configuración y binarios locales");
+    }
+
+    let mut plan = PlanActualizacion::desde_archivos(&archivos);
+
+    // Aunque no hubiera pull remoto, garantizamos que los enlaces locales y binarios estén al día.
+    if plan.vacio() {
+        plan.reenlazar = true;
+        if !ctx.repo.join("target/release/shell-core").is_file() {
+            plan.rebuild_shell_core = true;
+        }
+        if !ctx.repo.join("target/release/mac").is_file() {
+            plan.rebuild_mac = true;
+        }
+    }
+
+    if plan.paquetes && ctx.do_paquetes {
+        crate::packages::fase_paquetes(ctx);
+    }
+
+    if plan.rebuild_shell_core || plan.rebuild_mac {
+        ctx.fase("Recompilando binarios Rust");
+        let manifest = ctx.repo.join("Cargo.toml").to_string_lossy().to_string();
+        if plan.rebuild_shell_core
+            && ctx.run(
+                "cargo",
+                &[
+                    "build",
+                    "--release",
+                    "-p",
+                    "shell-core",
+                    "--manifest-path",
+                    &manifest,
+                ],
+                false,
+            )
+        {
+            ctx.ok("shell-core compilado");
+        }
+        if plan.rebuild_mac {
+            if ctx.run(
+                "cargo",
+                &[
+                    "build",
+                    "--release",
+                    "-p",
+                    "mac",
+                    "--manifest-path",
+                    &manifest,
+                ],
+                false,
+            ) {
+                ctx.ok("mac compilado");
+            }
+            crate::links::instalar_binarios(ctx);
+        }
+    }
+
+    if plan.npm_install && which("npm").is_some() {
+        ctx.fase("Dependencias TypeScript");
+        let repo_s = ctx.repo.to_string_lossy().to_string();
+        if ctx.run("npm", &["install", "--prefix", &repo_s], false) {
+            ctx.ok("dependencias npm actualizadas");
+        }
+    }
+
+    if plan.reenlazar {
+        crate::links::fase_enlaces(ctx);
+    }
+
+    if plan.sistema && ctx.do_sistema && ctx.do_rendimiento {
+        crate::system::fase_sistema(ctx);
+    }
+
+    if std::env::var_os("WAYLAND_DISPLAY").is_some()
+        && (plan.reload_hypr || plan.reload_mako || plan.reload_shell)
+    {
+        ctx.fase("Recarga en vivo");
+        if plan.reload_hypr && which("hyprctl").is_some() && ctx.run("hyprctl", &["reload"], false)
+        {
+            ctx.ok("Hyprland recargado");
+        }
+        if plan.reload_mako && which("makoctl").is_some() && ctx.run("makoctl", &["reload"], false)
+        {
+            ctx.ok("Mako recargado");
+        }
+        if plan.reload_shell && which("ags").is_some() {
+            if ctx.opts.simular {
+                ctx.nota("[sim] relanzaría la shell TypeTest (ags quit -i typetest && ags run)");
+            } else {
+                let _ = Command::new("ags")
+                    .args(["quit", "-i", "typetest"])
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status();
+                let app = ctx.repo.join("app.tsx");
+                let log_dir = ctx.home.join(".local/state/typetest");
+                let _ = std::fs::create_dir_all(&log_dir);
+                let log_path = log_dir.join("shell.log");
+                let cmd = format!(
+                    "sleep 0.4; setsid ags run '{}' > '{}' 2>&1 < /dev/null &",
+                    app.display(),
+                    log_path.display()
+                );
+                if Command::new("sh").args(["-c", &cmd]).status().is_ok() {
+                    ctx.ok("shell TypeTest relanzada");
+                }
+            }
+        }
+    }
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PlanActualizacion;
+
+    #[test]
+    fn cambio_en_barra_solo_recarga_shell() {
+        let p = PlanActualizacion::desde_archivos(&["src/bar/Bar.tsx".into(), "style.css".into()]);
+        assert!(p.reload_shell);
+        assert!(!p.rebuild_shell_core);
+        assert!(!p.reenlazar);
+        assert!(!p.reload_hypr);
+    }
+
+    #[test]
+    fn cambio_en_hyprland_reenlaza_y_recarga_hypr() {
+        let p = PlanActualizacion::desde_archivos(&["config/hypr/hyprland.lua".into()]);
+        assert!(p.reenlazar);
+        assert!(p.reload_hypr);
+        assert!(!p.reload_shell);
+    }
+
+    #[test]
+    fn cambio_en_shell_core_recompila_y_recarga_shell() {
+        let p = PlanActualizacion::desde_archivos(&["crates/shell-core/src/main.rs".into()]);
+        assert!(p.rebuild_shell_core);
+        assert!(p.reload_shell);
+        assert!(!p.rebuild_mac);
+    }
+}

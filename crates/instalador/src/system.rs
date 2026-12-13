@@ -86,8 +86,21 @@ pub fn fase_servicios(ctx: &mut Ctx) {
         ctx.nota("sin SSD físico detectado: no habilito fstrim");
     }
     habilitar(ctx, "paccache.timer");
-    if ctx.es_portatil {
+    if ctx.es_portatil || ctx.es_surface {
         habilitar(ctx, "power-profiles-daemon.service");
+    }
+    if ctx.es_surface {
+        habilitar(ctx, "iio-sensor-proxy.service");
+    }
+    if ctx.gpu_hibrida {
+        habilitar(ctx, "switcheroo-control.service");
+    }
+    if let Some(vm) = ctx.vm_tipo.clone() {
+        match vm.as_str() {
+            "qemu" | "kvm" => habilitar(ctx, "qemu-guest-agent.service"),
+            "vmware" => habilitar(ctx, "vmtoolsd.service"),
+            _ => {}
+        }
     }
     if ctx.gpu_nvidia {
         for unidad in [

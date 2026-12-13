@@ -332,12 +332,23 @@ fn escribir_equipo(ctx: &mut Ctx, elecciones: &[Eleccion]) {
             e.name, e.modo, e.escala
         ));
     }
-    if ctx.gpu_nvidia {
+    if ctx.gpu_nvidia && !ctx.gpu_hibrida {
         conf_txt.push_str(
             "env = LIBVA_DRIVER_NAME,nvidia\n\
              env = GBM_BACKEND,nvidia-drm\n\
              env = __GLX_VENDOR_LIBRARY_NAME,nvidia\n\
              env = WLR_NO_HARDWARE_CURSORS,1\n",
+        );
+    } else if ctx.gpu_hibrida {
+        conf_txt.push_str(
+            "# GPU híbrida (Optimus/AMD+NVIDIA): Hyprland usa la iGPU por defecto;\n\
+             # lanza apps con `prime-run` para usar la dGPU NVIDIA sin romper la pantalla interna.\n",
+        );
+    }
+    if ctx.es_vm {
+        conf_txt.push_str(
+            "env = WLR_NO_HARDWARE_CURSORS,1\n\
+             env = WLR_RENDERER_ALLOW_SOFTWARE,1\n",
         );
     }
     if ctx.opts.simular {
@@ -474,7 +485,19 @@ pub fn fase_equipo(ctx: &mut Ctx) {
                         let b = mejor(p)
                             .map(|m| m.raw.clone())
                             .unwrap_or_else(|| "preferred".to_string());
-                        (b, num(p.scale))
+                        let esc = if p.name.starts_with("eDP") && (p.scale - 1.0).abs() < 0.01 {
+                            let w = mejor(p).map(|m| m.w).unwrap_or(0);
+                            if w >= 3200 {
+                                "2".to_string()
+                            } else if w >= 2560 {
+                                "1.5".to_string()
+                            } else {
+                                num(p.scale)
+                            }
+                        } else {
+                            num(p.scale)
+                        };
+                        (b, esc)
                     };
                     println!("  {} → {} · escala {}", p.name, modo, escala);
                     elecciones.push(Eleccion {

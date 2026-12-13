@@ -25,6 +25,7 @@ pub fn detectar_hardware(ctx: &mut Ctx) {
     ctx.gpu_nvidia = !nvidia_lines.is_empty();
     ctx.gpu_amd = gpus.iter().any(|l| l.contains("[1002:"));
     ctx.gpu_intel = gpus.iter().any(|l| l.contains("[8086:"));
+    ctx.gpu_hibrida = ctx.gpu_nvidia && (ctx.gpu_intel || ctx.gpu_amd);
     ctx.gpu_vieja = nvidia_lines.iter().any(|l| {
         l.contains("GeForce GTX 6")
             || l.contains("GeForce GTX 7")
@@ -40,12 +41,14 @@ pub fn detectar_hardware(ctx: &mut Ctx) {
     ctx.cpu_intel = cpu.contains("GenuineIntel");
     let multilib = crate::ctx::multilib_activo();
     ctx.say(&format!(
-        "  hardware: GPU nvidia={} amd={} intel={} · CPU amd={} intel={} · vm={} · multilib={}",
+        "  hardware: GPU nvidia={} amd={} intel={} hibrida={} · CPU amd={} intel={} · surface={} · vm={} · multilib={}",
         ctx.gpu_nvidia as u8,
         ctx.gpu_amd as u8,
         ctx.gpu_intel as u8,
+        ctx.gpu_hibrida as u8,
         ctx.cpu_amd as u8,
         ctx.cpu_intel as u8,
+        ctx.es_surface as u8,
         ctx.es_vm as u8,
         multilib as u8
     ));
@@ -462,9 +465,33 @@ pub fn fase_paquetes(ctx: &mut Ctx) {
             }
         }
     }
-    if ctx.es_portatil {
+    if ctx.gpu_hibrida {
+        lista.push("nvidia-prime".into());
+        lista.push("switcheroo-control".into());
+    }
+    if ctx.es_portatil || ctx.es_surface {
         lista.push("upower".into());
         lista.push("power-profiles-daemon".into());
+        lista.push("sof-firmware".into());
+        lista.push("alsa-ucm-conf".into());
+    }
+    if ctx.es_surface {
+        lista.push("iio-sensor-proxy".into());
+        let kver = fs::read_to_string("/proc/version").unwrap_or_default();
+        if !kver.to_lowercase().contains("surface") {
+            ctx.nota("Microsoft Surface detectada: para táctil/stylus/cámara se recomienda el kernel linux-surface + iptsd");
+        }
+    }
+    if let Some(vm) = ctx.vm_tipo.as_deref() {
+        match vm {
+            "qemu" | "kvm" => {
+                lista.push("qemu-guest-agent".into());
+                lista.push("spice-vdagent".into());
+            }
+            "vmware" => lista.push("open-vm-tools".into()),
+            "oracle" => lista.push("virtualbox-guest-utils".into()),
+            _ => {}
+        }
     }
     lista.sort();
     lista.dedup();

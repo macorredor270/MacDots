@@ -30,7 +30,36 @@ struct MetricsState {
     ws_apps: BTreeMap<i32, Vec<String>>,
     vol: u32,
     muted: bool,
+    battery_pct: Option<u32>,
+    battery_charging: bool,
     last_json: String,
+}
+
+/// Lee la batería principal desde `/sys/class/power_supply/BAT*` sin forks.
+/// Devuelve `(None, false)` en sobremesas sin batería.
+fn read_battery() -> (Option<u32>, bool) {
+    let Ok(entries) = std::fs::read_dir("/sys/class/power_supply") else {
+        return (None, false);
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let name_s = name.to_string_lossy();
+        if !name_s.starts_with("BAT") {
+            continue;
+        }
+        let path = entry.path();
+        if let Ok(cap_s) = std::fs::read_to_string(path.join("capacity")) {
+            if let Ok(pct) = cap_s.trim().parse::<u32>() {
+                let status = std::fs::read_to_string(path.join("status"))
+                    .unwrap_or_default()
+                    .trim()
+                    .to_lowercase();
+                let charging = status == "charging" || status == "full";
+                return (Some(pct.min(100)), charging);
+            }
+        }
+    }
+    (None, false)
 }
 
 fn format_speed(bytes_per_sec: f64) -> String {
@@ -245,6 +274,9 @@ fn emit_snapshot(
         s.sys.refresh_memory();
         if tick % 10 == 1 {
             s.disks.refresh();
+            let (bp, bc) = read_battery();
+            s.battery_pct = bp;
+            s.battery_charging = bc;
         }
         s.networks.refresh();
         if tick.is_multiple_of(2) {
@@ -330,6 +362,8 @@ fn emit_snapshot(
         "net_text": s.last_net_text,
         "vol": s.vol,
         "muted": s.muted,
+        "battery_pct": s.battery_pct,
+        "battery_charging": s.battery_charging,
     })
     .to_string();
 
@@ -410,6 +444,8 @@ fn main() {
         ws_apps: BTreeMap::new(),
         vol: 50,
         muted: false,
+        battery_pct: read_battery().0,
+        battery_charging: read_battery().1,
         last_json: String::new(),
     }));
     let tick_counter = Arc::new(AtomicU64::new(0));

@@ -10,6 +10,7 @@ El instalador está dividido en dos piezas:
 
 | Opción | Descripción |
 | --- | --- |
+| `--actualizar`, `-u` | Trae cambios del repo (`git pull --ff-only`) y aplica/recarga solo lo modificado (equivale a `./actualizar.sh`) |
 | `--simular`, `-n` | Simula todas las fases sin modificar archivos ni ejecutar comandos con efectos |
 | `--si`, `-y`, `--yes` | Modo no interactivo (no pregunta por perfil ni monitores; ideal en TTY/scripts) |
 | `--solo=FASE` | Ejecuta únicamente una fase: `copia`, `paquetes`, `enlaces`, `equipo`, `shell`, `servicios`, `tema`, `sistema`, `verificar` |

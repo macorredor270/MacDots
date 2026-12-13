@@ -115,7 +115,11 @@ hl.config({
     input = {
         kb_layout = "es",
         follow_mouse = 1,
-        touchpad = { natural_scroll = false },
+        touchpad = {
+            natural_scroll       = false,
+            tap_to_click         = true,
+            disable_while_typing = true,
+        },
     },
 })
 
@@ -213,12 +217,18 @@ bind("CTRL + ALT + down", run("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),     
 -- Sesión
 bind(mod .. " + SHIFT + E", hl.dsp.exit())
 
--- Multimedia
+-- Multimedia y portátil (audio, brillo de pantalla/teclado y controles MPRIS)
 bind("XF86AudioRaiseVolume",  run("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
 bind("XF86AudioLowerVolume",  run("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),        { locked = true, repeating = true })
 bind("XF86AudioMute",         run("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),       { locked = true })
+bind("XF86AudioMicMute",      run("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),     { locked = true })
+bind("XF86AudioPlay",         run("playerctl play-pause"),                             { locked = true })
+bind("XF86AudioNext",         run("playerctl next"),                                   { locked = true })
+bind("XF86AudioPrev",         run("playerctl previous"),                               { locked = true })
 bind("XF86MonBrightnessUp",   run("brightnessctl set 5%+"),                            { locked = true, repeating = true })
 bind("XF86MonBrightnessDown", run("brightnessctl set 5%-"),                            { locked = true, repeating = true })
+bind("XF86KbdBrightnessUp",   run("brightnessctl -d '*::kbd_backlight' set 10%+"),     { locked = true, repeating = true })
+bind("XF86KbdBrightnessDown", run("brightnessctl -d '*::kbd_backlight' set 10%-"),     { locked = true, repeating = true })
 
 -- Ratón: mover y redimensionar con Super + botón
 bind(mod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })

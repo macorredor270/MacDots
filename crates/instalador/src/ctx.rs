@@ -21,6 +21,7 @@ pub const BINARIOS: [&str; 5] = [
 pub struct Options {
     pub simular: bool,
     pub si: bool,
+    pub actualizar: bool,
     pub sin_paquetes: bool,
     pub sin_sistema: bool,
     pub sin_rendimiento: bool,
@@ -37,6 +38,7 @@ impl Options {
         while let Some(a) = iter.next() {
             match a.as_str() {
                 "instalar" | "--instalar" => {}
+                "actualizar" | "--actualizar" | "-u" => o.actualizar = true,
                 "--simular" | "-n" => o.simular = true,
                 "--si" | "-y" | "--yes" => o.si = true,
                 "--sin-paquetes" => o.sin_paquetes = true,
@@ -89,13 +91,16 @@ pub struct Ctx {
     pub gpu_nvidia: bool,
     pub gpu_amd: bool,
     pub gpu_intel: bool,
+    pub gpu_hibrida: bool,
     pub gpu_vieja: bool,
     pub cpu_amd: bool,
     pub cpu_intel: bool,
     pub aur: bool,
     pub pendiente_reinicio: bool,
     pub es_portatil: bool,
+    pub es_surface: bool,
     pub es_vm: bool,
+    pub vm_tipo: Option<String>,
     pub perfil: PathBuf,
     pub perfil_guardado: bool,
     pub tiene_wifi: bool,
@@ -128,7 +133,9 @@ impl Ctx {
                 _ => None,
             });
         let es_portatil = guardado.unwrap_or_else(tiene_bateria);
-        let es_vm = detectar_vm();
+        let es_surface = detectar_surface();
+        let vm_tipo = detectar_vm_tipo();
+        let es_vm = vm_tipo.is_some();
         let perfil_guardado = guardado.is_some();
         let do_paquetes = !opts.sin_paquetes;
         let do_sistema = !opts.sin_sistema;
@@ -153,13 +160,16 @@ impl Ctx {
             gpu_nvidia: false,
             gpu_amd: false,
             gpu_intel: false,
+            gpu_hibrida: false,
             gpu_vieja: false,
             cpu_amd: false,
             cpu_intel: false,
             aur: true,
             pendiente_reinicio: false,
             es_portatil,
+            es_surface,
             es_vm,
+            vm_tipo,
             perfil,
             perfil_guardado,
             tiene_wifi: false,
@@ -539,19 +549,41 @@ pub fn tiene_bateria() -> bool {
         .unwrap_or(false)
 }
 
-pub fn detectar_vm() -> bool {
+pub fn detectar_surface() -> bool {
+    let vendor = fs::read_to_string("/sys/class/dmi/id/sys_vendor")
+        .unwrap_or_default()
+        .to_lowercase();
+    let product = fs::read_to_string("/sys/class/dmi/id/product_name")
+        .unwrap_or_default()
+        .to_lowercase();
+    vendor.contains("microsoft") && product.contains("surface")
+}
+
+pub fn detectar_vm_tipo() -> Option<String> {
     if let Ok(out) = Command::new("systemd-detect-virt").arg("--vm").output() {
         if out.status.success() {
-            let v = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            return !v.is_empty() && v != "none";
+            let v = String::from_utf8_lossy(&out.stdout).trim().to_lowercase();
+            if !v.is_empty() && v != "none" {
+                return Some(v);
+            }
         }
     }
     let dmi = fs::read_to_string("/sys/class/dmi/id/product_name")
         .unwrap_or_default()
         .to_lowercase();
-    ["qemu", "kvm", "virtualbox", "vmware", "bochs", "hyper-v"]
-        .iter()
-        .any(|k| dmi.contains(k))
+    for (needle, name) in [
+        ("qemu", "qemu"),
+        ("kvm", "kvm"),
+        ("virtualbox", "oracle"),
+        ("vmware", "vmware"),
+        ("bochs", "qemu"),
+        ("hyper-v", "microsoft"),
+    ] {
+        if dmi.contains(needle) {
+            return Some(name.to_string());
+        }
+    }
+    None
 }
 
 pub fn multilib_activo() -> bool {
@@ -624,7 +656,9 @@ pub fn print_help() {
         "TypeTest · instalador para Arch / CachyOS + Hyprland\n\
 \n\
   ./install.sh [OPCIONES]\n\
+  ./actualizar.sh [OPCIONES]\n\
 \n\
+  --actualizar, -u     trae cambios del repo y aplica/recarga solo lo modificado\n\
   --simular, -n        enseña lo que haría sin tocar nada\n\
   --si, -y             modo no interactivo (ideal para TTY o scripts)\n\
   --solo=FASE          ejecuta solo una fase (copia, paquetes, enlaces, equipo,\n\

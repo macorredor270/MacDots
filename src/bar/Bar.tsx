@@ -309,6 +309,45 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
             ])}
             label={state((s) => `${s.mem_pct}%`)}
           />
+          <box
+            spacing={4}
+            valign={Gtk.Align.CENTER}
+            visible={state((s) => s.battery_pct !== null)}
+            tooltipText={state((s) =>
+              s.battery_pct === null
+                ? ""
+                : s.battery_charging
+                  ? `Batería: ${s.battery_pct}% (cargando)`
+                  : `Batería: ${s.battery_pct}%`,
+            )}
+          >
+            <image
+              file={`${ICONS_DIR}/bat.svg`}
+              pixelSize={14}
+              valign={Gtk.Align.CENTER}
+              cssClasses={["stat-icon"]}
+            />
+            <label
+              xalign={0}
+              cssClasses={state((s) => [
+                "stat-val",
+                ...(s.battery_pct !== null && !s.battery_charging
+                  ? s.battery_pct <= 15
+                    ? ["crit"]
+                    : s.battery_pct <= 25
+                      ? ["warn"]
+                      : []
+                  : []),
+              ])}
+              label={state((s) =>
+                s.battery_pct === null
+                  ? ""
+                  : s.battery_charging
+                    ? `${s.battery_pct}%+`
+                    : `${s.battery_pct}%`,
+              )}
+            />
+          </box>
         </box>
 
         <box

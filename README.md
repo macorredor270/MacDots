@@ -1,55 +1,149 @@
-# TypeTest
+<div align="center">
 
-Entorno de escritorio completo para **Arch Linux / CachyOS + Hyprland**, construido sobre **AGS v3 + GTK4 (TypeScript)** y un **workspace Rust** optimizado para baja latencia y consumo mínimo de memoria.
-
-Dirección visual: **Vercel Geist + Apple Liquid Glass** — paleta monocroma oscura (`#0C0C0E`, `#EDEDED`, bordes al 8–14 %), tipografía tabular (`Geist` / `Inter` + `JetBrainsMono Nerd Font`) y cero elementos decorativos redundantes.
-
----
-
-## Instalación rápida
-
-El lanzador `install.sh` es **POSIX `sh` puro**: funciona desde **bash, zsh, fish, dash, TTY pura (`tty1–tty6`) y shells de emergencia**. Si falta Rust/Cargo en un Arch recién instalado, lo instala automáticamente con `pacman` antes de compilar el instalador.
-
-```sh
-./install.sh                  # Instalación completa interactiva
-./install.sh --simular        # Dry-run: muestra todo sin modificar nada
-./install.sh --si             # Modo desatendido (ideal para TTY o scripts)
-./install.sh --solo=enlaces   # Ejecuta únicamente una fase concreta
+```text
+███╗   ███╗  █████╗   ██████╗
+████╗ ████║ ██╔══██╗ ██╔════╝
+██╔████╔██║ ███████║ ██║
+██║╚██╔╝██║ ██╔══██║ ██║
+██║ ╚═╝ ██║ ██║  ██║ ╚██████╗
+╚═╝     ╚═╝ ╚═╝  ╚═╝  ╚═════╝
 ```
 
-Consulta [docs/INSTALADOR.md](docs/INSTALADOR.md) para ver todas las opciones, compatibilidad con NVIDIA/CachyOS, uso en chroot/emergencia y restauración de copias de seguridad.
+# **TypeTest**
+
+**Entorno de escritorio minimalista y de ultra-baja latencia para Arch Linux / CachyOS + Hyprland.**  
+*Estructura y tipografía estilo Vercel Geist · Materiales y capas estilo Apple Liquid Glass · Núcleo en Rust.*
+
+<p>
+  <img src="https://img.shields.io/badge/OS-Arch%20%7C%20CachyOS-0C0C0E?style=flat-square&logo=archlinux&logoColor=EDEDED" alt="Arch / CachyOS" />
+  <img src="https://img.shields.io/badge/WM-Hyprland-0C0C0E?style=flat-square&logo=wayland&logoColor=EDEDED" alt="Hyprland" />
+  <img src="https://img.shields.io/badge/Shell-AGS%20v3%20%2B%20GTK4-0C0C0E?style=flat-square&logo=typescript&logoColor=EDEDED" alt="AGS v3 + GTK4" />
+  <img src="https://img.shields.io/badge/Core-Rust%20Workspace-0C0C0E?style=flat-square&logo=rust&logoColor=EDEDED" alt="Rust" />
+  <img src="https://img.shields.io/badge/License-MIT-0C0C0E?style=flat-square&labelColor=18181B" alt="MIT" />
+</p>
+
+<br />
+
+<img src="docs/assets/shot-desktop.jpg" alt="Escritorio TypeTest en Hyprland" width="100%" />
+
+</div>
 
 ---
 
-## Estructura del proyecto
+## Galería
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/assets/shot-terminal.jpg" alt="Terminal Kitty + Fastfetch" width="100%" />
+      <p align="center"><sub><b>Kitty + Fastfetch + Starship</b> · paleta monocroma Geist</sub></p>
+    </td>
+    <td width="50%">
+      <img src="docs/assets/shot-waves-kitty.jpg" alt="Escritorio con wallpaper y terminal" width="100%" />
+      <p align="center"><sub><b>Liquid Glass</b> · blur real por capa en Hyprland</sub></p>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Por qué TypeTest
+
+| Pilar | Detalle técnico |
+| :--- | :--- |
+| **Ultra-ligero (~10 MB RAM)** | `crates/shell-core` (Rust) escucha sockets de Hyprland y `pactl subscribe` sin hacer *forks* en el tick de 1 Hz y deduplica snapshots JSON antes de emitir. |
+| **Diseño coherente** | Barra de 3 islas flotantes, popovers (calendario, sistema, Wi-Fi/Bluetooth, reproductor MPRIS, mapa de escritorios), lockscreen nativo con PAM, selector de fondos 16:10, Rofi, Mako y Kitty compartiendo los mismos tokens. |
+| **Instalador ultrarrobusto** | `install.sh` en **POSIX `sh` puro** (compatible con `sh`, `bash`, `zsh`, `fish`, TTY pura `tty1–tty6`, chroot y shell de emergencia). Compila Rust automáticamente si falta. |
+| **Actualización inteligente** | `./actualizar.sh` (o `./install.sh --actualizar`) lee qué archivos cambiaron en git y solo recompila, re-enlaza o recarga en vivo (`ags`, `hyprctl`, `makoctl`) los módulos afectados. |
+| **Claude Code integrado** | Configuración custom nativa en `extras/claude/` (`settings.json`, `CLAUDE.md`, agentes, comandos, skills, hooks y tema) enlazada automáticamente a `~/.claude/`. |
+
+---
+
+## Instalación y actualización en un comando
+
+### Instalar desde cero (Arch Linux / CachyOS)
+
+```sh
+git clone https://github.com/tu-usuario/TypeTest.git ~/TypeTest
+cd ~/TypeTest
+./install.sh
+```
+
+> Funciona desde **bash, zsh, fish, dash, TTY pura o shell de emergencia**. Si aún no tienes Rust instalado, `install.sh` instala `rust base-devel git` con `pacman` y compila el instalador automáticamente.
+
+### Actualizar tras cambios en el repositorio
+
+```sh
+./actualizar.sh
+# equivalente a:
+./install.sh --actualizar
+```
+
+Si solo cambiaste la barra o `style.css`, recarga únicamente `ags` sin reinstalar paquetes. Si cambió `config/hypr/`, re-enlaza y ejecuta `hyprctl reload`. Si cambió `shell-core`, recompila solo ese binario y relanza la shell.
+
+### Opciones útiles
+
+```sh
+./install.sh --simular          # Simula todo sin tocar archivos ni ejecutar comandos
+./install.sh --si               # Modo no interactivo (ideal para TTY o scripts)
+./install.sh --solo=enlaces     # Ejecuta únicamente una fase concreta
+./install.sh --sin-paquetes     # Enlaza configuraciones y compila sin tocar pacman/AUR
+./install.sh --pantallas        # Reconfigura ~/.config/hypr/equipo.lua
+```
+
+---
+
+## Compatibilidad de hardware
+
+El instalador detecta automáticamente el equipo y adapta drivers, servicios, escalado y variables de Hyprland sin intervención manual:
+
+| Entorno | Detección automática y ajustes aplicados |
+| :--- | :--- |
+| **Sobremesa** | `max-performance.service`, `scx_lavd` (`sched_ext`), `ananicy-cpp`, `fstrim.timer`, `paccache.timer`, TCP BBR + `fq` y `zram` (`zstd`). |
+| **Laptops (Intel / AMD)** | Batería nativa en la barra (oculta en sobremesa), `upower`, `power-profiles-daemon`, `sof-firmware` + `alsa-ucm-conf` (audio interno), `tap-to-click`, brillo de pantalla/teclado y HiDPI automático (`1.5x` / `2x` en `eDP-*` ≥ 2560px). |
+| **Microsoft Surface** | Detección DMI, `iio-sensor-proxy` (sensores/rotación), `sof-firmware`, escalado HiDPI y aviso guiado para `linux-surface` + `iptsd`. |
+| **NVIDIA / Híbridas (Optimus)** | Respeta kernels con módulo integrado (`linux-cachyos-nvidia-open`), soporta `mkinitcpio` / `dracut` / `booster`, y en GPUs híbridas instala `nvidia-prime` + `switcheroo-control` sin forzar `GBM_BACKEND=nvidia-drm` sobre la iGPU. |
+| **Wi-Fi (MediaTek / Intel / Realtek)** | Genera dinámicamente `/etc/modprobe.d/99-wifi-rendimiento.conf` solo para drivers verificados (`mt7925e/u`, `mt7921e`, `iwlwifi`, `rtw89_pci`, `rtw88_pci`). |
+| **Máquinas virtuales** | Detecta `qemu`/`kvm`, `vmware` y `virtualbox`, instala guest agents y añade `WLR_NO_HARDWARE_CURSORS=1` + `WLR_RENDERER_ALLOW_SOFTWARE=1`, omitiendo microcode y servicios bare-metal. |
+
+---
+
+## Atajos principales
+
+| Atajo | Acción |
+| :--- | :--- |
+| `Super + Enter` | Abrir terminal (`kitty`) |
+| `Super + D` | Lanzador de aplicaciones (`rofi`) |
+| `Super + Q` | Cerrar ventana activa |
+| `Super + 1–0` | Cambiar de escritorio (`Shift` mueve la ventana) |
+| `Ctrl + Alt + W` | Selector de fondos de pantalla (`Super + Shift + W` aleatorio) |
+| `Super + S` / `Super + Shift + S` | Captura de región / pantalla completa al portapapeles |
+| `Super + V` | Historial del portapapeles (`rofi-clipboard`) |
+| `Super + L` | Pantalla de bloqueo nativa (con fallback a `hyprlock`) |
+| `Ctrl + Alt + ↑ / ↓` | Volumen ±5 % (también teclas `XF86Audio*` y `XF86MonBrightness*`) |
+
+---
+
+## Arquitectura y estructura
 
 ```text
 TypeTest/
-├── README.md                 # Esta guía
-├── install.sh                # Bootstrapper POSIX (sh/bash/zsh/fish/TTY)
+├── install.sh                # Bootstrapper POSIX (sh / bash / zsh / fish / TTY)
+├── actualizar.sh             # Actualizador incremental inteligente
 ├── Cargo.toml                # Workspace Rust unificado
-├── package.json              # Dependencias TypeScript / AGS
-├── app.tsx                   # Punto de entrada de la shell AGS v3
-├── style.css                 # Tokens de diseño y estilos GTK4
-├── assets/                   # Iconos SVG monocromos
-├── src/                      # Interfaz TypeScript modular
-│   ├── bar/                  # Barra superior de 3 islas flotantes
-│   ├── popovers/             # Calendario, sistema, audio/red, multimedia y escritorios
-│   ├── lockscreen/           # Pantalla de bloqueo con wallpaper desenfocado
-│   ├── fondos/               # Selector de fondos de pantalla (rejilla 3x16:10)
-│   └── services/             # Estado reactivo, MPRIS/media y NetworkManager/Bluetooth
-├── crates/                   # Workspace Rust
-│   ├── shell-core/           # Daemon ligero (~10 MB RAM): Hyprland + PipeWire + sysfs
-│   ├── mac/                  # CLI unificada: fondo, screenshot, rofi-clipboard, fmt-code
-│   └── instalador/           # Instalador robusto para Arch / CachyOS
-├── config/                   # Dotfiles enlazados a ~/.config/ (Hyprland, Kitty, Rofi, Mako…)
-├── extras/                   # Configuración custom de Claude Code (~/.claude) y PipeWire EQ
+├── app.tsx · style.css       # Shell AGS v3 + GTK4 y tokens Vercel/Geist + Liquid Glass
+├── src/                      # Módulos TypeScript: bar, popovers, lockscreen, fondos, services
+├── crates/
+│   ├── shell-core/           # Daemon Rust residente (~10 MB RAM): Hyprland, PipeWire, sysfs, batería
+│   ├── mac/                  # CLI del escritorio: fondo, screenshot, rofi-clipboard, fmt-code, claude-sessions
+│   └── instalador/           # Instalador + actualizador + banner 3D raycast en Rust puro
+├── config/                   # Dotfiles enlazados a ~/.config/ (Hyprland, Kitty, Rofi, Mako, Starship…)
+├── extras/                   # Claude Code custom (~/.claude) y ecualización PipeWire
 ├── shell/                    # .zshrc y .bashrc
-├── system/                   # Plantillas genéricas para /etc/ (sysctl, NetworkManager, systemd)
+├── system/                   # Plantillas genéricas /etc/ (sysctl, NetworkManager, zram, systemd)
 ├── packages/                 # Listas de paquetes pacman y AUR
-├── scripts/                  # Helpers Python (blur_lock_wall, scan_walls, check_pass)
-├── tests/                    # Tests de scripts Python
-└── docs/                     # Documentación técnica (arquitectura, instalador, auditoría)
+├── scripts/ · tests/         # Helpers Python (blur_lock_wall, scan_walls, check_pass) y tests
+└── docs/                     # ARQUITECTURA.md, INSTALADOR.md, AUDITORIA.md y capturas
 ```
 
 ---
@@ -63,15 +157,13 @@ cargo test --workspace
 cargo clippy --workspace -- -D warnings
 cargo build --release --workspace
 
-# TypeScript (0 errores en app.tsx y src/)
+# TypeScript y Python
 npx -y -p typescript tsc --noEmit --skipLibCheck -p tsconfig.json
-
-# Python
 python3 -m unittest discover -s tests
 
-# Relanzar la shell en vivo
-ags quit -i typetest 2>/dev/null || true
-setsid ags run "$PWD/app.tsx" > ~/.local/state/typetest/shell.log 2>&1 < /dev/null &
+# Verificar configuración de Hyprland y Rofi
+Hyprland --verify-config -c config/hypr/hyprland.lua
+rofi -config config/rofi/config.rasi -dump-config >/dev/null
 ```
 
-Más detalles técnicos en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
+Documentación detallada en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) y [docs/INSTALADOR.md](docs/INSTALADOR.md).

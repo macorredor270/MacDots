@@ -7,6 +7,7 @@ mod links;
 mod packages;
 mod reconocimiento;
 mod system;
+mod update;
 mod verify;
 mod wifi;
 
@@ -459,6 +460,15 @@ fn main() {
 fn run() -> Result<(), String> {
     let opts = Options::parse(std::env::args().skip(1))?;
     let mut ctx = Ctx::new(opts)?;
+    if ctx.opts.actualizar {
+        mostrar_banner(&mut ctx);
+        update::ejecutar(&mut ctx)?;
+        resumen(&mut ctx);
+        if ctx.counts.fallos > 0 {
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
     instalar(&mut ctx)
 }
 

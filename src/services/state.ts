@@ -24,6 +24,8 @@ export interface ShellState {
   net_text: string
   vol: number
   muted: boolean
+  battery_pct: number | null
+  battery_charging: boolean
 }
 
 const DEFAULT_SHELL_STATE: ShellState = {
@@ -41,6 +43,8 @@ const DEFAULT_SHELL_STATE: ShellState = {
   net_text: "0 B/s",
   vol: 50,
   muted: false,
+  battery_pct: null,
+  battery_charging: false,
 }
 
 export const [state, setState] = createState<ShellState>(DEFAULT_SHELL_STATE)
