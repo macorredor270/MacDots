@@ -1,6 +1,7 @@
 import app from "ags/gtk4/app"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
 import { Accessor, For, createState } from "ags"
+import { execAsync } from "ags/process"
 import Pango from "gi://Pango"
 import {
   setVolumeLive,
@@ -53,26 +54,30 @@ import {
   userSettings,
 } from "../services/settings"
 import { openFondosModal } from "../fondos/Fondos"
+import { openLockScreen } from "../lockscreen/LockScreen"
 
 type SettingsTab =
   | "apariencia"
-  | "modos"
+  | "sistema"
   | "audio"
   | "red"
   | "bluetooth"
   | "acerca"
 
+type PowerConfirm = "reboot" | "poweroff" | "logout" | null
+
 const TABS: { id: SettingsTab; label: string; icon: string }[] = [
   { id: "apariencia", label: "Apariencia", icon: "\uf1fc" },
-  { id: "modos", label: "Modos y sistema", icon: "\uf0e7" },
+  { id: "sistema", label: "Sistema", icon: "\uf0e7" },
   { id: "audio", label: "Audio", icon: "\uf028" },
   { id: "red", label: "Red", icon: "\uf1eb" },
   { id: "bluetooth", label: "Bluetooth", icon: "\uf293" },
-  { id: "acerca", label: "Acerca de", icon: "\uf05a" },
+  { id: "acerca", label: "Equipo", icon: "\uf109" },
 ]
 
 export const [settingsVisible, setSettingsVisible] = createState(false)
 const [activeTab, setActiveTab] = createState<SettingsTab>("apariencia")
+const [pendingPower, setPendingPower] = createState<PowerConfirm>(null)
 let settingsWin: Astal.Window | null = null
 
 export function setSettingsMonitor(monitor: Gdk.Monitor) {
@@ -80,7 +85,7 @@ export function setSettingsMonitor(monitor: Gdk.Monitor) {
 }
 
 function refreshTabData(tab: SettingsTab) {
-  if (tab === "modos") {
+  if (tab === "sistema") {
     void refreshBrightness()
     void refreshPowerProfile()
   } else if (tab === "audio") {
@@ -97,11 +102,13 @@ function refreshTabData(tab: SettingsTab) {
 
 export function openSettingsModal(tab?: SettingsTab) {
   if (tab) setActiveTab(tab)
+  setPendingPower(null)
   setSettingsVisible(true)
   refreshTabData(activeTab.get())
 }
 
 export function closeSettingsModal() {
+  setPendingPower(null)
   setSettingsVisible(false)
 }
 
@@ -110,6 +117,17 @@ export function toggleSettingsModal(tab?: SettingsTab) {
     closeSettingsModal()
   } else {
     openSettingsModal(tab)
+  }
+}
+
+function runPowerAction(action: Exclude<PowerConfirm, null>) {
+  closeSettingsModal()
+  if (action === "reboot") {
+    execAsync(["systemctl", "reboot"]).catch(() => {})
+  } else if (action === "poweroff") {
+    execAsync(["systemctl", "poweroff"]).catch(() => {})
+  } else if (action === "logout") {
+    execAsync(["hyprctl", "dispatch", "exit"]).catch(() => {})
   }
 }
 
@@ -152,7 +170,7 @@ function InfoRow(props: { label: string; value: Accessor<string> }) {
         $type="end"
         cssClasses={["set-info-val"]}
         ellipsize={Pango.EllipsizeMode.END}
-        maxWidthChars={38}
+        maxWidthChars={36}
         label={props.value}
       />
     </centerbox>
@@ -186,7 +204,10 @@ export function Settings(monitor: Gdk.Monitor) {
     >
       <Gtk.EventControllerKey
         onKeyPressed={(_, keyval) => {
-          if (keyval === Gdk.KEY_Escape) closeSettingsModal()
+          if (keyval === Gdk.KEY_Escape) {
+            if (pendingPower.get() !== null) setPendingPower(null)
+            else closeSettingsModal()
+          }
         }}
       />
       <Gtk.Overlay hexpand vexpand>
@@ -200,8 +221,8 @@ export function Settings(monitor: Gdk.Monitor) {
         <box
           $type="overlay"
           cssClasses={["settings-card"]}
-          widthRequest={800}
-          heightRequest={520}
+          widthRequest={760}
+          heightRequest={496}
           halign={Gtk.Align.CENTER}
           valign={Gtk.Align.CENTER}
         >
@@ -209,13 +230,14 @@ export function Settings(monitor: Gdk.Monitor) {
           <box
             orientation={Gtk.Orientation.VERTICAL}
             cssClasses={["settings-sidebar"]}
-            widthRequest={196}
-            spacing={4}
+            widthRequest={188}
+            spacing={2}
           >
-            <box cssClasses={["settings-brand"]} spacing={8}>
-              <label cssClasses={["settings-brand-title"]} label="Ajustes" />
-              <label cssClasses={["settings-brand-tag"]} label="TypeTest" />
-            </box>
+            <label
+              cssClasses={["settings-brand-title"]}
+              xalign={0}
+              label="Ajustes"
+            />
 
             {TABS.map((t) => (
               <button
@@ -224,10 +246,11 @@ export function Settings(monitor: Gdk.Monitor) {
                 )}
                 onClicked={() => {
                   setActiveTab(t.id)
+                  setPendingPower(null)
                   refreshTabData(t.id)
                 }}
               >
-                <box spacing={10}>
+                <box spacing={9}>
                   <label cssClasses={["nf", "set-nav-icon"]} label={t.icon} />
                   <label label={t.label} xalign={0} hexpand />
                 </box>
@@ -243,11 +266,102 @@ export function Settings(monitor: Gdk.Monitor) {
                 openFondosModal()
               }}
             >
-              <box spacing={10}>
+              <box spacing={9}>
                 <label cssClasses={["nf", "set-nav-icon"]} label={"\uf03e"} />
-                <label label="Fondos de pantalla" xalign={0} hexpand />
+                <label label="Fondos" xalign={0} hexpand />
               </box>
             </button>
+
+            {/* Barra de sesión y energía en el pie */}
+            <box
+              orientation={Gtk.Orientation.VERTICAL}
+              cssClasses={["set-power-dock"]}
+              spacing={6}
+            >
+              <box
+                spacing={6}
+                visible={pendingPower((p) => p !== null)}
+                cssClasses={["set-confirm-bar"]}
+              >
+                <button
+                  hexpand
+                  cssClasses={["set-confirm-yes"]}
+                  onClicked={() => {
+                    const p = pendingPower.get()
+                    if (p) runPowerAction(p)
+                  }}
+                >
+                  <label
+                    label={pendingPower((p) =>
+                      p === "reboot"
+                        ? "Reiniciar"
+                        : p === "poweroff"
+                          ? "Apagar"
+                          : "Salir",
+                    )}
+                  />
+                </button>
+                <button
+                  cssClasses={["set-confirm-no"]}
+                  onClicked={() => setPendingPower(null)}
+                >
+                  <label cssClasses={["nf"]} label={"\uf00d"} />
+                </button>
+              </box>
+
+              <box spacing={4} homogeneous>
+                <button
+                  cssClasses={["set-power-btn"]}
+                  tooltipText="Bloquear pantalla"
+                  onClicked={() => {
+                    closeSettingsModal()
+                    openLockScreen()
+                  }}
+                >
+                  <label cssClasses={["nf"]} label={"\uf023"} />
+                </button>
+                <button
+                  cssClasses={["set-power-btn"]}
+                  tooltipText="Suspender"
+                  onClicked={() => {
+                    closeSettingsModal()
+                    execAsync(["systemctl", "suspend"]).catch(() => {})
+                  }}
+                >
+                  <label cssClasses={["nf"]} label={"\uf186"} />
+                </button>
+                <button
+                  cssClasses={pendingPower((p) =>
+                    p === "reboot"
+                      ? ["set-power-btn", "warn"]
+                      : ["set-power-btn"],
+                  )}
+                  tooltipText="Reiniciar"
+                  onClicked={() =>
+                    setPendingPower(
+                      pendingPower.get() === "reboot" ? null : "reboot",
+                    )
+                  }
+                >
+                  <label cssClasses={["nf"]} label={"\uf021"} />
+                </button>
+                <button
+                  cssClasses={pendingPower((p) =>
+                    p === "poweroff"
+                      ? ["set-power-btn", "danger"]
+                      : ["set-power-btn"],
+                  )}
+                  tooltipText="Apagar"
+                  onClicked={() =>
+                    setPendingPower(
+                      pendingPower.get() === "poweroff" ? null : "poweroff",
+                    )
+                  }
+                >
+                  <label cssClasses={["nf"]} label={"\uf011"} />
+                </button>
+              </box>
+            </box>
           </box>
 
           {/* Contenido derecho */}
@@ -259,13 +373,13 @@ export function Settings(monitor: Gdk.Monitor) {
             <box
               orientation={Gtk.Orientation.VERTICAL}
               cssClasses={["settings-body"]}
-              spacing={14}
+              spacing={16}
               hexpand
             >
               {/* ── 1. APARIENCIA ── */}
               <box
                 orientation={Gtk.Orientation.VERTICAL}
-                spacing={10}
+                spacing={12}
                 visible={activeTab((t) => t === "apariencia")}
               >
                 <label
@@ -275,59 +389,59 @@ export function Settings(monitor: Gdk.Monitor) {
                 />
                 <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
                   <SwitchRow
-                    title="Desenfoque de cristal (Blur)"
-                    desc="Blur real por capa de Hyprland en barra, popovers y modales"
+                    title="Desenfoque de cristal"
+                    desc="Blur por capa en barra, popovers y ventanas"
                     active={userSettings((s) => s.blur)}
                     onToggle={(v) => setBlurEnabled(v)}
                   />
                   <SwitchRow
                     title="Opacidad alta"
-                    desc="Superficies casi opacas para máxima legibilidad sobre fondos claros"
+                    desc="Superficies más sólidas para fondos claros"
                     active={userSettings((s) => s.highOpacity)}
                     onToggle={(v) => setHighOpacity(v)}
                   />
                   <SwitchRow
                     title="Movimiento reducido"
-                    desc="Desactiva transiciones y desplazamientos en toda la interfaz"
+                    desc="Desactiva transiciones en toda la shell"
                     active={userSettings((s) => s.reducedMotion)}
                     onToggle={(v) => setReducedMotion(v)}
                   />
                   <SwitchRow
                     title="OSD flotante"
-                    desc="Muestra indicador discreto al cambiar volumen, micro o brillo"
+                    desc="Indicador al ajustar volumen, micro o brillo"
                     active={userSettings((s) => s.osdEnabled)}
                     onToggle={(v) => setOsdEnabled(v)}
                   />
                 </box>
               </box>
 
-              {/* ── 2. MODOS Y SISTEMA ── */}
+              {/* ── 2. SISTEMA Y ENERGÍA ── */}
               <box
                 orientation={Gtk.Orientation.VERTICAL}
-                spacing={10}
-                visible={activeTab((t) => t === "modos")}
+                spacing={12}
+                visible={activeTab((t) => t === "sistema")}
               >
                 <label
                   cssClasses={["set-page-title"]}
                   xalign={0}
-                  label="Modos y sistema"
+                  label="Sistema y energía"
                 />
                 <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
                   <SwitchRow
                     title="Game Mode"
-                    desc="Desactiva animaciones, blur, sombras y gaps en Hyprland para máximos FPS"
+                    desc="Desactiva blur, sombras y animaciones en Hyprland"
                     active={userSettings((s) => s.gameMode)}
                     onToggle={(v) => setGameMode(v)}
                   />
                   <SwitchRow
                     title="No molestar"
-                    desc="Silencia las notificaciones emergentes de Mako"
+                    desc="Silencia las notificaciones de Mako"
                     active={userSettings((s) => s.dnd)}
                     onToggle={(v) => setDndEnabled(v)}
                   />
                 </box>
 
-                {/* Brillo (solo si el equipo tiene backlight) */}
+                {/* Brillo (solo en equipos con backlight) */}
                 <box
                   orientation={Gtk.Orientation.VERTICAL}
                   cssClasses={["set-group"]}
@@ -342,7 +456,7 @@ export function Settings(monitor: Gdk.Monitor) {
                       <label
                         $type="start"
                         cssClasses={["set-row-title"]}
-                        label="Brillo de pantalla"
+                        label="Brillo"
                       />
                       <label
                         $type="end"
@@ -362,7 +476,7 @@ export function Settings(monitor: Gdk.Monitor) {
                   </box>
                 </box>
 
-                {/* Perfil de energía (solo en portátiles con power-profiles-daemon) */}
+                {/* Perfil de energía (solo en portátiles) */}
                 <box
                   orientation={Gtk.Orientation.VERTICAL}
                   cssClasses={["set-group"]}
@@ -378,7 +492,7 @@ export function Settings(monitor: Gdk.Monitor) {
                       xalign={0}
                       label="Perfil de energía"
                     />
-                    <box spacing={8} homogeneous>
+                    <box spacing={6} homogeneous>
                       {[
                         { id: "power-saver", lbl: "Ahorro" },
                         { id: "balanced", lbl: "Equilibrado" },
@@ -387,14 +501,93 @@ export function Settings(monitor: Gdk.Monitor) {
                         <button
                           cssClasses={powerProfile((cur) =>
                             cur === pf.id
-                              ? ["toolbar-btn", "active"]
-                              : ["toolbar-btn"],
+                              ? ["set-seg-btn", "active"]
+                              : ["set-seg-btn"],
                           )}
                           onClicked={() => applyPowerProfile(pf.id)}
                         >
                           <label label={pf.lbl} />
                         </button>
                       ))}
+                    </box>
+                  </box>
+                </box>
+
+                {/* Acciones de sesión */}
+                <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
+                  <box
+                    orientation={Gtk.Orientation.VERTICAL}
+                    cssClasses={["set-row"]}
+                    spacing={10}
+                  >
+                    <label
+                      cssClasses={["set-row-title"]}
+                      xalign={0}
+                      label="Sesión y apagado"
+                    />
+                    <box spacing={6} homogeneous>
+                      <button
+                        cssClasses={["set-action-btn"]}
+                        onClicked={() => {
+                          closeSettingsModal()
+                          openLockScreen()
+                        }}
+                      >
+                        <label label="Bloquear" />
+                      </button>
+                      <button
+                        cssClasses={["set-action-btn"]}
+                        onClicked={() => {
+                          closeSettingsModal()
+                          execAsync(["systemctl", "suspend"]).catch(() => {})
+                        }}
+                      >
+                        <label label="Suspender" />
+                      </button>
+                      <button
+                        cssClasses={pendingPower((p) =>
+                          p === "logout"
+                            ? ["set-action-btn", "warn"]
+                            : ["set-action-btn"],
+                        )}
+                        onClicked={() =>
+                          setPendingPower(
+                            pendingPower.get() === "logout" ? null : "logout",
+                          )
+                        }
+                      >
+                        <label label="Cerrar sesión" />
+                      </button>
+                      <button
+                        cssClasses={pendingPower((p) =>
+                          p === "reboot"
+                            ? ["set-action-btn", "warn"]
+                            : ["set-action-btn"],
+                        )}
+                        onClicked={() =>
+                          setPendingPower(
+                            pendingPower.get() === "reboot" ? null : "reboot",
+                          )
+                        }
+                      >
+                        <label label="Reiniciar" />
+                      </button>
+                      <button
+                        cssClasses={pendingPower((p) =>
+                          p === "poweroff"
+                            ? ["set-action-btn", "danger"]
+                            : ["set-action-btn"],
+                        )}
+                        onClicked={() =>
+                          setPendingPower(
+                            pendingPower.get() === "poweroff"
+                              ? null
+                              : "poweroff",
+                          )
+                        }
+                      >
+                        <label label="Apagar" />
+                      </button>
                     </box>
                   </box>
                 </box>
@@ -409,17 +602,17 @@ export function Settings(monitor: Gdk.Monitor) {
                       <label
                         cssClasses={["set-row-title"]}
                         xalign={0}
-                        label="Actualizar TypeTest"
+                        label="Actualizar escritorio"
                       />
                       <label
                         cssClasses={["set-row-desc"]}
                         xalign={0}
-                        label="Trae cambios del repositorio y recarga solo lo modificado"
+                        label="Aplica cambios del repositorio con ./actualizar.sh"
                       />
                     </box>
                     <button
                       $type="end"
-                      cssClasses={["toolbar-btn", "primary"]}
+                      cssClasses={["set-primary-btn"]}
                       valign={Gtk.Align.CENTER}
                       onClicked={() => {
                         closeSettingsModal()
@@ -435,7 +628,7 @@ export function Settings(monitor: Gdk.Monitor) {
               {/* ── 3. AUDIO ── */}
               <box
                 orientation={Gtk.Orientation.VERTICAL}
-                spacing={10}
+                spacing={12}
                 visible={activeTab((t) => t === "audio")}
               >
                 <label
@@ -453,7 +646,7 @@ export function Settings(monitor: Gdk.Monitor) {
                       <label
                         $type="start"
                         cssClasses={["set-row-title"]}
-                        label="Volumen de salida"
+                        label="Salida"
                       />
                       <box $type="end" spacing={8}>
                         <label
@@ -463,7 +656,7 @@ export function Settings(monitor: Gdk.Monitor) {
                           )}
                         />
                         <button
-                          cssClasses={["toolbar-btn"]}
+                          cssClasses={["set-action-btn"]}
                           onClicked={() => toggleMuteLive()}
                         >
                           <label
@@ -488,13 +681,8 @@ export function Settings(monitor: Gdk.Monitor) {
                   <box
                     orientation={Gtk.Orientation.VERTICAL}
                     cssClasses={["set-row"]}
-                    spacing={6}
+                    spacing={4}
                   >
-                    <label
-                      cssClasses={["set-row-desc"]}
-                      xalign={0}
-                      label="Dispositivo de salida"
-                    />
                     <For each={audioSinks}>
                       {(sink) => (
                         <button
@@ -509,13 +697,17 @@ export function Settings(monitor: Gdk.Monitor) {
                             <label
                               $type="start"
                               ellipsize={Pango.EllipsizeMode.END}
-                              maxWidthChars={44}
+                              maxWidthChars={42}
                               label={sink.desc}
                             />
                             <label
                               $type="end"
-                              cssClasses={["set-mono-val"]}
-                              label={sink.active ? "Activo" : ""}
+                              cssClasses={
+                                sink.active
+                                  ? ["set-live-tag"]
+                                  : ["set-mono-val"]
+                              }
+                              label={sink.active ? "● Activo" : ""}
                             />
                           </centerbox>
                         </button>
@@ -544,7 +736,7 @@ export function Settings(monitor: Gdk.Monitor) {
                           )}
                         />
                         <button
-                          cssClasses={["toolbar-btn"]}
+                          cssClasses={["set-action-btn"]}
                           onClicked={() => toggleMicMute()}
                         >
                           <label
@@ -569,13 +761,8 @@ export function Settings(monitor: Gdk.Monitor) {
                   <box
                     orientation={Gtk.Orientation.VERTICAL}
                     cssClasses={["set-row"]}
-                    spacing={6}
+                    spacing={4}
                   >
-                    <label
-                      cssClasses={["set-row-desc"]}
-                      xalign={0}
-                      label="Dispositivo de entrada"
-                    />
                     <For each={audioSources}>
                       {(src) => (
                         <button
@@ -590,13 +777,17 @@ export function Settings(monitor: Gdk.Monitor) {
                             <label
                               $type="start"
                               ellipsize={Pango.EllipsizeMode.END}
-                              maxWidthChars={44}
+                              maxWidthChars={42}
                               label={src.desc}
                             />
                             <label
                               $type="end"
-                              cssClasses={["set-mono-val"]}
-                              label={src.active ? "Activo" : ""}
+                              cssClasses={
+                                src.active
+                                  ? ["set-live-tag"]
+                                  : ["set-mono-val"]
+                              }
+                              label={src.active ? "● Activo" : ""}
                             />
                           </centerbox>
                         </button>
@@ -609,7 +800,7 @@ export function Settings(monitor: Gdk.Monitor) {
               {/* ── 4. RED ── */}
               <box
                 orientation={Gtk.Orientation.VERTICAL}
-                spacing={10}
+                spacing={12}
                 visible={activeTab((t) => t === "red")}
               >
                 <centerbox>
@@ -618,9 +809,9 @@ export function Settings(monitor: Gdk.Monitor) {
                     cssClasses={["set-page-title"]}
                     label="Red"
                   />
-                  <box $type="end" spacing={8}>
+                  <box $type="end" spacing={6}>
                     <button
-                      cssClasses={["toolbar-btn"]}
+                      cssClasses={["set-action-btn"]}
                       onClicked={() => {
                         void refreshNetSummary()
                         void refreshWifi(true)
@@ -630,14 +821,12 @@ export function Settings(monitor: Gdk.Monitor) {
                     </button>
                     <button
                       cssClasses={wifiEnabled((on) =>
-                        on ? ["toolbar-btn", "active"] : ["toolbar-btn"],
+                        on ? ["set-primary-btn"] : ["set-action-btn"],
                       )}
                       onClicked={() => void toggleWifiPower()}
                     >
                       <label
-                        label={wifiEnabled((on) =>
-                          on ? "Wi-Fi activo" : "Wi-Fi apagado",
-                        )}
+                        label={wifiEnabled((on) => (on ? "Wi-Fi on" : "Wi-Fi off"))}
                       />
                     </button>
                   </box>
@@ -666,7 +855,7 @@ export function Settings(monitor: Gdk.Monitor) {
                   <box
                     orientation={Gtk.Orientation.VERTICAL}
                     cssClasses={["set-row"]}
-                    spacing={6}
+                    spacing={4}
                   >
                     <label
                       cssClasses={["set-row-desc"]}
@@ -687,10 +876,12 @@ export function Settings(monitor: Gdk.Monitor) {
                             <label $type="start" label={net.ssid} />
                             <label
                               $type="end"
-                              cssClasses={["set-mono-val"]}
+                              cssClasses={
+                                net.inUse ? ["set-live-tag"] : ["set-mono-val"]
+                              }
                               label={
                                 net.inUse
-                                  ? `Conectado · ${net.signal}%`
+                                  ? `● ${net.signal}%`
                                   : `${net.signal}%`
                               }
                             />
@@ -709,12 +900,12 @@ export function Settings(monitor: Gdk.Monitor) {
                   <box
                     orientation={Gtk.Orientation.VERTICAL}
                     cssClasses={["set-row"]}
-                    spacing={6}
+                    spacing={4}
                   >
                     <label
                       cssClasses={["set-row-desc"]}
                       xalign={0}
-                      label="Redes Wi-Fi guardadas"
+                      label="Redes guardadas"
                     />
                     <For each={netSummary((n) => n.savedWifi)}>
                       {(name: string) => (
@@ -738,7 +929,7 @@ export function Settings(monitor: Gdk.Monitor) {
               {/* ── 5. BLUETOOTH ── */}
               <box
                 orientation={Gtk.Orientation.VERTICAL}
-                spacing={10}
+                spacing={12}
                 visible={activeTab((t) => t === "bluetooth")}
               >
                 <centerbox>
@@ -747,9 +938,9 @@ export function Settings(monitor: Gdk.Monitor) {
                     cssClasses={["set-page-title"]}
                     label="Bluetooth"
                   />
-                  <box $type="end" spacing={8}>
+                  <box $type="end" spacing={6}>
                     <button
-                      cssClasses={["toolbar-btn"]}
+                      cssClasses={["set-action-btn"]}
                       sensitive={btScanning((s) => !s)}
                       onClicked={() =>
                         startBtScan(() => void refreshBluetooth())
@@ -763,14 +954,12 @@ export function Settings(monitor: Gdk.Monitor) {
                     </button>
                     <button
                       cssClasses={btEnabled((on) =>
-                        on ? ["toolbar-btn", "active"] : ["toolbar-btn"],
+                        on ? ["set-primary-btn"] : ["set-action-btn"],
                       )}
                       onClicked={() => void toggleBtPower()}
                     >
                       <label
-                        label={btEnabled((on) =>
-                          on ? "Activo" : "Apagado",
-                        )}
+                        label={btEnabled((on) => (on ? "Activo" : "Apagado"))}
                       />
                     </button>
                   </box>
@@ -784,13 +973,8 @@ export function Settings(monitor: Gdk.Monitor) {
                   <box
                     orientation={Gtk.Orientation.VERTICAL}
                     cssClasses={["set-row"]}
-                    spacing={6}
+                    spacing={4}
                   >
-                    <label
-                      cssClasses={["set-row-desc"]}
-                      xalign={0}
-                      label="Dispositivos"
-                    />
                     <For each={btDevices}>
                       {(dev) => (
                         <centerbox cssClasses={["set-saved-row"]}>
@@ -808,9 +992,13 @@ export function Settings(monitor: Gdk.Monitor) {
                               <label $type="start" label={dev.name} />
                               <label
                                 $type="end"
-                                cssClasses={["set-mono-val"]}
+                                cssClasses={
+                                  dev.connected
+                                    ? ["set-live-tag"]
+                                    : ["set-mono-val"]
+                                }
                                 label={
-                                  dev.connected ? "Conectado" : "Desconectado"
+                                  dev.connected ? "● Conectado" : "Disponible"
                                 }
                               />
                             </centerbox>
@@ -834,16 +1022,16 @@ export function Settings(monitor: Gdk.Monitor) {
                 </box>
               </box>
 
-              {/* ── 6. ACERCA DE ── */}
+              {/* ── 6. EQUIPO ── */}
               <box
                 orientation={Gtk.Orientation.VERTICAL}
-                spacing={10}
+                spacing={12}
                 visible={activeTab((t) => t === "acerca")}
               >
                 <label
                   cssClasses={["set-page-title"]}
                   xalign={0}
-                  label="Acerca de este equipo"
+                  label="Equipo"
                 />
                 <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
                   <InfoRow label="Sistema" value={aboutInfo((a) => a.os)} />

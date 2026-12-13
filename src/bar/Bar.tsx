@@ -22,6 +22,7 @@ import {
 } from "../services/state"
 import { wifiEnabled } from "../services/network"
 import { barHiddenForLock } from "../lockscreen/LockScreen"
+import { settingsVisible, toggleSettingsModal } from "../settings/Settings"
 import {
   mediaState,
   mediaPlayPause,
@@ -425,6 +426,24 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
             />
           </box>
         </box>
+
+        <box cssClasses={["bar-sep"]} valign={Gtk.Align.CENTER} />
+
+        <button
+          valign={Gtk.Align.CENTER}
+          tooltipText="Ajustes y energía (Super + ,)"
+          cssClasses={settingsVisible((open) =>
+            open ? ["bar-pill", "bar-icon-btn", "active"] : ["bar-pill", "bar-icon-btn"],
+          )}
+          onClicked={() => toggleSettingsModal()}
+        >
+          <image
+            file={`${ICONS_DIR}/settings.svg`}
+            pixelSize={14}
+            valign={Gtk.Align.CENTER}
+            cssClasses={["stat-icon"]}
+          />
+        </button>
       </box>
     </centerbox>
   </window>

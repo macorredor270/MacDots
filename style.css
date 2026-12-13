@@ -1395,9 +1395,13 @@ tooltip {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   PANEL DE AJUSTES (SUPER + ,)
+   PANEL DE AJUSTES (SUPER + , / ICONO EN BARRA)
    ═══════════════════════════════════════════════════════════════ */
 
+.bar-icon-btn {
+  padding: 0 7px;
+  min-width: 26px;
+}
 .settings-card {
   background-color: var(--glass-fondos);
   color: var(--fg-primary);
@@ -1409,29 +1413,18 @@ tooltip {
   animation: popover-materialize var(--dur-in) var(--ease-out);
 }
 .settings-sidebar {
-  padding: 16px 10px;
+  padding: 14px 10px 12px 10px;
   border-right: 1px solid var(--border-default);
-  background-color: rgba(255, 255, 255, 0.015);
-}
-.settings-brand {
-  padding: 2px 10px 12px 10px;
+  background-color: rgba(255, 255, 255, 0.014);
 }
 .settings-brand-title {
-  color: var(--fg-primary);
-  font-size: var(--text-md);
-  font-weight: 600;
-}
-.settings-brand-tag {
   color: var(--fg-secondary);
-  background-color: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  padding: 1px 6px;
   font-size: var(--text-xs);
-  font-family: var(--font-mono);
+  font-weight: 600;
+  padding: 2px 10px 10px 10px;
 }
 .set-nav-btn {
-  padding: 8px 10px;
+  padding: 7px 10px;
   border-radius: var(--radius-md);
   color: var(--fg-secondary);
   font-size: var(--text-bar);
@@ -1449,24 +1442,79 @@ tooltip {
   color: var(--fg-primary);
 }
 .set-nav-icon {
-  min-width: 16px;
+  min-width: 15px;
   font-size: var(--text-sm);
 }
+.set-power-dock {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-default);
+}
+.set-power-btn {
+  min-height: 30px;
+  border-radius: var(--radius-md);
+  color: var(--fg-secondary);
+  background-color: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--border-default);
+  font-size: var(--text-sm);
+  transition:
+    background-color var(--dur-hover) ease-out,
+    color var(--dur-hover) ease-out,
+    border-color var(--dur-hover) ease-out;
+}
+.set-power-btn:hover {
+  background-color: var(--state-hover);
+  border-color: var(--border-hover);
+  color: var(--fg-primary);
+}
+.set-power-btn.warn {
+  color: var(--sem-amber);
+  border-color: rgba(245, 166, 35, 0.4);
+  background-color: rgba(245, 166, 35, 0.1);
+}
+.set-power-btn.danger {
+  color: var(--sem-red);
+  border-color: rgba(229, 72, 77, 0.45);
+  background-color: rgba(229, 72, 77, 0.12);
+}
+.set-confirm-yes {
+  min-height: 28px;
+  border-radius: var(--radius-md);
+  background-color: var(--sem-red);
+  color: #ffffff;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.set-confirm-no {
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: var(--radius-md);
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border-default);
+  color: var(--fg-secondary);
+  font-size: var(--text-xs);
+}
+.set-confirm-no:hover {
+  color: var(--fg-primary);
+  background-color: var(--state-hover);
+}
 .settings-body {
-  padding: 18px 20px;
+  padding: 18px 22px;
 }
 .set-page-title {
   color: var(--fg-primary);
-  font-size: var(--text-lg);
+  font-size: var(--text-md);
   font-weight: 600;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 .set-group {
-  background-color: rgba(255, 255, 255, 0.025);
+  background-color: rgba(255, 255, 255, 0.02);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
 }
 .set-row {
-  padding: 12px 14px;
+  padding: 11px 14px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
 }
 .set-row:last-child {
@@ -1482,8 +1530,8 @@ tooltip {
   font-size: var(--text-sm);
 }
 .set-switch {
-  min-width: 36px;
-  min-height: 20px;
+  min-width: 34px;
+  min-height: 18px;
   border-radius: 999px;
   background-color: rgba(255, 255, 255, 0.14);
   padding: 2px;
@@ -1493,8 +1541,8 @@ tooltip {
   background-color: var(--fg-primary);
 }
 .set-switch-knob {
-  min-width: 16px;
-  min-height: 16px;
+  min-width: 14px;
+  min-height: 14px;
   border-radius: 999px;
   background-color: var(--fg-primary);
   margin-right: 16px;
@@ -1505,11 +1553,53 @@ tooltip {
   margin-right: 0;
   margin-left: 16px;
 }
+.set-action-btn,
+.set-seg-btn {
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  color: var(--fg-secondary);
+  background-color: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-default);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  transition:
+    background-color var(--dur-hover) ease-out,
+    color var(--dur-hover) ease-out,
+    border-color var(--dur-hover) ease-out;
+}
+.set-action-btn:hover,
+.set-seg-btn:hover {
+  background-color: var(--state-hover);
+  border-color: var(--border-hover);
+  color: var(--fg-primary);
+}
+.set-seg-btn.active,
+.set-primary-btn {
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  color: var(--action-fg);
+  background-color: var(--action-bg);
+  border: 1px solid var(--action-bg);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.set-action-btn.warn {
+  color: var(--sem-amber);
+  border-color: rgba(245, 166, 35, 0.45);
+  background-color: rgba(245, 166, 35, 0.1);
+}
+.set-action-btn.danger {
+  color: var(--sem-red);
+  border-color: rgba(229, 72, 77, 0.45);
+  background-color: rgba(229, 72, 77, 0.12);
+}
 .set-device-btn {
-  padding: 8px 10px;
+  padding: 7px 10px;
   border-radius: var(--radius-sm);
   color: var(--fg-secondary);
-  background-color: rgba(255, 255, 255, 0.02);
+  background-color: transparent;
   border: 1px solid transparent;
   font-size: var(--text-sm);
 }
@@ -1519,14 +1609,19 @@ tooltip {
 }
 .set-device-btn.active {
   background-color: var(--state-selected);
-  border-color: var(--border-hover);
+  border-color: var(--border-default);
   color: var(--fg-primary);
 }
+.set-live-tag {
+  color: var(--sem-green);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
 .set-saved-row {
-  padding: 4px 2px;
+  padding: 3px 2px;
 }
 .set-info-row {
-  padding: 10px 14px;
+  padding: 9px 14px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
 }
 .set-info-row:last-child {
