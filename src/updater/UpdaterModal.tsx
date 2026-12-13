@@ -263,9 +263,8 @@ export function UpdaterModal(monitor: Gdk.Monitor) {
     <window
       name="updater-modal"
       namespace="typetest-updater"
-      cssClasses={["modal-backdrop"]}
+      cssClasses={["TransparentWindow"]}
       gdkmonitor={monitor}
-      application={app}
       visible={updaterVisible}
       layer={Astal.Layer.OVERLAY}
       keymode={Astal.Keymode.EXCLUSIVE}
@@ -278,6 +277,7 @@ export function UpdaterModal(monitor: Gdk.Monitor) {
       }
       $={(win: Astal.Window) => {
         updaterWin = win
+        app.add_window(win)
         const kc = new Gtk.EventControllerKey()
         kc.connect("key-pressed", (_c, keyval) => {
           if (keyval === Gdk.KEY_Escape) {
@@ -290,14 +290,11 @@ export function UpdaterModal(monitor: Gdk.Monitor) {
       }}
     >
       <Gtk.Overlay hexpand vexpand>
-        <box
+        <button
           hexpand
           vexpand
-          $={(bg: Gtk.Box) => {
-            const click = new Gtk.GestureClick()
-            click.connect("released", () => closeUpdaterModal())
-            bg.add_controller(click)
-          }}
+          cssClasses={["backdrop"]}
+          onClicked={() => closeUpdaterModal()}
         />
 
         <box

@@ -183,7 +183,6 @@ export function Welcome(monitor: Gdk.Monitor) {
       namespace="typetest-welcome"
       cssClasses={["TransparentWindow"]}
       gdkmonitor={monitor}
-      application={app}
       visible={welcomeVisible}
       layer={Astal.Layer.OVERLAY}
       keymode={Astal.Keymode.EXCLUSIVE}
@@ -196,6 +195,7 @@ export function Welcome(monitor: Gdk.Monitor) {
       }
       $={(win: Astal.Window) => {
         welcomeWin = win
+        app.add_window(win)
         const kc = new Gtk.EventControllerKey()
         kc.connect("key-pressed", (_c, keyval) => {
           if (keyval === Gdk.KEY_Escape) {
@@ -208,15 +208,11 @@ export function Welcome(monitor: Gdk.Monitor) {
       }}
     >
       <Gtk.Overlay hexpand vexpand>
-        <box
+        <button
           hexpand
           vexpand
-          cssClasses={["modal-backdrop"]}
-          $={(bg: Gtk.Box) => {
-            const click = new Gtk.GestureClick()
-            click.connect("released", () => closeWelcomeModal())
-            bg.add_controller(click)
-          }}
+          cssClasses={["backdrop"]}
+          onClicked={() => closeWelcomeModal()}
         />
 
         {/* Misma arquitectura de 2 columnas que Ajustes: sidebar fija + contenido opaco */}

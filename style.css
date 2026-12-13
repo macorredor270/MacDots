@@ -22,6 +22,7 @@
   --border-default: rgba(255, 255, 255, 0.08);
   --border-hover: rgba(255, 255, 255, 0.14);
   --border-focus: rgba(255, 255, 255, 0.24);
+  --border-highlight: rgba(255, 255, 255, 0.06);
   --glass-inset: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 
   /* Estados interactivos */
@@ -1414,18 +1415,16 @@ tooltip {
 .settings-card {
   min-width: 1060px;
   min-height: 680px;
-  background-color: rgba(12, 12, 15, 0.96);
+  background-color: #0d0d10;
   color: var(--fg-primary);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-hover);
   border-radius: var(--radius-lg);
-  box-shadow:
-    var(--shadow-lg),
-    inset 0 1px 0 var(--border-highlight);
+  box-shadow: var(--shadow-lg);
 }
 .wlc-window {
   min-width: 980px;
   min-height: 620px;
-  background-color: rgba(12, 12, 15, 0.97);
+  background-color: #0d0d10;
 }
 .settings-sidebar {
   padding: 18px 14px 14px 14px;
@@ -1877,13 +1876,11 @@ tooltip {
 
 .welcome-window,
 .upd-window {
-  background-color: rgba(13, 13, 16, 0.96);
+  background-color: #0d0d10;
   color: var(--fg-primary);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-hover);
   border-radius: var(--radius-lg);
-  box-shadow:
-    var(--shadow-lg),
-    inset 0 1px 0 var(--border-highlight);
+  box-shadow: var(--shadow-lg);
 }
 .wlc-side-brand {
   padding: 6px 6px 12px 6px;
