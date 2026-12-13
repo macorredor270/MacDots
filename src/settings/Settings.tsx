@@ -234,8 +234,9 @@ export function Settings(monitor: Gdk.Monitor) {
         <box
           $type="overlay"
           cssClasses={["settings-card"]}
-          widthRequest={720}
-          heightRequest={476}
+          widthRequest={920}
+          heightRequest={600}
+          overflow={Gtk.Overflow.HIDDEN}
           halign={Gtk.Align.CENTER}
           valign={Gtk.Align.CENTER}
         >
@@ -243,8 +244,8 @@ export function Settings(monitor: Gdk.Monitor) {
           <box
             orientation={Gtk.Orientation.VERTICAL}
             cssClasses={["settings-sidebar"]}
-            widthRequest={174}
-            spacing={2}
+            widthRequest={216}
+            spacing={3}
           >
             <label
               cssClasses={["settings-section-lbl"]}
@@ -294,6 +295,8 @@ export function Settings(monitor: Gdk.Monitor) {
           {/* Panel de contenido derecho */}
           <Gtk.ScrolledWindow
             hscrollbarPolicy={Gtk.PolicyType.NEVER}
+            propagateNaturalWidth={false}
+            propagateNaturalHeight={false}
             hexpand
             vexpand
           >

@@ -1167,6 +1167,8 @@ tooltip {
   background-color: rgba(0, 0, 0, 0.5);
 }
 .fondos-card {
+  min-width: 960px;
+  min-height: 620px;
   background-color: var(--glass-fondos);
   color: var(--fg-primary);
   border: 1px solid var(--border-default);
@@ -1311,6 +1313,14 @@ tooltip {
 .chip-group.active .chip-del:hover {
   color: var(--sem-red);
 }
+@keyframes wall-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 .wall-grid {
   padding: 2px 4px 4px 2px;
 }
@@ -1319,6 +1329,7 @@ tooltip {
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
   padding: 8px;
+  animation: wall-fade-in 180ms var(--ease-out);
   transition:
     border-color var(--dur-hover) ease-out,
     background-color var(--dur-hover) ease-out,
@@ -1410,6 +1421,8 @@ tooltip {
   background-color: rgba(24, 24, 28, 0.96);
 }
 .settings-card {
+  min-width: 920px;
+  min-height: 600px;
   background-color: var(--glass-fondos);
   color: var(--fg-primary);
   border: 1px solid var(--border-default);
@@ -1419,7 +1432,7 @@ tooltip {
     inset 0 1px 0 var(--border-highlight);
 }
 .settings-sidebar {
-  padding: 16px 10px 12px 10px;
+  padding: 18px 12px 14px 12px;
   border-right: 1px solid var(--border-default);
   background-color: rgba(255, 255, 255, 0.012);
 }
@@ -1452,7 +1465,7 @@ tooltip {
   border-top: 1px solid var(--border-default);
 }
 .settings-body {
-  padding: 18px 22px;
+  padding: 22px 28px;
 }
 .set-page-head {
   padding-bottom: 8px;

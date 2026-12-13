@@ -457,8 +457,9 @@ export function Fondos(monitor: Gdk.Monitor) {
           $type="overlay"
           orientation={Gtk.Orientation.VERTICAL}
           cssClasses={["fondos-card"]}
-          widthRequest={868}
-          heightRequest={556}
+          widthRequest={960}
+          heightRequest={620}
+          overflow={Gtk.Overflow.HIDDEN}
           halign={Gtk.Align.CENTER}
           valign={Gtk.Align.CENTER}
           spacing={12}
@@ -608,6 +609,8 @@ export function Fondos(monitor: Gdk.Monitor) {
           {/* Rejilla de 3 columnas */}
           <Gtk.ScrolledWindow
             hscrollbarPolicy={Gtk.PolicyType.NEVER}
+            propagateNaturalWidth={false}
+            propagateNaturalHeight={false}
             vexpand
             hexpand
             visible={emptyHint((h) => h.length === 0)}
