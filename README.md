@@ -1,15 +1,9 @@
 <div align="center">
 
-```text
-███╗   ███╗  █████╗   ██████╗
-████╗ ████║ ██╔══██╗ ██╔════╝
-██╔████╔██║ ███████║ ██║
-██║╚██╔╝██║ ██╔══██║ ██║
-██║ ╚═╝ ██║ ██║  ██║ ╚██████╗
-╚═╝     ╚═╝ ╚═╝  ╚═╝  ╚═════╝
-```
+<img src="docs/assets/banner.svg" alt="MAC · TypeTest" width="100%" />
 
-# **TypeTest**
+<br />
+<br />
 
 **Entorno de escritorio minimalista y de ultra-baja latencia para Arch Linux / CachyOS + Hyprland.**  
 *Estructura y tipografía estilo Vercel Geist · Materiales y capas estilo Apple Liquid Glass · Núcleo en Rust.*
