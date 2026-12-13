@@ -568,7 +568,7 @@ function fetchImage(route: string, file: string) {
 
 // Sin foto, un dibujo propio de cada persona: rejilla simétrica a partir de su identificador.
 function identicon(uid: string): string {
-  const file = `${CACHE}/id-${uid}.svg`
+  const file = `${CACHE}/id2-${uid}.svg`
   if (!GLib.file_test(file, GLib.FileTest.EXISTS)) {
     const bits = [...uid].map((c) => parseInt(c, 16) || 0)
     const hue = (bits[0] * 256 + bits[1] * 16 + bits[2]) % 360
@@ -577,7 +577,7 @@ function identicon(uid: string): string {
       for (let y = 0; y < 5; y++)
         if (bits[(x * 5 + y + 1) % 16] > 7)
           for (const col of x === 2 ? [2] : [x, 4 - x])
-            cells += `<rect x="${14 + col * 20}" y="${14 + y * 20}" width="20" height="20"/>`
+            cells += `<rect x="${24 + col * 16}" y="${24 + y * 16}" width="16" height="16"/>`
     GLib.mkdir_with_parents(CACHE, 0o700)
     GLib.file_set_contents(
       file,

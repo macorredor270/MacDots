@@ -4,10 +4,11 @@ import Gio from "gi://Gio"
 import Pango from "gi://Pango"
 import app from "ags/gtk4/app"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
-import { For, createState, createRoot } from "ags"
+import { For, createComputed, createState, createRoot } from "ags"
 import { PROJECT_DIR, activeModule, closeAllModules } from "../services/state"
 import { checkRemoteUpdate, getLocalHeadSha, updateStatus } from "../services/updater"
-import { MacAscii3D } from "../components/MacAscii3D"
+import { feed, finish, fraction, start } from "./progress"
+import type { Progress, Step, StepState } from "./progress"
 
 type LineKind = "cmd" | "phase" | "ok" | "warn" | "err" | "dim" | "plain"
 
@@ -25,6 +26,10 @@ const [termLines, setTermLines] = createState<TermLine[]>([])
 const [elapsedSec, setElapsedSec] = createState(0)
 
 let updaterWin: Astal.Window | null = null
+
+// Lo que se ve: pasos con su estado. El registro crudo queda en otra pestaña.
+const [progress, setProgress] = createState<Progress>({ steps: [], activity: "", totals: null, blank: false })
+const [showLog, setShowLog] = createState(false)
 
 // ── Contraseña ───────────────────────────────────────────────────────────
 // Solo se pide mientras actualiza: ningún otro proceso puede abrir este cuadro.
@@ -69,21 +74,26 @@ function ensureWindow() {
   if (!updaterWin && monitor) createRoot(() => UpdaterModal(monitor))
 }
 
-let scrollRef: Gtk.ScrolledWindow | null = null
 let activeProc: Gio.Subprocess | null = null
 let clockTimer: number | null = null
 let lineSeq = 0
 let runSeq = 0
-let autoScrollPending = false
 
-function scrollToBottom() {
-  if (autoScrollPending) return
-  autoScrollPending = true
-  GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 16, () => {
-    autoScrollPending = false
-    const adj = scrollRef?.get_vadjustment()
-    if (adj) adj.set_value(Math.max(0, adj.get_upper() - adj.get_page_size()))
-    return GLib.SOURCE_REMOVE
+// Sigue la última línea solo si ya estabas abajo: subir a leer no se deshace.
+function follow(sw: Gtk.ScrolledWindow) {
+  const adj = sw.get_vadjustment()
+  let atBottom = true
+  adj.connect("value-changed", () => {
+    atBottom = adj.get_value() >= adj.get_upper() - adj.get_page_size() - 40
+  })
+  adj.connect("changed", () => {
+    if (adj.get_upper() <= adj.get_page_size()) atBottom = true
+    // En reposo: al cambiar, GTK todavía está colocando las filas.
+    if (atBottom)
+      GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+        adj.set_value(adj.get_upper() - adj.get_page_size())
+        return GLib.SOURCE_REMOVE
+      })
   })
 }
 
@@ -140,7 +150,6 @@ function appendLine(raw: string, forcedKind?: LineKind) {
   const next = [...termLines.get(), { id: ++lineSeq, text: clean || " ", kind }]
   if (next.length > 400) next.splice(0, next.length - 400)
   setTermLines(next)
-  scrollToBottom()
 }
 
 function stopClock() {
@@ -200,6 +209,7 @@ export function runNativeUpdate() {
   const myRun = ++runSeq
   setRunPhase("running")
   setTermLines([])
+  setProgress(start(tx("Descargando la versión nueva")))
   startClock()
 
   const now = new Date()
@@ -240,6 +250,7 @@ export function runNativeUpdate() {
       stopClock()
       activeProc = null
       forgetPassword()
+      setProgress(finish(progress.get(), !procOk))
       if (procOk) {
         appendLine(tx("✓ Sincronización completada correctamente."), "ok")
         setRunPhase("done")
@@ -270,6 +281,7 @@ export function runNativeUpdate() {
             if (lineBytes !== null) {
               const decoded = new TextDecoder().decode(lineBytes)
               appendLine(decoded)
+              setProgress(feed(progress.get(), stripAnsi(decoded)))
               readNext()
               return
             }
@@ -301,6 +313,62 @@ export function runNativeUpdate() {
     setRunPhase("error")
   }
 }
+
+const ICONS: Record<Exclude<StepState, "run">, string> = {
+  ok: "object-select-symbolic",
+  warn: "dialog-warning-symbolic",
+  err: "dialog-error-symbolic",
+}
+
+function StepRow({ step }: { step: Step }) {
+  return (
+    <box spacing={12} cssClasses={["upd-step", `upd-step-${step.state}`]}>
+      {step.state === "run" ? (
+        <Gtk.Spinner spinning valign={Gtk.Align.START} />
+      ) : (
+        <image iconName={ICONS[step.state]} valign={Gtk.Align.START} />
+      )}
+      <box orientation={Gtk.Orientation.VERTICAL} spacing={3} hexpand>
+        <label cssClasses={["upd-step-title"]} xalign={0} label={step.title} />
+        <box orientation={Gtk.Orientation.VERTICAL} spacing={2}>
+          {step.notes.map((n) => (
+            <label
+              cssClasses={n.bad ? ["upd-note", "bad"] : ["upd-note"]}
+              xalign={0}
+              wrap
+              wrapMode={Pango.WrapMode.WORD_CHAR}
+              selectable
+              label={n.text}
+            />
+          ))}
+        </box>
+      </box>
+      <label cssClasses={["upd-step-count"]} valign={Gtk.Align.START} label={step.done ? `${step.done} ✓` : ""} />
+    </box>
+  )
+}
+
+const headline = createComputed([runPhase, progress, updateStatus], (phase, p, u) => {
+  if (phase === "checking") return tx("Comprobando remoto...")
+  if (phase === "running") return p.steps.at(-1)?.title ?? tx("Actualizando...")
+  if (phase === "error") return tx("La actualización falló")
+  if (phase === "done") return p.totals?.fail ? tx("Terminada con fallos") : tx("Actualización terminada")
+  if (u.available) return tx("Actualización disponible ({0})", u.remoteSha)
+  return u.checkedAt ? tx("Estás al día") : tx("Listo para actualizar")
+})
+
+const detail = createComputed([runPhase, progress], (phase, p) => {
+  if (phase === "running") return p.activity
+  if (p.totals) return tx("{0} correctos · {1} avisos · {2} fallos", p.totals.ok, p.totals.warn, p.totals.fail)
+  return tx("Descarga lo último e instala lo que falte.")
+})
+
+const badge = createComputed([runPhase, progress, updateStatus], (phase, p, u) => {
+  if (phase === "error" || (phase === "done" && p.totals?.fail)) return "dialog-error-symbolic"
+  if (phase === "done") return "object-select-symbolic"
+  if (u.available) return "software-update-available-symbolic"
+  return "view-refresh-symbolic"
+})
 
 export function setUpdaterMonitor(monitor: Gdk.Monitor) {
   if (updaterWin) updaterWin.gdkmonitor = monitor
@@ -432,55 +500,65 @@ export function UpdaterModal(monitor: Gdk.Monitor) {
             </box>
           </centerbox>
 
-          {/* Hero ASCII 3D estilo terminal */}
-          <box cssClasses={["upd-hero"]} orientation={Gtk.Orientation.VERTICAL}>
-            <MacAscii3D
-              active={updaterVisible}
-              height={124}
-              subtitle={tx("macdots · Actualización inteligente")}
-            />
+          {/* Resumen: qué está pasando y cuánto queda */}
+          <box spacing={16} cssClasses={["upd-summary"]}>
+            <box cssClasses={runPhase((p) => ["upd-badge", p])} valign={Gtk.Align.CENTER} hexpand={false}>
+              <image iconName={badge} pixelSize={26} widthRequest={56} />
+            </box>
+            <box orientation={Gtk.Orientation.VERTICAL} spacing={5} hexpand valign={Gtk.Align.CENTER}>
+              <label cssClasses={["upd-headline"]} xalign={0} ellipsize={Pango.EllipsizeMode.END} label={headline} />
+              <label cssClasses={["upd-detail"]} xalign={0} ellipsize={Pango.EllipsizeMode.MIDDLE} maxWidthChars={70} label={detail} />
+              <Gtk.ProgressBar
+                cssClasses={["upd-bar"]}
+                visible={runPhase((p) => p === "running" || p === "done" || p === "error")}
+                fraction={createComputed([progress, runPhase], (p, phase) => fraction(p, phase === "running"))}
+              />
+            </box>
+            <label cssClasses={["upd-time"]} valign={Gtk.Align.START} label={elapsedSec((t) => (t > 0 ? `${t}s` : ""))} />
           </box>
 
-          {/* Consola terminal nativa embebida */}
-          <box
-            cssClasses={["upd-term-frame"]}
-            orientation={Gtk.Orientation.VERTICAL}
-            vexpand
-            hexpand
-          >
-            <centerbox cssClasses={["upd-term-bar"]}>
-              <label
-                $type="start"
-                cssClasses={["upd-term-prompt"]}
-                label={tx("{0}@macdots — consola", GLib.get_user_name())}
-              />
-              <label
-                $type="end"
-                cssClasses={["upd-term-meta"]}
-                label={elapsedSec((s) => (s > 0 ? `${s}s` : "zsh / rust-core"))}
-              />
-            </centerbox>
+          <box spacing={6} cssClasses={["upd-tabs"]}>
+            <button cssClasses={showLog((l) => (l ? ["upd-tab"] : ["upd-tab", "active"]))} onClicked={() => setShowLog(false)}>
+              <label label={tx("Pasos")} />
+            </button>
+            <button cssClasses={showLog((l) => (l ? ["upd-tab", "active"] : ["upd-tab"]))} onClicked={() => setShowLog(true)}>
+              <label label={tx("Registro")} />
+            </button>
+            <box hexpand />
+            <button
+              cssClasses={["upd-tab"]}
+              visible={showLog}
+              onClicked={(btn: Gtk.Button) =>
+                btn.get_clipboard().set_content(
+                  Gdk.ContentProvider.new_for_value(termLines.get().map((l) => l.text).join("\n")),
+                )
+              }
+            >
+              <label label={tx("Copiar registro")} />
+            </button>
+          </box>
 
+          <Gtk.ScrolledWindow
+            cssClasses={["upd-steps"]}
+            vexpand
+            visible={showLog((l) => !l)}
+            hscrollbarPolicy={Gtk.PolicyType.NEVER}
+            $={follow}
+          >
+            <box orientation={Gtk.Orientation.VERTICAL} spacing={4} valign={Gtk.Align.START}>
+              <For each={progress((p) => p.steps)} id={(x: Step) => `${x.id}:${x.state}:${x.done}:${x.notes.length}`}>
+                {(step: Step) => <StepRow step={step} />}
+              </For>
+            </box>
+          </Gtk.ScrolledWindow>
+
+          <box cssClasses={["upd-term-frame"]} orientation={Gtk.Orientation.VERTICAL} vexpand visible={showLog}>
             <Gtk.ScrolledWindow
-              hscrollbarPolicy={Gtk.PolicyType.AUTOMATIC}
-              vscrollbarPolicy={Gtk.PolicyType.AUTOMATIC}
-              propagateNaturalWidth={false}
-              propagateNaturalHeight={false}
               vexpand
               hexpand
-              $={(sw: Gtk.ScrolledWindow) => {
-                scrollRef = sw
-                const adj = sw.get_vadjustment()
-                adj.connect("notify::upper", () => {
-                  adj.set_value(Math.max(0, adj.get_upper() - adj.get_page_size()))
-                })
-              }}
+              $={follow}
             >
-              <box
-                orientation={Gtk.Orientation.VERTICAL}
-                cssClasses={["upd-term-body"]}
-                spacing={2}
-              >
+              <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["upd-term-body"]} spacing={2}>
                 <For each={termLines} id={(l) => l.id}>
                   {(line: TermLine) => (
                     <label
@@ -488,7 +566,7 @@ export function UpdaterModal(monitor: Gdk.Monitor) {
                       xalign={0}
                       selectable
                       wrap
-                      wrapMode={Pango.WrapMode.CHAR}
+                      wrapMode={Pango.WrapMode.WORD_CHAR}
                       label={line.text}
                     />
                   )}
@@ -540,7 +618,10 @@ export function UpdaterModal(monitor: Gdk.Monitor) {
               </button>
               <button
                 cssClasses={["set-btn"]}
-                onClicked={() => setTermLines([])}
+                onClicked={() => {
+                  setTermLines([])
+                  setProgress({ steps: [], activity: "", totals: null, blank: false })
+                }}
               >
                 <label label={tx("Limpiar consola")} />
               </button>
