@@ -18,15 +18,6 @@ use std::time::Duration;
 
 use ctx::{which, Ctx, Options};
 
-const BANNER_UTF8: [&str; 6] = [
-    "  ███╗   ███╗  █████╗   ██████╗",
-    "  ████╗ ████║ ██╔══██╗ ██╔════╝",
-    "  ██╔████╔██║ ███████║ ██║     ",
-    "  ██║╚██╔╝██║ ██╔══██║ ██║     ",
-    "  ██║ ╚═╝ ██║ ██║  ██║ ╚██████╗",
-    "  ╚═╝     ╚═╝ ╚═╝  ╚═╝  ╚═════╝",
-];
-
 const BANNER_ASCII: [&str; 5] = [
     "  M   M   AAA    CCCC",
     "  MM MM  A   A  C    ",
@@ -35,110 +26,281 @@ const BANNER_ASCII: [&str; 5] = [
     "  M   M  A   A   CCCC",
 ];
 
-/// Mapa sólido de las letras MAC (6x27) para giro 3D continuo sin huecos.
-const MAC_SOLID: [&str; 6] = [
-    "███   ███   █████    ██████",
-    "████ ████  ██   ██  ██     ",
-    "██ ███ ██  ███████  ██     ",
-    "██  █  ██  ██   ██  ██     ",
-    "██     ██  ██   ██  ██     ",
-    "██     ██  ██   ██   ██████",
-];
-
-/// Renderiza una rotación 3D limpia alrededor del eje Y (efecto placa extruida).
-/// Al usar muestreo continuo por columna + canto extruido proporcional a sin(θ),
-/// nunca aparecen huecos ni píxeles rotos y aterriza sin salto en el logo final.
-fn render_mac_spin(angle_y: f64, canvas_w: usize) -> Vec<String> {
-    let cos_a = angle_y.cos();
-    let sin_a = angle_y.sin();
-    let abs_cos = cos_a.abs();
-
-    // Brillo Lambertiano de la cara frontal según el ángulo respecto a la luz
-    let (face_color, face_glyph) = if abs_cos > 0.82 {
-        ("\x1b[1;38;5;255m", '█')
-    } else if abs_cos > 0.55 {
-        ("\x1b[38;5;250m", '█')
-    } else if abs_cos > 0.30 {
-        ("\x1b[38;5;245m", '▓')
-    } else {
-        ("\x1b[38;5;240m", '▒')
-    };
-
-    // Canto lateral 3D visible al girar de perfil
-    let edge_color = "\x1b[38;5;238m";
-    let edge_glyph = '▒';
-    let depth = (sin_a.abs() * 3.2).round() as isize;
-    let edge_dir: isize = if sin_a >= 0.0 { 1 } else { -1 };
-
-    let src_w = MAC_SOLID[0].chars().count();
-    let center_x = canvas_w as f64 * 0.5;
-    let half_w = (src_w as f64 * 0.5) * abs_cos.max(0.06);
-
-    let mut out = Vec::with_capacity(MAC_SOLID.len());
-    for line in MAC_SOLID {
-        let src: Vec<bool> = line.chars().map(|c| c != ' ').collect();
-        // 0 = vacío, 1 = canto 3D, 2 = cara frontal
-        let mut buf = vec![0u8; canvas_w];
-
-        let x_start = (center_x - half_w).floor() as isize;
-        let x_end = (center_x + half_w).ceil() as isize;
-        let span = (x_end - x_start).max(1) as f64;
-
-        // 1) Dibujar el canto extruido detrás de la cara
-        for x in x_start..=x_end {
-            let mut u = (x - x_start) as f64 / span;
-            if cos_a < 0.0 {
-                u = 1.0 - u;
-            }
-            let si = ((u * src_w as f64).floor() as usize).min(src_w - 1);
-            if src[si] {
-                for d in 1..=depth {
-                    let ex = x + edge_dir * d;
-                    if ex >= 0 && (ex as usize) < canvas_w {
-                        buf[ex as usize] = 1;
-                    }
-                }
-            }
+/// Evalúa si un punto 2D (x, y) en coordenadas normalizadas pertenece a las letras "MAC".
+/// Geometría analítica pura: bordes nítidos a cualquier ángulo y resolución, cero aliasing de bitmap.
+/// Rango aproximado: x ∈ [-1.55, 1.55], y ∈ [-0.55, 0.55].
+fn in_mac(x: f64, y: f64) -> bool {
+    if y.abs() > 0.52 {
+        return false;
+    }
+    // ── M : x ∈ [-1.50, -0.58] ──
+    if (-1.50..=-0.58).contains(&x) {
+        let lx = x + 1.04; // centrado en [-0.46, 0.46]
+                           // Astas verticales izquierda y derecha
+        if lx.abs() >= 0.28 && lx.abs() <= 0.46 {
+            return true;
         }
+        // V interior diagonal (de arriba-fuera hacia centro-abajo)
+        let vy = -0.52 + (0.42 - lx.abs()).max(0.0) * 1.95;
+        if (y - vy).abs() <= 0.13 && lx.abs() <= 0.38 && y <= 0.22 {
+            return true;
+        }
+        return false;
+    }
 
-        // 2) Dibujar la cara frontal encima
-        for x in x_start..=x_end {
-            if x < 0 || (x as usize) >= canvas_w {
+    // ── A : x ∈ [-0.38, 0.38] ──
+    if (-0.38..=0.38).contains(&x) {
+        let lx = x.abs();
+        // Piernas inclinadas desde vértice superior (0, -0.52) hasta base (±0.38, 0.52)
+        let t = (y + 0.52) / 1.04; // 0 arriba, 1 abajo
+        let outer = 0.09 + t * 0.30;
+        let inner = (outer - 0.16).max(0.0);
+        if lx <= outer && (lx >= inner || t < 0.16) {
+            return true;
+        }
+        // Travesaño horizontal
+        if (0.04..=0.20).contains(&y) && lx <= outer - 0.04 {
+            return true;
+        }
+        return false;
+    }
+
+    // ── C : x ∈ [0.58, 1.48] ──
+    if (0.58..=1.48).contains(&x) {
+        let cx = x - 1.05; // centro del arco
+        let r = (cx * cx * 1.15 + y * y).sqrt();
+        // Anillo con apertura limpia a la derecha
+        if (0.34..=0.52).contains(&r) && !(cx > 0.12 && y.abs() < 0.23) {
+            return true;
+        }
+    }
+
+    false
+}
+
+/// Raycast sobre el sólido 3D extruido de "MAC" con perspectiva real y sombreado metálico.
+/// Devuelve intensidad [0..=255] (0 = fondo transparente) en una rejilla w × h (h par).
+fn sample_mac_3d(angle_y: f64, tilt_x: f64, shimmer: f64, w: usize, h: usize) -> Vec<u8> {
+    let mut pixels = vec![0u8; w * h];
+    let cos_y = angle_y.cos();
+    let sin_y = angle_y.sin();
+    let cos_x = tilt_x.cos();
+    let sin_x = tilt_x.sin();
+
+    // Dirección de luz principal (arriba-izquierda-frente, estilo Vercel/Apple)
+    let (lx, ly, lz) = (-0.32f64, -0.42f64, 0.85f64);
+    let half_depth = 0.18f64;
+    let cam_z = 5.2f64;
+
+    for py in 0..h {
+        let ny = (py as f64 + 0.5) / h as f64 * 2.0 - 1.0;
+        for px in 0..w {
+            let nx = (px as f64 + 0.5) / w as f64 * 2.0 - 1.0;
+
+            // Rayo en espacio cámara (aspecto 1:1 en sub-píxeles half-block)
+            let ro = (0.0f64, 0.0f64, cam_z);
+            let rd_x = nx * 1.78;
+            let rd_y = ny * 0.72;
+            let rd_z = -cam_z;
+            let rlen = (rd_x * rd_x + rd_y * rd_y + rd_z * rd_z).sqrt();
+            let rd = (rd_x / rlen, rd_y / rlen, rd_z / rlen);
+
+            // Transformar rayo al espacio local del objeto (rotación inversa: -tilt_x luego -angle_y)
+            let inv_rot = |vx: f64, vy: f64, vz: f64| -> (f64, f64, f64) {
+                // Inversa X (-tilt_x)
+                let y1 = vy * cos_x + vz * sin_x;
+                let z1 = -vy * sin_x + vz * cos_x;
+                // Inversa Y (-angle_y)
+                let x2 = vx * cos_y - z1 * sin_y;
+                let z2 = vx * sin_y + z1 * cos_y;
+                (x2, y1, z2)
+            };
+
+            let o = inv_rot(ro.0, ro.1, ro.2);
+            let d = inv_rot(rd.0, rd.1, rd.2);
+
+            // Intersección con la caja de profundidad z ∈ [-half_depth, half_depth]
+            let (t_min, t_max) = if d.2.abs() > 1e-6 {
+                let t1 = (-half_depth - o.2) / d.2;
+                let t2 = (half_depth - o.2) / d.2;
+                (t1.min(t2), t1.max(t2))
+            } else if o.2.abs() <= half_depth {
+                (0.0, 10.0)
+            } else {
+                continue;
+            };
+            if t_max < 0.0 {
                 continue;
             }
-            let mut u = (x - x_start) as f64 / span;
-            if cos_a < 0.0 {
-                u = 1.0 - u;
-            }
-            let si = ((u * src_w as f64).floor() as usize).min(src_w - 1);
-            if src[si] {
-                buf[x as usize] = 2;
-            }
-        }
+            let t_start = t_min.max(0.0);
 
-        let mut row = String::with_capacity(canvas_w * 8);
-        let mut cur = 0u8;
-        for cell in buf {
-            if cell != cur {
-                match cell {
-                    0 => row.push_str("\x1b[0m"),
-                    1 => row.push_str(edge_color),
-                    _ => row.push_str(face_color),
+            // Marcha fina dentro del grosor de la placa (28 pasos = precisión sub-píxel)
+            let steps = 28usize;
+            let dt = (t_max - t_start) / steps as f64;
+            let mut hit: Option<(f64, f64, f64, bool)> = None;
+            for s in 0..=steps {
+                let t = t_start + dt * s as f64;
+                let hx = o.0 + d.0 * t;
+                let hy = o.1 + d.1 * t;
+                let hz = o.2 + d.2 * t;
+                if in_mac(hx, hy) {
+                    let is_face = s == 0 && (hz.abs() - half_depth).abs() < 0.03;
+                    hit = Some((hx, hy, hz, is_face));
+                    break;
                 }
-                cur = cell;
             }
-            match cell {
-                0 => row.push(' '),
-                1 => row.push(edge_glyph),
-                _ => row.push(face_glyph),
-            }
+
+            let Some((hx, hy, hz, is_face)) = hit else {
+                continue;
+            };
+
+            // Normal local (cara frontal/trasera vs canto lateral extruido)
+            let (nlx, nly, nlz) = if is_face {
+                (0.0, 0.0, if hz >= 0.0 { 1.0 } else { -1.0 })
+            } else {
+                let eps = 0.025;
+                let gx = (in_mac(hx - eps, hy) as i32 - in_mac(hx + eps, hy) as i32) as f64;
+                let gy = (in_mac(hx, hy - eps) as i32 - in_mac(hx, hy + eps) as i32) as f64;
+                let gl = (gx * gx + gy * gy).sqrt();
+                if gl > 1e-4 {
+                    (gx / gl, gy / gl, 0.0)
+                } else {
+                    (0.0, 0.0, 1.0)
+                }
+            };
+
+            // Rotar normal a espacio cámara (angle_y luego tilt_x)
+            let nx1 = nlx * cos_y + nlz * sin_y;
+            let nz1 = -nlx * sin_y + nlz * cos_y;
+            let ny2 = nly * cos_x - nz1 * sin_x;
+            let nz2 = nly * sin_x + nz1 * cos_x;
+
+            let diff = (nx1 * lx + ny2 * ly + nz2 * lz).max(0.0);
+            let spec = diff.powf(5.0) * 0.35;
+            // Sutil destello diagonal al asentarse de frente
+            let sweep = if shimmer > 0.0 {
+                let d_band = ((hx + hy * 0.5) - (shimmer * 4.2 - 2.1)).abs();
+                (1.0 - (d_band * 2.2).min(1.0)) * 0.25
+            } else {
+                0.0
+            };
+
+            let base = if is_face {
+                0.38 + diff * 0.54 + spec + sweep
+            } else {
+                // Canto extruido metálico oscuro para máximo contraste 3D
+                0.16 + diff * 0.38 + spec * 0.5
+            };
+            let v = (base.clamp(0.14, 1.0) * 242.0).round() as u8;
+            pixels[py * w + px] = v.max(24);
         }
-        if cur != 0 {
-            row.push_str("\x1b[0m");
-        }
-        out.push(row);
     }
-    out
+    pixels
+}
+
+/// Convierte la rejilla w × h (h par) en h/2 líneas usando half-blocks `▀` y TrueColor monocromo.
+fn encode_halfblock(pixels: &[u8], w: usize, h: usize, truecolor: bool) -> Vec<String> {
+    let rows = h / 2;
+    let mut lines = Vec::with_capacity(rows);
+    for r in 0..rows {
+        let mut s = String::with_capacity(w * 20);
+        s.push_str("  ");
+        let mut last_fg = 0u8;
+        let mut last_bg = 0u8;
+        for c in 0..w {
+            let top = pixels[(r * 2) * w + c];
+            let bot = pixels[(r * 2 + 1) * w + c];
+
+            if top == 0 && bot == 0 {
+                if last_fg != 0 || last_bg != 0 {
+                    s.push_str("\x1b[0m");
+                    last_fg = 0;
+                    last_bg = 0;
+                }
+                s.push(' ');
+                continue;
+            }
+
+            if top == bot {
+                if last_fg != top || last_bg != 0 {
+                    if last_bg != 0 {
+                        s.push_str("\x1b[0m");
+                        last_bg = 0;
+                    }
+                    push_fg(&mut s, top, truecolor);
+                    last_fg = top;
+                }
+                s.push('█');
+            } else if bot == 0 {
+                if last_fg != top || last_bg != 0 {
+                    if last_bg != 0 {
+                        s.push_str("\x1b[0m");
+                        last_bg = 0;
+                    }
+                    push_fg(&mut s, top, truecolor);
+                    last_fg = top;
+                }
+                s.push('▀');
+            } else if top == 0 {
+                if last_fg != bot || last_bg != 0 {
+                    if last_bg != 0 {
+                        s.push_str("\x1b[0m");
+                        last_bg = 0;
+                    }
+                    push_fg(&mut s, bot, truecolor);
+                    last_fg = bot;
+                }
+                s.push('▄');
+            } else {
+                if last_fg != top {
+                    push_fg(&mut s, top, truecolor);
+                    last_fg = top;
+                }
+                if last_bg != bot {
+                    push_bg(&mut s, bot, truecolor);
+                    last_bg = bot;
+                }
+                s.push('▀');
+            }
+        }
+        if last_fg != 0 || last_bg != 0 {
+            s.push_str("\x1b[0m");
+        }
+        lines.push(s);
+    }
+    lines
+}
+
+fn push_fg(out: &mut String, lum: u8, truecolor: bool) {
+    if truecolor {
+        use std::fmt::Write as _;
+        let _ = write!(out, "\x1b[38;2;{lum};{lum};{lum}m");
+    } else {
+        use std::fmt::Write as _;
+        let idx = 232 + ((lum as u16 * 23) / 255) as u8;
+        let _ = write!(out, "\x1b[38;5;{idx}m");
+    }
+}
+
+fn push_bg(out: &mut String, lum: u8, truecolor: bool) {
+    if truecolor {
+        use std::fmt::Write as _;
+        let _ = write!(out, "\x1b[48;2;{lum};{lum};{lum}m");
+    } else {
+        use std::fmt::Write as _;
+        let idx = 232 + ((lum as u16 * 23) / 255) as u8;
+        let _ = write!(out, "\x1b[48;5;{idx}m");
+    }
+}
+
+fn supports_truecolor() -> bool {
+    matches!(
+        std::env::var("COLORTERM").as_deref(),
+        Ok("truecolor" | "24bit")
+    ) || matches!(
+        std::env::var("TERM").as_deref(),
+        Ok("xterm-kitty" | "xterm-256color" | "alacritty" | "wezterm")
+    )
 }
 
 /// RAII guard: garantiza que el cursor y los colores ANSI se restauren
@@ -191,7 +353,6 @@ fn mostrar_banner(ctx: &mut Ctx) {
     let mut out = io::stdout();
     let animado = ctx.color();
     let utf8 = ctx.utf8();
-    let lines: &[&str] = if utf8 { &BANNER_UTF8 } else { &BANNER_ASCII };
     let sub = if utf8 {
         "  TypeTest · Arch / CachyOS + Hyprland"
     } else {
@@ -199,11 +360,11 @@ fn mostrar_banner(ctx: &mut Ctx) {
     };
 
     let (term_cols, term_rows) = if animado { terminal_size() } else { (80, 24) };
-    let cabe_animacion = term_cols >= 38 && term_rows >= 12;
+    let cabe_animacion = term_cols >= 50 && term_rows >= 14;
 
     if !animado || !utf8 || !cabe_animacion {
         let _ = writeln!(out);
-        for l in lines {
+        for l in BANNER_ASCII {
             if writeln!(out, "{l}").is_err() {
                 return;
             }
@@ -214,25 +375,40 @@ fn mostrar_banner(ctx: &mut Ctx) {
         return;
     }
 
-    // 1) Pre-cargar todos los frames en memoria antes de dibujar el primero
-    //    (evita cualquier tirón de CPU y garantiza fluidez constante).
-    let canvas_w = 34usize;
-    let h = MAC_SOLID.len();
-    let total_frames = 48usize;
-    let mut preloaded: Vec<Vec<String>> = Vec::with_capacity(total_frames + 1);
-    for i in 0..=total_frames {
-        let t = i as f64 / total_frames as f64;
-        let eased = 1.0 - (1.0 - t).powi(3);
+    // 1) Pre-cargar TODOS los frames 3D en memoria antes de dibujar el primero:
+    //    46×16 sub-píxeles (46×8 celdas con half-blocks `▀`) + TrueColor monocromo.
+    let w = 44usize;
+    let h_px = 16usize;
+    let h_rows = h_px / 2;
+    let tc = supports_truecolor();
+    let spin_frames = 54usize;
+    let shimmer_frames = 14usize;
+    let mut preloaded: Vec<Vec<String>> = Vec::with_capacity(spin_frames + shimmer_frames + 2);
+
+    // Giro 3D completo de 360° con ease-out cuártico + leve inclinación de perspectiva
+    for i in 0..=spin_frames {
+        let t = i as f64 / spin_frames as f64;
+        let eased = 1.0 - (1.0 - t).powi(4);
         let angle = eased * std::f64::consts::TAU;
-        preloaded.push(render_mac_spin(angle, canvas_w));
+        let tilt = (t * std::f64::consts::PI).sin() * 0.16;
+        let px = sample_mac_3d(angle, tilt, 0.0, w, h_px);
+        preloaded.push(encode_halfblock(&px, w, h_px, tc));
     }
+
+    // Destello especular sutil sobre el logo ya de frente (sin saltos de geometría)
+    for i in 1..=shimmer_frames {
+        let s = i as f64 / shimmer_frames as f64;
+        let px = sample_mac_3d(0.0, 0.0, s, w, h_px);
+        preloaded.push(encode_halfblock(&px, w, h_px, tc));
+    }
+    let final_frame = encode_halfblock(&sample_mac_3d(0.0, 0.0, 0.0, w, h_px), w, h_px, tc);
 
     // 2) Ocultar cursor protegido con RAII guard (siempre se restaura al salir)
     let _guard = CursorGuard;
     if writeln!(out, "\x1b[?25l").is_err() {
         return;
     }
-    for _ in 0..h {
+    for _ in 0..h_rows {
         if writeln!(out).is_err() {
             return;
         }
@@ -241,9 +417,9 @@ fn mostrar_banner(ctx: &mut Ctx) {
         return;
     }
 
-    // 3) Reproducir la animación 3D ya cargada (~0.9 s)
+    // 3) Reproducir la animación 3D ya precargada a ~60 fps (~1.1 s)
     for frame in &preloaded {
-        if write!(out, "\x1b[{h}A").is_err() {
+        if write!(out, "\x1b[{h_rows}A").is_err() {
             return;
         }
         for line in frame {
@@ -254,15 +430,15 @@ fn mostrar_banner(ctx: &mut Ctx) {
         if out.flush().is_err() {
             return;
         }
-        thread::sleep(Duration::from_millis(18));
+        thread::sleep(Duration::from_millis(16));
     }
 
-    // 4) Asentamiento final nítido + subtítulo y pausa obligatoria de 2 s
-    if write!(out, "\x1b[{h}A").is_err() {
+    // 4) Frame final nítido + subtítulo Geist + pausa obligatoria de 2 segundos
+    if write!(out, "\x1b[{h_rows}A").is_err() {
         return;
     }
-    for l in lines {
-        if writeln!(out, "\x1b[2K\x1b[1;38;5;255m{l}\x1b[0m").is_err() {
+    for line in &final_frame {
+        if writeln!(out, "\x1b[2K{line}").is_err() {
             return;
         }
     }
