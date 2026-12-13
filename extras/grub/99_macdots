@@ -2,11 +2,16 @@
 # MacDots: USBs arrancables al final del menú, macOS con OpenCore y la animación
 # MAC al entrar. Lo ejecuta grub-mkconfig. Para quitarlo: borra este archivo y
 # ejecuta `sudo grub-mkconfig -o /boot/grub/grub.cfg`.
-set -e
+# Sin `set -e`: si algo falla aquí, grub-mkconfig tiene que seguir (lo llaman
+# las actualizaciones del kernel). Ante la duda, no escribe nada y sale bien.
 theme=/boot/grub/themes/macdots
 [ -f "$theme/theme.txt" ] || exit 0
-uuid=$(grub-probe --target=fs_uuid "$theme")
-rel=$(grub-mkrelpath "$theme")
+# Con arranque seguro GRUB no deja cargar módulos sueltos: no se añade nada.
+for v in /sys/firmware/efi/efivars/SecureBoot-*; do
+  [ -r "$v" ] && [ "$(od -An -tu1 "$v" 2>/dev/null | awk '{print $NF}')" = 1 ] && exit 0
+done
+uuid=$(grub-probe --target=fs_uuid "$theme" 2>/dev/null)
+rel=$(grub-mkrelpath "$theme" 2>/dev/null)
 [ -n "$uuid" ] && [ -n "$rel" ] || exit 0
 
 # ── macOS: solo si hay OpenCore completo, un disco de Apple y nadie lo puso ya ──
@@ -93,6 +98,9 @@ fi
 EOF2
 
 # ── Entrada: la M-A-C girando. En un equipo lento se corta a los 2-3 s ──
+# Si el menú está oculto o sin espera, quien lo puso así quiere arrancar ya.
+[ "$GRUB_TIMEOUT" = 0 ] && exit 0
+case "$GRUB_TIMEOUT_STYLE" in hidden | countdown) exit 0 ;; esac
 frames=$(cd "$theme/intro" 2>/dev/null && ls -- *.jpg | sed 's/\.jpg$//' | tr '\n' ' ') || exit 0
 cat <<EOF3
 if [ "\$grub_platform" = efi ]; then
@@ -125,3 +133,4 @@ if [ "\$grub_platform" = efi ]; then
   fi
 fi
 EOF3
+exit 0

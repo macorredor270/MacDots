@@ -17,8 +17,75 @@ const GENERADOR: &str = "/etc/grub.d/99_macdots";
 const GUARDADO: &str = "/var/lib/macdots";
 const SUBCARPETAS: [&str; 3] = ["", "icons", "intro"];
 
+/// Gestor que ha arrancado este equipo cuando no es GRUB. Es frecuente que
+/// quede un /boot/grub sin usar junto a Limine o systemd-boot.
+fn gestor_de(efibootmgr: &str) -> Option<&'static str> {
+    let actual = efibootmgr
+        .lines()
+        .find_map(|l| l.strip_prefix("BootCurrent:"))?
+        .trim();
+    let entrada = efibootmgr
+        .lines()
+        .find(|l| l.starts_with(&format!("Boot{actual}")))?
+        .to_lowercase();
+    [
+        ("limine", "Limine"),
+        ("systemd", "systemd-boot"),
+        ("refind", "rEFInd"),
+    ]
+    .iter()
+    .find(|(pista, _)| entrada.contains(pista))
+    .map(|(_, nombre)| *nombre)
+}
+
+pub fn gestor_ajeno() -> Option<&'static str> {
+    gestor_de(&orden("efibootmgr", &[]))
+}
+
 pub fn hay_grub() -> bool {
-    Path::new("/boot/grub").is_dir() && which("grub-mkconfig").is_some()
+    Path::new("/boot/grub").is_dir() && which("grub-mkconfig").is_some() && gestor_ajeno().is_none()
+}
+
+/// Con arranque seguro GRUB rechaza módulos sueltos (tema incluido).
+pub fn arranque_seguro() -> bool {
+    fs::read_dir("/sys/firmware/efi/efivars")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().starts_with("SecureBoot-"))
+        .any(|e| fs::read(e.path()).is_ok_and(|v| v.last() == Some(&1)))
+}
+
+/// Alto en píxeles de la pantalla integrada del portátil, si la hay.
+pub fn alto_del_panel() -> Option<u32> {
+    fs::read_dir("/sys/class/drm")
+        .ok()?
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().contains("-eDP-"))
+        .find_map(|e| {
+            let modos = fs::read_to_string(e.path().join("modes")).ok()?;
+            modos.lines().next()?.split_once('x')?.1.parse().ok()
+        })
+}
+
+/// En pantallas muy densas el texto de GRUB sale diminuto y la entrada lenta:
+/// se pide un modo menor, salvo que ya haya uno elegido a mano.
+pub fn gfxmode_legible(grub: &str, alto: Option<u32>) -> String {
+    let propio = grub.lines().any(|l| {
+        l.trim_start()
+            .strip_prefix("GRUB_GFXMODE=")
+            .is_some_and(|v| v.trim_matches(['"', '\'']) != "auto")
+    });
+    if propio || alto.is_none_or(|a| a < 1600) {
+        return grub.to_string();
+    }
+    let linea = "GRUB_GFXMODE=\"1920x1200,1920x1080,auto\"";
+    let mut lineas: Vec<&str> = grub
+        .lines()
+        .filter(|l| !l.trim_start().starts_with("GRUB_GFXMODE="))
+        .collect();
+    lineas.push(linea);
+    lineas.join("\n") + "\n"
 }
 
 fn orden(programa: &str, args: &[&str]) -> String {
@@ -289,6 +356,35 @@ mod tests {
             otros_sistemas("menuentry 'CachyOS Linux' {\nmenuentry 'macOS' {\n"),
             ["macOS"]
         );
+    }
+
+    #[test]
+    fn reconoce_el_gestor_que_arranco() {
+        let e = |ruta: &str| {
+            format!("BootCurrent: 0001\nBoot0000* A\t\\EFI\\x\nBoot0001* B\tHD(1)/{ruta}\n")
+        };
+        assert_eq!(
+            gestor_de(&e("\\EFI\\LIMINE\\LIMINE_X64.EFI")),
+            Some("Limine")
+        );
+        assert_eq!(
+            gestor_de(&e("\\EFI\\systemd\\systemd-bootx64.efi")),
+            Some("systemd-boot")
+        );
+        assert_eq!(gestor_de(&e("\\EFI\\CACHYOS\\GRUBX64.EFI")), None);
+        assert_eq!(gestor_de(""), None);
+    }
+
+    #[test]
+    fn baja_la_resolucion_solo_en_pantallas_densas() {
+        let g = "A=1\nGRUB_GFXMODE=auto\n";
+        assert_eq!(gfxmode_legible(g, Some(1080)), g);
+        assert_eq!(gfxmode_legible(g, None), g);
+        let n = gfxmode_legible(g, Some(1800));
+        assert_eq!(n, "A=1\nGRUB_GFXMODE=\"1920x1200,1920x1080,auto\"\n");
+        assert_eq!(gfxmode_legible(&n, Some(1800)), n);
+        let propio = "GRUB_GFXMODE=1280x720\n";
+        assert_eq!(gfxmode_legible(propio, Some(1800)), propio);
     }
 
     #[test]

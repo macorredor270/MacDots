@@ -7,7 +7,7 @@ use std::path::Path;
 use crate::ctx::{which, Ctx};
 use crate::estabilidad::mb_libres;
 use crate::grub;
-use crate::packages::{escribir_root, instalar_pacman};
+use crate::packages::{escribir_root, instalar_pacman, regenerar_initramfs};
 
 const TEMA: &str = "/usr/share/plymouth/themes/macdots";
 const DROPIN: &str = "/etc/mkinitcpio.conf.d/90-macdots-plymouth.conf";
@@ -107,9 +107,18 @@ fn distintos(origen: &Path, destino: &str) -> Vec<String> {
 /// Tema, detección de sistemas y `splash` en un solo cambio y un solo menú nuevo.
 fn ajustar_grub(ctx: &mut Ctx, animacion: bool) {
     let actual = fs::read_to_string(GRUB_DEFAULT).unwrap_or_default();
-    let (tema, mut cambiado) = grub::copiar_tema(ctx);
+    let seguro = grub::arranque_seguro();
+    if seguro {
+        ctx.aviso("arranque seguro activado: GRUB no admite el tema, lo dejo sin él");
+    }
+    let (tema, mut cambiado) = if seguro {
+        (false, false)
+    } else {
+        grub::copiar_tema(ctx)
+    };
     let mut nuevo = grub::detectar_sistemas(ctx, &actual);
     if tema {
+        nuevo = grub::gfxmode_legible(&nuevo, grub::alto_del_panel());
         if consola_de_texto(&actual) {
             ctx.aviso(&format!(
                 "GRUB usa la consola de texto: quita GRUB_TERMINAL…=console de {GRUB_DEFAULT} para ver el tema"
@@ -183,12 +192,10 @@ fn preparar_animacion(ctx: &mut Ctx) -> bool {
     let pendiente = tema_nuevo || !Path::new(DROPIN).is_file() || !tema_elegido();
     if pendiente {
         escribir_root(ctx, DROPIN, DROPIN_CONTENIDO);
-        if !ctx.run("plymouth-set-default-theme", &["macdots"], true)
-            || !ctx.run("mkinitcpio", &["-P"], true)
-        {
+        if !ctx.run("plymouth-set-default-theme", &["macdots"], true) || !regenerar_initramfs(ctx) {
             // Vuelta atrás: el initramfs se reconstruye sin Plymouth.
             ctx.run("rm", &["-f", DROPIN], true);
-            if ctx.run("mkinitcpio", &["-P"], true) {
+            if regenerar_initramfs(ctx) {
                 ctx.fallo(
                     "no pude preparar la animación de arranque: deshecho, arranca como antes",
                 );
@@ -210,7 +217,14 @@ pub fn fase_arranque(ctx: &mut Ctx) {
     let animacion = preparar_animacion(ctx);
     if grub::hay_grub() {
         ajustar_grub(ctx, animacion);
-    } else if animacion {
+        return;
+    }
+    if let Some(gestor) = grub::gestor_ajeno() {
+        ctx.nota(&format!(
+            "arrancas con {gestor}: el menú con logos y USBs es solo para GRUB, no lo cambio"
+        ));
+    }
+    if animacion {
         avisar_splash(ctx);
     }
 }

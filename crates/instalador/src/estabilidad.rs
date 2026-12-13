@@ -162,7 +162,9 @@ fn menu_mas_rapido(actual: &str) -> Option<String> {
 fn hay_otro_sistema(grub_cfg: &str) -> bool {
     grub_cfg.lines().any(|l| {
         let l = l.trim_start().to_lowercase();
-        l.starts_with("menuentry") && (l.contains("windows") || l.contains("macos"))
+        // «(on /dev/…)» es como os-prober marca cualquier otro sistema.
+        l.starts_with("menuentry")
+            && (l.contains("windows") || l.contains("macos") || l.contains("(on /dev/"))
     })
 }
 
@@ -235,6 +237,9 @@ mod tests {
             "menuentry \"macOS (OpenCore)\" --class os {"
         ));
         assert!(hay_otro_sistema("menuentry 'Windows Boot Manager' {"));
+        assert!(hay_otro_sistema(
+            "menuentry 'Ubuntu 26.04 (on /dev/sda2)' {"
+        ));
         assert!(!hay_otro_sistema(
             "menuentry 'CachyOS Linux' {\n  # macos\n"
         ));

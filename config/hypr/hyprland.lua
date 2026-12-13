@@ -39,12 +39,27 @@ end)
 --------------------------------
 ---- ENTORNO (según la GPU) ----
 --------------------------------
--- Las variables de NVIDIA solo se aplican si el driver propietario está cargado: en un equipo
--- AMD o Intel (p. ej. un portátil) GBM_BACKEND=nvidia-drm daría pantalla negra.
-local nvidia = io.open("/proc/driver/nvidia/version", "r")
-local has_nvidia = nvidia ~= nil
+-- Las variables de NVIDIA solo valen si las pantallas cuelgan de ella. En un portátil
+-- híbrido las mueve la gráfica integrada, y forzar NVIDIA deja la pantalla en negro.
+local function nvidia_manda()
+    local driver = io.open("/proc/driver/nvidia/version", "r")
+    if not driver then return false end
+    driver:close()
+    -- "10": hay pantallas en NVIDIA y ninguna en otra gráfica. "00": nada detectado.
+    local p = io.popen([[n=0; o=0; for s in /sys/class/drm/card*-*/status; do
+        read -r e < "$s"; [ "$e" = connected ] || continue
+        c=${s%/*}; c=${c%%-*}; read -r v < "$c/device/vendor"
+        if [ "$v" = 0x10de ]; then n=1; else o=1; fi
+      done 2>/dev/null
+      if [ "$n$o" = 00 ]; then n=1; grep -qsE '0x(8086|1002)' /sys/class/drm/card*/device/vendor && o=1; fi
+      echo "$n$o"]])
+    if not p then return false end
+    local r = p:read("l")
+    p:close()
+    return r == "10"
+end
+local has_nvidia = nvidia_manda()
 if has_nvidia then
-    nvidia:close()
     hl.env("LIBVA_DRIVER_NAME", "nvidia")
     hl.env("GBM_BACKEND", "nvidia-drm")
     hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
@@ -66,6 +81,28 @@ if accentFile then
     accentFile:close()
     if hex then activeBorder = "rgb(" .. hex .. ")" end
 end
+
+-- Teclado: el del sistema, no uno fijo (con otro idioma no se podría ni desbloquear).
+local function teclado()
+    local function leer(ruta)
+        local f = io.open(ruta, "r")
+        if not f then return "" end
+        local t = f:read("a") or ""
+        f:close()
+        return t
+    end
+    local v = "\n" .. leer("/etc/vconsole.conf")
+    local x = leer("/etc/X11/xorg.conf.d/00-keyboard.conf")
+    local layout = v:match('\nXKBLAYOUT="?([%w,_-]+)') or x:match('"XkbLayout"%s+"([%w,_-]+)"')
+    local variant = v:match('\nXKBVARIANT="?([%w,_-]+)') or x:match('"XkbVariant"%s+"([%w,_-]+)"') or ""
+    if not layout then
+        -- Solo hay mapa de consola: «de-latin1» es «de», «la-latin1» es «latam».
+        local mapa = (v:match('\nKEYMAP="?([%w_-]+)') or "us"):match("^%a+") or "us"
+        layout = ({ la = "latam", uk = "gb", jp = "jp", cf = "ca", sg = "ch", sv = "se", dvorak = "us", colemak = "us" })[mapa] or mapa
+    end
+    return { layout = layout, variant = variant }
+end
+local kb = teclado()
 
 hl.config({
     general = {
@@ -130,7 +167,8 @@ hl.config({
     },
 
     input = {
-        kb_layout = "es",
+        kb_layout = kb.layout,
+        kb_variant = kb.variant,
         follow_mouse = 1,
         touchpad = {
             natural_scroll       = false,

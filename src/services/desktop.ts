@@ -14,8 +14,20 @@ function dpms(action: "enable" | "disable"): string {
   return `hyprctl eval 'hl.dispatch(hl.dsp.dpms({ action = "${action}" }))'`
 }
 
+/** Con batería, la tapa suspende: hay que bloquear antes de dormir. */
+function esPortatil(): boolean {
+  try {
+    const dir = GLib.Dir.open("/sys/class/power_supply", 0)
+    for (let n = dir.read_name(); n !== null; n = dir.read_name()) {
+      if (n.startsWith("BAT")) return true
+    }
+  } catch {}
+  return false
+}
+
 function idleConfig(offMin: number, lockMin: number): string {
-  const lock = "ags request -i typetest lock || hyprlock"
+  const lock = "pidof hyprlock || ags request -i typetest lock || hyprlock"
+  const antes = esPortatil() ? `\n    before_sleep_cmd = ${lock}` : ""
   const listeners: string[] = []
   if (lockMin > 0) {
     listeners.push(
@@ -29,7 +41,7 @@ function idleConfig(offMin: number, lockMin: number): string {
   }
   return [
     "# Generado desde Ajustes → Sistema. No editar a mano.",
-    `general {\n    after_sleep_cmd = ${dpms("enable")}\n}`,
+    `general {${antes}\n    after_sleep_cmd = ${dpms("enable")}\n}`,
     ...listeners,
     "",
   ].join("\n")
@@ -125,7 +137,7 @@ export function refreshPendingUpdates() {
 
 export function initDesktopServices() {
   const s = userSettings.get()
-  if (s.idleOffMin > 0 || s.idleLockMin > 0) applyIdle()
+  if (s.idleOffMin > 0 || s.idleLockMin > 0 || esPortatil()) applyIdle()
   if (s.nightLight) applyNightLight(true)
   watchBattery()
   if (GLib.find_program_in_path("checkupdates")) {

@@ -375,7 +375,7 @@ fn configurar_nvidia(ctx: &mut Ctx) {
             "/etc/mkinitcpio.conf.d/99-mac-nvidia.conf",
             nvidia_dropin(),
         );
-        if ctx.run("mkinitcpio", &["-P"], true) {
+        if regenerar_initramfs(ctx) {
             ctx.ok("initramfs regenerado con mkinitcpio (módulos NVIDIA incluidos)");
         } else {
             ctx.aviso("no pude regenerar el initramfs; ejecuta sudo mkinitcpio -P");
@@ -557,6 +557,15 @@ pub fn fase_paquetes(ctx: &mut Ctx) {
                 }
             }
         }
+    }
+}
+
+/// Con Limine el initramfs y sus entradas los genera su propia orden.
+pub fn regenerar_initramfs(ctx: &mut Ctx) -> bool {
+    if crate::ctx::which("limine-mkinitcpio").is_some() {
+        ctx.run("limine-mkinitcpio", &[], true)
+    } else {
+        ctx.run("mkinitcpio", &["-P"], true)
     }
 }
 

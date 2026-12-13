@@ -484,6 +484,17 @@ fn run() -> Result<(), String> {
     instalar(&mut ctx)
 }
 
+fn boot_sin_montar(fstab: &str, mounts: &str) -> bool {
+    let en = |tabla: &str| {
+        tabla
+            .lines()
+            .map(str::trim_start)
+            .filter(|l| !l.starts_with('#'))
+            .any(|l| l.split_whitespace().nth(1) == Some("/boot"))
+    };
+    en(fstab) && !en(mounts)
+}
+
 fn preflight(ctx: &mut Ctx) -> Result<(), String> {
     if std::env::var_os("MACDOTS_GUI").is_some() {
         ctx.do_paquetes = false;
@@ -548,6 +559,18 @@ fn preflight(ctx: &mut Ctx) -> Result<(), String> {
         }
         Some(gb) => ctx.aviso(&format!("poco espacio libre en /: {gb} GB")),
         None => ctx.aviso("no pude medir el espacio libre en /"),
+    }
+
+    // Actualizar el kernel con /boot sin montar lo escribe en el disco raíz y el
+    // equipo deja de arrancar: mejor no empezar.
+    if ctx.do_paquetes {
+        let leer = |r: &str| std::fs::read_to_string(r).unwrap_or_default();
+        if boot_sin_montar(&leer("/etc/fstab"), &leer("/proc/mounts")) {
+            return Err(
+                "/boot está en /etc/fstab pero no está montado: ejecuta «sudo mount /boot» y repite"
+                    .to_string(),
+            );
+        }
     }
 
     if !ctx.repo.join("config").is_dir() {
@@ -713,5 +736,16 @@ fn resumen(ctx: &mut Ctx) {
     ctx.mostrar_informe();
     if fallos == 0 {
         ctx.nota("Cierra sesión y vuelve a entrar para aplicar tema, shell y servicios.");
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    #[test]
+    fn detecta_boot_sin_montar() {
+        let f = "# /boot viejo\nUUID=1 /boot vfat rw 0 2\n";
+        assert!(super::boot_sin_montar(f, "a / btrfs rw 0 0\n"));
+        assert!(!super::boot_sin_montar(f, "b /boot vfat rw 0 0\n"));
+        assert!(!super::boot_sin_montar("UUID=2 / btrfs\n", ""));
     }
 }

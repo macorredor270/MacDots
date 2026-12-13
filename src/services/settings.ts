@@ -3,6 +3,7 @@ import app from "ags/gtk4/app"
 import { createState } from "ags"
 import { execAsync } from "ags/process"
 import { PROJECT_DIR, volState } from "./state"
+import { systemLayout } from "./keyboard"
 
 export interface UserSettings {
   // Apariencia / Hyprland en vivo
@@ -55,7 +56,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   showMem: true,
   showNet: true,
   clock24h: true,
-  kbLayout: "es",
+  kbLayout: systemLayout(),
   mouseSens: 0,
   naturalScroll: false,
   gameMode: false,

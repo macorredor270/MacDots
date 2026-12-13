@@ -125,6 +125,15 @@ Para quitar la animación: `sudo rm /etc/mkinitcpio.conf.d/90-macdots-plymouth.c
 
 ---
 
+## Equipos distintos
+
+- **Portátil:** bloquea antes de suspender al cerrar la tapa. Con dos gráficas, las pantallas las sigue moviendo la integrada.
+- **Teclado:** se toma del sistema (`localectl`); se puede cambiar en Ajustes.
+- **Limine o systemd-boot:** el menú con logos y USBs es solo para GRUB; el resto se instala igual.
+- **Arranque seguro:** GRUB se queda sin tema.
+
+---
+
 ## Atajos principales
 
 | Atajo | Acción |
