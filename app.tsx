@@ -29,6 +29,7 @@ import {
 } from "./src/welcome/Welcome"
 import {
   openUpdaterModal,
+  askPassword,
   setUpdaterMonitor,
 } from "./src/updater/UpdaterModal"
 import { Osd } from "./src/osd/Osd"
@@ -219,6 +220,11 @@ app.start({
     if (verb === "toggle-taskmanager" || verb === "taskmanager") {
       toggleTaskManager()
       return res("taskmanager-toggled")
+    }
+    if (cmd === "clave-lista") return res("si")
+    if (cmd === "clave") {
+      askPassword(res)
+      return
     }
     if (verb === "updater" || verb === "toggle-updater") {
       openUpdaterModal(arg === "run")

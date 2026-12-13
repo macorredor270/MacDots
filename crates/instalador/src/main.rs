@@ -507,7 +507,7 @@ fn boot_sin_montar(fstab: &str, mounts: &str) -> bool {
 }
 
 fn preflight(ctx: &mut Ctx) -> Result<(), String> {
-    if std::env::var_os("MACDOTS_GUI").is_some() {
+    if ctx::solo_barra() {
         ctx.do_paquetes = false;
         ctx.do_sistema = false;
         ctx.do_rendimiento = false;
@@ -621,7 +621,7 @@ fn preflight(ctx: &mut Ctx) -> Result<(), String> {
         } else {
             ctx.aviso("sin red: los pasos que descargan fallarán");
         }
-        if Command::new("sudo")
+        if ctx::orden_sudo()
             .arg("-v")
             .status()
             .map(|s| s.success())
@@ -630,6 +630,9 @@ fn preflight(ctx: &mut Ctx) -> Result<(), String> {
             ctx.ok("sudo listo");
         } else {
             ctx.fallo("sin sudo: se saltan los pasos de sistema");
+            if std::env::var_os("MACDOTS_SISTEMA").is_some() {
+                let _ = fs::write(ctx.home.join(".local/state/macdots/sin-clave"), "");
+            }
             ctx.do_paquetes = false;
             ctx.do_sistema = false;
             ctx.do_rendimiento = false;

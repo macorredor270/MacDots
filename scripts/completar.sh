@@ -7,7 +7,28 @@ set -u
 dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 hecho=$HOME/.local/state/macdots/sistema-aplicado
 
-if [ -z "${MACDOTS_GUI:-}" ]; then
+sin_clave=$HOME/.local/state/macdots/sin-clave
+
+# ¿Queda algo que necesite la contraseña?
+falta() {
+  [ -n "$(sed 's/#.*//' "$dir/packages/pacman.txt" | xargs pacman -T 2>/dev/null)" ] ||
+    [ ! -f "$hecho" ] ||
+    ! git -C "$dir" diff --quiet "$(cat "$hecho")" HEAD -- \
+      packages extras system crates/instalador i18n/grub.jsonl assets/mac-logo.png 2>/dev/null
+}
+if [ "${1:-}" = --falta ]; then
+  falta
+  exit
+fi
+
+# Se canceló la contraseña: el sistema no quedó al día.
+if [ -f "$sin_clave" ]; then
+  rm -f "$sin_clave"
+  echo "> Sin contraseña no toqué paquetes ni sistema: vuelve a actualizar cuando quieras."
+  exit 0
+fi
+
+if [ -z "${MACDOTS_GUI:-}" ] || [ -n "${MACDOTS_SISTEMA:-}" ]; then
   # Instalación completa: se apunta hasta qué versión quedó aplicado el sistema.
   for a in "$@"; do
     case "$a" in --si | -y | --yes) ;; *) exit 0 ;; esac
@@ -16,12 +37,7 @@ if [ -z "${MACDOTS_GUI:-}" ]; then
   exit 0
 fi
 
-faltan=$(sed 's/#.*//' "$dir/packages/pacman.txt" | xargs pacman -T 2>/dev/null)
-if [ -z "$faltan" ] && [ -f "$hecho" ] &&
-  git -C "$dir" diff --quiet "$(cat "$hecho")" HEAD -- \
-    packages extras system crates/instalador i18n/grub.jsonl assets/mac-logo.png 2>/dev/null; then
-  exit 0
-fi
+falta || exit 0
 
 if [ -z "${WAYLAND_DISPLAY:-}" ] || ! command -v kitty >/dev/null 2>&1; then
   echo "> Falta la parte que pide contraseña: escribe «actualizar» en una terminal."

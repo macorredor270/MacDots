@@ -149,5 +149,14 @@ fi
 [ -x "$BIN" ] || err "no se pudo preparar el instalador" "no existe $BIN" "cargo clean && ./instalar.sh"
 
 export MIKE_REPO="$REPO_DIR"
+
+# Botón de actualizar: si hace falta tocar el sistema y la barra sabe pedir la
+# contraseña en su ventana, se hace todo de una vez.
+if [ -n "${MACDOTS_GUI:-}" ] && sh "$REPO_DIR/scripts/completar.sh" --falta &&
+  [ "$(ags request -i typetest clave-lista 2>/dev/null)" = si ]; then
+  MACDOTS_SISTEMA=1
+  SUDO_ASKPASS=$REPO_DIR/scripts/pedir_clave.sh
+  export MACDOTS_SISTEMA SUDO_ASKPASS
+fi
 "$BIN" "$@" || exit $?
 sh "$REPO_DIR/scripts/completar.sh" "$@"

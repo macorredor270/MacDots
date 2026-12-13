@@ -26,6 +26,43 @@ const [elapsedSec, setElapsedSec] = createState(0)
 
 let updaterWin: Astal.Window | null = null
 
+// ── Contraseña ───────────────────────────────────────────────────────────
+// Solo se pide mientras actualiza: ningún otro proceso puede abrir este cuadro.
+const [asking, setAsking] = createState(false)
+let answer: ((value: string) => void) | null = null
+let secret = ""
+let secretSentAt = 0
+
+export function askPassword(reply: (value: string) => void) {
+  if (runPhase.get() !== "running") return reply("-")
+  // Volver a pedirla enseguida significa que no era correcta.
+  const wrong = secretSentAt > 0 && Date.now() - secretSentAt < 8000
+  if (secret && !wrong) {
+    secretSentAt = Date.now()
+    return reply(secret)
+  }
+  answer?.("-")
+  answer = reply
+  secret = ""
+  openUpdaterModal(false)
+  setAsking(true)
+}
+
+function givePassword(value: string) {
+  setAsking(false)
+  secret = value
+  secretSentAt = value ? Date.now() : 0
+  const reply = answer
+  answer = null
+  reply?.(value || "-")
+}
+
+function forgetPassword() {
+  if (answer) givePassword("")
+  secret = ""
+  secretSentAt = 0
+}
+
 // La ventana se construye al abrirla por primera vez: menos memoria y arranque.
 function ensureWindow() {
   const monitor = app.get_monitors()[0]
@@ -202,6 +239,7 @@ export function runNativeUpdate() {
       if (!streamDone || !procDone || myRun !== runSeq) return
       stopClock()
       activeProc = null
+      forgetPassword()
       if (procOk) {
         appendLine(tx("✓ Sincronización completada correctamente."), "ok")
         setRunPhase("done")
@@ -457,6 +495,34 @@ export function UpdaterModal(monitor: Gdk.Monitor) {
                 </For>
               </box>
             </Gtk.ScrolledWindow>
+          </box>
+
+          <box
+            cssClasses={["upd-pass"]}
+            orientation={Gtk.Orientation.VERTICAL}
+            spacing={6}
+            visible={asking}
+          >
+            <label xalign={0} label={tx("Escribe tu contraseña para instalar lo que falta")} />
+            <box spacing={8}>
+              <Gtk.PasswordEntry
+                hexpand
+                showPeekIcon
+                cssClasses={["set-entry"]}
+                $={(e: Gtk.PasswordEntry) => {
+                  const send = () => {
+                    const value = e.text
+                    e.set_text("")
+                    givePassword(value)
+                  }
+                  e.connect("activate", send)
+                  asking.subscribe(() => asking.get() && e.grab_focus())
+                }}
+              />
+              <button cssClasses={["set-btn"]} onClicked={() => givePassword("")}>
+                <label label={tx("Omitir")} />
+              </button>
+            </box>
           </box>
 
           {/* Pie de acciones */}

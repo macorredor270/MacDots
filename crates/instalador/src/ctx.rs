@@ -114,6 +114,20 @@ pub struct Counts {
     pub fallos: u32,
 }
 
+/// Botón de actualizar sin forma de pedir la contraseña: solo lo de usuario.
+pub fn solo_barra() -> bool {
+    std::env::var_os("MACDOTS_GUI").is_some() && std::env::var_os("MACDOTS_SISTEMA").is_none()
+}
+
+/// `sudo`, pidiendo la contraseña con `SUDO_ASKPASS` si lo hay.
+pub fn orden_sudo() -> Command {
+    let mut c = Command::new("sudo");
+    if std::env::var_os("SUDO_ASKPASS").is_some() {
+        c.arg("-A");
+    }
+    c
+}
+
 pub struct Ctx {
     pub opts: Options,
     pub repo: PathBuf,
@@ -337,7 +351,7 @@ impl Ctx {
     /// Quita de la lista de fallos los de una sección que se va a repetir.
     fn olvidar_fallos(&self, fase: &str) {
         // El actualizador de la barra salta los pasos de sistema: no los da por buenos.
-        if self.opts.simular || std::env::var_os("MACDOTS_GUI").is_some() {
+        if self.opts.simular || solo_barra() {
             return;
         }
         let Ok(actual) = fs::read_to_string(&self.estado_fallos) else {
@@ -482,7 +496,7 @@ impl Ctx {
             println!("  $ {texto}");
         }
         let mut cmd = if sudo {
-            let mut c = Command::new("sudo");
+            let mut c = orden_sudo();
             c.arg(program);
             c.args(args);
             c

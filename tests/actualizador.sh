@@ -142,6 +142,22 @@ printf 'dos\n' >"$equipo/packages/pacman.txt"
 autor -C "$equipo" commit -qam paquetes
 completar MACDOTS_GUI=1
 comprobar "cambió el sistema, abre terminal" abre
+completar_falta() { env PATH="$caso/bin:$PATH" FALTAN="${1:-}" sh "$equipo/scripts/completar.sh" --falta; }
+comprobar "--falta: hay cambios de sistema sin aplicar" completar_falta
+env PATH="$caso/bin:$PATH" sh "$equipo/scripts/completar.sh" --si
+comprobar "--falta: recién instalado, nada" sh -c '! env PATH="$1:$PATH" FALTAN= sh "$2" --falta' _ "$caso/bin" "$equipo/scripts/completar.sh"
+printf 'tres\n' >"$equipo/packages/pacman.txt"
+autor -C "$equipo" commit -qam mas
+completar MACDOTS_GUI=1 MACDOTS_SISTEMA=1
+comprobar "con contraseña en la ventana no abre terminal" no_abre
+completar MACDOTS_GUI=1
+comprobar "y deja el sistema apuntado como aplicado" no_abre
+mkdir -p "$HOME/.local/state/macdots" && touch "$HOME/.local/state/macdots/sin-clave"
+printf 'cuatro\n' >"$equipo/packages/pacman.txt"
+autor -C "$equipo" commit -qam otra
+completar MACDOTS_GUI=1 MACDOTS_SISTEMA=1
+completar MACDOTS_GUI=1
+comprobar "si canceló la contraseña, sigue pendiente" abre
 comprobar "instalar.sh lo llama al terminar" contiene "$raiz/instalar.sh" 'scripts/completar.sh'
 
 echo "nombre del paquete fijo (si no, npm ensucia el clon)"

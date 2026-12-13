@@ -2540,3 +2540,10 @@ tooltip {
   font-size: var(--text-md);
   font-weight: 800;
 }
+
+.upd-pass {
+  margin: 0 var(--space-4) var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--sem-amber);
+  border-radius: var(--radius-md);
+}
