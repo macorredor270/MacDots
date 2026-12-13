@@ -50,6 +50,7 @@ import {
   refreshNetSummary,
   refreshPowerProfile,
   resetHyprlandDefaults,
+  savedNotice,
   selectAudioSink,
   selectAudioSource,
   setAnimationsEnabled,
@@ -117,9 +118,7 @@ const NAV_SECTIONS: NavSection[] = [
   },
   {
     title: "Equipo",
-    items: [
-      { id: "sistema", label: "Sistema y energía", icon: "power.svg" },
-    ],
+    items: [{ id: "sistema", label: "Sistema y energía", icon: "power.svg" }],
   },
 ]
 
@@ -254,7 +253,7 @@ function SettingToggle(props: {
             if (state !== props.active.get()) {
               props.onToggle(state)
             }
-            return false
+            return true
           })
         }}
       />
@@ -272,12 +271,24 @@ function SettingSlider(props: {
   onChange: (val: number) => void
 }) {
   return (
-    <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-row"]} spacing={8}>
+    <box
+      orientation={Gtk.Orientation.VERTICAL}
+      cssClasses={["set-row"]}
+      spacing={8}
+    >
       <centerbox>
         <box $type="start" orientation={Gtk.Orientation.VERTICAL} spacing={1}>
-          <label cssClasses={["set-row-title"]} xalign={0} label={props.title} />
+          <label
+            cssClasses={["set-row-title"]}
+            xalign={0}
+            label={props.title}
+          />
           {props.desc ? (
-            <label cssClasses={["set-row-desc"]} xalign={0} label={props.desc} />
+            <label
+              cssClasses={["set-row-desc"]}
+              xalign={0}
+              label={props.desc}
+            />
           ) : (
             <box />
           )}
@@ -294,7 +305,10 @@ function SettingSlider(props: {
         min={props.min}
         max={props.max}
         value={props.value}
-        onChangeValue={({ value }: { value: number }) => props.onChange(value)}
+        onChangeValue={(_, __, value: number) => {
+          if (Number.isFinite(value)) props.onChange(value)
+          return false
+        }}
       />
     </box>
   )
@@ -381,6 +395,11 @@ export function Settings(monitor: Gdk.Monitor) {
                   cssClasses={["stat-icon"]}
                 />
                 <label cssClasses={["settings-brand"]} label="Ajustes" />
+                <label
+                  cssClasses={["set-saved-tag"]}
+                  visible={savedNotice}
+                  label="Guardado"
+                />
               </box>
               <button
                 $type="end"
@@ -492,7 +511,10 @@ export function Settings(monitor: Gdk.Monitor) {
                     xalign={0}
                     label="Geometría de ventanas"
                   />
-                  <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
+                  <box
+                    orientation={Gtk.Orientation.VERTICAL}
+                    cssClasses={["set-group"]}
+                  >
                     <SettingSlider
                       title="Separación entre ventanas"
                       desc="Espacio interior entre mosaicos (general:gaps_in)"
@@ -538,7 +560,10 @@ export function Settings(monitor: Gdk.Monitor) {
                     xalign={0}
                     label="Cristal, desenfoque y rendimiento"
                   />
-                  <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
+                  <box
+                    orientation={Gtk.Orientation.VERTICAL}
+                    cssClasses={["set-group"]}
+                  >
                     <SettingToggle
                       title="Desenfoque de cristal (Blur)"
                       desc="Activa el desenfoque por capa del compositor"
@@ -594,7 +619,10 @@ export function Settings(monitor: Gdk.Monitor) {
                     xalign={0}
                     label="Módulos visibles"
                   />
-                  <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
+                  <box
+                    orientation={Gtk.Orientation.VERTICAL}
+                    cssClasses={["set-group"]}
+                  >
                     <SettingToggle
                       title="Chip de música"
                       desc="Muestra la pista activa en la isla izquierda"
@@ -640,7 +668,10 @@ export function Settings(monitor: Gdk.Monitor) {
                     xalign={0}
                     label="Legibilidad y movimiento"
                   />
-                  <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
+                  <box
+                    orientation={Gtk.Orientation.VERTICAL}
+                    cssClasses={["set-group"]}
+                  >
                     <SettingToggle
                       title="Opacidad alta"
                       desc="Superficies casi sólidas para fondos muy claros o saturados"
@@ -682,7 +713,10 @@ export function Settings(monitor: Gdk.Monitor) {
                     xalign={0}
                     label="Monitores"
                   />
-                  <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
+                  <box
+                    orientation={Gtk.Orientation.VERTICAL}
+                    cssClasses={["set-group"]}
+                  >
                     <For each={monitorsList}>
                       {(mon) => (
                         <box
@@ -738,7 +772,10 @@ export function Settings(monitor: Gdk.Monitor) {
                     xalign={0}
                     label="Teclado y ratón"
                   />
-                  <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
+                  <box
+                    orientation={Gtk.Orientation.VERTICAL}
+                    cssClasses={["set-group"]}
+                  >
                     <box
                       orientation={Gtk.Orientation.VERTICAL}
                       cssClasses={["set-row"]}
@@ -808,7 +845,10 @@ export function Settings(monitor: Gdk.Monitor) {
                     xalign={0}
                     label="Aplicaciones activas"
                   />
-                  <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
+                  <box
+                    orientation={Gtk.Orientation.VERTICAL}
+                    cssClasses={["set-group"]}
+                  >
                     <For each={audioApps}>
                       {(stream) => (
                         <box
@@ -846,9 +886,11 @@ export function Settings(monitor: Gdk.Monitor) {
                             min={0}
                             max={150}
                             value={stream.vol}
-                            onChangeValue={({ value }: { value: number }) =>
-                              setAppVolume(stream.id, value)
-                            }
+                            onChangeValue={(_, __, value: number) => {
+                              if (Number.isFinite(value))
+                                setAppVolume(stream.id, value)
+                              return false
+                            }}
                           />
                         </box>
                       )}
@@ -872,7 +914,10 @@ export function Settings(monitor: Gdk.Monitor) {
                     xalign={0}
                     label="Salida principal"
                   />
-                  <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
+                  <box
+                    orientation={Gtk.Orientation.VERTICAL}
+                    cssClasses={["set-group"]}
+                  >
                     <box
                       orientation={Gtk.Orientation.VERTICAL}
                       cssClasses={["set-row"]}
@@ -908,9 +953,10 @@ export function Settings(monitor: Gdk.Monitor) {
                         min={0}
                         max={100}
                         value={volState((v) => v.vol)}
-                        onChangeValue={({ value }: { value: number }) =>
-                          setVolumeLive(value)
-                        }
+                        onChangeValue={(_, __, value: number) => {
+                          if (Number.isFinite(value)) setVolumeLive(value)
+                          return false
+                        }}
                       />
                     </box>
 
@@ -959,7 +1005,10 @@ export function Settings(monitor: Gdk.Monitor) {
                     xalign={0}
                     label="Entrada (Micrófono)"
                   />
-                  <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
+                  <box
+                    orientation={Gtk.Orientation.VERTICAL}
+                    cssClasses={["set-group"]}
+                  >
                     <box
                       orientation={Gtk.Orientation.VERTICAL}
                       cssClasses={["set-row"]}
@@ -972,7 +1021,10 @@ export function Settings(monitor: Gdk.Monitor) {
                           label="Ganancia"
                         />
                         <box $type="end" spacing={8}>
-                          <label cssClasses={["set-val-pill"]} label={micLabel} />
+                          <label
+                            cssClasses={["set-val-pill"]}
+                            label={micLabel}
+                          />
                           <button
                             cssClasses={["set-btn"]}
                             onClicked={() => toggleMicMute()}
@@ -990,9 +1042,10 @@ export function Settings(monitor: Gdk.Monitor) {
                         min={0}
                         max={100}
                         value={micVol}
-                        onChangeValue={({ value }: { value: number }) =>
-                          setMicVolume(value)
-                        }
+                        onChangeValue={(_, __, value: number) => {
+                          if (Number.isFinite(value)) setMicVolume(value)
+                          return false
+                        }}
                       />
                     </box>
 
@@ -1043,8 +1096,16 @@ export function Settings(monitor: Gdk.Monitor) {
                 visible={activeTab((t) => t === "red")}
               >
                 <centerbox cssClasses={["set-page-head"]}>
-                  <box $type="start" orientation={Gtk.Orientation.VERTICAL} spacing={3}>
-                    <label cssClasses={["set-page-title-plain"]} xalign={0} label="Red" />
+                  <box
+                    $type="start"
+                    orientation={Gtk.Orientation.VERTICAL}
+                    spacing={3}
+                  >
+                    <label
+                      cssClasses={["set-page-title-plain"]}
+                      xalign={0}
+                      label="Red"
+                    />
                     <label
                       cssClasses={["set-page-sub"]}
                       xalign={0}
@@ -1076,7 +1137,10 @@ export function Settings(monitor: Gdk.Monitor) {
                   </box>
                 </centerbox>
 
-                <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
+                <box
+                  orientation={Gtk.Orientation.VERTICAL}
+                  cssClasses={["set-group"]}
+                >
                   <centerbox cssClasses={["set-info-row"]}>
                     <label
                       $type="start"
@@ -1165,7 +1229,10 @@ export function Settings(monitor: Gdk.Monitor) {
                     xalign={0}
                     label="Redes cercanas"
                   />
-                  <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
+                  <box
+                    orientation={Gtk.Orientation.VERTICAL}
+                    cssClasses={["set-group"]}
+                  >
                     <box
                       orientation={Gtk.Orientation.VERTICAL}
                       cssClasses={["set-row"]}
@@ -1186,7 +1253,9 @@ export function Settings(monitor: Gdk.Monitor) {
                               <label
                                 $type="end"
                                 cssClasses={
-                                  net.inUse ? ["set-live-tag"] : ["set-mono-val"]
+                                  net.inUse
+                                    ? ["set-live-tag"]
+                                    : ["set-mono-val"]
                                 }
                                 label={wifiBusySsid((busy) =>
                                   busy === net.ssid
@@ -1214,7 +1283,10 @@ export function Settings(monitor: Gdk.Monitor) {
                     xalign={0}
                     label="Redes guardadas"
                   />
-                  <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
+                  <box
+                    orientation={Gtk.Orientation.VERTICAL}
+                    cssClasses={["set-group"]}
+                  >
                     <box
                       orientation={Gtk.Orientation.VERTICAL}
                       cssClasses={["set-row"]}
@@ -1246,7 +1318,11 @@ export function Settings(monitor: Gdk.Monitor) {
                 visible={activeTab((t) => t === "bluetooth")}
               >
                 <centerbox cssClasses={["set-page-head"]}>
-                  <box $type="start" orientation={Gtk.Orientation.VERTICAL} spacing={3}>
+                  <box
+                    $type="start"
+                    orientation={Gtk.Orientation.VERTICAL}
+                    spacing={3}
+                  >
                     <label
                       cssClasses={["set-page-title-plain"]}
                       xalign={0}
@@ -1285,7 +1361,10 @@ export function Settings(monitor: Gdk.Monitor) {
                   </box>
                 </centerbox>
 
-                <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
+                <box
+                  orientation={Gtk.Orientation.VERTICAL}
+                  cssClasses={["set-group"]}
+                >
                   <box
                     orientation={Gtk.Orientation.VERTICAL}
                     cssClasses={["set-row"]}
@@ -1327,8 +1406,9 @@ export function Settings(monitor: Gdk.Monitor) {
                             $type="end"
                             cssClasses={["set-btn"]}
                             onClicked={() =>
-                              forgetBtDevice(dev.mac, () =>
-                                void refreshBluetooth(),
+                              forgetBtDevice(
+                                dev.mac,
+                                () => void refreshBluetooth(),
                               )
                             }
                           >
@@ -1368,7 +1448,10 @@ export function Settings(monitor: Gdk.Monitor) {
                     xalign={0}
                     label="Sesión y apagado"
                   />
-                  <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
+                  <box
+                    orientation={Gtk.Orientation.VERTICAL}
+                    cssClasses={["set-group"]}
+                  >
                     <box
                       orientation={Gtk.Orientation.VERTICAL}
                       cssClasses={["set-row"]}
@@ -1387,8 +1470,14 @@ export function Settings(monitor: Gdk.Monitor) {
                             valign={Gtk.Align.CENTER}
                             spacing={2}
                           >
-                            <label cssClasses={["set-power-title"]} label="Bloquear" />
-                            <label cssClasses={["set-power-sub"]} label="Super + L" />
+                            <label
+                              cssClasses={["set-power-title"]}
+                              label="Bloquear"
+                            />
+                            <label
+                              cssClasses={["set-power-sub"]}
+                              label="Super + L"
+                            />
                           </box>
                         </button>
                         <button
@@ -1403,8 +1492,14 @@ export function Settings(monitor: Gdk.Monitor) {
                             valign={Gtk.Align.CENTER}
                             spacing={2}
                           >
-                            <label cssClasses={["set-power-title"]} label="Suspender" />
-                            <label cssClasses={["set-power-sub"]} label="Modo reposo" />
+                            <label
+                              cssClasses={["set-power-title"]}
+                              label="Suspender"
+                            />
+                            <label
+                              cssClasses={["set-power-sub"]}
+                              label="Modo reposo"
+                            />
                           </box>
                         </button>
                         <button
@@ -1424,8 +1519,14 @@ export function Settings(monitor: Gdk.Monitor) {
                             valign={Gtk.Align.CENTER}
                             spacing={2}
                           >
-                            <label cssClasses={["set-power-title"]} label="Reiniciar" />
-                            <label cssClasses={["set-power-sub"]} label="Con confirmación" />
+                            <label
+                              cssClasses={["set-power-title"]}
+                              label="Reiniciar"
+                            />
+                            <label
+                              cssClasses={["set-power-sub"]}
+                              label="Con confirmación"
+                            />
                           </box>
                         </button>
                         <button
@@ -1447,8 +1548,14 @@ export function Settings(monitor: Gdk.Monitor) {
                             valign={Gtk.Align.CENTER}
                             spacing={2}
                           >
-                            <label cssClasses={["set-power-title"]} label="Apagar" />
-                            <label cssClasses={["set-power-sub"]} label="Con confirmación" />
+                            <label
+                              cssClasses={["set-power-title"]}
+                              label="Apagar"
+                            />
+                            <label
+                              cssClasses={["set-power-sub"]}
+                              label="Con confirmación"
+                            />
                           </box>
                         </button>
                       </box>
@@ -1511,7 +1618,10 @@ export function Settings(monitor: Gdk.Monitor) {
                   </box>
                 </box>
 
-                <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
+                <box
+                  orientation={Gtk.Orientation.VERTICAL}
+                  cssClasses={["set-group"]}
+                >
                   <SettingToggle
                     title="No molestar"
                     desc="Silencia las notificaciones emergentes de Mako"
@@ -1554,18 +1664,33 @@ export function Settings(monitor: Gdk.Monitor) {
                     xalign={0}
                     label="Información del equipo"
                   />
-                  <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
+                  <box
+                    orientation={Gtk.Orientation.VERTICAL}
+                    cssClasses={["set-group"]}
+                  >
                     <InfoRow label="Sistema" value={aboutInfo((a) => a.os)} />
-                    <InfoRow label="Kernel" value={aboutInfo((a) => a.kernel)} />
-                    <InfoRow label="Compositor" value={aboutInfo((a) => a.hypr)} />
+                    <InfoRow
+                      label="Kernel"
+                      value={aboutInfo((a) => a.kernel)}
+                    />
+                    <InfoRow
+                      label="Compositor"
+                      value={aboutInfo((a) => a.hypr)}
+                    />
                     <InfoRow label="CPU" value={aboutInfo((a) => a.cpu)} />
                     <InfoRow label="GPU" value={aboutInfo((a) => a.gpu)} />
                     <InfoRow label="Memoria" value={aboutInfo((a) => a.ram)} />
-                    <InfoRow label="Tiempo activo" value={aboutInfo((a) => a.uptime)} />
+                    <InfoRow
+                      label="Tiempo activo"
+                      value={aboutInfo((a) => a.uptime)}
+                    />
                   </box>
                 </box>
 
-                <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
+                <box
+                  orientation={Gtk.Orientation.VERTICAL}
+                  cssClasses={["set-group"]}
+                >
                   <centerbox cssClasses={["set-row"]}>
                     <box
                       $type="start"

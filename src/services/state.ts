@@ -232,7 +232,8 @@ function scheduleNextMinuteTick() {
 }
 scheduleNextMinuteTick()
 
-export type ModuleKey = "clock" | "system" | "io" | "media" | "workspaces"
+export type ModuleKey =
+  "clock" | "system" | "io" | "media" | "workspaces" | "menu"
 export interface ActiveModule {
   id: ModuleKey
   connector: string

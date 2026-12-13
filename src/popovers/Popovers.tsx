@@ -4,6 +4,12 @@ import { Accessor, createState, createComputed, For } from "ags"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
 import app from "ags/gtk4/app"
 import { execAsync } from "ags/process"
+import { openSettingsModal } from "../settings/Settings"
+import { openTaskManager } from "../taskmanager/TaskManager"
+import { openWelcomeModal } from "../welcome/Welcome"
+import { openFondosModal } from "../fondos/Fondos"
+import { openLockScreen } from "../lockscreen/LockScreen"
+import { updateStatus } from "../services/updater"
 import {
   CORE_BIN,
   ICONS_DIR,
@@ -1227,6 +1233,178 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                   </box>
                 </Gtk.ScrolledWindow>
               </box>
+            </box>
+          </box>
+        </box>
+      </window>
+
+      {/* ══ POPOVER MENÚ RÁPIDO (CLIC IZQUIERDO LOGO ARCH) ══ */}
+      <window
+        name={`typetest-popover-menu-${connector}`}
+        namespace="typetest-popover-menu"
+        cssClasses={["TransparentWindow"]}
+        gdkmonitor={monitor}
+        exclusivity={Astal.Exclusivity.IGNORE}
+        layer={Astal.Layer.OVERLAY}
+        anchor={Astal.WindowAnchor.TOP | Astal.WindowAnchor.LEFT}
+        marginTop={4}
+        marginLeft={8}
+        keymode={Astal.Keymode.ON_DEMAND}
+        visible={activeModule(
+          (m) => m?.id === "menu" && m.connector === connector,
+        )}
+        $={(self: Astal.Window) => {
+          windows.push(self)
+          app.add_window(self)
+        }}
+      >
+        <Gtk.EventControllerKey
+          onKeyPressed={(_, keyval) => {
+            if (keyval === Gdk.KEY_Escape) {
+              closeAllModules()
+              return true
+            }
+            return false
+          }}
+        />
+        <box cssClasses={["popover-pad"]}>
+          <box
+            orientation={Gtk.Orientation.VERTICAL}
+            cssClasses={["dropdown-card", "menu-card"]}
+            widthRequest={242}
+            spacing={3}
+          >
+            <button
+              cssClasses={["menu-item", "primary-item"]}
+              onClicked={() => {
+                closeAllModules()
+                openTaskManager()
+              }}
+            >
+              <centerbox>
+                <box $type="start" spacing={9} valign={Gtk.Align.CENTER}>
+                  <image
+                    file={`${ICONS_DIR}/cpu.svg`}
+                    pixelSize={14}
+                    cssClasses={["stat-icon"]}
+                  />
+                  <label label="Administrador de tareas" />
+                </box>
+                <label $type="end" cssClasses={["menu-kbd"]} label="btop" />
+              </centerbox>
+            </button>
+
+            <button
+              cssClasses={["menu-item"]}
+              onClicked={() => {
+                closeAllModules()
+                execAsync(["rofi", "-show", "drun"]).catch(() => {})
+              }}
+            >
+              <centerbox>
+                <box $type="start" spacing={9} valign={Gtk.Align.CENTER}>
+                  <image
+                    file={`${ICONS_DIR}/desktop.svg`}
+                    pixelSize={14}
+                    cssClasses={["stat-icon"]}
+                  />
+                  <label label="Aplicaciones" />
+                </box>
+                <label $type="end" cssClasses={["menu-kbd"]} label="Super+D" />
+              </centerbox>
+            </button>
+
+            <button
+              cssClasses={["menu-item"]}
+              onClicked={() => {
+                closeAllModules()
+                openSettingsModal()
+              }}
+            >
+              <centerbox>
+                <box $type="start" spacing={9} valign={Gtk.Align.CENTER}>
+                  <image
+                    file={`${ICONS_DIR}/settings.svg`}
+                    pixelSize={14}
+                    cssClasses={["stat-icon"]}
+                  />
+                  <label label="Ajustes" />
+                </box>
+                <label $type="end" cssClasses={["menu-kbd"]} label="Super+," />
+              </centerbox>
+            </button>
+
+            <button
+              cssClasses={["menu-item"]}
+              onClicked={() => {
+                closeAllModules()
+                openFondosModal()
+              }}
+            >
+              <centerbox>
+                <box $type="start" spacing={9} valign={Gtk.Align.CENTER}>
+                  <image
+                    file={`${ICONS_DIR}/display.svg`}
+                    pixelSize={14}
+                    cssClasses={["stat-icon"]}
+                  />
+                  <label label="Fondos de pantalla" />
+                </box>
+                <label $type="end" cssClasses={["menu-kbd"]} label="C+A+W" />
+              </centerbox>
+            </button>
+
+            <button
+              cssClasses={["menu-item"]}
+              onClicked={() => {
+                closeAllModules()
+                openWelcomeModal(
+                  updateStatus.get().available ? "novedades" : "atajos",
+                )
+              }}
+            >
+              <centerbox>
+                <box $type="start" spacing={9} valign={Gtk.Align.CENTER}>
+                  <image
+                    file={`${ICONS_DIR}/bar.svg`}
+                    pixelSize={14}
+                    cssClasses={["stat-icon"]}
+                  />
+                  <label label="Ayuda y novedades" />
+                </box>
+                <label
+                  $type="end"
+                  cssClasses={updateStatus((u) =>
+                    u.available ? ["menu-kbd", "upd"] : ["menu-kbd"],
+                  )}
+                  label={updateStatus((u) =>
+                    u.available ? "● nuevo" : "Super+H",
+                  )}
+                />
+              </centerbox>
+            </button>
+
+            <box cssClasses={["menu-sep"]} />
+
+            <box spacing={4} homogeneous>
+              <button
+                cssClasses={["menu-item"]}
+                onClicked={() => {
+                  closeAllModules()
+                  openLockScreen()
+                }}
+              >
+                <label label="Bloquear" />
+              </button>
+              <button
+                cssClasses={["menu-item"]}
+                onClicked={() => {
+                  closeAllModules()
+                  openSettingsModal("sistema")
+                }}
+              >
+                <label label="Energía…" />
+              </button>
             </box>
           </box>
         </box>

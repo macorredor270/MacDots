@@ -105,11 +105,21 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
         valign={Gtk.Align.CENTER}
       >
         <button
-          cssClasses={["logo-btn"]}
+          cssClasses={activeModule((m) =>
+            m?.id === "menu" && m.connector === connector
+              ? ["logo-btn", "active"]
+              : ["logo-btn"],
+          )}
           focusable={false}
-          tooltipText="Aplicaciones"
-          onClicked={() => execAsync(["rofi", "-show", "drun"]).catch(() => {})}
+          tooltipText="Menú MacDots (clic derecho: Rofi)"
+          onClicked={() => toggleModule("menu", connector)}
         >
+          <Gtk.GestureClick
+            button={3}
+            onPressed={() =>
+              execAsync(["rofi", "-show", "drun"]).catch(() => {})
+            }
+          />
           <image
             file={`${PROJECT_DIR}/assets/arch.svg`}
             pixelSize={16}
@@ -271,179 +281,179 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
 
       {/* 3. ISLA DERECHA: Métricas + mini-isla independiente de Ajustes */}
       <box $type="end" spacing={8} valign={Gtk.Align.CENTER}>
-        <box
-          cssClasses={["bar-island"]}
-          spacing={14}
-          valign={Gtk.Align.CENTER}
-        >
-        <box
-          spacing={14}
-          valign={Gtk.Align.CENTER}
-          cssClasses={activeModule((m) =>
-            m?.id === "system" && m.connector === connector
-              ? ["bar-pill", "active"]
-              : ["bar-pill"],
-          )}
-        >
-          <Gtk.EventControllerMotion
-            $={(ctrl: Gtk.EventControllerMotion) => {
-              bindMotion(ctrl, (i) => onBarHover("system", i, connector))
-            }}
-          />
-          <Gtk.GestureClick
-            button={1}
-            onPressed={() => toggleModule("system", connector)}
-          />
-          <BarMetric
-            icon="cpu.svg"
-            visible={userSettings((s) => s.showCpu)}
-            tooltip={state((s) => `CPU: ${s.cpu}%`)}
-            cssClasses={state((s) => [
-              "stat-val",
-              ...(s.cpu >= 95 ? ["crit"] : s.cpu >= 80 ? ["warn"] : []),
-            ])}
-            label={state((s) => `${s.cpu}%`)}
-          />
-          <BarMetric
-            icon="temp.svg"
-            visible={userSettings((s) => s.showTemp)}
-            tooltip={state((s) => `Temperatura CPU: ${s.temp}°C`)}
-            cssClasses={state((s) => [
-              "stat-val",
-              ...(s.temp >= 85 ? ["crit"] : s.temp >= 75 ? ["warn"] : []),
-            ])}
-            label={state((s) => `${s.temp}°`)}
-          />
-          <BarMetric
-            icon="mem.svg"
-            visible={userSettings((s) => s.showMem)}
-            tooltip={state(
-              (s) =>
-                `Memoria: ${s.mem_used_gb.toFixed(1)} / ${s.mem_total_gb.toFixed(0)} GB (${s.mem_pct}%)`,
-            )}
-            cssClasses={state((s) => [
-              "stat-val",
-              ...(s.mem_pct >= 92 ? ["crit"] : s.mem_pct >= 80 ? ["warn"] : []),
-            ])}
-            label={state((s) => `${s.mem_pct}%`)}
-          />
+        <box cssClasses={["bar-island"]} spacing={14} valign={Gtk.Align.CENTER}>
           <box
-            spacing={4}
+            spacing={14}
             valign={Gtk.Align.CENTER}
-            visible={state((s) => s.battery_pct !== null)}
-            tooltipText={state((s) =>
-              s.battery_pct === null
-                ? ""
-                : s.battery_charging
-                  ? `Batería: ${s.battery_pct}% (cargando)`
-                  : `Batería: ${s.battery_pct}%`,
+            cssClasses={activeModule((m) =>
+              m?.id === "system" && m.connector === connector
+                ? ["bar-pill", "active"]
+                : ["bar-pill"],
             )}
           >
-            <image
-              file={`${ICONS_DIR}/bat.svg`}
-              pixelSize={14}
-              valign={Gtk.Align.CENTER}
-              cssClasses={["stat-icon"]}
+            <Gtk.EventControllerMotion
+              $={(ctrl: Gtk.EventControllerMotion) => {
+                bindMotion(ctrl, (i) => onBarHover("system", i, connector))
+              }}
             />
-            <label
-              xalign={0}
+            <Gtk.GestureClick
+              button={1}
+              onPressed={() => toggleModule("system", connector)}
+            />
+            <BarMetric
+              icon="cpu.svg"
+              visible={userSettings((s) => s.showCpu)}
+              tooltip={state((s) => `CPU: ${s.cpu}%`)}
               cssClasses={state((s) => [
                 "stat-val",
-                ...(s.battery_pct !== null && !s.battery_charging
-                  ? s.battery_pct <= 15
-                    ? ["crit"]
-                    : s.battery_pct <= 25
-                      ? ["warn"]
-                      : []
-                  : []),
+                ...(s.cpu >= 95 ? ["crit"] : s.cpu >= 80 ? ["warn"] : []),
               ])}
-              label={state((s) =>
+              label={state((s) => `${s.cpu}%`)}
+            />
+            <BarMetric
+              icon="temp.svg"
+              visible={userSettings((s) => s.showTemp)}
+              tooltip={state((s) => `Temperatura CPU: ${s.temp}°C`)}
+              cssClasses={state((s) => [
+                "stat-val",
+                ...(s.temp >= 85 ? ["crit"] : s.temp >= 75 ? ["warn"] : []),
+              ])}
+              label={state((s) => `${s.temp}°`)}
+            />
+            <BarMetric
+              icon="mem.svg"
+              visible={userSettings((s) => s.showMem)}
+              tooltip={state(
+                (s) =>
+                  `Memoria: ${s.mem_used_gb.toFixed(1)} / ${s.mem_total_gb.toFixed(0)} GB (${s.mem_pct}%)`,
+              )}
+              cssClasses={state((s) => [
+                "stat-val",
+                ...(s.mem_pct >= 92
+                  ? ["crit"]
+                  : s.mem_pct >= 80
+                    ? ["warn"]
+                    : []),
+              ])}
+              label={state((s) => `${s.mem_pct}%`)}
+            />
+            <box
+              spacing={4}
+              valign={Gtk.Align.CENTER}
+              visible={state((s) => s.battery_pct !== null)}
+              tooltipText={state((s) =>
                 s.battery_pct === null
                   ? ""
                   : s.battery_charging
-                    ? `${s.battery_pct}%+`
-                    : `${s.battery_pct}%`,
+                    ? `Batería: ${s.battery_pct}% (cargando)`
+                    : `Batería: ${s.battery_pct}%`,
               )}
-            />
+            >
+              <image
+                file={`${ICONS_DIR}/bat.svg`}
+                pixelSize={14}
+                valign={Gtk.Align.CENTER}
+                cssClasses={["stat-icon"]}
+              />
+              <label
+                xalign={0}
+                cssClasses={state((s) => [
+                  "stat-val",
+                  ...(s.battery_pct !== null && !s.battery_charging
+                    ? s.battery_pct <= 15
+                      ? ["crit"]
+                      : s.battery_pct <= 25
+                        ? ["warn"]
+                        : []
+                    : []),
+                ])}
+                label={state((s) =>
+                  s.battery_pct === null
+                    ? ""
+                    : s.battery_charging
+                      ? `${s.battery_pct}%+`
+                      : `${s.battery_pct}%`,
+                )}
+              />
+            </box>
           </box>
-        </box>
 
-        <box
-          spacing={14}
-          valign={Gtk.Align.CENTER}
-          $={(box: Gtk.Box) => {
-            setIoBoxRef(box, connector)
-            box.connect("destroy", () => removeIoBoxRef(connector))
-          }}
-          cssClasses={activeModule((m) =>
-            m?.id === "io" && m.connector === connector
-              ? ["bar-pill", "active"]
-              : ["bar-pill"],
-          )}
-        >
-          <Gtk.EventControllerMotion
-            $={(ctrl: Gtk.EventControllerMotion) => {
-              bindMotion(ctrl, (i) => onBarHover("io", i, connector))
-            }}
-          />
-          <Gtk.GestureClick
-            button={1}
-            onPressed={() => toggleModule("io", connector)}
-          />
-          <Gtk.GestureClick button={2} onPressed={() => toggleMuteLive()} />
-          <Gtk.EventControllerScroll
-            flags={Gtk.EventControllerScrollFlags.VERTICAL}
-            onScroll={(_, __, dy) => {
-              stepVolumeLive(dy < 0 ? 5 : -5)
-              return true
-            }}
-          />
           <box
-            spacing={4}
+            spacing={14}
             valign={Gtk.Align.CENTER}
-            tooltipText={volState((v) =>
-              v.muted
-                ? "Audio silenciado (clic central: activar)"
-                : `Volumen: ${v.vol}%`,
+            $={(box: Gtk.Box) => {
+              setIoBoxRef(box, connector)
+              box.connect("destroy", () => removeIoBoxRef(connector))
+            }}
+            cssClasses={activeModule((m) =>
+              m?.id === "io" && m.connector === connector
+                ? ["bar-pill", "active"]
+                : ["bar-pill"],
             )}
           >
-            <image
-              file={`${ICONS_DIR}/vol.svg`}
-              pixelSize={14}
+            <Gtk.EventControllerMotion
+              $={(ctrl: Gtk.EventControllerMotion) => {
+                bindMotion(ctrl, (i) => onBarHover("io", i, connector))
+              }}
+            />
+            <Gtk.GestureClick
+              button={1}
+              onPressed={() => toggleModule("io", connector)}
+            />
+            <Gtk.GestureClick button={2} onPressed={() => toggleMuteLive()} />
+            <Gtk.EventControllerScroll
+              flags={Gtk.EventControllerScrollFlags.VERTICAL}
+              onScroll={(_, __, dy) => {
+                stepVolumeLive(dy < 0 ? 5 : -5)
+                return true
+              }}
+            />
+            <box
+              spacing={4}
               valign={Gtk.Align.CENTER}
-              cssClasses={volState((v) =>
-                v.muted ? ["stat-icon", "dim-icon"] : ["stat-icon"],
+              tooltipText={volState((v) =>
+                v.muted
+                  ? "Audio silenciado (clic central: activar)"
+                  : `Volumen: ${v.vol}%`,
               )}
-            />
-            <label
-              xalign={0}
-              cssClasses={volState((v) =>
-                v.muted ? ["stat-val", "vol", "muted"] : ["stat-val", "vol"],
-              )}
-              label={volState((v) => (v.muted ? "mute" : `${v.vol}%`))}
-            />
-          </box>
-          <box
-            spacing={4}
-            valign={Gtk.Align.CENTER}
-            visible={userSettings((s) => s.showNet)}
-            tooltipText={state((s) => `Red: ${s.net_text}`)}
-          >
-            <image
-              file={`${ICONS_DIR}/wifi.svg`}
-              pixelSize={14}
+            >
+              <image
+                file={`${ICONS_DIR}/vol.svg`}
+                pixelSize={14}
+                valign={Gtk.Align.CENTER}
+                cssClasses={volState((v) =>
+                  v.muted ? ["stat-icon", "dim-icon"] : ["stat-icon"],
+                )}
+              />
+              <label
+                xalign={0}
+                cssClasses={volState((v) =>
+                  v.muted ? ["stat-val", "vol", "muted"] : ["stat-val", "vol"],
+                )}
+                label={volState((v) => (v.muted ? "mute" : `${v.vol}%`))}
+              />
+            </box>
+            <box
+              spacing={4}
               valign={Gtk.Align.CENTER}
-              cssClasses={wifiEnabled((on) =>
-                on ? ["stat-icon"] : ["stat-icon", "dim-icon"],
-              )}
-            />
-            <label
-              xalign={0}
-              cssClasses={["stat-val", "net"]}
-              label={state((s) => s.net_text)}
-            />
+              visible={userSettings((s) => s.showNet)}
+              tooltipText={state((s) => `Red: ${s.net_text}`)}
+            >
+              <image
+                file={`${ICONS_DIR}/wifi.svg`}
+                pixelSize={14}
+                valign={Gtk.Align.CENTER}
+                cssClasses={wifiEnabled((on) =>
+                  on ? ["stat-icon"] : ["stat-icon", "dim-icon"],
+                )}
+              />
+              <label
+                xalign={0}
+                cssClasses={["stat-val", "net"]}
+                label={state((s) => s.net_text)}
+              />
+            </box>
           </box>
-        </box>
         </box>
 
         <button

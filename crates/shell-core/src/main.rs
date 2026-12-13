@@ -1,3 +1,5 @@
+mod procs;
+
 use hyprland::data::{Clients, Monitors, Workspace, Workspaces};
 use hyprland::event_listener::EventListener;
 use hyprland::prelude::*;
@@ -382,6 +384,11 @@ fn emit_snapshot(
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+
+    if args.get(1).map(|s| s.as_str()) == Some("--procs") {
+        procs::run_procs_stream();
+        return;
+    }
 
     // Modo "ws <n|r±k>": en Hyprland 0.57 el dispatcher clásico por socket
     // ("dispatch workspace N") ya no existe; hay que emitir el equivalente

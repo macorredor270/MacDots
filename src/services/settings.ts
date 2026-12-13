@@ -84,11 +84,20 @@ function saveSettingsToDisk(s: UserSettings) {
 export const [userSettings, setUserSettings] = createState<UserSettings>(
   loadSettingsFromDisk(),
 )
+export const [savedNotice, setSavedNotice] = createState(false)
+let savedTimer: number | null = null
 
 function updateSettings(patch: Partial<UserSettings>): UserSettings {
   const next = { ...userSettings.get(), ...patch }
   setUserSettings(next)
   saveSettingsToDisk(next)
+  setSavedNotice(true)
+  if (savedTimer !== null) GLib.source_remove(savedTimer)
+  savedTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1400, () => {
+    savedTimer = null
+    setSavedNotice(false)
+    return GLib.SOURCE_REMOVE
+  })
   return next
 }
 
@@ -363,9 +372,14 @@ export async function refreshMonitors() {
 }
 
 export function setMonitorScale(mon: MonitorItem, scale: number) {
-  const rule = `${mon.name},${mon.width}x${mon.height}@${mon.refreshRate},auto,${scale}`
+  const rule = `${mon.name},preferred,auto,${scale}`
   execAsync(["hyprctl", "keyword", "monitor", rule])
-    .then(() => refreshMonitors())
+    .then(() => {
+      GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+        void refreshMonitors()
+        return GLib.SOURCE_REMOVE
+      })
+    })
     .catch(() => {})
 }
 
@@ -509,9 +523,12 @@ export function setAppVolume(id: number, pct: number) {
   setAudioApps(
     audioApps.get().map((a) => (a.id === id ? { ...a, vol: clamped } : a)),
   )
-  execAsync(["pactl", "set-sink-input-volume", String(id), `${clamped}%`]).catch(
-    () => {},
-  )
+  execAsync([
+    "pactl",
+    "set-sink-input-volume",
+    String(id),
+    `${clamped}%`,
+  ]).catch(() => {})
 }
 
 export function toggleAppMute(id: number) {
@@ -681,11 +698,7 @@ export async function refreshAboutInfo() {
       "-c",
       "grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs",
     ]),
-    safe([
-      "sh",
-      "-c",
-      "lspci | grep -iE 'vga|3d' | head -n1 | sed 's/.*: //'",
-    ]),
+    safe(["sh", "-c", "lspci | grep -iE 'vga|3d' | head -n1 | sed 's/.*: //'"]),
     safe(["sh", "-c", "free -h | awk '/Mem:/ {print $3 \" / \" $2}'"]),
     safe(["sh", "-c", "hyprctl version | head -n1 | awk '{print $2}'"]),
     safe(["uptime", "-p"]),

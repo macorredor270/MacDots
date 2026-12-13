@@ -19,6 +19,17 @@ import {
   setSettingsMonitor,
   toggleSettingsModal,
 } from "./src/settings/Settings"
+import {
+  TaskManager,
+  setTaskManagerMonitor,
+  toggleTaskManager,
+} from "./src/taskmanager/TaskManager"
+import {
+  Welcome,
+  openWelcomeModal,
+  setWelcomeMonitor,
+  toggleWelcomeModal,
+} from "./src/welcome/Welcome"
 import { Osd } from "./src/osd/Osd"
 import {
   initSettingsRuntime,
@@ -26,10 +37,16 @@ import {
   showOsd,
   toggleMicMute,
 } from "./src/services/settings"
+import {
+  checkFirstRunOrUpdated,
+  startUpdateChecker,
+} from "./src/services/updater"
 
 const monitorWindows = new Map<string, Astal.Window[]>()
 let fondosCreated = false
 let settingsCreated = false
+let taskManagerCreated = false
+let welcomeCreated = false
 let blurDisabled = false
 
 function applyAccessibilityClasses(win: Gtk.Window) {
@@ -49,7 +66,11 @@ function monitorKey(monitor: Gdk.Monitor, idx: number): string {
 function addMonitorWindows(monitor: Gdk.Monitor, idx: number) {
   const key = monitorKey(monitor, idx)
   if (monitorWindows.has(key)) return
-  const wins: Astal.Window[] = [Bar(monitor), ...Popovers(monitor), Osd(monitor)]
+  const wins: Astal.Window[] = [
+    Bar(monitor),
+    ...Popovers(monitor),
+    Osd(monitor),
+  ]
   for (const w of wins) applyAccessibilityClasses(w)
   monitorWindows.set(key, wins)
   if (!fondosCreated) {
@@ -59,6 +80,14 @@ function addMonitorWindows(monitor: Gdk.Monitor, idx: number) {
   if (!settingsCreated) {
     settingsCreated = true
     Settings(monitor)
+  }
+  if (!taskManagerCreated) {
+    taskManagerCreated = true
+    TaskManager(monitor)
+  }
+  if (!welcomeCreated) {
+    welcomeCreated = true
+    Welcome(monitor)
   }
 }
 
@@ -83,6 +112,16 @@ app.start({
       .forEach((monitor, idx) => addMonitorWindows(monitor, idx))
     LockScreen()
     initSettingsRuntime()
+    startUpdateChecker()
+
+    // Abrir Bienvenida en primera instalación o Novedades tras actualizar
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1200, () => {
+      void checkFirstRunOrUpdated().then((kind) => {
+        if (kind === "first") openWelcomeModal("bienvenida")
+        else if (kind === "updated") openWelcomeModal("novedades")
+      })
+      return GLib.SOURCE_REMOVE
+    })
 
     // Plan B de legibilidad: si el blur de Hyprland está desactivado,
     // subir automáticamente la opacidad de las superficies de cristal.
@@ -114,6 +153,8 @@ app.start({
       if (monitors.length > 0) {
         setFondosMonitor(monitors[0])
         setSettingsMonitor(monitors[0])
+        setTaskManagerMonitor(monitors[0])
+        setWelcomeMonitor(monitors[0])
       }
     }
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, 5000, () => {
@@ -145,6 +186,14 @@ app.start({
     if (verb === "toggle-settings" || verb === "settings") {
       toggleSettingsModal()
       return res("settings-toggled")
+    }
+    if (verb === "toggle-help" || verb === "help" || verb === "welcome") {
+      toggleWelcomeModal()
+      return res("help-toggled")
+    }
+    if (verb === "toggle-taskmanager" || verb === "taskmanager") {
+      toggleTaskManager()
+      return res("taskmanager-toggled")
     }
     if (cmd === "osd-brightness") {
       void refreshBrightness().then((pct) => {

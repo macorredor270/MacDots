@@ -151,6 +151,9 @@ hl.layer_rule({ name = "blur-tt-pop-media",         match = { namespace = "^type
 hl.layer_rule({ name = "blur-tt-pop-workspaces",    match = { namespace = "^typetest-popover-workspaces$" }, blur = true, ignore_alpha = 0.2, xray = false })
 hl.layer_rule({ name = "blur-tt-fondos",            match = { namespace = "^typetest-fondos$" },           blur = true, ignore_alpha = 0.2, xray = false })
 hl.layer_rule({ name = "blur-tt-settings",          match = { namespace = "^typetest-settings$" },         blur = true, ignore_alpha = 0.2, xray = false })
+hl.layer_rule({ name = "blur-tt-taskmanager",       match = { namespace = "^typetest-taskmanager$" },      blur = true, ignore_alpha = 0.2, xray = false })
+hl.layer_rule({ name = "blur-tt-welcome",           match = { namespace = "^typetest-welcome$" },          blur = true, ignore_alpha = 0.2, xray = false })
+hl.layer_rule({ name = "blur-tt-pop-menu",          match = { namespace = "^typetest-popover-menu$" },     blur = true, ignore_alpha = 0.2, xray = false })
 hl.layer_rule({ name = "blur-tt-osd",               match = { namespace = "^typetest-osd$" },              blur = true, ignore_alpha = 0.2, xray = false })
 hl.layer_rule({ name = "blur-waybar",               match = { namespace = "waybar" },                      blur = false })
 hl.layer_rule({ name = "blur-rofi",                 match = { namespace = "^rofi$" },                      blur = true, ignore_alpha = 0.2, dim_around = true })
@@ -219,8 +222,9 @@ bind("CTRL + ALT + down", run("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),     
 -- Sesión
 bind(mod .. " + SHIFT + E", hl.dsp.exit())
 
--- Ajustes de TypeTest (Super + ,)
+-- Ajustes (Super + ,) y Bienvenida / Ayuda (Super + H)
 bind(mod .. " + comma",       run("ags request -i typetest toggle-settings"))
+bind(mod .. " + H",           run("ags request -i typetest toggle-help"))
 
 -- Multimedia y portátil (audio, brillo de pantalla/teclado y controles MPRIS)
 bind("XF86AudioRaiseVolume",  run("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
