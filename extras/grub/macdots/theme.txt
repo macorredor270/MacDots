@@ -1,0 +1,56 @@
+# MacDots · tema de GRUB «Cristal azul». Imágenes y fuentes: scripts/gen_grub_theme.sh
+title-text: ""
+desktop-image: "background.png"
+desktop-image-scale-method: "crop"
+desktop-image-h-align: "right"
+desktop-color: "#04070d"
+
++ label {
+  left = 9%
+  top = 30%
+  width = 30%
+  height = 48
+  text = "MacDots"
+  font = "MacDots Regular 36"
+  color = "#ededed"
+}
+
++ boot_menu {
+  left = 8%
+  top = 39%
+  width = 28%+150
+  height = 37%
+  item_font = "MacDots Regular 22"
+  item_color = "#a0a0a0"
+  selected_item_color = "#0a0a0a"
+  item_height = 40
+  item_spacing = 18
+  item_padding = 8
+  icon_width = 0
+  icon_height = 0
+  item_icon_space = 0
+  item_pixmap_style = "item_*.png"
+  selected_item_pixmap_style = "select_*.png"
+  scrollbar = false
+}
+
++ label {
+  left = 9%
+  top = 78%
+  width = 40%
+  height = 20
+  text = "↑ ↓ elegir · Intro arrancar · E editar"
+  font = "MacDots Regular 15"
+  color = "#8a8a8a"
+}
+
++ label {
+  id = "__timeout__"
+  left = 9%
+  top = 82%
+  width = 40%
+  height = 20
+  text = "Arranca solo en %d s"
+  font = "MacDots Regular 15"
+  color = "#666666"
+}

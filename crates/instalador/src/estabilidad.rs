@@ -158,7 +158,19 @@ fn menu_mas_rapido(actual: &str) -> Option<String> {
     })
 }
 
+/// Con Windows o macOS en el menú hace falta tiempo para elegir.
+fn hay_otro_sistema(grub_cfg: &str) -> bool {
+    grub_cfg.lines().any(|l| {
+        let l = l.trim_start().to_lowercase();
+        l.starts_with("menuentry") && (l.contains("windows") || l.contains("macos"))
+    })
+}
+
 fn acortar_menu(ctx: &mut Ctx) {
+    if fs::read_to_string("/boot/grub/grub.cfg").is_ok_and(|c| hay_otro_sistema(&c)) {
+        ctx.nota("hay otro sistema en el menú de arranque: dejo la espera como está");
+        return;
+    }
     let actual = fs::read_to_string(GRUB_DEFAULT).unwrap_or_default();
     if let Some(nuevo) = menu_mas_rapido(&actual) {
         let copia = format!("{GRUB_DEFAULT}.antes-de-macdots");
@@ -219,6 +231,13 @@ mod tests {
         let n = menu_mas_rapido("A=1\nGRUB_TIMEOUT=5\nB=2\n").unwrap();
         assert_eq!(n, "A=1\nGRUB_TIMEOUT=2\nB=2\n");
         assert!(menu_mas_rapido("GRUB_TIMEOUT=10\n").is_none());
+        assert!(hay_otro_sistema(
+            "menuentry \"macOS (OpenCore)\" --class os {"
+        ));
+        assert!(hay_otro_sistema("menuentry 'Windows Boot Manager' {"));
+        assert!(!hay_otro_sistema(
+            "menuentry 'CachyOS Linux' {\n  # macos\n"
+        ));
         assert!(es_resto_de_fsck("FSCK0000.REC"));
         assert!(!es_resto_de_fsck("vmlinuz-linux"));
     }

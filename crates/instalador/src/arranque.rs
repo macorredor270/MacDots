@@ -1,5 +1,5 @@
-//! Animación de arranque, reinicio y apagado: la M-A-C en 3D sobre Plymouth.
-//! Todo es reversible: borrar el drop-in y `sudo mkinitcpio -P` la quita.
+//! Arranque: la M-A-C en 3D sobre Plymouth (encender, reiniciar y apagar) y el
+//! tema del menú de GRUB. Todo es reversible: ver «Arranque y fondo» en el README.
 
 use std::fs;
 use std::path::Path;
@@ -9,6 +9,7 @@ use crate::estabilidad::mb_libres;
 use crate::packages::{escribir_root, instalar_pacman};
 
 const TEMA: &str = "/usr/share/plymouth/themes/macdots";
+const TEMA_GRUB: &str = "/boot/grub/themes/macdots";
 const DROPIN: &str = "/etc/mkinitcpio.conf.d/90-macdots-plymouth.conf";
 const GRUB_DEFAULT: &str = "/etc/default/grub";
 const CMDLINE: &str = "/etc/kernel/cmdline";
@@ -63,28 +64,102 @@ fn grub_con_splash(actual: &str) -> Option<String> {
     hecho.then(|| lineas.join("\n") + "\n")
 }
 
-/// Sin `splash` en la línea del kernel, Plymouth no enseña nada.
-fn activar_splash(ctx: &mut Ctx) {
-    if Path::new("/boot/grub").is_dir() && which("grub-mkconfig").is_some() {
-        let actual = fs::read_to_string(GRUB_DEFAULT).unwrap_or_default();
-        match grub_con_splash(&actual) {
-            Some(nuevo) if nuevo.trim_end() == actual.trim_end() => {}
-            Some(nuevo) => {
-                let copia = format!("{GRUB_DEFAULT}.antes-de-macdots");
-                if !ctx.run("cp", &["-n", GRUB_DEFAULT, &copia], true) {
-                    return;
-                }
-                escribir_root(ctx, GRUB_DEFAULT, &nuevo);
-                if !ctx.run("grub-mkconfig", &["-o", "/boot/grub/grub.cfg"], true) {
-                    ctx.fallo("no pude regenerar el menú de GRUB: ejecuta sudo grub-mkconfig -o /boot/grub/grub.cfg");
-                }
+/// Apunta `GRUB_THEME` a nuestro tema sin tocar nada más.
+fn grub_con_tema(actual: &str) -> String {
+    let linea = format!("GRUB_THEME=\"{TEMA_GRUB}/theme.txt\"");
+    let mut puesta = false;
+    let mut lineas: Vec<&str> = actual
+        .lines()
+        .filter_map(|l| {
+            if !l.trim_start().starts_with("GRUB_THEME=") {
+                return Some(l);
             }
+            (!std::mem::replace(&mut puesta, true)).then_some(linea.as_str())
+        })
+        .collect();
+    if !puesta {
+        lineas.push(&linea);
+    }
+    lineas.join("\n") + "\n"
+}
+
+/// La consola de texto ignora cualquier tema.
+fn consola_de_texto(grub: &str) -> bool {
+    grub.lines().any(|l| {
+        let l = l.trim().replace(['"', '\''], "");
+        l == "GRUB_TERMINAL_OUTPUT=console" || l == "GRUB_TERMINAL=console"
+    })
+}
+
+/// Archivos de `origen` que faltan o difieren en `destino`.
+fn distintos(origen: &Path, destino: &str) -> Vec<String> {
+    fs::read_dir(origen)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| {
+            fs::read(e.path()).ok() != fs::read(Path::new(destino).join(e.file_name())).ok()
+        })
+        .map(|e| e.path().to_string_lossy().into_owned())
+        .collect()
+}
+
+/// Pone el tema en /boot. Se usa `cp` porque /boot suele ser vfat y no admite
+/// los permisos de `install`. Devuelve (listo, hubo cambios).
+fn copiar_tema_grub(ctx: &mut Ctx) -> (bool, bool) {
+    let nuevos = distintos(&ctx.repo.join("extras/grub/macdots"), TEMA_GRUB);
+    if nuevos.is_empty() {
+        return (true, false);
+    }
+    let mut args: Vec<&str> = nuevos.iter().map(String::as_str).collect();
+    args.push(TEMA_GRUB);
+    let ok = ctx.run("mkdir", &["-p", TEMA_GRUB], true) && ctx.run("cp", &args, true);
+    if !ok {
+        ctx.fallo("no pude copiar el tema de GRUB a /boot: el menú queda como estaba");
+    }
+    (ok, true)
+}
+
+/// Tema y `splash` en un solo cambio de /etc/default/grub y un solo menú nuevo.
+fn ajustar_grub(ctx: &mut Ctx, animacion: bool) {
+    let actual = fs::read_to_string(GRUB_DEFAULT).unwrap_or_default();
+    let mut nuevo = actual.clone();
+    let (tema, cambiado) = copiar_tema_grub(ctx);
+    if tema {
+        if consola_de_texto(&actual) {
+            ctx.aviso(&format!(
+                "GRUB usa la consola de texto: quita GRUB_TERMINAL…=console de {GRUB_DEFAULT} para ver el tema"
+            ));
+        }
+        nuevo = grub_con_tema(&nuevo);
+    }
+    if animacion {
+        match grub_con_splash(&nuevo) {
+            Some(con) => nuevo = con,
             None => ctx.aviso(&format!(
                 "no entiendo {GRUB_DEFAULT}: añade «splash» a mano a GRUB_CMDLINE_LINUX_DEFAULT"
             )),
         }
-        return;
     }
+    let ajustes = nuevo.trim_end() != actual.trim_end();
+    if ajustes {
+        let copia = format!("{GRUB_DEFAULT}.antes-de-macdots");
+        if !ctx.run("cp", &["-n", GRUB_DEFAULT, &copia], true) {
+            return;
+        }
+        escribir_root(ctx, GRUB_DEFAULT, &nuevo);
+    }
+    if (ajustes || cambiado) && !ctx.run("grub-mkconfig", &["-o", "/boot/grub/grub.cfg"], true) {
+        ctx.fallo(
+            "no pude regenerar el menú de GRUB: ejecuta sudo grub-mkconfig -o /boot/grub/grub.cfg",
+        );
+    } else if tema {
+        ctx.ok("menú de arranque con el tema MacDots");
+    }
+}
+
+/// Sin GRUB solo se puede avisar de que falta `splash`.
+fn avisar_splash(ctx: &mut Ctx) {
     let puesto = fs::read_to_string("/proc/cmdline").is_ok_and(|c| tiene_splash(&c))
         || fs::read_to_string(CMDLINE).is_ok_and(|c| tiene_splash(&c));
     if !puesto {
@@ -96,14 +171,7 @@ fn activar_splash(ctx: &mut Ctx) {
 
 /// Copia el tema al sistema. Devuelve `true` si algo ha cambiado.
 fn copiar_tema(ctx: &mut Ctx) -> bool {
-    let origen = ctx.repo.join("extras/plymouth/macdots");
-    let distintos: Vec<String> = fs::read_dir(&origen)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|e| fs::read(e.path()).ok() != fs::read(Path::new(TEMA).join(e.file_name())).ok())
-        .map(|e| e.path().to_string_lossy().into_owned())
-        .collect();
+    let distintos = distintos(&ctx.repo.join("extras/plymouth/macdots"), TEMA);
     if distintos.is_empty() {
         return false;
     }
@@ -117,24 +185,21 @@ fn tema_elegido() -> bool {
         .is_ok_and(|c| c.lines().any(|l| l.trim() == "Theme=macdots"))
 }
 
-pub fn fase_arranque(ctx: &mut Ctx) {
-    if !ctx.quiere("arranque") || !ctx.do_sistema || !ctx.do_paquetes {
-        return;
-    }
-    ctx.fase("Animación de arranque");
+/// Instala la animación de Plymouth. Devuelve `true` si quedó puesta.
+fn preparar_animacion(ctx: &mut Ctx) -> bool {
     if which("mkinitcpio").is_none() {
         ctx.nota("sin mkinitcpio: no configuro la animación de arranque (no es un error)");
-        return;
+        return false;
     }
     // El initramfs crece unos MB; si /boot se llena a medias no arranca.
     if mb_libres("/boot").is_some_and(|mb| mb < 100) {
         ctx.aviso("/boot tiene menos de 100 MB libres: no toco el arranque");
-        return;
+        return false;
     }
     instalar_pacman(ctx, &["plymouth".to_string()]);
     if !ctx.opts.simular && which("plymouth-set-default-theme").is_none() {
         ctx.fallo("no se instaló plymouth: el arranque queda como estaba");
-        return;
+        return false;
     }
 
     let tema_nuevo = copiar_tema(ctx);
@@ -147,15 +212,30 @@ pub fn fase_arranque(ctx: &mut Ctx) {
             // Vuelta atrás: el initramfs se reconstruye sin Plymouth.
             ctx.run("rm", &["-f", DROPIN], true);
             if ctx.run("mkinitcpio", &["-P"], true) {
-                ctx.fallo("no pude preparar la animación de arranque: deshecho, arranca como antes");
+                ctx.fallo(
+                    "no pude preparar la animación de arranque: deshecho, arranca como antes",
+                );
             } else {
                 ctx.fallo("animación de arranque: el initramfs quedó sin regenerar, NO reinicies sin ejecutar sudo mkinitcpio -P");
             }
-            return;
+            return false;
         }
     }
-    activar_splash(ctx);
     ctx.ok("animación de arranque, reinicio y apagado lista");
+    true
+}
+
+pub fn fase_arranque(ctx: &mut Ctx) {
+    if !ctx.quiere("arranque") || !ctx.do_sistema || !ctx.do_paquetes {
+        return;
+    }
+    ctx.fase("Arranque");
+    let animacion = preparar_animacion(ctx);
+    if Path::new("/boot/grub").is_dir() && which("grub-mkconfig").is_some() {
+        ajustar_grub(ctx, animacion);
+    } else if animacion {
+        avisar_splash(ctx);
+    }
 }
 
 #[cfg(test)]
@@ -177,6 +257,17 @@ mod tests {
         );
         assert!(grub_con_splash("GRUB_CMDLINE_LINUX=\"x\"\n").is_none());
         assert!(grub_con_splash("GRUB_CMDLINE_LINUX_DEFAULT=quiet\n").is_none());
+    }
+
+    #[test]
+    fn pone_el_tema_una_vez_y_sustituye_el_anterior() {
+        let linea = "GRUB_THEME=\"/boot/grub/themes/macdots/theme.txt\"\n";
+        assert_eq!(grub_con_tema("A=1\n"), format!("A=1\n{linea}"));
+        let n = grub_con_tema("GRUB_THEME=/x/theme.txt\nB=2\nGRUB_THEME=/y\n#GRUB_THEME=z\n");
+        assert_eq!(n, format!("{linea}B=2\n#GRUB_THEME=z\n"));
+        assert_eq!(grub_con_tema(&n), n);
+        assert!(consola_de_texto("GRUB_TERMINAL_OUTPUT=\"console\""));
+        assert!(!consola_de_texto("#GRUB_TERMINAL_OUTPUT=console"));
     }
 
     #[test]
