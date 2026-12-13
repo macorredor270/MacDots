@@ -6,7 +6,7 @@ import { execAsync, subprocess, Process } from "ags/process"
 import { refreshConnectivity, setWifiPassSsid, wifiPassSsid } from "./network"
 
 export const PROJECT_DIR = `${GLib.get_home_dir()}/TypeTest`
-export const CORE_BIN = `${PROJECT_DIR}/rust-backend/target/release/shell-core`
+export const CORE_BIN = `${PROJECT_DIR}/target/release/shell-core`
 export const FONDO_BIN = `${GLib.get_home_dir()}/.local/bin/fondo`
 export const ICONS_DIR = `${PROJECT_DIR}/assets/icons`
 

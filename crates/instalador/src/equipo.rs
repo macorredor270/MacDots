@@ -1,0 +1,614 @@
+//! Ajustes de este equipo: pantallas (resolución, Hz y escala), fuentes,
+//! fondos y ecualizador. La selección de pantalla es interactiva si hay TTY.
+
+use std::fs;
+use std::io::{self, IsTerminal, Write};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use serde_json::Value;
+
+use crate::ctx::{copiar_con_permisos, Ctx};
+
+struct Modo {
+    w: u64,
+    h: u64,
+    r: f64,
+    raw: String,
+}
+
+struct Pantalla {
+    name: String,
+    actual: Option<Modo>,
+    scale: f64,
+    modos: Vec<Modo>,
+}
+
+struct Eleccion {
+    name: String,
+    modo: String,
+    escala: String,
+}
+
+fn fecha() -> String {
+    Command::new("date")
+        .arg("+%F")
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_else(|| "hoy".to_string())
+}
+
+fn hostname() -> String {
+    fs::read_to_string("/etc/hostname")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "este equipo".to_string())
+}
+
+fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+    let rd = match fs::read_dir(dir) {
+        Ok(r) => r,
+        Err(_) => return,
+    };
+    for e in rd.flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            walk(&p, out);
+        } else if p.is_file() {
+            out.push(p);
+        }
+    }
+}
+
+fn num(v: f64) -> String {
+    let mut s = format!("{v:.2}");
+    while s.contains('.') && s.ends_with('0') {
+        s.pop();
+    }
+    if s.ends_with('.') {
+        s.pop();
+    }
+    s
+}
+
+fn parse_modo(s: &str) -> Option<Modo> {
+    let (wh, rate) = s.split_once('@')?;
+    let (w, h) = wh.split_once('x')?;
+    Some(Modo {
+        w: w.trim().parse().ok()?,
+        h: h.trim().parse().ok()?,
+        r: rate.trim().parse().ok()?,
+        raw: s.to_string(),
+    })
+}
+
+fn leer_modos() -> Option<Vec<Pantalla>> {
+    let out = Command::new("hyprctl")
+        .args(["monitors", "all", "-j"])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let v: Value = serde_json::from_slice(&out.stdout).ok()?;
+    let arr = v.as_array()?;
+    let mut res = Vec::new();
+    for m in arr {
+        let Some(name) = m.get("name").and_then(Value::as_str) else {
+            continue;
+        };
+        let width = m.get("width").and_then(Value::as_u64);
+        let height = m.get("height").and_then(Value::as_u64);
+        let rate = m.get("refreshRate").and_then(Value::as_f64);
+        let actual = match (width, height, rate) {
+            (Some(w), Some(h), Some(r)) => Some(Modo {
+                w,
+                h,
+                r,
+                raw: format!("{w}x{h}@{}", num(r)),
+            }),
+            _ => None,
+        };
+        let mut modos = Vec::new();
+        if let Some(list) = m.get("availableModes").and_then(Value::as_array) {
+            for item in list {
+                if let Some(s) = item.as_str() {
+                    if let Some(m) = parse_modo(s) {
+                        modos.push(m);
+                    }
+                }
+            }
+        }
+        res.push(Pantalla {
+            name: name.to_string(),
+            actual,
+            scale: m.get("scale").and_then(Value::as_f64).unwrap_or(1.0),
+            modos,
+        });
+    }
+    Some(res)
+}
+
+fn mejor(p: &Pantalla) -> Option<&Modo> {
+    p.modos.iter().max_by(|a, b| {
+        (a.w * a.h, a.r)
+            .partial_cmp(&(b.w * b.h, b.r))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    })
+}
+
+fn preguntar(texto: &str) -> String {
+    print!("{texto}");
+    let _ = io::stdout().flush();
+    let mut s = String::new();
+    let _ = io::stdin().read_line(&mut s);
+    s.trim().to_string()
+}
+
+fn elegir(p: &Pantalla) -> Option<(String, String)> {
+    println!();
+    println!("  Pantalla {}", p.name);
+    if let Some(a) = &p.actual {
+        println!(
+            "  Actual: {}x{} @ {} Hz · escala {}",
+            a.w,
+            a.h,
+            num(a.r),
+            num(p.scale)
+        );
+    }
+    if p.modos.is_empty() {
+        println!("  No hay lista de modos: se usará el modo preferido.");
+        return Some(("preferred".to_string(), num(p.scale)));
+    }
+
+    let comunes = [
+        (1920, 1080),
+        (2560, 1440),
+        (3440, 1440),
+        (3840, 2160),
+        (1280, 720),
+        (1366, 768),
+        (1600, 900),
+        (1920, 1200),
+    ];
+    let mut resoluciones: Vec<(u64, u64)> = Vec::new();
+    for (w, h) in comunes {
+        if p.modos.iter().any(|m| m.w == w && m.h == h) {
+            resoluciones.push((w, h));
+        }
+    }
+    let mut otras: Vec<(u64, u64)> = Vec::new();
+    for m in &p.modos {
+        if !otras.contains(&(m.w, m.h)) && !resoluciones.contains(&(m.w, m.h)) {
+            otras.push((m.w, m.h));
+        }
+    }
+    otras.sort_by_key(|a| std::cmp::Reverse(a.0 * a.1));
+    resoluciones.extend(otras);
+
+    println!();
+    println!("  Elige resolución (las comunes primero):");
+    for (i, (w, h)) in resoluciones.iter().enumerate() {
+        let marca = if p
+            .actual
+            .as_ref()
+            .map(|a| a.w == *w && a.h == *h)
+            .unwrap_or(false)
+        {
+            "  ← actual"
+        } else {
+            ""
+        };
+        println!("   {}) {w}x{h}{marca}", i + 1);
+    }
+    let custom = resoluciones.len() + 1;
+    println!("   {custom}) escribir otra (ejemplo: 1680x1050)");
+
+    let defecto = p
+        .actual
+        .as_ref()
+        .and_then(|a| {
+            resoluciones
+                .iter()
+                .position(|(w, h)| *w == a.w && *h == a.h)
+                .map(|i| i + 1)
+        })
+        .unwrap_or(1);
+    let resp = preguntar(&format!("\n  Número [Enter = {defecto}]: "));
+    let idx = if resp.is_empty() {
+        defecto
+    } else {
+        resp.parse::<usize>().unwrap_or(defecto)
+    };
+
+    let (w, h) = if idx >= 1 && idx <= resoluciones.len() {
+        resoluciones[idx - 1]
+    } else if idx == custom {
+        let r = preguntar("  Resolución (ej. 1680x1050): ");
+        let Some((w, h)) = r.split_once('x') else {
+            println!("  No entiendo «{r}»: uso la mejor.");
+            let b = mejor(p)?;
+            return Some((b.raw.clone(), num(p.scale)));
+        };
+        match (w.trim().parse::<u64>(), h.trim().parse::<u64>()) {
+            (Ok(w), Ok(h)) if w > 0 && h > 0 => (w, h),
+            _ => {
+                println!("  Resolución no válida: uso la mejor.");
+                let b = mejor(p)?;
+                return Some((b.raw.clone(), num(p.scale)));
+            }
+        }
+    } else {
+        let b = mejor(p)?;
+        return Some((b.raw.clone(), num(p.scale)));
+    };
+
+    let mut ratas: Vec<&Modo> = p.modos.iter().filter(|m| m.w == w && m.h == h).collect();
+    ratas.sort_by(|a, b| b.r.partial_cmp(&a.r).unwrap_or(std::cmp::Ordering::Equal));
+    let def_r = p
+        .actual
+        .as_ref()
+        .filter(|a| a.w == w && a.h == h)
+        .map(|a| a.r)
+        .or_else(|| ratas.first().map(|m| m.r))
+        .unwrap_or(60.0);
+
+    println!();
+    println!("  Resolución {w}x{h} · elige frecuencia:");
+    for (i, m) in ratas.iter().enumerate() {
+        let marca = if (m.r - def_r).abs() < 0.01 {
+            "  ← actual/recomendado"
+        } else {
+            ""
+        };
+        println!("   {}) {} Hz{marca}", i + 1, num(m.r));
+    }
+    let custom_r = ratas.len() + 1;
+    println!("   {custom_r}) escribir otra (ejemplo: 120)");
+    let resp = preguntar(&format!("\n  Número [Enter = {}]: ", num(def_r)));
+    let idx = if resp.is_empty() {
+        0
+    } else {
+        resp.parse::<usize>().unwrap_or(1)
+    };
+
+    let mut modo = if idx >= 1 && idx <= ratas.len() {
+        format!("{w}x{h}@{}", num(ratas[idx - 1].r))
+    } else if idx == custom_r {
+        let r = preguntar("  Hz (ej. 120): ");
+        match r.parse::<f64>() {
+            Ok(r) if r > 0.0 => {
+                if !ratas.iter().any(|m| (m.r - r).abs() < 0.01) {
+                    println!("  Aviso: {r} Hz no está en la lista de la pantalla; puede fallar.");
+                }
+                format!("{w}x{h}@{}", num(r))
+            }
+            _ => format!("{w}x{h}@{}", num(def_r)),
+        }
+    } else {
+        format!("{w}x{h}@{}", num(def_r))
+    };
+    if !p.modos.iter().any(|m| m.raw == modo) {
+        // Hyprland acepta modos con decimales; se conserva el texto del usuario.
+        if !modo.contains('@') {
+            modo = format!("{w}x{h}@{}", num(def_r));
+        }
+    }
+
+    println!();
+    let escala = preguntar(&format!(
+        "  Escala [1 normal · 1.25 · 1.5 · 2] (Enter = {}): ",
+        num(p.scale)
+    ));
+    let escala = match escala.parse::<f64>() {
+        Ok(e) if (0.5..=4.0).contains(&e) => num(e),
+        _ => num(p.scale),
+    };
+
+    Some((modo, escala))
+}
+
+fn escribir_equipo(ctx: &mut Ctx, elecciones: &[Eleccion]) {
+    let dir = ctx.home.join(".config/hypr");
+    let lua = dir.join("equipo.lua");
+    let conf = dir.join("equipo.conf");
+    let cab = format!(
+        "generado por instalador el {} en {}; no está en el repo, edítalo a tu gusto",
+        fecha(),
+        hostname()
+    );
+    let mut lua_txt = format!("-- {cab}\n");
+    let mut conf_txt = format!("# {cab}\n");
+    for e in elecciones {
+        lua_txt.push_str(&format!(
+            "hl.monitor({{ output = \"{}\", mode = \"{}\", position = \"auto\", scale = {} }})\n",
+            e.name, e.modo, e.escala
+        ));
+        conf_txt.push_str(&format!(
+            "monitor = {}, {}, auto, {}\n",
+            e.name, e.modo, e.escala
+        ));
+    }
+    if ctx.gpu_nvidia {
+        conf_txt.push_str(
+            "env = LIBVA_DRIVER_NAME,nvidia\n\
+             env = GBM_BACKEND,nvidia-drm\n\
+             env = __GLX_VENDOR_LIBRARY_NAME,nvidia\n\
+             env = WLR_NO_HARDWARE_CURSORS,1\n",
+        );
+    }
+    if ctx.opts.simular {
+        println!("  [sim] escribiría {} y {}", lua.display(), conf.display());
+        return;
+    }
+    let _ = fs::create_dir_all(&dir);
+    for p in [&lua, &conf] {
+        if p.exists() {
+            crate::links::respaldar(ctx, p);
+        }
+        let _ = fs::remove_file(p);
+    }
+    let mut escrito = true;
+    if let Err(e) = fs::write(&lua, lua_txt) {
+        ctx.aviso(&format!("no pude escribir {}: {e}", lua.display()));
+        escrito = false;
+    }
+    if let Err(e) = fs::write(&conf, conf_txt) {
+        ctx.aviso(&format!("no pude escribir {}: {e}", conf.display()));
+        escrito = false;
+    }
+    if escrito {
+        ctx.apuntar(&lua);
+        ctx.apuntar(&conf);
+        ctx.ok("pantallas guardadas en ~/.config/hypr/equipo.lua y equipo.conf");
+    }
+}
+
+pub fn fase_perfil(ctx: &mut Ctx) {
+    let toca = ctx
+        .opts
+        .solo
+        .as_deref()
+        .is_none_or(|s| s == "enlaces" || s == "equipo" || s == "perfil");
+    if !toca {
+        return;
+    }
+    if ctx.perfil_guardado && !ctx.opts.pantallas {
+        ctx.nota(&format!(
+            "equipo: {} (se guarda en {})",
+            if ctx.es_portatil {
+                "portátil"
+            } else {
+                "sobremesa"
+            },
+            ctx.perfil.display()
+        ));
+        return;
+    }
+
+    let auto = crate::ctx::tiene_bateria();
+    if io::stdin().is_terminal() && !ctx.opts.simular {
+        ctx.fase("Tipo de equipo");
+        let recomendado = if auto { "s" } else { "n" };
+        println!("  Esto decide si Waybar muestra la batería y su icono.");
+        let resp = preguntar(&format!(
+            "  ¿Es un portátil? [s/N] (Enter = {recomendado}): "
+        ));
+        ctx.es_portatil = match resp.to_lowercase().as_str() {
+            "" => auto,
+            "s" | "si" | "sí" => true,
+            "n" | "no" => false,
+            _ => auto,
+        };
+    } else {
+        ctx.es_portatil = auto;
+        if ctx.opts.simular {
+            println!(
+                "  [sim] perfil: {}",
+                if auto { "portátil" } else { "sobremesa" }
+            );
+        }
+    }
+
+    if ctx.opts.simular {
+        return;
+    }
+    if let Some(dir) = ctx.perfil.parent() {
+        let _ = fs::create_dir_all(dir);
+    }
+    let texto = if ctx.es_portatil {
+        "portatil\n"
+    } else {
+        "escritorio\n"
+    };
+    if fs::write(&ctx.perfil, texto).is_ok() {
+        ctx.perfil_guardado = true;
+        ctx.ok(&format!(
+            "equipo guardado como {}",
+            if ctx.es_portatil {
+                "portátil (batería visible)"
+            } else {
+                "sobremesa (sin batería)"
+            }
+        ));
+    } else {
+        ctx.aviso("no pude guardar el tipo de equipo");
+    }
+}
+
+pub fn fase_equipo(ctx: &mut Ctx) {
+    if !ctx.quiere("equipo") {
+        return;
+    }
+    ctx.fase("Ajustes de este equipo");
+    if !ctx.gpu_nvidia && !ctx.gpu_amd && !ctx.gpu_intel {
+        crate::packages::detectar_hardware(ctx);
+    }
+
+    let lua = ctx.home.join(".config/hypr/equipo.lua");
+    let conf = ctx.home.join(".config/hypr/equipo.conf");
+    let preguntar = io::stdin().is_terminal() && !ctx.opts.simular && ctx.do_pantallas();
+    if lua.is_file() && conf.is_file() && !ctx.opts.pantallas {
+        ctx.ok("pantallas: equipo.lua y equipo.conf ya existen (borra equipo.lua para cambiarlas)");
+    } else {
+        let pantallas = leer_modos();
+        match pantallas {
+            Some(lista) if !lista.is_empty() => {
+                let mut elecciones = Vec::new();
+                for p in &lista {
+                    let (modo, escala) = if preguntar {
+                        match elegir(p) {
+                            Some(v) => v,
+                            None => {
+                                let b = mejor(p)
+                                    .map(|m| m.raw.clone())
+                                    .unwrap_or_else(|| "preferred".to_string());
+                                (b, num(p.scale))
+                            }
+                        }
+                    } else {
+                        let b = mejor(p)
+                            .map(|m| m.raw.clone())
+                            .unwrap_or_else(|| "preferred".to_string());
+                        (b, num(p.scale))
+                    };
+                    println!("  {} → {} · escala {}", p.name, modo, escala);
+                    elecciones.push(Eleccion {
+                        name: p.name.clone(),
+                        modo,
+                        escala,
+                    });
+                }
+                escribir_equipo(ctx, &elecciones);
+            }
+            _ => {
+                ctx.aviso("no estoy dentro de Hyprland: pantallas en modo automático");
+                if !lua.exists() {
+                    let cab = format!("generado por instalador el {} en {}", fecha(), hostname());
+                    if !ctx.opts.simular {
+                        let _ = fs::create_dir_all(lua.parent().unwrap_or(&ctx.home));
+                        let _ = fs::write(
+                            &lua,
+                            format!(
+                                "-- {cab}\n-- Sin sesión de Hyprland: modo preferido.\n\
+                                 -- Vuelve a ejecutar el instalador con Hyprland abierto.\n"
+                            ),
+                        );
+                        let _ = fs::write(
+                            &conf,
+                            format!(
+                                "# {cab}\n# Sin sesión de Hyprland: modo preferido.\n\
+                                 # Vuelve a ejecutar el instalador con Hyprland abierto.\n"
+                            ),
+                        );
+                        ctx.apuntar(&lua);
+                        ctx.apuntar(&conf);
+                    }
+                }
+            }
+        }
+    }
+
+    // Fuentes propias (DM Serif Display para hyprlock).
+    let fuentes = ctx.repo.join("fonts");
+    if fuentes.is_dir() {
+        let mut files = Vec::new();
+        walk(&fuentes, &mut files);
+        let dst_dir = ctx.home.join(".local/share/fonts");
+        let mut nuevas = 0;
+        for f in files {
+            let Ok(rel) = f.strip_prefix(&fuentes) else {
+                continue;
+            };
+            let dst = dst_dir.join(rel);
+            if dst.is_file() && fs::read(&f).ok() == fs::read(&dst).ok() {
+                continue;
+            }
+            let existia = dst.exists();
+            if !existia {
+                ctx.apuntar(&dst);
+            }
+            if !ctx.opts.simular && copiar_con_permisos(&f, &dst).is_ok() {
+                nuevas += 1;
+            }
+        }
+        if nuevas > 0 {
+            let dir_s = dst_dir.to_string_lossy().to_string();
+            ctx.run("fc-cache", &["-f", &dir_s], false);
+            ctx.ok(&format!(
+                "fuentes propias instaladas en {}",
+                dst_dir.display()
+            ));
+        } else {
+            ctx.ok("fuentes propias ya instaladas");
+        }
+    }
+
+    // Fondos: bloqueo y escritorio si hay sesión.
+    if !ctx.opts.simular {
+        let fondo = ctx.home.join(".local/bin/fondo");
+        if fondo.exists() {
+            let lock_png = ctx.home.join(".local/state/fondos/bloqueo.png");
+            let mut intento = false;
+            if !lock_png.is_file() {
+                let inicial = fs::read_dir(ctx.home.join("Pictures/wallpapers"))
+                    .ok()
+                    .and_then(|rd| {
+                        rd.flatten().map(|e| e.path()).find(|p| {
+                            let ext = p
+                                .extension()
+                                .and_then(|e| e.to_str())
+                                .unwrap_or("")
+                                .to_lowercase();
+                            p.is_file() && ["png", "jpg", "jpeg", "webp"].contains(&ext.as_str())
+                        })
+                    });
+                if let Some(inicial) = inicial {
+                    intento = true;
+                    let fondo_s = fondo.to_string_lossy().to_string();
+                    let inicial_s = inicial.to_string_lossy().to_string();
+                    let _ = ctx.run(&fondo_s, &["bloqueo", &inicial_s], false);
+                } else {
+                    ctx.nota("sin wallpapers: añade uno y ejecuta `fondo` para el bloqueo");
+                }
+            }
+            if lock_png.is_file() {
+                ctx.ok("fondo del bloqueo listo (tecla b en el selector para cambiarlo)");
+            } else if intento {
+                ctx.aviso("no pude preparar el fondo del bloqueo");
+            }
+            if std::env::var_os("WAYLAND_DISPLAY").is_some() {
+                let fondo_s = fondo.to_string_lossy().to_string();
+                if ctx.run(&fondo_s, &["restaurar"], false) {
+                    ctx.ok("fondo de pantalla restaurado");
+                }
+            }
+        }
+    }
+    if !ctx.home.join("Pictures/avatar.png").exists() {
+        ctx.nota("pon tu foto en ~/Pictures/avatar.png para que salga en el bloqueo");
+    }
+
+    // EQ de PipeWire solo con el DAC USB para el que está hecho.
+    let cards = fs::read_to_string("/proc/asound/cards").unwrap_or_default();
+    if cards.contains("UACDemo") {
+        crate::links::enlazar(
+            ctx,
+            &ctx.repo.join("extras/pipewire/mac-eq.conf"),
+            &ctx.home
+                .join(".config/pipewire/filter-chain.conf.d/mac-eq.conf"),
+        );
+        if ctx.run(
+            "systemctl",
+            &["--user", "enable", "--now", "filter-chain.service"],
+            false,
+        ) {
+            ctx.ok("EQ «MAC EQ» activo (DAC USB Jieli detectado)");
+        }
+    } else {
+        ctx.nota("EQ MAC: el DAC USB Jieli no está conectado, no lo activo");
+    }
+}

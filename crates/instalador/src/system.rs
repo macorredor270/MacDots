@@ -1,0 +1,224 @@
+//! Shell, servicios, tema y ajustes de rendimiento del sistema.
+
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+
+use crate::ctx::{command_ok, which, Ctx};
+
+pub fn fase_shell(ctx: &mut Ctx) {
+    if !ctx.quiere("shell") {
+        return;
+    }
+    ctx.fase("Shell");
+    let Some(zsh) = which("zsh") else {
+        ctx.aviso("zsh no está instalado");
+        return;
+    };
+    let user = std::env::var("USER").unwrap_or_else(|_| "usuario".to_string());
+    let actual = Command::new("getent")
+        .args(["passwd", &user])
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .and_then(|l| l.rsplit(':').next().map(str::to_string))
+        .unwrap_or_default();
+    if actual == zsh.to_string_lossy() {
+        ctx.ok("tu shell ya es zsh");
+        return;
+    }
+    if ctx.run("chsh", &["-s", &zsh.to_string_lossy(), &user], true) {
+        ctx.ok("shell cambiada a zsh (aplica al volver a iniciar sesión)");
+    } else {
+        ctx.aviso("no pude cambiar la shell");
+    }
+}
+
+fn habilitar(ctx: &mut Ctx, unidad: &str) {
+    let existe = Command::new("systemctl")
+        .args(["list-unit-files", "--no-legend", unidad])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).contains(unidad))
+        .unwrap_or(false);
+    if !existe {
+        ctx.nota(&format!("{unidad} no existe, lo salto"));
+        return;
+    }
+    if command_ok("systemctl", &["is-enabled", unidad]) {
+        ctx.ok(&format!("{unidad} ya habilitado"));
+    } else if ctx.run("systemctl", &["enable", unidad], true) {
+        ctx.ok(&format!("{unidad} habilitado"));
+    }
+}
+
+fn uid() -> String {
+    fs::read_to_string("/proc/self/status")
+        .ok()
+        .and_then(|t| {
+            t.lines().find_map(|l| {
+                l.strip_prefix("Uid:")
+                    .and_then(|r| r.split_whitespace().next())
+                    .map(str::to_string)
+            })
+        })
+        .unwrap_or_else(|| "1000".to_string())
+}
+
+pub fn fase_servicios(ctx: &mut Ctx) {
+    if !ctx.quiere("servicios") || !ctx.do_sistema {
+        return;
+    }
+    ctx.fase("Servicios");
+    habilitar(ctx, "NetworkManager.service");
+    if ctx.tiene_bluetooth {
+        habilitar(ctx, "bluetooth.service");
+    } else {
+        ctx.nota("sin Bluetooth detectado: no habilito el servicio");
+    }
+    if ctx.tiene_ssd {
+        habilitar(ctx, "fstrim.timer");
+    } else {
+        ctx.nota("sin SSD detectado: no habilito fstrim");
+    }
+    if ctx.gpu_nvidia {
+        for unidad in [
+            "nvidia-suspend.service",
+            "nvidia-hibernate.service",
+            "nvidia-resume.service",
+        ] {
+            habilitar(ctx, unidad);
+        }
+    }
+    if ctx.cpu_intel {
+        habilitar(ctx, "thermald.service");
+    }
+    habilitar(ctx, "systemd-timesyncd.service");
+    if command_ok("systemctl", &["is-enabled", "display-manager.service"]) {
+        ctx.ok("ya hay un gestor de inicio de sesión habilitado");
+    } else {
+        habilitar(ctx, "sddm.service");
+    }
+
+    let bus = std::env::var("XDG_RUNTIME_DIR")
+        .map(|d| format!("{d}/bus"))
+        .unwrap_or_else(|_| format!("/run/user/{}/bus", uid()));
+    if Path::new(&bus).exists() {
+        let _ = ctx.run("systemctl", &["--user", "daemon-reload"], false);
+        for u in [
+            "pipewire.socket",
+            "pipewire-pulse.socket",
+            "wireplumber.service",
+        ] {
+            if command_ok("systemctl", &["--user", "list-unit-files", u]) {
+                let _ = ctx.run("systemctl", &["--user", "enable", u], false);
+            }
+        }
+    } else {
+        ctx.aviso("no hay sesión de systemd de usuario: PipeWire se activa al entrar");
+    }
+}
+
+pub fn fase_tema(ctx: &mut Ctx) {
+    if !ctx.quiere("tema") {
+        return;
+    }
+    ctx.fase("Tema");
+    if which("gsettings").is_none()
+        || (std::env::var_os("DBUS_SESSION_BUS_ADDRESS").is_none()
+            && std::env::var_os("XDG_RUNTIME_DIR").is_none())
+    {
+        ctx.aviso("sin gsettings o sin sesión gráfica: el tema se lee de gtk-3.0/gtk-4.0");
+        return;
+    }
+    let s = "org.gnome.desktop.interface";
+    for (clave, valor) in [
+        ("color-scheme", "prefer-dark"),
+        ("gtk-theme", "adw-gtk3-dark"),
+        ("icon-theme", "Adwaita"),
+        ("cursor-theme", "Bibata-Modern-Ice"),
+        ("font-name", "Adwaita Sans 11"),
+        ("monospace-font-name", "JetBrainsMono Nerd Font 11"),
+    ] {
+        let _ = ctx.run("gsettings", &["set", s, clave, valor], false);
+    }
+    let _ = ctx.run(
+        "gsettings",
+        &[
+            "set",
+            "org.gnome.desktop.wm.preferences",
+            "button-layout",
+            "appmenu:close",
+        ],
+        false,
+    );
+    ctx.ok("tema oscuro estilo GNOME aplicado (gsettings)");
+}
+
+fn instalar_etc(ctx: &mut Ctx, rel: &str) -> bool {
+    let from = ctx.repo.join("system").join(rel);
+    let to = Path::new("/").join(rel);
+    if fs::read(&from).ok() == fs::read(&to).ok() {
+        ctx.nota(&format!("ya al día: {}", to.display()));
+        return false;
+    }
+    if ctx.run(
+        "install",
+        &["-Dm", "644", &from.to_string_lossy(), &to.to_string_lossy()],
+        true,
+    ) {
+        ctx.ok(&format!("instalado: {}", to.display()));
+        true
+    } else {
+        false
+    }
+}
+
+pub fn fase_sistema(ctx: &mut Ctx) {
+    if !ctx.quiere("sistema") || !ctx.do_sistema || !ctx.do_rendimiento {
+        return;
+    }
+    ctx.fase("Ajustes de rendimiento y red");
+    let mut recargar = false;
+
+    if command_ok("modinfo", &["tcp_bbr"]) {
+        if instalar_etc(ctx, "etc/sysctl.d/99-rendimiento.conf") {
+            let _ = ctx.run("modprobe", &["tcp_bbr"], true);
+            let _ = ctx.run("sysctl", &["--system"], true);
+        }
+    } else {
+        ctx.aviso("tu kernel no trae tcp_bbr: salto el ajuste de red");
+    }
+
+    if ctx.tiene_wifi {
+        instalar_etc(ctx, "etc/NetworkManager/conf.d/99-wifi-rendimiento.conf");
+        crate::wifi::configurar(ctx);
+    } else {
+        ctx.nota("sin tarjeta wifi: salto el ajuste de wifi");
+    }
+
+    if Path::new("/sys/devices/system/cpu/cpu0/cpufreq").is_dir() {
+        if instalar_etc(ctx, "etc/systemd/system/max-performance.service") {
+            recargar = true;
+        }
+    } else {
+        ctx.nota("sin cpufreq: salto max-performance");
+    }
+
+    if Path::new("/usr/bin/scx_lavd").exists() && Path::new("/sys/kernel/sched_ext").is_dir() {
+        if instalar_etc(ctx, "etc/systemd/system/scx-sched.service") {
+            recargar = true;
+        }
+    } else {
+        ctx.nota("scx_lavd o sched_ext no disponibles: salto scx-sched");
+    }
+
+    if recargar {
+        let _ = ctx.run("systemctl", &["daemon-reload"], true);
+        for u in ["max-performance.service", "scx-sched.service"] {
+            if Path::new(&format!("/etc/systemd/system/{u}")).exists() {
+                let _ = ctx.run("systemctl", &["enable", "--now", u], true);
+            }
+        }
+    }
+    ctx.nota("para revertir el servicio: sudo systemctl disable --now max-performance scx-sched");
+}

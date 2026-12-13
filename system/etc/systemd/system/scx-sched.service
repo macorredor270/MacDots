@@ -1,0 +1,15 @@
+[Unit]
+Description=sched_ext scheduler (scx_lavd, performance mode)
+Documentation=https://github.com/macorredor270/dotfiles
+ConditionPathExists=/sys/kernel/sched_ext
+After=local-fs.target
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+ExecStart=/usr/bin/scx_lavd --performance
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

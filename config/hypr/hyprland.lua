@@ -1,0 +1,209 @@
+-- Hyprland (Lua). Migrado desde hyprland.conf.
+-- Referencia: https://wiki.hypr.land/Configuring/Start/
+
+local mod = "SUPER"
+
+-- Las herramientas viven en ~/.local/bin: se añade al PATH de la sesión.
+local home = os.getenv("HOME") or ""
+hl.env("PATH", home .. "/.local/bin:" .. (os.getenv("PATH") or "/usr/local/bin:/usr/bin"))
+
+------------------
+---- MONITORES ----
+------------------
+-- Cada PC tiene sus pantallas en equipo.lua (lo genera el instalador y no va al repo).
+-- Si no existe, cualquier pantalla usa su resolución preferida.
+local equipo = (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/equipo.lua"
+local f = io.open(equipo, "r")
+if f then f:close(); dofile(equipo) end
+hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
+
+-----------------
+---- AUTOSTART ----
+-----------------
+hl.on("hyprland.start", function()
+--     hl.exec_cmd("waybar")
+    hl.exec_cmd("mako")
+    hl.exec_cmd("hypridle")
+    hl.exec_cmd("fondo restaurar")   -- último fondo elegido (awww, o swaybg si no está)
+    hl.exec_cmd("sh -c 'mkdir -p ~/.local/state/typetest && ags run /home/m1ke/TypeTest/app.tsx >> ~/.local/state/typetest/shell.log 2>&1'")   -- shell TypeTest (barra + lock, con log)
+    hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1")
+    hl.exec_cmd("wl-paste --type text --watch cliphist store")
+    hl.exec_cmd("wl-paste --type image --watch cliphist store")
+end)
+
+--------------------------------
+---- ENTORNO (según la GPU) ----
+--------------------------------
+-- Las variables de NVIDIA solo se aplican si el driver propietario está cargado: en un equipo
+-- AMD o Intel (p. ej. un portátil) GBM_BACKEND=nvidia-drm daría pantalla negra.
+local nvidia = io.open("/proc/driver/nvidia/version", "r")
+if nvidia then
+    nvidia:close()
+    hl.env("LIBVA_DRIVER_NAME", "nvidia")
+    hl.env("GBM_BACKEND", "nvidia-drm")
+    hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
+    hl.env("WLR_NO_HARDWARE_CURSORS", "1")
+end
+hl.env("XCURSOR_SIZE", "24")
+hl.env("XCURSOR_THEME", "Bibata-Modern-Ice")
+
+---------------------
+---- LOOK AND FEEL ----
+---------------------
+hl.config({
+    general = {
+        allow_tearing = true,
+        gaps_in  = 4,
+        gaps_out = 8,
+        border_size = 2,
+        resize_on_border = true,
+        extend_border_grab_area = 15,
+        col = {
+            active_border   = { colors = { "rgba(ffffffee)", "rgba(8c8c8cee)" }, angle = 45 },
+            inactive_border = "rgba(323232aa)",
+        },
+        layout = "dwindle",
+    },
+
+    decoration = {
+        rounding = 10,
+        active_opacity   = 1.0,
+        inactive_opacity = 0.97,
+        blur = {
+            enabled = true,
+            size = 8,
+            passes = 3,
+            vibrancy = 0.2,
+            ignore_opacity = true,
+            new_optimizations = true,
+        },
+        shadow = {
+            enabled = true,
+            range = 18,
+            render_power = 3,
+            color = 0x88000000,
+        },
+    },
+
+    render = { direct_scanout = 2 },
+
+    animations = { enabled = true },
+
+    dwindle = { preserve_split = true },
+
+    debug = { vfr = true },   -- Hyprland 0.57 movió misc.vfr a debug.vfr
+
+    misc = {
+        disable_hyprland_logo    = true,
+        disable_splash_rendering = true,
+        force_default_wallpaper  = 0,
+    },
+
+    input = {
+        kb_layout = "es",
+        follow_mouse = 1,
+        touchpad = { natural_scroll = false },
+    },
+})
+
+-- Animaciones rápidas (curva "snap")
+hl.curve("snap", { type = "bezier", points = { { 0.05, 0.9 }, { 0.1, 1.0 } } })
+hl.animation({ leaf = "windows",    enabled = true, speed = 1.5, bezier = "snap", style = "popin 90%" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.5, bezier = "snap", style = "popin 90%" })
+hl.animation({ leaf = "fade",       enabled = true, speed = 1,   bezier = "snap" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = 1.5, bezier = "snap", style = "slide" })
+hl.animation({ leaf = "border",     enabled = true, speed = 2,   bezier = "snap" })
+hl.animation({ leaf = "layers",     enabled = true, speed = 1.5, bezier = "snap", style = "fade" })
+
+-- CS2 sin VSync: presentar en cuanto esta listo el frame (tearing), para pasar de 75 FPS
+hl.window_rule({ name = "cs2-immediate", match = { class = "^cs2$" }, immediate = true })
+
+-- AirPods Max Control Center: flotante, centrado y con tamaño exacto
+hl.window_rule({ name = "airpods-max-float", match = { class = "^airpods-max$" }, float = true, center = true, size = { 420, 640 } })
+
+-- Liquid Glass: blur real por namespace (xray en barra, blur real en popovers/fondos/rofi)
+hl.layer_rule({ name = "blur-typetest-lock",        match = { namespace = "typetest-lock" },               blur = false })
+hl.layer_rule({ name = "blur-tt-bar",               match = { namespace = "^typetest-bar$" },              blur = true, ignore_alpha = 0.2, xray = true })
+hl.layer_rule({ name = "blur-tt-pop-calendar",      match = { namespace = "^typetest-popover-calendar$" }, blur = true, ignore_alpha = 0.2, xray = false })
+hl.layer_rule({ name = "blur-tt-pop-system",        match = { namespace = "^typetest-popover-system$" },   blur = true, ignore_alpha = 0.2, xray = false })
+hl.layer_rule({ name = "blur-tt-pop-audio",         match = { namespace = "^typetest-popover-audio$" },    blur = true, ignore_alpha = 0.2, xray = false })
+hl.layer_rule({ name = "blur-tt-pop-media",         match = { namespace = "^typetest-popover-media$" },    blur = true, ignore_alpha = 0.2, xray = false })
+hl.layer_rule({ name = "blur-tt-pop-workspaces",    match = { namespace = "^typetest-popover-workspaces$" }, blur = true, ignore_alpha = 0.2, xray = false })
+hl.layer_rule({ name = "blur-tt-fondos",            match = { namespace = "^typetest-fondos$" },           blur = true, ignore_alpha = 0.2, xray = false })
+hl.layer_rule({ name = "blur-waybar",               match = { namespace = "waybar" },                      blur = false })
+hl.layer_rule({ name = "blur-rofi",                 match = { namespace = "^rofi$" },                      blur = true, ignore_alpha = 0.2, dim_around = true })
+-------------------
+---- ATAJOS ----
+-------------------
+local function bind(keys, dispatcher, opts) return hl.bind(keys, dispatcher, opts) end
+local function run(cmd) return hl.dsp.exec_cmd(cmd) end
+
+-- Aplicaciones
+bind(mod .. " + Return",   run("kitty"))
+bind("CTRL + ALT + T",     run("kitty"))
+bind(mod .. " + E",        run("nautilus"))
+bind(mod .. " + D",        run("rofi -show drun"))
+bind("ALT + SPACE",        run("rofi -show drun"))
+bind(mod .. " + Tab",      run("rofi -show window"))
+bind(mod .. " + R",        run("rofi -show run"))
+
+-- Menús y utilidades
+-- Lock de la shell TypeTest (ext-session-lock). hyprlock solo como fallback
+-- automático si TypeTest no consigue adquirir el bloqueo (watchdog en LockScreen.tsx).
+bind(mod .. " + L",            run("ags request -i typetest lock"))
+bind(mod .. " + SHIFT + V",    run("rofi-clipboard"))
+bind(mod .. " + period",       run("rofi -modi emoji -show emoji"))
+bind(mod .. " + W",            run("rofi-wifi"))
+bind(mod .. " + B",            run("rofi-bluetooth"))
+bind(mod .. " + Escape",       run("rofi-power"))
+
+-- Ventanas
+bind(mod .. " + Q", hl.dsp.window.close())
+bind(mod .. " + F", hl.dsp.window.fullscreen())
+bind(mod .. " + V", hl.dsp.window.float({ action = "toggle" }))
+bind(mod .. " + P", hl.dsp.window.pseudo())
+bind(mod .. " + J", hl.dsp.layout("togglesplit"))
+
+-- Foco y movimiento de ventanas
+for key, dir in pairs({ left = "left", right = "right", up = "up", down = "down" }) do
+    bind(mod .. " + " .. key,             hl.dsp.focus({ direction = dir }))
+    bind(mod .. " + SHIFT + " .. key,     hl.dsp.window.move({ direction = dir }))
+end
+
+-- Workspaces 1-10 (la tecla 0 es el 10)
+for i = 1, 10 do
+    local key = i % 10
+    bind(mod .. " + " .. key,         hl.dsp.focus({ workspace = i }))
+    bind(mod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
+end
+
+-- Cambiar de workspace con Super + rueda del ratón (r = relativo, incluye los vacíos)
+bind(mod .. " + mouse_down", hl.dsp.focus({ workspace = "r+1" }))
+bind(mod .. " + mouse_up",   hl.dsp.focus({ workspace = "r-1" }))
+
+-- Capturas: guardan en ~/Pictures/Screenshots y copian la imagen al portapapeles (navegadores pegan imagen; kitty pega la ruta)
+bind("CTRL + ALT + S",  run("screenshot region"))
+bind("CTRL + ALT + K",  run("screenshot full"), { locked = true })
+bind("CTRL + ALT + P",  run("shotpath"))
+bind("CTRL + ALT + W",  run("ags request -i typetest toggle-fondos"))
+bind(mod .. " + SHIFT + W", run("ags request -i typetest toggle-fondos aleatorio"))
+bind(mod .. " + S",           run("screenshot region"))
+bind(mod .. " + SHIFT + S",   run("screenshot full"), { locked = true })
+
+-- Volumen con Ctrl+Alt+flechas (±5%, máximo 100%)
+bind("CTRL + ALT + up",   run("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
+bind("CTRL + ALT + down", run("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),        { locked = true, repeating = true })
+
+-- Sesión
+bind(mod .. " + SHIFT + E", hl.dsp.exit())
+
+-- Multimedia
+bind("XF86AudioRaiseVolume",  run("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
+bind("XF86AudioLowerVolume",  run("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),        { locked = true, repeating = true })
+bind("XF86AudioMute",         run("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),       { locked = true })
+bind("XF86MonBrightnessUp",   run("brightnessctl set 5%+"),                            { locked = true, repeating = true })
+bind("XF86MonBrightnessDown", run("brightnessctl set 5%-"),                            { locked = true, repeating = true })
+
+-- Ratón: mover y redimensionar con Super + botón
+bind(mod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
+bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })

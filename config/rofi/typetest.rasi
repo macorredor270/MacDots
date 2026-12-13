@@ -1,0 +1,107 @@
+* {
+    bg:            rgba(10, 10, 10, 0.95);
+    surface:       rgba(255, 255, 255, 0.04);
+    surface-sel:   rgba(255, 255, 255, 0.08);
+    border:        rgba(255, 255, 255, 0.10);
+    border-sel:    rgba(255, 255, 255, 0.14);
+    fg:            #A0A0A0;
+    fg-bright:     #EDEDED;
+    fg-dim:        #666666;
+
+    font: "Inter 13";
+    background-color: transparent;
+    text-color: @fg;
+    margin: 0;
+    padding: 0;
+    spacing: 0;
+}
+
+window {
+    transparency: "real";
+    location: center;
+    background-color: @bg;
+    border: 1px solid;
+    border-color: @border;
+    border-radius: 8px;
+    width: 540px;
+    padding: 12px;
+}
+
+mainbox {
+    spacing: 10px;
+    children: [ "inputbar", "listview", "textbox-hints" ];
+}
+
+inputbar {
+    background-color: @surface;
+    border: 1px solid;
+    border-color: @border;
+    border-radius: 6px;
+    padding: 10px 12px;
+    children: [ "entry" ];
+}
+
+entry {
+    text-color: @fg-bright;
+    placeholder: "Buscar aplicación...";
+    placeholder-color: @fg-dim;
+    vertical-align: 0.5;
+}
+
+listview {
+    columns: 1;
+    lines: 7;
+    spacing: 4px;
+    cycle: true;
+    dynamic: true;
+    scrollbar: false;
+    fixed-height: false;
+}
+
+element {
+    padding: 8px 12px;
+    border: 1px solid;
+    border-color: transparent;
+    border-radius: 6px;
+    spacing: 12px;
+    orientation: horizontal;
+}
+
+element normal.normal,
+element alternate.normal {
+    background-color: transparent;
+    text-color: @fg;
+}
+
+element normal.active,
+element alternate.active {
+    background-color: @surface-sel;
+    text-color: @fg-bright;
+}
+
+element selected.normal,
+element selected.active {
+    background-color: @surface-sel;
+    text-color: @fg-bright;
+    border-color: @border-sel;
+}
+
+element-icon {
+    size: 24px;
+    vertical-align: 0.5;
+}
+
+element-text {
+    text-color: inherit;
+    highlight: bold #EDEDED;
+    vertical-align: 0.5;
+}
+
+textbox-hints {
+    expand: false;
+    str: "↵ abrir   ·   ↑↓ navegar   ·   Esc cerrar";
+    font: "JetBrainsMono Nerd Font 11";
+    text-color: @fg-dim;
+    padding: 4px 4px 2px 4px;
+    horizontal-align: 0.5;
+}

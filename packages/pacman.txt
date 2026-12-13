@@ -1,0 +1,87 @@
+# Paquetes oficiales (repos de Arch/CachyOS). Una línea por paquete; # = comentario.
+# El instalador solo instala los que faltan y se salta los que no existan en tus repos.
+
+## Base del instalador y reconocimiento
+base-devel
+rust
+git
+curl
+fzf
+zoxide
+dmidecode
+usbutils
+pciutils
+rsync
+nano
+linux-firmware
+
+## Sesión Hyprland
+hyprland
+sddm
+hyprlock
+hypridle
+xdg-desktop-portal-hyprland
+xdg-desktop-portal-gtk
+polkit-kde-agent
+qt6-wayland
+swaybg
+
+## Fondos: selector, fundido, diálogo de carpetas y bloqueo
+awww
+playerctl
+ffmpeg
+zenity
+imagemagick
+
+## Barra, lanzador, notificaciones, terminal
+rofi
+rofi-emoji
+mako
+libnotify
+kitty
+fastfetch
+
+## Capturas, portapapeles, brillo, volumen
+grim
+slurp
+wl-clipboard
+cliphist
+brightnessctl
+pavucontrol
+
+## Shell
+zsh
+zsh-autosuggestions
+zsh-syntax-highlighting
+starship
+
+## Fuentes, iconos y tema
+inter-font
+ttf-jetbrains-mono-nerd
+noto-fonts
+noto-fonts-cjk
+noto-fonts-emoji
+papirus-icon-theme
+adwaita-icon-theme
+adw-gtk-theme
+
+## Audio, vídeo y archivos
+pipewire
+pipewire-alsa
+pipewire-pulse
+wireplumber
+mpv
+nautilus
+gvfs
+
+## Red y Bluetooth
+networkmanager
+iw
+bluez
+bluez-utils
+
+## Rendimiento, diagnóstico de GPU y utilidades de la barra
+scx-scheds
+vulkan-tools
+libva-utils
+bat
