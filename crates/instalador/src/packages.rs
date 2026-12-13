@@ -2,6 +2,8 @@
 
 use std::collections::HashSet;
 use std::fs;
+use std::io::Write as _;
+use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
@@ -78,7 +80,7 @@ fn salida_env(program: &str, args: &[&str], clave: &str, valor: &str) -> Option<
     Some(String::from_utf8_lossy(&out.stdout).to_string())
 }
 
-fn instalar_pacman(ctx: &mut Ctx, nombres: &[String]) {
+pub fn instalar_pacman(ctx: &mut Ctx, nombres: &[String]) {
     if nombres.is_empty() {
         return;
     }
@@ -509,6 +511,9 @@ pub fn fase_paquetes(ctx: &mut Ctx) {
             _ => {}
         }
     }
+    if multilib {
+        lista.push("lib32-vulkan-icd-loader".into()); // juegos y Proton de 32 bits
+    }
     lista.sort();
     lista.dedup();
     instalar_pacman(ctx, &lista);
@@ -560,14 +565,28 @@ pub fn escribir_root(ctx: &mut Ctx, path: &str, contenido: &str) {
         println!("  [sim] escribir {path}");
         return;
     }
-    let tmp = std::env::temp_dir().join(format!("dotfiles-{}.conf", epoch()));
-    let tmp_s = tmp.to_string_lossy().to_string();
-    if fs::write(&tmp, contenido).is_ok() {
-        if ctx.run("install", &["-Dm", "644", tmp_s.as_str(), path], true) {
-            ctx.ok(&format!("instalado: {path}"));
-        }
-        let _ = fs::remove_file(&tmp);
+    // En tu propia carpeta y creado en exclusiva: en /tmp otro usuario podría
+    // adelantarse con un enlace y decidir qué instala `sudo`.
+    let dir = ctx.home.join(".local/state/dotfiles");
+    let tmp = dir.join(format!("root-{}-{}.tmp", std::process::id(), epoch()));
+    let escrito = fs::create_dir_all(&dir)
+        .and_then(|()| {
+            fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .open(&tmp)
+        })
+        .and_then(|mut f| f.write_all(contenido.as_bytes()));
+    if let Err(e) = escrito {
+        ctx.fallo(&format!("no pude preparar {path}: {e}"));
+        return;
     }
+    let tmp_s = tmp.to_string_lossy().to_string();
+    if ctx.run("install", &["-Dm", "644", tmp_s.as_str(), path], true) {
+        ctx.ok(&format!("instalado: {path}"));
+    }
+    let _ = fs::remove_file(&tmp);
 }
 
 #[cfg(test)]

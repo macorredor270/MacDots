@@ -175,6 +175,10 @@ fn poner_path(
             state.set("modo", mode.name())?;
             state.set("pantalla", target.unwrap_or(""))?;
         }
+        // La shell y el bloqueo leen de aquí el fondo puesto desde la terminal.
+        let cache = state.home.join(".cache");
+        let _ = std::fs::create_dir_all(&cache)
+            .and_then(|()| std::fs::write(cache.join("fondo_current"), saved.trim_end()));
         wallpaper::spawn_post(img);
     } else {
         wallpaper::apply(state, img, mode, 0.25, target)?;

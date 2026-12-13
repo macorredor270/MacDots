@@ -20,7 +20,7 @@ pub const BINARIOS: [&str; 5] = [
     "claude-sessions",
 ];
 
-pub const FASES: [&str; 10] = [
+pub const FASES: [&str; 11] = [
     "perfil",
     "copia",
     "paquetes",
@@ -30,6 +30,7 @@ pub const FASES: [&str; 10] = [
     "servicios",
     "tema",
     "sistema",
+    "estabilidad",
     "verificar",
 ];
 
@@ -45,6 +46,7 @@ pub struct Options {
     pub opcionales: bool,
     pub solo: Option<String>,
     pub pantallas: bool,
+    pub claude: bool,
 }
 
 impl Options {
@@ -61,6 +63,7 @@ impl Options {
                 "--sin-sistema" => o.sin_sistema = true,
                 "--sin-rendimiento" => o.sin_rendimiento = true,
                 "--pantallas" => o.pantallas = true,
+                "--claude" => o.claude = true,
                 "--solo" => {
                     let fase = iter
                         .next()
@@ -740,7 +743,7 @@ pub fn print_help() {
   --simular, -n        enseña lo que haría sin tocar nada\n\
   --si, -y             modo no interactivo (ideal para TTY o scripts)\n\
   --solo=FASE          ejecuta solo una fase (copia, paquetes, enlaces, equipo,\n\
-                       shell, servicios, tema, sistema, verificar, perfil)\n\
+                       shell, servicios, tema, sistema, estabilidad, verificar, perfil)\n\
   --sin-paquetes       salta la instalación de paquetes pacman/AUR\n\
   --sin-sistema        salta servicios, systemd y ajustes de /etc\n\
   --sin-rendimiento    salta sysctl, modprobe y servicios de rendimiento\n\

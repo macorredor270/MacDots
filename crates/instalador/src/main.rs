@@ -4,6 +4,7 @@ mod backup;
 mod ctx;
 mod diagnostico;
 mod equipo;
+mod estabilidad;
 mod links;
 mod packages;
 mod reconocimiento;
@@ -637,6 +638,7 @@ fn instalar(ctx: &mut Ctx) -> Result<(), String> {
     system::fase_servicios(ctx);
     system::fase_tema(ctx);
     system::fase_sistema(ctx);
+    estabilidad::fase_estabilidad(ctx);
     verify::fase_verificar(ctx);
     resumen(ctx);
 

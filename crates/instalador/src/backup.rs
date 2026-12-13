@@ -5,7 +5,8 @@ use std::path::{Path, PathBuf};
 
 use crate::ctx::{Ctx, BINARIOS};
 
-const RUTAS: [&str; 21] = [
+const RUTAS: [&str; 22] = [
+    ".config/qt6ct",
     ".config/hypr",
     ".config/rofi",
     ".config/kitty",

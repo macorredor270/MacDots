@@ -141,7 +141,7 @@ pub fn fase_verificar(ctx: &mut Ctx) {
         ctx.aviso("faltan dependencias de TypeTest: ejecuta `npm install` en el repositorio");
     }
 
-    if ctx.repo.join("extras/claude").is_dir() {
+    if ctx.opts.claude && ctx.repo.join("extras/claude").is_dir() {
         let claude = ctx.home.join(".claude");
         let ok_base = claude.join("settings.json").is_file() && claude.join("CLAUDE.md").is_file();
         let ok_dirs = claude.join("skills").is_dir() && claude.join("agents").is_dir();

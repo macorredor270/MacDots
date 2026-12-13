@@ -47,6 +47,7 @@ if has_nvidia then
     hl.env("GBM_BACKEND", "nvidia-drm")
     hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
 end
+hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
 hl.env("XCURSOR_SIZE", "24")
 hl.env("XCURSOR_THEME", "Bibata-Modern-Ice")
 
@@ -147,11 +148,10 @@ hl.animation({ leaf = "border",      enabled = true, speed = 2.4, bezier = "flui
 hl.animation({ leaf = "layersIn",    enabled = true, speed = 2.0, bezier = "fluid", style = "fade" })
 hl.animation({ leaf = "layersOut",   enabled = true, speed = 1.6, bezier = "fluid", style = "fade" })
 
--- CS2 sin VSync: presentar en cuanto esta listo el frame (tearing), para pasar de 75 FPS
-hl.window_rule({ name = "cs2-immediate", match = { class = "^cs2$" }, immediate = true })
-
--- AirPods Max Control Center: flotante, centrado y con tamaño exacto
-hl.window_rule({ name = "airpods-max-float", match = { class = "^airpods-max$" }, float = true, center = true, size = { 420, 640 } })
+-- Reglas y atajos propios de cada equipo, fuera del repositorio.
+local personal = (os.getenv("HOME") or "") .. "/.config/hypr/personal.lua"
+local pf = io.open(personal, "r")
+if pf then pf:close(); dofile(personal) end
 
 -- Liquid Glass: blur real por namespace (xray en barra, blur real en popovers/fondos/rofi)
 hl.layer_rule({ name = "blur-typetest-lock",        match = { namespace = "typetest-lock" },               blur = false })

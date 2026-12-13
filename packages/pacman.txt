@@ -115,3 +115,16 @@ file-roller
 7zip
 unrar
 unzip
+
+## Escritorio completo
+firefox          # navegador (mimeapps.list lo usa)
+xdg-user-dirs
+gnome-keyring    # contraseñas de navegadores y editores
+qt6ct            # tema oscuro en aplicaciones Qt
+fwupd            # actualizaciones de firmware
+hyprsunset       # luz nocturna
+hyprpicker       # cuentagotas
+satty            # anotar capturas
+gpu-screen-recorder
+fish             # shell alternativa (ver «terminal universal»)
+pkgfile          # sugiere el paquete de una orden que falta

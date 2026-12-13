@@ -425,6 +425,17 @@ fn enlazar_claude(ctx: &mut Ctx) {
         return;
     }
     let dst = ctx.home.join(".claude");
+    // Es configuración personal del autor: solo se enlaza si se pide o si ya
+    // estaba enlazada en este equipo.
+    let enlazada = fs::read_link(dst.join("settings.json"))
+        .ok()
+        .and_then(|t| t.canonicalize().ok())
+        .zip(src.canonicalize().ok())
+        .is_some_and(|(t, s)| t.starts_with(s));
+    if !ctx.opts.claude && !enlazada {
+        ctx.nota("Claude Code: no toco ~/.claude (usa --claude para enlazar mi configuración)");
+        return;
+    }
     if !ctx.opts.simular {
         let _ = fs::create_dir_all(&dst);
     }
