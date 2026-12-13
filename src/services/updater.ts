@@ -102,7 +102,21 @@ export async function checkRemoteUpdate(): Promise<boolean | null> {
     ).trim()
     // Sin origin, o si pide una clave que no hay (SSH), vale el oficial.
     const ask = (remote: string) =>
-      execAsync(["timeout", "10", "git", "-C", PROJECT_DIR, "ls-remote", remote, "refs/heads/main"])
+      execAsync([
+        // Se pregunta solo y a menudo: nunca puede abrir un diálogo de clave.
+        "env",
+        "GIT_TERMINAL_PROMPT=0",
+        "GIT_SSH_COMMAND=ssh -o BatchMode=yes",
+        "SSH_ASKPASS_REQUIRE=never",
+        "timeout",
+        "10",
+        "git",
+        "-C",
+        PROJECT_DIR,
+        "ls-remote",
+        remote,
+        "refs/heads/main",
+      ])
     const out = await ask("origin").catch(() => ask(OFFICIAL_REPO_URL))
     const remoteFull = out.trim().split(/\s+/)[0] ?? ""
     if (!remoteFull || !localFull) return null
@@ -145,26 +159,13 @@ export async function checkRemoteUpdate(): Promise<boolean | null> {
 
 let updaterStarted = false
 
-/**
- * Arranca el daemon silencioso de comprobación de actualizaciones:
- * - Primer chequeo a los 90 s del inicio de sesión.
- * - Siguientes cada 4 horas + jitter aleatorio (5–20 min) para no saturar PC ni red.
- */
+/** Pregunta cada 30 s si hay versión nueva: una sola petición `git ls-remote`. */
 export function startUpdateChecker() {
   if (updaterStarted) return
   updaterStarted = true
 
-  GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 90, () => {
+  GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 30, () => {
     void checkRemoteUpdate()
-    const scheduleNext = () => {
-      const jitterSec = 300 + Math.floor(Math.random() * 900)
-      GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 4 * 3600 + jitterSec, () => {
-        void checkRemoteUpdate()
-        scheduleNext()
-        return GLib.SOURCE_REMOVE
-      })
-    }
-    scheduleNext()
-    return GLib.SOURCE_REMOVE
+    return GLib.SOURCE_CONTINUE
   })
 }

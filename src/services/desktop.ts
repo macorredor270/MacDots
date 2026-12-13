@@ -126,10 +126,11 @@ function watchBattery() {
 // ── Actualizaciones pendientes ───────────────────────────────────────────
 export const [pendingUpdates, setPendingUpdates] = createState(0)
 
-export function refreshPendingUpdates() {
+// Sin `sync` mira la última lista descargada: es local y no toca los servidores.
+export function refreshPendingUpdates(sync = true) {
   // checkupdates usa una base temporal: no toca la del sistema ni pide clave.
   // Sale con código 2 cuando no hay nada pendiente.
-  execAsync(["checkupdates", "--nocolor"])
+  execAsync(["checkupdates", "--nocolor", ...(sync ? [] : ["--nosync"])])
     .then((out) =>
       setPendingUpdates(out.split("\n").filter((l) => l.trim()).length),
     )
@@ -142,13 +143,18 @@ export function initDesktopServices() {
   if (s.nightLight) applyNightLight(true)
   watchBattery()
   if (GLib.find_program_in_path("checkupdates")) {
-    // Primer chequeo con calma (red recién levantada) y luego cada 3 h.
+    // Se revisa cada 30 s; la lista se descarga con calma al arrancar y cada
+    // 30 min, que pedirla más a menudo carga los servidores de Arch.
     GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 90, () => {
       refreshPendingUpdates()
       return GLib.SOURCE_REMOVE
     })
-    GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 3 * 3600, () => {
+    GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1800, () => {
       refreshPendingUpdates()
+      return GLib.SOURCE_CONTINUE
+    })
+    GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 30, () => {
+      refreshPendingUpdates(false)
       return GLib.SOURCE_CONTINUE
     })
   }
