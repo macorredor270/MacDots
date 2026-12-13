@@ -22,7 +22,12 @@ import {
 } from "../services/state"
 import { wifiEnabled } from "../services/network"
 import { barHiddenForLock } from "../lockscreen/LockScreen"
-import { mediaState, mediaPlayPause, mediaNext, mediaPrev } from "../services/media"
+import {
+  mediaState,
+  mediaPlayPause,
+  mediaNext,
+  mediaPrev,
+} from "../services/media"
 
 function BarMetric({
   icon,
@@ -163,11 +168,6 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
                 m?.id === "media" && m.connector === connector
                   ? ["bar-pill", "active"]
                   : ["bar-pill"],
-              )}
-              tooltipText={mediaState((m) =>
-                m.artist
-                  ? `${m.title} — ${m.artist} (clic: controles · clic central: pausa)`
-                  : m.title,
               )}
             >
               <Gtk.EventControllerMotion

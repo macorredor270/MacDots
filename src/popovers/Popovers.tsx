@@ -353,46 +353,14 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
           <box
             cssClasses={["dropdown-card", "media-card"]}
             orientation={Gtk.Orientation.VERTICAL}
-            spacing={12}
+            spacing={14}
           >
-            {/* Cabecera: selector de reproductores + estado */}
-            <centerbox>
-              <box $type="start" spacing={6} valign={Gtk.Align.CENTER}>
-                <For each={mediaPlayers}>
-                  {(player: string) => (
-                    <button
-                      focusable={false}
-                      cssClasses={mediaState((m) =>
-                        m.selectedPlayer === player
-                          ? ["media-player-tab", "active"]
-                          : ["media-player-tab"],
-                      )}
-                      onClicked={() => mediaSelectPlayer(player)}
-                    >
-                      <label label={prettyPlayerName(player)} />
-                    </button>
-                  )}
-                </For>
-              </box>
-              <label
-                $type="end"
-                cssClasses={["media-status-lbl"]}
-                label={mediaState((m) =>
-                  m.status === "Playing"
-                    ? "Reproduciendo"
-                    : m.status === "Paused"
-                      ? "En pausa"
-                      : "Detenido",
-                )}
-              />
-            </centerbox>
-
-            {/* Carátula + Título / Artista / Álbum */}
-            <box spacing={12} valign={Gtk.Align.CENTER}>
+            {/* Cabecera: Carátula 72px + Metadatos + Selector de reproductor */}
+            <box spacing={14} valign={Gtk.Align.CENTER}>
               <box
                 cssClasses={["media-art-box"]}
-                widthRequest={58}
-                heightRequest={58}
+                widthRequest={74}
+                heightRequest={74}
                 overflow={Gtk.Overflow.HIDDEN}
                 valign={Gtk.Align.CENTER}
               >
@@ -400,13 +368,13 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                   cssClasses={["media-art-img"]}
                   visible={mediaState((m) => m.artPath.length > 0)}
                   file={mediaState((m) => m.artPath)}
-                  pixelSize={56}
+                  pixelSize={72}
                   halign={Gtk.Align.CENTER}
                   valign={Gtk.Align.CENTER}
                 />
                 <image
                   file={`${ICONS_DIR}/music.svg`}
-                  pixelSize={22}
+                  pixelSize={26}
                   visible={mediaState((m) => m.artPath.length === 0)}
                   cssClasses={["dim-icon"]}
                   hexpand
@@ -415,18 +383,59 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                   valign={Gtk.Align.CENTER}
                 />
               </box>
+
               <box
                 orientation={Gtk.Orientation.VERTICAL}
                 valign={Gtk.Align.CENTER}
-                spacing={2}
+                spacing={4}
                 hexpand
               >
+                <centerbox>
+                  <box $type="start" spacing={4} valign={Gtk.Align.CENTER}>
+                    <For each={mediaPlayers}>
+                      {(player: string) => (
+                        <button
+                          focusable={false}
+                          cssClasses={mediaState((m) =>
+                            m.selectedPlayer === player
+                              ? ["media-player-tab", "active"]
+                              : ["media-player-tab"],
+                          )}
+                          onClicked={() => mediaSelectPlayer(player)}
+                        >
+                          <label label={prettyPlayerName(player)} />
+                        </button>
+                      )}
+                    </For>
+                  </box>
+                  <box $type="end" spacing={5} valign={Gtk.Align.CENTER}>
+                    <box
+                      cssClasses={mediaState((m) =>
+                        m.status === "Playing"
+                          ? ["media-live-dot", "playing"]
+                          : ["media-live-dot"],
+                      )}
+                      valign={Gtk.Align.CENTER}
+                    />
+                    <label
+                      cssClasses={["media-status-lbl"]}
+                      label={mediaState((m) =>
+                        m.status === "Playing"
+                          ? "En vivo"
+                          : m.status === "Paused"
+                            ? "Pausa"
+                            : "Detenido",
+                      )}
+                    />
+                  </box>
+                </centerbox>
+
                 <label
                   cssClasses={["media-title"]}
                   halign={Gtk.Align.START}
                   xalign={0}
                   ellipsize={Pango.EllipsizeMode.END}
-                  maxWidthChars={26}
+                  maxWidthChars={24}
                   label={mediaState((m) => m.title)}
                 />
                 <label
@@ -434,7 +443,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                   halign={Gtk.Align.START}
                   xalign={0}
                   ellipsize={Pango.EllipsizeMode.END}
-                  maxWidthChars={28}
+                  maxWidthChars={26}
                   visible={mediaState((m) => m.artist.length > 0)}
                   label={mediaState((m) => m.artist)}
                 />
@@ -443,7 +452,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                   halign={Gtk.Align.START}
                   xalign={0}
                   ellipsize={Pango.EllipsizeMode.END}
-                  maxWidthChars={30}
+                  maxWidthChars={28}
                   visible={mediaState((m) => m.album.length > 0)}
                   label={mediaState((m) => m.album)}
                 />
@@ -482,7 +491,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
             </box>
 
             {/* Controles de reproducción */}
-            <box halign={Gtk.Align.CENTER} spacing={14}>
+            <box halign={Gtk.Align.CENTER} spacing={16}>
               <button
                 focusable={false}
                 tooltipText="Aleatorio"
@@ -549,10 +558,12 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
               </button>
             </box>
 
-            <box cssClasses={["h-sep"]} />
-
-            {/* Volumen propio del reproductor */}
-            <box spacing={10} valign={Gtk.Align.CENTER}>
+            {/* Volumen propio del reproductor en franja integrada */}
+            <box
+              cssClasses={["media-vol-strip"]}
+              spacing={10}
+              valign={Gtk.Align.CENTER}
+            >
               <image
                 file={`${ICONS_DIR}/vol.svg`}
                 pixelSize={14}
@@ -572,6 +583,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
               />
               <label
                 cssClasses={["media-vol-pct"]}
+                xalign={1}
                 label={mediaState((m) => `${m.volume}%`)}
               />
             </box>

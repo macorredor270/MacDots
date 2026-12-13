@@ -9,12 +9,12 @@
   --fg-secondary: #a0a0a0;
   --fg-tertiary: #666666;
 
-  /* Superficies Liquid Glass (#0A0A0A con alfa; plan B opaco en .reduced-transparency) */
-  --glass-bar: rgba(10, 10, 10, 0.9);
-  --glass-popover: rgba(10, 10, 10, 0.95);
-  --glass-lock: rgba(10, 10, 10, 0.88);
-  --glass-lock-auth: rgba(10, 10, 10, 0.94);
-  --glass-fondos: rgba(10, 10, 10, 0.96);
+  /* Superficies Liquid Glass (carbón amigable #0E0E12 mezclado con vibrancy del fondo) */
+  --glass-bar: rgba(14, 14, 18, 0.78);
+  --glass-popover: rgba(14, 14, 18, 0.85);
+  --glass-lock: rgba(14, 14, 18, 0.78);
+  --glass-lock-auth: rgba(14, 14, 18, 0.86);
+  --glass-fondos: rgba(14, 14, 18, 0.86);
   --surface-subtle: rgba(255, 255, 255, 0.04);
   --surface-input: rgba(0, 0, 0, 0.36);
 
@@ -106,7 +106,17 @@
   font-weight: 400;
 }
 
-/* Interacción universal y accesibilidad de teclado */
+/* Interacción universal, microanimaciones táctiles y accesibilidad de teclado */
+button {
+  transition:
+    transform var(--dur-out) var(--ease-out),
+    background-color var(--dur-hover) ease-out,
+    border-color var(--dur-hover) ease-out,
+    opacity var(--dur-hover) ease-out;
+}
+button:active {
+  transform: scale(0.96);
+}
 button:disabled {
   opacity: 0.5;
 }
@@ -488,9 +498,25 @@ tooltip {
   background-color: var(--sem-red);
 }
 
-/* Música (340px) */
+/* Música (360px — diseño profesional) */
 .media-card {
-  min-width: 340px;
+  min-width: 360px;
+  padding: var(--space-4);
+}
+.media-live-dot {
+  min-width: 6px;
+  min-height: 6px;
+  border-radius: var(--radius-pill);
+  background-color: var(--fg-tertiary);
+}
+.media-live-dot.playing {
+  background-color: var(--sem-green);
+}
+.media-vol-strip {
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: 6px 10px;
 }
 .media-player-tab {
   background-color: var(--surface-subtle);
@@ -568,9 +594,11 @@ tooltip {
   color: var(--action-fg);
   background-color: var(--action-bg);
   border-radius: var(--radius-md);
-  min-width: 36px;
-  min-height: 36px;
-  transition: opacity var(--dur-hover) ease-out;
+  min-width: 40px;
+  min-height: 40px;
+  transition:
+    opacity var(--dur-hover) ease-out,
+    transform var(--dur-out) var(--ease-out);
 }
 .media-play-btn:hover {
   opacity: 0.88;
@@ -1282,30 +1310,57 @@ tooltip {
 .chip-group.active .chip-del:hover {
   color: var(--sem-red);
 }
-.wall-item {
+.wall-carousel-card {
   background-color: var(--surface-subtle);
   border: 1px solid var(--border-default);
-  border-radius: 10px;
-  padding: var(--space-1);
+  border-radius: var(--radius-lg);
+  padding: 6px;
   transition:
+    opacity var(--dur-in) var(--ease-out),
     border-color var(--dur-hover) ease-out,
-    background-color var(--dur-hover) ease-out;
+    transform var(--dur-out) var(--ease-out);
 }
-.wall-item:hover {
-  background-color: var(--state-hover);
+.wall-carousel-card.center {
+  background-color: var(--state-selected);
+  border-color: var(--fg-primary);
+  box-shadow: var(--shadow-md);
+}
+.wall-carousel-card.near {
+  opacity: 0.78;
+}
+.wall-carousel-card.near:hover {
+  opacity: 0.95;
   border-color: var(--border-hover);
 }
-.wall-item.selected {
-  background-color: var(--state-selected);
+.wall-carousel-card.far {
+  opacity: 0.44;
+}
+.wall-carousel-card.far:hover {
+  opacity: 0.72;
+}
+.wall-carousel-card.active-wall {
   outline: 2px solid var(--fg-primary);
   outline-offset: 2px;
 }
-.wall-frame {
-  border-radius: var(--radius-sm);
-  background-color: rgba(0, 0, 0, 0.35);
+.wall-carousel-title {
+  color: var(--fg-primary);
+  font-size: var(--text-bar);
+  font-weight: 500;
+  padding: 0 2px;
 }
-.wall-lbl {
+.wall-active-badge {
+  color: var(--action-fg);
+  background-color: var(--action-bg);
+  border-radius: var(--radius-sm);
+  padding: 1px 6px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.wall-carousel-hint {
   color: var(--fg-secondary);
-  font-size: var(--text-sm);
-  padding: 0 var(--space-1);
+  font-size: var(--text-xs);
+}
+.wall-frame {
+  border-radius: var(--radius-md);
+  background-color: rgba(0, 0, 0, 0.35);
 }

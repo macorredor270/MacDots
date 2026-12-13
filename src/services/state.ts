@@ -1,7 +1,6 @@
 import GLib from "gi://GLib"
 import { Gtk } from "ags/gtk4"
 import { createState } from "ags"
-import { createPoll } from "ags/time"
 import { execAsync, subprocess, Process } from "ags/process"
 import { refreshConnectivity, setWifiPassSsid, wifiPassSsid } from "./network"
 
@@ -167,47 +166,61 @@ export function toggleMuteLive() {
   pumpAudio()
 }
 
-export const clockState = createPoll(
-  { date: "", time: "", monthHeader: "" },
-  1000,
-  () => {
-    const now = new Date()
-    const days = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"]
-    const months = [
-      "ene",
-      "feb",
-      "mar",
-      "abr",
-      "may",
-      "jun",
-      "jul",
-      "ago",
-      "sep",
-      "oct",
-      "nov",
-      "dic",
-    ]
-    const fullMonths = [
-      "enero",
-      "febrero",
-      "marzo",
-      "abril",
-      "mayo",
-      "junio",
-      "julio",
-      "agosto",
-      "septiembre",
-      "octubre",
-      "noviembre",
-      "diciembre",
-    ]
-    return {
-      date: `${days[now.getDay()]} ${String(now.getDate()).padStart(2, "0")} ${months[now.getMonth()]}`,
-      time: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
-      monthHeader: `${fullMonths[now.getMonth()]} ${now.getFullYear()}`,
+function buildClockSnapshot() {
+  const now = new Date()
+  const days = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"]
+  const months = [
+    "ene",
+    "feb",
+    "mar",
+    "abr",
+    "may",
+    "jun",
+    "jul",
+    "ago",
+    "sep",
+    "oct",
+    "nov",
+    "dic",
+  ]
+  const fullMonths = [
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
+  ]
+  return {
+    date: `${days[now.getDay()]} ${String(now.getDate()).padStart(2, "0")} ${months[now.getMonth()]}`,
+    time: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
+    monthHeader: `${fullMonths[now.getMonth()]} ${now.getFullYear()}`,
+  }
+}
+
+// Solo emite cuando cambia HH:MM (reduce en un ~98% los repintados de GTK).
+export const [clockState, setClockState] = createState(buildClockSnapshot())
+function scheduleNextMinuteTick() {
+  const now = new Date()
+  const msToNextMin =
+    (60 - now.getSeconds()) * 1000 - now.getMilliseconds() + 50
+  GLib.timeout_add(GLib.PRIORITY_DEFAULT, Math.max(500, msToNextMin), () => {
+    const next = buildClockSnapshot()
+    const prev = clockState.get()
+    if (next.time !== prev.time || next.date !== prev.date) {
+      setClockState(next)
     }
-  },
-)
+    scheduleNextMinuteTick()
+    return GLib.SOURCE_REMOVE
+  })
+}
+scheduleNextMinuteTick()
 
 export type ModuleKey = "clock" | "system" | "io" | "media" | "workspaces"
 export interface ActiveModule {

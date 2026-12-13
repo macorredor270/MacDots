@@ -283,9 +283,31 @@ async function pollMedia() {
   }
 }
 
-void pollMedia()
+// Polling adaptativo: 3 s sin reproductor, 2.5 s en pausa, 2 s reproduciendo
+// (el reloj de posición avanza localmente cada 1 s en memoria sin lanzar procesos).
+function scheduleNextPoll() {
+  const m = mediaState.get()
+  const delay = !m.hasPlayer ? 3000 : m.status === "Playing" ? 2000 : 2500
+  GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
+    void pollMedia().finally(() => scheduleNextPoll())
+    return GLib.SOURCE_REMOVE
+  })
+}
+void pollMedia().finally(() => scheduleNextPoll())
+
 GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
-  void pollMedia()
+  const curr = mediaState.get()
+  if (
+    curr.hasPlayer &&
+    curr.status === "Playing" &&
+    curr.lengthSec > 0 &&
+    Date.now() >= seekLockUntil
+  ) {
+    const nextPos = Math.min(curr.lengthSec, curr.positionSec + 1)
+    if (nextPos !== curr.positionSec) {
+      setMediaState((prev) => ({ ...prev, positionSec: nextPos }))
+    }
+  }
   return GLib.SOURCE_CONTINUE
 })
 
@@ -308,12 +330,7 @@ function pumpMediaVolume() {
   const target = pendingMediaVol
   pendingMediaVol = null
   mediaVolBusy = true
-  execAsync([
-    "playerctl",
-    ...playerArgs(),
-    "volume",
-    (target / 100).toFixed(2),
-  ])
+  execAsync(["playerctl", ...playerArgs(), "volume", (target / 100).toFixed(2)])
     .catch(() => {})
     .finally(() => {
       mediaVolBusy = false

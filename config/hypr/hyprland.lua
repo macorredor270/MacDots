@@ -71,9 +71,12 @@ hl.config({
         inactive_opacity = 0.97,
         blur = {
             enabled = true,
-            size = 8,
+            size = 9,
             passes = 3,
-            vibrancy = 0.2,
+            vibrancy = 0.35,
+            vibrancy_darkness = 0.25,
+            contrast = 1.04,
+            brightness = 0.94,
             ignore_opacity = true,
             new_optimizations = true,
         },
@@ -94,9 +97,11 @@ hl.config({
     debug = { vfr = true },   -- Hyprland 0.57 movió misc.vfr a debug.vfr
 
     misc = {
-        disable_hyprland_logo    = true,
-        disable_splash_rendering = true,
-        force_default_wallpaper  = 0,
+        disable_hyprland_logo        = true,
+        disable_splash_rendering     = true,
+        force_default_wallpaper      = 0,
+        animate_manual_resizes       = false,
+        animate_mouse_windowdragging = false,
     },
 
     input = {
@@ -108,8 +113,9 @@ hl.config({
 
 -- Animaciones rápidas (curva "snap")
 hl.curve("snap", { type = "bezier", points = { { 0.05, 0.9 }, { 0.1, 1.0 } } })
-hl.animation({ leaf = "windows",    enabled = true, speed = 1.5, bezier = "snap", style = "popin 90%" })
-hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.5, bezier = "snap", style = "popin 90%" })
+hl.animation({ leaf = "windows",     enabled = true,  speed = 1.5, bezier = "snap", style = "popin 90%" })
+hl.animation({ leaf = "windowsOut",  enabled = true,  speed = 1.5, bezier = "snap", style = "popin 90%" })
+hl.animation({ leaf = "windowsMove", enabled = false })
 hl.animation({ leaf = "fade",       enabled = true, speed = 1,   bezier = "snap" })
 hl.animation({ leaf = "workspaces", enabled = true, speed = 1.5, bezier = "snap", style = "slide" })
 hl.animation({ leaf = "border",     enabled = true, speed = 2,   bezier = "snap" })

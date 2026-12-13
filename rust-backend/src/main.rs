@@ -28,6 +28,9 @@ struct MetricsState {
     occupied_ws: Vec<i32>,
     ws_windows: BTreeMap<i32, u16>,
     ws_apps: BTreeMap<i32, Vec<String>>,
+    vol: u32,
+    muted: bool,
+    last_json: String,
 }
 
 fn format_speed(bytes_per_sec: f64) -> String {
@@ -215,12 +218,21 @@ fn emit_snapshot(
     state: &Arc<Mutex<MetricsState>>,
     tick_counter: &Arc<AtomicU64>,
     refresh_hw: bool,
+    refresh_ext: bool,
 ) {
-    // Trabajo externo (subprocesos e IPC) fuertemente secuencial: ejecutarlo
-    // SIN retener el lock para que los hilos de eventos no se bloqueen.
+    // Trabajo externo (subprocesos e IPC) ejecutado SOLO en eventos reales o arranque,
+    // nunca en el timer de 1 Hz (elimina ~3600 forks/h de wpctl y ~7200 IPCs/h).
     let tick = tick_counter.load(Ordering::Relaxed);
-    let (vol, muted) = read_volume();
-    let (active_ext, occupied_ext, ws_windows_ext, ws_apps_ext) = read_workspaces();
+    let vol_ext = if refresh_ext {
+        Some(read_volume())
+    } else {
+        None
+    };
+    let ws_ext = if refresh_ext {
+        Some(read_workspaces())
+    } else {
+        None
+    };
     let gpu_ext = if refresh_hw && tick % 2 == 1 {
         read_gpu()
     } else {
@@ -236,10 +248,12 @@ fn emit_snapshot(
             s.disks.refresh();
         }
         s.networks.refresh();
-        s.components.refresh();
+        if tick.is_multiple_of(2) {
+            s.components.refresh();
+            s.temp_value = read_cpu_temp(&s.components);
+        }
 
         s.cpu_value = s.sys.global_cpu_usage();
-        s.temp_value = read_cpu_temp(&s.components);
         if let Some(g) = gpu_ext {
             s.gpu_value = g;
         }
@@ -282,17 +296,23 @@ fn emit_snapshot(
         s.last_net_check = Instant::now();
     }
 
-    if let Some(a) = active_ext {
-        s.active_ws = a;
+    if let Some((v, m)) = vol_ext {
+        s.vol = v;
+        s.muted = m;
     }
-    if let Some(o) = occupied_ext {
-        s.occupied_ws = o;
-    }
-    if let Some(w) = ws_windows_ext {
-        s.ws_windows = w;
-    }
-    if let Some(apps) = ws_apps_ext {
-        s.ws_apps = apps;
+    if let Some((active_ext, occupied_ext, ws_windows_ext, ws_apps_ext)) = ws_ext {
+        if let Some(a) = active_ext {
+            s.active_ws = a;
+        }
+        if let Some(o) = occupied_ext {
+            s.occupied_ws = o;
+        }
+        if let Some(w) = ws_windows_ext {
+            s.ws_windows = w;
+        }
+        if let Some(apps) = ws_apps_ext {
+            s.ws_apps = apps;
+        }
     }
 
     let out = json!({
@@ -304,13 +324,21 @@ fn emit_snapshot(
         "temp": s.temp_value as u32,
         "gpu": s.gpu_value,
         "mem_pct": s.mem_pct_value as u32,
-        "mem_used_gb": s.mem_used_value,
-        "mem_total_gb": s.mem_total_value,
+        "mem_used_gb": (s.mem_used_value * 10.0).round() / 10.0,
+        "mem_total_gb": s.mem_total_value.round(),
         "disk_pct": s.disk_pct_value as u32,
         "net_text": s.last_net_text,
-        "vol": vol,
-        "muted": muted,
-    });
+        "vol": s.vol,
+        "muted": s.muted,
+    })
+    .to_string();
+
+    if out == s.last_json {
+        return;
+    }
+    s.last_json = out.clone();
+    drop(s);
+
     let stdout = std::io::stdout();
     let mut handle = stdout.lock();
     if writeln!(handle, "{}", out).is_err() {
@@ -380,12 +408,15 @@ fn main() {
         occupied_ws: vec![],
         ws_windows: BTreeMap::new(),
         ws_apps: BTreeMap::new(),
+        vol: 50,
+        muted: false,
+        last_json: String::new(),
     }));
     let tick_counter = Arc::new(AtomicU64::new(0));
     let notifier = Arc::new(SnapshotNotifier::new());
 
     // Snapshot inicial inmediato para no mostrar valores por defecto durante 1 s.
-    emit_snapshot(&state, &tick_counter, true);
+    emit_snapshot(&state, &tick_counter, true, true);
 
     // Hilo emisor coalesced para eventos de Hyprland y PipeWire.
     {
@@ -404,18 +435,18 @@ fn main() {
                 let mut guard = notifier_clone.pending.lock().unwrap();
                 *guard = false;
             }
-            emit_snapshot(&state_clone, &tick_clone, false);
+            emit_snapshot(&state_clone, &tick_clone, false, true);
         });
     }
 
-    // Hilo de timer: 1 Hz extremo a extremo.
+    // Hilo de timer: 1 Hz solo métricas HW (sin wpctl ni IPC Hyprland).
     {
         let state_clone = state.clone();
         let tick_clone = tick_counter.clone();
         std::thread::spawn(move || loop {
             std::thread::sleep(Duration::from_millis(1000));
             tick_clone.fetch_add(1, Ordering::Relaxed);
-            emit_snapshot(&state_clone, &tick_clone, true);
+            emit_snapshot(&state_clone, &tick_clone, true, false);
         });
     }
 
