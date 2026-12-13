@@ -1,8 +1,9 @@
 import { createSignal, For } from "solid-js";
+import { SYSTEM_PROFILE } from "../services/shellState";
 
 export interface KittyWindowProps {
-  onSpawnApp: (app: "kitty" | "lab" | "gallery") => void;
-  engineBackend: () => "wasm" | "ts";
+  onSpawnApp: (app: "kitty" | "btop") => void;
+  onAction: (action: "fondos" | "lock" | "close") => void;
 }
 
 interface LogEntry {
@@ -11,69 +12,95 @@ interface LogEntry {
 }
 
 export function KittyWindow(props: KittyWindowProps) {
+  let inputRef: HTMLInputElement | undefined;
   const [input, setInput] = createSignal("");
+  const [history, setHistory] = createSignal<string[]>([]);
+  const [histIdx, setHistIdx] = createSignal(-1);
   const [showFetch, setShowFetch] = createSignal(true);
-  const [logs, setLogs] = createSignal<LogEntry[]>([
-    { text: "Escribe 'help' para probar comandos (fastfetch, hyprctl, open lab, open gallery, clear).", tone: "muted" },
-  ]);
+  const [logs, setLogs] = createSignal<LogEntry[]>([]);
+
+  const nowClock = () =>
+    new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", hour12: false });
 
   const runCmd = (raw: string) => {
     const cmd = raw.trim();
     if (!cmd) return;
-    const next: LogEntry[] = [{ text: `~ » ${cmd}`, tone: "accent" }];
+    setHistory((h) => [cmd, ...h.slice(0, 29)]);
+    setHistIdx(-1);
 
-    switch (cmd.toLowerCase()) {
+    const next: LogEntry[] = [{ text: `⌂ ~ » ${cmd}`, tone: "accent" }];
+    const lower = cmd.toLowerCase();
+
+    if (lower === "clear") {
+      setShowFetch(false);
+      setLogs([]);
+      return;
+    }
+    if (lower === "exit") {
+      props.onAction("close");
+      return;
+    }
+
+    switch (lower) {
       case "help":
         next.push(
-          { text: "Comandos disponibles:", tone: "green" },
-          { text: "  fastfetch          Muestra info del sistema CachyOS" },
-          { text: "  hyprctl animations Muestra las curvas y velocidades fluidas" },
-          { text: "  open lab           Abre el laboratorio interactivo de animaciones" },
-          { text: "  open gallery       Abre la galería de capturas reales" },
-          { text: "  open kitty         Divide el layout Dwindle con otra terminal" },
-          { text: "  clear              Limpia la terminal" },
+          { text: "fastfetch · btop · kitty · fondos · lock · ls · uname -a" },
+          { text: "hyprctl monitors · hyprctl animations · clear · exit" },
         );
         break;
-      case "clear":
-        setShowFetch(false);
-        setLogs([]);
-        return;
       case "fastfetch":
       case "neofetch":
         setShowFetch(true);
-        next.push({ text: "fastfetch renderizado arriba.", tone: "green" });
+        break;
+      case "uname -a":
+        next.push({ text: `Linux ${SYSTEM_PROFILE.host} ${SYSTEM_PROFILE.kernelShort}-1 #1 SMP PREEMPT_DYNAMIC x86_64 GNU/Linux` });
+        break;
+      case "whoami":
+        next.push({ text: SYSTEM_PROFILE.user });
+        break;
+      case "pwd":
+        next.push({ text: `/home/${SYSTEM_PROFILE.user}` });
+        break;
+      case "ls":
+        next.push({ text: "Desktop  Documents  Downloads  Music  Pictures  Projects  .config", tone: "accent" });
+        break;
+      case "btop":
+        props.onSpawnApp("btop");
+        break;
+      case "kitty":
+        props.onSpawnApp("kitty");
+        break;
+      case "fondos":
+        props.onAction("fondos");
+        break;
+      case "lock":
+        props.onAction("lock");
+        break;
+      case "hyprctl monitors":
+        next.push(
+          { text: `Monitor ${SYSTEM_PROFILE.monitor} (ID 0):`, tone: "green" },
+          { text: `  ${SYSTEM_PROFILE.monitorMode} at 0x0  scale: 1` },
+          { text: `  description: ${SYSTEM_PROFILE.monitorModel}` },
+          { text: "  vrr: true  directScanout: 2" },
+        );
         break;
       case "hyprctl animations":
-      case "hyprctl":
         next.push(
           { text: "bezier: fluid -> (0.16, 1.00, 0.30, 1.00)", tone: "green" },
           { text: "  windowsIn:   speed 3.00 · popin 88%" },
           { text: "  windowsOut:  speed 2.50 · popin 90%" },
-          { text: "  windowsMove: speed 3.00 · enabled" },
+          { text: "  windowsMove: speed 3.00" },
           { text: "  workspaces:  speed 3.20 · slide" },
-          { text: `  layout-core: ${props.engineBackend() === "wasm" ? "Rust/WASM" : "TypeScript (Rust-ready)"}` },
         );
         break;
-      case "open lab":
-        props.onSpawnApp("lab");
-        next.push({ text: "Abriendo Animation Lab en layout Dwindle...", tone: "green" });
-        break;
-      case "open gallery":
-        props.onSpawnApp("gallery");
-        next.push({ text: "Abriendo galería de capturas reales...", tone: "green" });
-        break;
-      case "open kitty":
-        props.onSpawnApp("kitty");
-        next.push({ text: "Nueva ventana kitty añadida.", tone: "green" });
-        break;
       default:
-        next.push({ text: `zsh: command not found: ${cmd} (prueba 'help')`, tone: "muted" });
+        next.push({ text: `zsh: command not found: ${cmd}`, tone: "muted" });
     }
     setLogs((prev) => [...prev, ...next]);
   };
 
   return (
-    <div class="kitty-body">
+    <div class="kitty-body" onClick={() => inputRef?.focus()}>
       {showFetch() && (
         <div class="fastfetch-grid">
           <svg class="arch-svg" viewBox="0 0 256 256" fill="none">
@@ -84,18 +111,24 @@ export function KittyWindow(props: KittyWindowProps) {
           </svg>
           <div>
             <div class="ff-host">
-              m1ke<span>@</span>cachyos
+              {SYSTEM_PROFILE.user}<span>@</span>{SYSTEM_PROFILE.host}
             </div>
-            <div class="ff-row"><span class="k">OS</span><span class="v">CachyOS x86_64</span></div>
-            <div class="ff-row"><span class="k">Kernel</span><span class="v">Linux 7.3.8-1-cachyos</span></div>
-            <div class="ff-row"><span class="k">Packages</span><span class="v">858 (pacman)</span></div>
-            <div class="ff-row"><span class="k">Shell</span><span class="v">zsh 5.9.2</span></div>
-            <div class="ff-row"><span class="k">Terminal</span><span class="v">kitty 0.51.1</span></div>
-            <div class="ff-row"><span class="k">WM</span><span class="v">Hyprland 0.57.2 (Wayland)</span></div>
-            <div class="ff-row"><span class="k">CPU</span><span class="v">AMD Ryzen 5 5600 (12) @ 4.47 GHz</span></div>
-            <div class="ff-row"><span class="k">GPU</span><span class="v">NVIDIA GeForce RTX 3050 [Discrete]</span></div>
-            <div class="ff-row"><span class="k">Memory</span><span class="v">8.04 GiB / 31.24 GiB (<span class="hi">26%</span>)</span></div>
-            <div class="ff-row"><span class="k">Disk</span><span class="v">28.92 GiB / 810.51 GiB (<span class="hi">4%</span>) - btrfs</span></div>
+            <div class="ff-row"><span class="k">OS</span><span class="v">{SYSTEM_PROFILE.os}</span></div>
+            <div class="ff-row"><span class="k">Kernel</span><span class="v">{SYSTEM_PROFILE.kernel}</span></div>
+            <div class="ff-row"><span class="k">Packages</span><span class="v">{SYSTEM_PROFILE.packages}</span></div>
+            <div class="ff-row"><span class="k">Shell</span><span class="v">{SYSTEM_PROFILE.shell}</span></div>
+            <div class="ff-row"><span class="k">Terminal</span><span class="v">{SYSTEM_PROFILE.terminal}</span></div>
+            <div class="ff-row"><span class="k">WM</span><span class="v">{SYSTEM_PROFILE.wm}</span></div>
+            <div class="ff-row"><span class="k">CPU</span><span class="v">{SYSTEM_PROFILE.cpuName}</span></div>
+            <div class="ff-row"><span class="k">GPU</span><span class="v">{SYSTEM_PROFILE.gpuName}</span></div>
+            <div class="ff-row">
+              <span class="k">Memory</span>
+              <span class="v">9.42 GiB / {SYSTEM_PROFILE.memTotalGb.toFixed(2)} GiB (<span class="hi">15%</span>)</span>
+            </div>
+            <div class="ff-row">
+              <span class="k">Disk</span>
+              <span class="v">{SYSTEM_PROFILE.diskUsedGb.toFixed(2)} GiB / {SYSTEM_PROFILE.diskTotalTb} (<span class="hi">{SYSTEM_PROFILE.diskPct}%</span>) - btrfs</span>
+            </div>
           </div>
         </div>
       )}
@@ -115,13 +148,28 @@ export function KittyWindow(props: KittyWindowProps) {
         <span class="prompt-pill">⌂ ~</span>
         <span class="prompt-chev">»</span>
         <input
+          ref={inputRef}
           value={input()}
           onInput={(e) => setInput(e.currentTarget.value)}
-          placeholder="escribe 'help' o 'hyprctl animations'..."
+          onKeyDown={(e) => {
+            if (e.key === "ArrowUp") {
+              e.preventDefault();
+              const next = Math.min(history().length - 1, histIdx() + 1);
+              if (next >= 0 && history()[next] !== undefined) {
+                setHistIdx(next);
+                setInput(history()[next]);
+              }
+            } else if (e.key === "ArrowDown") {
+              e.preventDefault();
+              const next = histIdx() - 1;
+              setHistIdx(next);
+              setInput(next >= 0 ? history()[next] : "");
+            }
+          }}
           spellcheck={false}
           autocomplete="off"
         />
-        <span class="prompt-clock">01:25</span>
+        <span class="prompt-clock">{nowClock()}</span>
       </form>
     </div>
   );

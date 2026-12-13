@@ -74,15 +74,20 @@ pub fn fase_servicios(ctx: &mut Ctx) {
         return;
     }
     habilitar(ctx, "NetworkManager.service");
+    habilitar(ctx, "systemd-resolved.service");
     if ctx.tiene_bluetooth {
         habilitar(ctx, "bluetooth.service");
     } else {
         ctx.nota("sin Bluetooth detectado: no habilito el servicio");
     }
-    if ctx.tiene_ssd {
+    if ctx.tiene_ssd && !ctx.es_vm {
         habilitar(ctx, "fstrim.timer");
     } else {
-        ctx.nota("sin SSD detectado: no habilito fstrim");
+        ctx.nota("sin SSD físico detectado: no habilito fstrim");
+    }
+    habilitar(ctx, "paccache.timer");
+    if ctx.es_portatil {
+        habilitar(ctx, "power-profiles-daemon.service");
     }
     if ctx.gpu_nvidia {
         for unidad in [
@@ -93,8 +98,11 @@ pub fn fase_servicios(ctx: &mut Ctx) {
             habilitar(ctx, unidad);
         }
     }
-    if ctx.cpu_intel {
+    if ctx.cpu_intel && !ctx.es_vm {
         habilitar(ctx, "thermald.service");
+    }
+    if !ctx.es_vm {
+        habilitar(ctx, "ananicy-cpp.service");
     }
     habilitar(ctx, "systemd-timesyncd.service");
     if command_ok("systemctl", &["is-enabled", "display-manager.service"]) {
@@ -200,20 +208,35 @@ pub fn fase_sistema(ctx: &mut Ctx) {
         ctx.nota("sin tarjeta wifi: salto el ajuste de wifi");
     }
 
-    if Path::new("/sys/devices/system/cpu/cpu0/cpufreq").is_dir() {
+    if Path::new("/usr/lib/systemd/system-generators/systemd-zram-generator").exists()
+        && !Path::new("/etc/systemd/zram-generator.conf").exists()
+        && !Path::new("/usr/lib/systemd/zram-generator.conf").exists()
+    {
+        if instalar_etc(ctx, "etc/systemd/zram-generator.conf") {
+            recargar = true;
+        }
+    } else {
+        ctx.nota("zram-generator ya configurado por la distro o no instalado");
+    }
+
+    if !ctx.es_vm && !ctx.es_portatil && Path::new("/sys/devices/system/cpu/cpu0/cpufreq").is_dir()
+    {
         if instalar_etc(ctx, "etc/systemd/system/max-performance.service") {
             recargar = true;
         }
     } else {
-        ctx.nota("sin cpufreq: salto max-performance");
+        ctx.nota("portátil, VM o sin cpufreq: salto max-performance");
     }
 
-    if Path::new("/usr/bin/scx_lavd").exists() && Path::new("/sys/kernel/sched_ext").is_dir() {
+    if !ctx.es_vm
+        && Path::new("/usr/bin/scx_lavd").exists()
+        && Path::new("/sys/kernel/sched_ext").is_dir()
+    {
         if instalar_etc(ctx, "etc/systemd/system/scx-sched.service") {
             recargar = true;
         }
     } else {
-        ctx.nota("scx_lavd o sched_ext no disponibles: salto scx-sched");
+        ctx.nota("VM, sin scx_lavd o sin sched_ext: salto scx-sched");
     }
 
     if recargar && ctx.systemd_activo() {

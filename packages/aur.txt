@@ -1,2 +1,6 @@
-# Paquetes del AUR (se instalan con paru; si no está, el instalador lo compila).
+# TypeTest · paquetes del AUR (instalados con paru o yay sin sudo).
+libastal-io-git
+libastal-git
+libastal-4-git
+aylurs-gtk-shell-git
 bibata-cursor-theme-bin

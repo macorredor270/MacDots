@@ -25,8 +25,12 @@ fn driver() -> Option<String> {
 
 pub fn opciones(driver: &str) -> Option<String> {
     match driver {
-        "mt7925e" | "mt7925u" => Some(format!("options {driver} disable_aspm=1\n")),
+        "mt7925e" | "mt7925u" | "mt7921e" => Some(format!("options {driver} disable_aspm=1\n")),
         "iwlwifi" => Some("options iwlwifi power_save=0\n".to_string()),
+        "rtw89_pci" => {
+            Some("options rtw89_pci disable_aspm_l1=y disable_aspm_l1ss=y\n".to_string())
+        }
+        "rtw88_pci" => Some("options rtw88_pci disable_aspm=y\n".to_string()),
         _ => None,
     }
 }
@@ -79,6 +83,18 @@ mod tests {
         assert_eq!(
             opciones("iwlwifi").as_deref(),
             Some("options iwlwifi power_save=0\n")
+        );
+    }
+
+    #[test]
+    fn realtek_desactiva_aspm() {
+        assert_eq!(
+            opciones("rtw89_pci").as_deref(),
+            Some("options rtw89_pci disable_aspm_l1=y disable_aspm_l1ss=y\n")
+        );
+        assert_eq!(
+            opciones("rtw88_pci").as_deref(),
+            Some("options rtw88_pci disable_aspm=y\n")
         );
     }
 

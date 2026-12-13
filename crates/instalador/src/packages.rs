@@ -38,13 +38,16 @@ pub fn detectar_hardware(ctx: &mut Ctx) {
     let cpu = fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
     ctx.cpu_amd = cpu.contains("AuthenticAMD");
     ctx.cpu_intel = cpu.contains("GenuineIntel");
+    let multilib = crate::ctx::multilib_activo();
     ctx.say(&format!(
-        "  hardware: GPU nvidia={} amd={} intel={} · CPU amd={} intel={}",
+        "  hardware: GPU nvidia={} amd={} intel={} · CPU amd={} intel={} · vm={} · multilib={}",
         ctx.gpu_nvidia as u8,
         ctx.gpu_amd as u8,
         ctx.gpu_intel as u8,
         ctx.cpu_amd as u8,
-        ctx.cpu_intel as u8
+        ctx.cpu_intel as u8,
+        ctx.es_vm as u8,
+        multilib as u8
     ));
 }
 
@@ -266,12 +269,16 @@ fn agregar_nvidia(ctx: &mut Ctx, lista: &mut Vec<String>) {
             "lib32-nvidia-utils",
         )
     };
+    let multilib = crate::ctx::multilib_activo();
     if let Some(previo) = modulo_nvidia_instalado() {
         ctx.ok(&format!(
             "NVIDIA: {previo} ya trae el módulo; no instalo otro controlador"
         ));
-        for p in [utils, settings, lib32, "libva-nvidia-driver", "egl-wayland"] {
+        for p in [utils, settings, "libva-nvidia-driver", "egl-wayland"] {
             lista.push(p.into());
+        }
+        if multilib {
+            lista.push(lib32.into());
         }
         return;
     }
@@ -280,11 +287,13 @@ fn agregar_nvidia(ctx: &mut Ctx, lista: &mut Vec<String>) {
         driver,
         utils,
         settings,
-        lib32,
         "libva-nvidia-driver",
         "egl-wayland",
     ] {
         lista.push(p.into());
+    }
+    if multilib {
+        lista.push(lib32.into());
     }
     if let Ok(rd) = fs::read_dir("/usr/lib/modules") {
         for e in rd.flatten() {
@@ -407,18 +416,31 @@ pub fn fase_paquetes(ctx: &mut Ctx) {
     let lista_aur = ctx.repo.join("packages/aur.txt");
 
     let mut lista: Vec<String> = leer_lista(&lista_pacman);
-    if ctx.cpu_amd {
-        lista.push("amd-ucode".into());
-    }
-    if ctx.cpu_intel {
-        lista.push("intel-ucode".into());
+    let multilib = crate::ctx::multilib_activo();
+    if !ctx.es_vm {
+        if ctx.cpu_amd {
+            lista.push("amd-ucode".into());
+        }
+        if ctx.cpu_intel {
+            lista.push("intel-ucode".into());
+            lista.push("thermald".into());
+        }
     }
     if ctx.gpu_nvidia {
         agregar_nvidia(ctx, &mut lista);
     }
     if ctx.gpu_amd {
-        for p in ["mesa", "vulkan-radeon", "lib32-mesa", "lib32-vulkan-radeon"] {
+        for p in [
+            "mesa",
+            "vulkan-radeon",
+            "libva-mesa-driver",
+            "vulkan-mesa-layers",
+        ] {
             lista.push(p.into());
+        }
+        if multilib {
+            lista.push("lib32-mesa".into());
+            lista.push("lib32-vulkan-radeon".into());
         }
     }
     if ctx.gpu_intel {
@@ -427,18 +449,22 @@ pub fn fase_paquetes(ctx: &mut Ctx) {
             "vulkan-intel",
             "intel-media-driver",
             "libva-intel-driver",
-            "lib32-mesa",
-            "lib32-vulkan-intel",
-            "lib32-libva-intel-driver",
         ] {
             lista.push(p.into());
         }
-    }
-    if ctx.cpu_intel {
-        lista.push("thermald".into());
+        if multilib {
+            for p in [
+                "lib32-mesa",
+                "lib32-vulkan-intel",
+                "lib32-libva-intel-driver",
+            ] {
+                lista.push(p.into());
+            }
+        }
     }
     if ctx.es_portatil {
         lista.push("upower".into());
+        lista.push("power-profiles-daemon".into());
     }
     lista.sort();
     lista.dedup();

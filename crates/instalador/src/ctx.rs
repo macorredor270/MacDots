@@ -95,6 +95,7 @@ pub struct Ctx {
     pub aur: bool,
     pub pendiente_reinicio: bool,
     pub es_portatil: bool,
+    pub es_vm: bool,
     pub perfil: PathBuf,
     pub perfil_guardado: bool,
     pub tiene_wifi: bool,
@@ -127,6 +128,7 @@ impl Ctx {
                 _ => None,
             });
         let es_portatil = guardado.unwrap_or_else(tiene_bateria);
+        let es_vm = detectar_vm();
         let perfil_guardado = guardado.is_some();
         let do_paquetes = !opts.sin_paquetes;
         let do_sistema = !opts.sin_sistema;
@@ -157,6 +159,7 @@ impl Ctx {
             aur: true,
             pendiente_reinicio: false,
             es_portatil,
+            es_vm,
             perfil,
             perfil_guardado,
             tiene_wifi: false,
@@ -532,6 +535,31 @@ pub fn tiene_bateria() -> bool {
         .map(|rd| {
             rd.flatten()
                 .any(|e| e.file_name().to_string_lossy().starts_with("BAT"))
+        })
+        .unwrap_or(false)
+}
+
+pub fn detectar_vm() -> bool {
+    if let Ok(out) = Command::new("systemd-detect-virt").arg("--vm").output() {
+        if out.status.success() {
+            let v = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            return !v.is_empty() && v != "none";
+        }
+    }
+    let dmi = fs::read_to_string("/sys/class/dmi/id/product_name")
+        .unwrap_or_default()
+        .to_lowercase();
+    ["qemu", "kvm", "virtualbox", "vmware", "bochs", "hyper-v"]
+        .iter()
+        .any(|k| dmi.contains(k))
+}
+
+pub fn multilib_activo() -> bool {
+    fs::read_to_string("/etc/pacman.conf")
+        .map(|txt| {
+            txt.lines()
+                .map(str::trim)
+                .any(|l| l == "[multilib]" && !l.starts_with('#'))
         })
         .unwrap_or(false)
 }

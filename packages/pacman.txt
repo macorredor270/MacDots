@@ -1,21 +1,30 @@
-# Paquetes oficiales (repos de Arch/CachyOS). Una línea por paquete; # = comentario.
-# El instalador solo instala los que faltan y se salta los que no existan en tus repos.
+# TypeTest · paquetes oficiales (Arch Linux / CachyOS).
+# Una línea por paquete; # = comentario.
+# El instalador instala solo lo que falta y omite paquetes inexistentes en tus repos.
 
-## Base del instalador y reconocimiento
+## Base, compilación y reconocimiento de hardware
 base-devel
 rust
 git
 curl
+python
+nodejs
+npm
+jq
+ripgrep
+fd
 fzf
 zoxide
+bat
 dmidecode
 usbutils
 pciutils
 rsync
 nano
+pacman-contrib
 linux-firmware
 
-## Sesión Hyprland
+## Sesión Hyprland y escritorio Wayland
 hyprland
 sddm
 hyprlock
@@ -26,14 +35,19 @@ polkit-kde-agent
 qt6-wayland
 swaybg
 
-## Fondos: selector, fundido, diálogo de carpetas y bloqueo
+## Runtime GTK4 / AGS v3 (TypeTest Shell)
+gjs
+gtk4
+gtk4-layer-shell
+libadwaita
+gobject-introspection
+
+## Fondos, multimedia y utilidades visuales
 awww
 playerctl
 ffmpeg
 zenity
 imagemagick
-
-## Barra, lanzador, notificaciones, terminal
 rofi
 rofi-emoji
 mako
@@ -41,7 +55,7 @@ libnotify
 kitty
 fastfetch
 
-## Capturas, portapapeles, brillo, volumen
+## Capturas, portapapeles, brillo y volumen
 grim
 slurp
 wl-clipboard
@@ -49,13 +63,13 @@ cliphist
 brightnessctl
 pavucontrol
 
-## Shell
+## Shell moderna
 zsh
 zsh-autosuggestions
 zsh-syntax-highlighting
 starship
 
-## Fuentes, iconos y tema
+## Fuentes, iconos y tema oscuro
 inter-font
 ttf-jetbrains-mono-nerd
 noto-fonts
@@ -65,7 +79,7 @@ papirus-icon-theme
 adwaita-icon-theme
 adw-gtk-theme
 
-## Audio, vídeo y archivos
+## Audio, vídeo y gestor de archivos
 pipewire
 pipewire-alsa
 pipewire-pulse
@@ -80,8 +94,8 @@ iw
 bluez
 bluez-utils
 
-## Rendimiento, diagnóstico de GPU y utilidades de la barra
+## Rendimiento, memoria zram y diagnóstico GPU
+zram-generator
 scx-scheds
 vulkan-tools
 libva-utils
-bat

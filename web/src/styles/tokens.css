@@ -1,34 +1,95 @@
+/* ═══════════════════════════════════════════════════════════════
+   TYPETEST DESIGN SYSTEM — Vercel Geist + Apple Liquid Glass
+   Design System — Geist + Liquid Glass + Hyprland 0.57
+   ═══════════════════════════════════════════════════════════════ */
+
 :root {
-  /* Curva exacta de hyprland.lua: fluid = (0.16, 1.0, 0.30, 1.0) */
+  /* Texto (Geist dark — contraste >= 4.5:1) */
+  --fg-primary: #ededed;
+  --fg-secondary: #a0a0a0;
+  --fg-tertiary: #666666;
+
+  /* Superficies Liquid Glass exactas de TypeTest/style.css */
+  --glass-bar: rgba(16, 16, 20, 0.92);
+  --glass-popover: rgba(16, 16, 20, 0.97);
+  --glass-lock: rgba(16, 16, 20, 0.86);
+  --glass-lock-auth: rgba(16, 16, 20, 0.94);
+  --glass-fondos: rgba(16, 16, 20, 0.97);
+  --glass-win: rgba(11, 14, 21, 0.72);
+  --surface-subtle: rgba(255, 255, 255, 0.04);
+  --surface-input: rgba(0, 0, 0, 0.36);
+
+  /* Bordes y resalte interior de cristal */
+  --border-default: rgba(255, 255, 255, 0.08);
+  --border-hover: rgba(255, 255, 255, 0.14);
+  --border-focus: rgba(255, 255, 255, 0.24);
+  --glass-inset: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+
+  /* Estados interactivos */
+  --state-hover: rgba(255, 255, 255, 0.06);
+  --state-pressed: rgba(255, 255, 255, 0.1);
+  --state-selected: rgba(255, 255, 255, 0.08);
+  --action-bg: #ededed;
+  --action-fg: #0a0a0a;
+
+  /* Semánticos Geist dark */
+  --sem-red: #ff6166;
+  --sem-amber: #f5a623;
+  --sem-green: #46a758;
+  --accent: #6ea8fe;
+  --accent-soft: rgba(110, 168, 254, 0.18);
+
+  /* Tipografía TypeTest */
+  --font-sans: "Geist", "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "Geist Mono", "JetBrains Mono", ui-monospace, monospace;
+
+  /* Escala tipográfica */
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-bar: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-lock-clock: clamp(84px, 12vw, 160px);
+
+  /* Rejilla de espaciado (4px) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Radios (Vercel crisp) */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-pill: 999px;
+
+  /* Sombras en capas */
+  --shadow-sm:
+    0 4px 12px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.45),
+    var(--glass-inset);
+  --shadow-md:
+    0 12px 32px rgba(0, 0, 0, 0.48), 0 2px 6px rgba(0, 0, 0, 0.4),
+    var(--glass-inset);
+  --shadow-lg:
+    0 24px 56px rgba(0, 0, 0, 0.6), 0 4px 12px rgba(0, 0, 0, 0.45),
+    var(--glass-inset);
+
+  /* Movimiento TypeTest + Hyprland 0.57 fluid */
+  --dur-out: 100ms;
+  --dur-hover: 120ms;
+  --dur-in: 170ms;
+  --dur-layout: 240ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
   --fluid-bezier: cubic-bezier(0.16, 1, 0.3, 1);
   --anim-win-in: 300ms;
   --anim-win-out: 250ms;
   --anim-win-move: 300ms;
   --anim-ws-slide: 320ms;
   --anim-layer: 240ms;
-
-  /* Liquid Glass — calibrado con decoration.blur (size 7, passes 2, vibrancy 0.35) */
   --glass-blur: 18px;
-  --glass-bg: rgba(11, 15, 23, 0.68);
-  --glass-bg-deep: rgba(9, 13, 21, 0.78);
-  --glass-pill: rgba(10, 14, 21, 0.76);
-  --glass-border: rgba(255, 255, 255, 0.14);
-  --glass-border-active: linear-gradient(135deg, rgba(255, 255, 255, 0.92), rgba(140, 140, 140, 0.82));
-  --glass-shadow: 0 18px 46px rgba(0, 0, 0, 0.54);
-
-  /* Colores inspirados en las capturas (Arch / CachyOS / lago alpino) */
-  --accent: #6ea8fe;
-  --accent-soft: rgba(110, 168, 254, 0.18);
-  --amber: #f5b952;
-  --green: #6ee7b7;
-  --red: #f87171;
-  --text: #eef2f8;
-  --text-muted: rgba(238, 242, 248, 0.62);
-  --text-dim: rgba(238, 242, 248, 0.42);
-
-  /* Geometría Hyprland */
-  --radius-win: 10px;
-  --radius-pill: 10px;
-  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
