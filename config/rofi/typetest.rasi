@@ -1,14 +1,15 @@
 * {
-    bg:            rgba(10, 10, 10, 0.95);
-    surface:       rgba(255, 255, 255, 0.04);
-    surface-sel:   rgba(255, 255, 255, 0.08);
-    border:        rgba(255, 255, 255, 0.10);
-    border-sel:    rgba(255, 255, 255, 0.14);
+    bg:            rgba(12, 12, 14, 0.96);
+    surface:       rgba(255, 255, 255, 0.035);
+    surface-sel:   rgba(255, 255, 255, 0.09);
+    border:        rgba(255, 255, 255, 0.09);
+    border-focus:  rgba(255, 255, 255, 0.15);
+    divider:       rgba(255, 255, 255, 0.06);
     fg:            #A0A0A0;
     fg-bright:     #EDEDED;
-    fg-dim:        #666666;
+    fg-dim:        #6E6E73;
 
-    font: "Inter 13";
+    font: "Inter 12.5";
     background-color: transparent;
     text-color: @fg;
     margin: 0;
@@ -22,9 +23,9 @@ window {
     background-color: @bg;
     border: 1px solid;
     border-color: @border;
-    border-radius: 8px;
-    width: 540px;
-    padding: 12px;
+    border-radius: 10px;
+    width: 560px;
+    padding: 14px;
 }
 
 mainbox {
@@ -35,10 +36,19 @@ mainbox {
 inputbar {
     background-color: @surface;
     border: 1px solid;
-    border-color: @border;
-    border-radius: 6px;
-    padding: 10px 12px;
-    children: [ "entry" ];
+    border-color: @border-focus;
+    border-radius: 8px;
+    padding: 10px 14px;
+    spacing: 10px;
+    children: [ "textbox-search-icon", "entry" ];
+}
+
+textbox-search-icon {
+    expand: false;
+    str: "";
+    font: "JetBrainsMono Nerd Font 12";
+    text-color: @fg-dim;
+    vertical-align: 0.5;
 }
 
 entry {
@@ -50,8 +60,8 @@ entry {
 
 listview {
     columns: 1;
-    lines: 7;
-    spacing: 4px;
+    lines: 8;
+    spacing: 3px;
     cycle: true;
     dynamic: true;
     scrollbar: false;
@@ -59,10 +69,10 @@ listview {
 }
 
 element {
-    padding: 8px 12px;
+    padding: 9px 12px;
     border: 1px solid;
     border-color: transparent;
-    border-radius: 6px;
+    border-radius: 8px;
     spacing: 12px;
     orientation: horizontal;
 }
@@ -83,11 +93,11 @@ element selected.normal,
 element selected.active {
     background-color: @surface-sel;
     text-color: @fg-bright;
-    border-color: @border-sel;
+    border-color: @border-focus;
 }
 
 element-icon {
-    size: 24px;
+    size: 22px;
     vertical-align: 0.5;
 }
 
@@ -100,8 +110,10 @@ element-text {
 textbox-hints {
     expand: false;
     str: "↵ abrir   ·   ↑↓ navegar   ·   Esc cerrar";
-    font: "JetBrainsMono Nerd Font 11";
+    font: "JetBrainsMono Nerd Font 10.5";
     text-color: @fg-dim;
-    padding: 4px 4px 2px 4px;
+    border: 1px 0px 0px 0px;
+    border-color: @divider;
+    padding: 10px 4px 2px 4px;
     horizontal-align: 0.5;
 }

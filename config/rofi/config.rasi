@@ -2,6 +2,9 @@ configuration {
     modi: "drun,run,window";
     show-icons: true;
     drun-display-format: "{name}";
+    matching: "fuzzy";
+    sorting-method: "fzf";
+    sort: true;
     disable-history: false;
     steal-focus: true;
     hover-select: false;
