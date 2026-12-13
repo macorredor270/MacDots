@@ -6,6 +6,7 @@
 mod claude;
 mod fmt;
 mod fondo;
+mod limpiar;
 mod rofi;
 mod screenshot;
 mod util;
@@ -41,6 +42,7 @@ fn main() {
         "fmt-code" => fmt::run(rest),
         "claude-sessions" => claude::run(rest),
         "vol" => vol::run(rest),
+        "limpiar" => limpiar::run(rest),
         "ayuda" | "--help" | "-h" | "help" => {
             print_help();
             Ok(())
@@ -62,6 +64,7 @@ fn print_help() {
   mac screenshot region|full        captura al portapapeles\n\
   mac rofi-clipboard                historial del portapapeles\n\
   mac fmt-code [--lang X] ARCHIVO   formatea un archivo\n\
+  mac limpiar [--aplicar]           libera espacio (pregunta antes de borrar)\n\
   mac claude-sessions [--here|--pick]   sesiones de Claude Code\n\
 \n\
 Los enlaces con estos nombres se crean al ejecutar el instalador de macdots."

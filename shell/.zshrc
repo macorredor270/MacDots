@@ -154,7 +154,7 @@ claude() {
 
 # ── atajos del sistema ──
 alias actualizar='sudo pacman -Syu && (command -v yay &>/dev/null && yay -Sua --noconfirm || true)'
-alias limpiar='sudo rm -rf /var/cache/pacman/pkg/download-* && sudo pacman -Sc --noconfirm && rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}"/thumbnails/* && echo "✔ Limpieza completada."'
+alias limpiar='mac limpiar --aplicar'   # enseña y pregunta antes de borrar
 alias espejos='sudo cachyos-rate-mirrors'
 alias puertos='sudo ss -tulpn'
 alias mi-ip='curl -s ifconfig.me && echo'
