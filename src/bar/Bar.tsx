@@ -31,6 +31,7 @@ import {
   history,
   centerOpen,
   hoverCenter,
+  unreadDirects,
   notifActive,
   toggleNotifications,
 } from "../notifications/Notifications"
@@ -488,8 +489,10 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
               btn.set_visible(
                 notifActive.get() ||
                   pendingUpdates.get() > 0 ||
-                  updateStatus.get().available,
+                  updateStatus.get().available ||
+                  unreadDirects.get() > 0,
               )
+            unreadDirects.subscribe(sync)
             notifActive.subscribe(sync)
             pendingUpdates.subscribe(sync)
             updateStatus.subscribe(sync)
@@ -514,6 +517,11 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
               cssClasses={["stat-val", "notif-count"]}
               visible={history((h) => h.length > 0)}
               label={history((h) => `${h.length}`)}
+            />
+            <label
+              cssClasses={["stat-val", "notif-count", "chat-online"]}
+              visible={unreadDirects((n) => n > 0)}
+              label={unreadDirects((n) => `✉${n}`)}
             />
             <label
               cssClasses={["stat-val", "notif-count"]}

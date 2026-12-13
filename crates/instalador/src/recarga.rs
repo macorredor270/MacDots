@@ -21,6 +21,14 @@ fn relanzar_shell(ctx: &Ctx) -> std::io::Result<()> {
         .map(|_| ())
 }
 
+fn en_marcha(programa: &str) -> bool {
+    Command::new("pgrep")
+        .args(["-x", programa])
+        .stdout(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
 pub fn fase_recarga(ctx: &mut Ctx) {
     if ctx.opts.solo.is_some() || std::env::var_os("WAYLAND_DISPLAY").is_none() {
         return;
@@ -34,7 +42,9 @@ pub fn fase_recarga(ctx: &mut Ctx) {
     if which("hyprctl").is_some() && ctx.run("hyprctl", &["reload"], false) {
         ctx.ok("Hyprland recargado");
     }
-    if which("makoctl").is_some() {
+    // Solo si mako está en marcha: con libastal-notifd avisa la barra y
+    // `makoctl reload` fallaría siempre.
+    if which("makoctl").is_some() && en_marcha("mako") {
         let _ = ctx.run("makoctl", &["reload"], false);
     }
     if which("ags").is_none() {

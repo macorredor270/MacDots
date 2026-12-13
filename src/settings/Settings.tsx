@@ -101,6 +101,7 @@ import { openUpdaterModal } from "../updater/UpdaterModal"
 import { openTaskManager } from "../taskmanager/TaskManager"
 import { ProjectCard, refreshFailures } from "../components/ProjectCard"
 import { MacAscii3D } from "../components/MacAscii3D"
+import { CommunityPage } from "./Community"
 import { updateStatus } from "../services/updater"
 import {
   DiagItem,
@@ -120,6 +121,7 @@ type SettingsTab =
   | "sistema"
   | "diagnostico"
   | "acerca"
+  | "comunidad"
 
 type PowerConfirm = "reboot" | "poweroff" | "logout" | null
 
@@ -152,6 +154,10 @@ const NAV_SECTIONS: NavSection[] = [
       { id: "diagnostico", label: tx("Diagnóstico"), icon: "cpu.svg" },
       { id: "acerca", label: tx("Acerca de MacDots"), icon: "mac.svg" },
     ],
+  },
+  {
+    title: tx("Comunidad"),
+    items: [{ id: "comunidad", label: tx("Chat"), icon: "chat.svg" }],
   },
 ]
 
@@ -2128,6 +2134,14 @@ export function Settings(monitor: Gdk.Monitor) {
                   </box>
                 </box>
               </box>
+
+              <CommunityPage
+                visible={createComputed(
+                  [settingsVisible, activeTab],
+                  (vis, tab) => vis && tab === "comunidad",
+                )}
+                onLeave={closeSettingsModal}
+              />
 
               {/* ── 9. ACERCA DE MACDOTS ── */}
               <box

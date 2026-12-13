@@ -196,6 +196,9 @@ hl.animation({ leaf = "border",      enabled = true, speed = 2.0, bezier = "flui
 hl.animation({ leaf = "layersIn",    enabled = true, speed = 1.8, bezier = "fluid", style = "popin 96%" })
 hl.animation({ leaf = "layersOut",   enabled = true, speed = 1.0, bezier = "fluid", style = "fade" })
 
+-- El chat de la comunidad flota y centrado.
+hl.window_rule({ name = "chat-macdots", match = { title = "^MacDots Chat$" }, float = true, size = { 940, 640 }, center = true })
+
 -- Juegos a pantalla completa sin esperar al refresco: menos retraso.
 hl.window_rule({ name = "juegos-sin-espera", match = { class = "^(steam_app_.*|gamescope)$" }, immediate = true })
 
@@ -246,6 +249,7 @@ bind(mod .. " + W",            run("ags request -i typetest open-wifi"))
 bind(mod .. " + B",            run("ags request -i typetest open-bluetooth"))
 bind(mod .. " + A",            run("ags request -i typetest open-audio"))
 bind(mod .. " + N",            run("ags request -i typetest notifications"))
+bind(mod .. " + M",            run("ags request -i typetest chat"))
 bind(mod .. " + Escape",       run("ags request -i typetest open-power"))
 bind("CTRL + SHIFT + Escape",  run("ags request -i typetest toggle-taskmanager"))
 

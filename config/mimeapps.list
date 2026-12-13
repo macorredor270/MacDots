@@ -180,3 +180,16 @@ application/vnd.ms-cab-compressed=org.gnome.FileRoller.desktop;org.gnome.Nautilu
 application/x-cd-image=org.gnome.FileRoller.desktop;org.gnome.Nautilus.desktop;
 application/vnd.debian.binary-package=org.gnome.FileRoller.desktop;
 application/x-rpm=org.gnome.FileRoller.desktop;
+
+# ── Documentos de Office y OpenDocument (abiword: texto · gnumeric: hojas) ──
+application/msword=abiword.desktop;
+application/vnd.openxmlformats-officedocument.wordprocessingml.document=abiword.desktop;
+application/vnd.oasis.opendocument.text=abiword.desktop;
+application/rtf=abiword.desktop;
+application/vnd.ms-excel=gnumeric.desktop;
+application/vnd.openxmlformats-officedocument.spreadsheetml.sheet=gnumeric.desktop;
+application/vnd.oasis.opendocument.spreadsheet=gnumeric.desktop;
+
+# ── Scripts: se ven y editan, no se abren en un terminal de regalo ──
+application/x-sh=com.microsoft.VSCode.desktop;
+text/x-shellscript=com.microsoft.VSCode.desktop;

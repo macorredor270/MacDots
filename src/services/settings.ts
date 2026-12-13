@@ -36,6 +36,10 @@ export interface UserSettings {
   nightLight: boolean
   idleOffMin: number
   idleLockMin: number
+  // Comunidad: apagada de fábrica
+  community: boolean
+  nick: string
+  frase: string
   powerProfile?: string
 }
 
@@ -65,6 +69,9 @@ export const DEFAULT_SETTINGS: UserSettings = {
   nightLight: false,
   idleOffMin: 0,
   idleLockMin: 0,
+  community: false,
+  nick: "",
+  frase: "",
 }
 
 const SETTINGS_DIR = `${GLib.get_home_dir()}/.config/typetest`
@@ -103,6 +110,8 @@ function sanitizeSettings(raw: unknown): UserSettings {
       out[key] = value
     }
   }
+  out.nick = String(out.nick).slice(0, 16)
+  out.frase = String(out.frase).slice(0, 80)
   out.kbLayout = String(out.kbLayout).replace(/[^a-zA-Z0-9,_-]/g, "")
   if (
     typeof src.powerProfile === "string" &&

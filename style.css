@@ -2289,3 +2289,84 @@ tooltip {
   color: #ffb3b5;
   font-size: var(--text-xs);
 }
+
+/* ── Comunidad: chat con aire de terminal ───────────────────────── */
+.chat-window {
+  background-color: var(--glass-popover);
+  color: var(--fg-primary);
+}
+.chat-side {
+  padding: var(--space-3);
+  background-color: rgba(0, 0, 0, 0.28);
+}
+.chat-main {
+  padding: var(--space-3);
+}
+.chat-title {
+  font-size: var(--text-md);
+  font-weight: 700;
+  font-family: var(--font-mono);
+}
+.chat-box {
+  padding: 10px 12px;
+  background-color: rgba(0, 0, 0, 0.55);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+}
+.chat-channel {
+  padding: 5px 8px;
+  border-radius: var(--radius-md);
+}
+.chat-channel:hover,
+.chat-channel.active {
+  background-color: var(--state-hover);
+}
+.chat-plain {
+  padding: 0 2px;
+  min-width: 0;
+  min-height: 0;
+}
+.chat-flag {
+  color: var(--fg-tertiary);
+}
+.chat-flag:hover {
+  color: var(--sem-amber);
+}
+.avatar {
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hover);
+}
+.chat-badge {
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background-color: #3ddc84;
+  color: #06210f;
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.chat-file {
+  padding: 8px 10px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background-color: var(--glass-popover);
+}
+.chat-time {
+  color: var(--fg-tertiary);
+  font-size: var(--text-xs);
+}
+.chat-who,
+.chat-online {
+  color: #3ddc84;
+  font-weight: 600;
+  font-family: var(--font-mono);
+}
+.chat-who.mine {
+  color: var(--accent, #7ab8ff);
+}
+.chat-text {
+  color: var(--fg-primary);
+}
+.chat-problem {
+  color: var(--sem-amber);
+  font-size: var(--text-sm);
+}

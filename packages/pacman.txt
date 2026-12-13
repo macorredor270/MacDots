@@ -51,6 +51,8 @@ zenity
 imagemagick
 rofi
 rofi-emoji
+# cifrado de los mensajes directos de la comunidad
+age
 mako
 libnotify
 kitty
@@ -115,6 +117,9 @@ zathura-pdf-mupdf
 zathura-cb
 zathura-djvu
 file-roller
+# visores de documentos de Office (doble clic sin selector)
+abiword
+gnumeric
 gnome-text-editor   # texto y código cuando no hay VS Code (~3 MB)
 7zip
 unrar

@@ -12,6 +12,8 @@ import {
 } from "../services/settings"
 import { pendingUpdates, refreshPendingUpdates } from "../services/desktop"
 import { checkRemoteUpdate, updateStatus } from "../services/updater"
+import { online, unread } from "../services/community"
+import { openChat } from "../community/ChatWindow"
 import { HOVER_CLOSE_MS, bindMotion } from "../services/state"
 
 const POPUP_MS = 6000
@@ -224,6 +226,34 @@ function Updates() {
   )
 }
 
+// Directos sin leer (los del canal general no avisan aquí).
+export const unreadDirects = unread((u) =>
+  Object.entries(u).reduce((sum, [conv, n]) => (conv ? sum + n : sum), 0),
+)
+
+function Directs() {
+  return (
+    <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["notif"]} spacing={6} visible={unreadDirects((n) => n > 0)}>
+      <label
+        cssClasses={["notif-summary"]}
+        xalign={0}
+        label={unreadDirects((n) => tx("{0} mensajes directos sin leer", n))}
+      />
+      <button
+        cssClasses={["set-btn"]}
+        halign={Gtk.Align.START}
+        onClicked={() => {
+          const conv = Object.keys(unread.get()).find((c) => c !== "")
+          toggleNotifications()
+          openChat(conv)
+        }}
+      >
+        <label label={tx("Abrir chat")} />
+      </button>
+    </box>
+  )
+}
+
 function buildWindows(monitor: Gdk.Monitor) {
   const anchor = Astal.WindowAnchor.TOP | Astal.WindowAnchor.RIGHT
 
@@ -299,6 +329,13 @@ function buildWindows(monitor: Gdk.Monitor) {
             <label label={tx("Borrar todo")} />
           </button>
         </box>
+        <label
+          cssClasses={["chat-online"]}
+          xalign={0}
+          visible={online((o) => o.length > 0)}
+          label={online((o) => tx("{0} usando MacDots ahora", o.length))}
+        />
+        <Directs />
         <Updates />
         <label
           cssClasses={["notif-empty"]}
