@@ -117,7 +117,10 @@ El instalador de `MacDots` detecta automáticamente el equipo y adapta drivers, 
 
 El instalador pone la M-A-C en 3D al encender, reiniciar y apagar (Plymouth) y, si aún no has elegido fondo, la M de cristal.
 La barra se dibuja por CPU (menos RAM y la memoria de vídeo libre para juegos); `MACDOTS_GPU=1` la devuelve a la GPU.
-El menú de GRUB usa el tema «Cristal azul» (`extras/grub`). Para quitarlo, borra la línea `GRUB_THEME` de `/etc/default/grub` y ejecuta `sudo grub-mkconfig -o /boot/grub/grub.cfg`.
+El menú de GRUB (`extras/grub`) lleva logos, la M-A-C girando al entrar, los USB con cargador real y «Buscar más USB». Para quitarlo:
+`sudo rm /etc/grub.d/99_macdots && sudo sed -i '/^GRUB_THEME=/d' /etc/default/grub && sudo grub-mkconfig -o /boot/grub/grub.cfg`.
+Los logos de distribuciones son del tema de iconos Papirus (GPL-3.0); cada marca pertenece a su dueño.
+
 Para quitar la animación: `sudo rm /etc/mkinitcpio.conf.d/90-macdots-plymouth.conf && sudo mkinitcpio -P`.
 
 ---

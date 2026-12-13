@@ -1,13 +1,15 @@
-# MacDots · tema de GRUB «Cristal azul». Imágenes y fuentes: scripts/gen_grub_theme.sh
+# MacDots · tema de GRUB. Botones como los de la shell: negros, y blanco el
+# elegido. La M queda a la derecha y ningún texto la pisa.
+# Imágenes, logos y fuentes: scripts/gen_grub_theme.sh
 title-text: ""
 desktop-image: "background.png"
 desktop-image-scale-method: "crop"
 desktop-image-h-align: "right"
-desktop-color: "#04070d"
+desktop-color: "#03060c"
 
 + label {
-  left = 9%
-  top = 30%
+  left = 8%
+  top = 11%
   width = 30%
   height = 48
   text = "MacDots"
@@ -17,26 +19,26 @@ desktop-color: "#04070d"
 
 + boot_menu {
   left = 8%
-  top = 39%
-  width = 28%+150
-  height = 37%
+  top = 22%
+  width = 28%+210
+  height = 66%
   item_font = "MacDots Regular 22"
-  item_color = "#a0a0a0"
+  item_color = "#d4d4d4"
   selected_item_color = "#0a0a0a"
   item_height = 40
-  item_spacing = 18
+  item_spacing = 26
   item_padding = 8
-  icon_width = 0
-  icon_height = 0
-  item_icon_space = 0
+  icon_width = 36
+  icon_height = 36
+  item_icon_space = 14
   item_pixmap_style = "item_*.png"
   selected_item_pixmap_style = "select_*.png"
   scrollbar = false
 }
 
 + label {
-  left = 9%
-  top = 78%
+  left = 8%
+  top = 89%
   width = 40%
   height = 20
   text = "↑ ↓ elegir · Intro arrancar · E editar"
@@ -46,8 +48,8 @@ desktop-color: "#04070d"
 
 + label {
   id = "__timeout__"
-  left = 9%
-  top = 82%
+  left = 8%
+  top = 93%
   width = 40%
   height = 20
   text = "Arranca solo en %d s"

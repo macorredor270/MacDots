@@ -6,6 +6,7 @@ mod ctx;
 mod diagnostico;
 mod equipo;
 mod estabilidad;
+mod grub;
 mod links;
 mod packages;
 mod recarga;

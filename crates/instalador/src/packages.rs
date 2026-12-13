@@ -561,6 +561,10 @@ pub fn fase_paquetes(ctx: &mut Ctx) {
 }
 
 pub fn escribir_root(ctx: &mut Ctx, path: &str, contenido: &str) {
+    escribir_root_modo(ctx, path, contenido, "644");
+}
+
+pub fn escribir_root_modo(ctx: &mut Ctx, path: &str, contenido: &str, modo: &str) {
     if ctx.opts.simular {
         println!("  [sim] escribir {path}");
         return;
@@ -583,7 +587,7 @@ pub fn escribir_root(ctx: &mut Ctx, path: &str, contenido: &str) {
         return;
     }
     let tmp_s = tmp.to_string_lossy().to_string();
-    if ctx.run("install", &["-Dm", "644", tmp_s.as_str(), path], true) {
+    if ctx.run("install", &["-Dm", modo, tmp_s.as_str(), path], true) {
         ctx.ok(&format!("instalado: {path}"));
     }
     let _ = fs::remove_file(&tmp);

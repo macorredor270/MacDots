@@ -6,10 +6,10 @@ use std::path::Path;
 
 use crate::ctx::{which, Ctx};
 use crate::estabilidad::mb_libres;
+use crate::grub;
 use crate::packages::{escribir_root, instalar_pacman};
 
 const TEMA: &str = "/usr/share/plymouth/themes/macdots";
-const TEMA_GRUB: &str = "/boot/grub/themes/macdots";
 const DROPIN: &str = "/etc/mkinitcpio.conf.d/90-macdots-plymouth.conf";
 const GRUB_DEFAULT: &str = "/etc/default/grub";
 const CMDLINE: &str = "/etc/kernel/cmdline";
@@ -66,7 +66,7 @@ fn grub_con_splash(actual: &str) -> Option<String> {
 
 /// Apunta `GRUB_THEME` a nuestro tema sin tocar nada más.
 fn grub_con_tema(actual: &str) -> String {
-    let linea = format!("GRUB_THEME=\"{TEMA_GRUB}/theme.txt\"");
+    let linea = "GRUB_THEME=\"/boot/grub/themes/macdots/theme.txt\"";
     let mut puesta = false;
     let mut lineas: Vec<&str> = actual
         .lines()
@@ -74,11 +74,11 @@ fn grub_con_tema(actual: &str) -> String {
             if !l.trim_start().starts_with("GRUB_THEME=") {
                 return Some(l);
             }
-            (!std::mem::replace(&mut puesta, true)).then_some(linea.as_str())
+            (!std::mem::replace(&mut puesta, true)).then_some(linea)
         })
         .collect();
     if !puesta {
-        lineas.push(&linea);
+        lineas.push(linea);
     }
     lineas.join("\n") + "\n"
 }
@@ -104,27 +104,11 @@ fn distintos(origen: &Path, destino: &str) -> Vec<String> {
         .collect()
 }
 
-/// Pone el tema en /boot. Se usa `cp` porque /boot suele ser vfat y no admite
-/// los permisos de `install`. Devuelve (listo, hubo cambios).
-fn copiar_tema_grub(ctx: &mut Ctx) -> (bool, bool) {
-    let nuevos = distintos(&ctx.repo.join("extras/grub/macdots"), TEMA_GRUB);
-    if nuevos.is_empty() {
-        return (true, false);
-    }
-    let mut args: Vec<&str> = nuevos.iter().map(String::as_str).collect();
-    args.push(TEMA_GRUB);
-    let ok = ctx.run("mkdir", &["-p", TEMA_GRUB], true) && ctx.run("cp", &args, true);
-    if !ok {
-        ctx.fallo("no pude copiar el tema de GRUB a /boot: el menú queda como estaba");
-    }
-    (ok, true)
-}
-
-/// Tema y `splash` en un solo cambio de /etc/default/grub y un solo menú nuevo.
+/// Tema, detección de sistemas y `splash` en un solo cambio y un solo menú nuevo.
 fn ajustar_grub(ctx: &mut Ctx, animacion: bool) {
     let actual = fs::read_to_string(GRUB_DEFAULT).unwrap_or_default();
-    let mut nuevo = actual.clone();
-    let (tema, cambiado) = copiar_tema_grub(ctx);
+    let (tema, mut cambiado) = grub::copiar_tema(ctx);
+    let mut nuevo = grub::detectar_sistemas(ctx, &actual);
     if tema {
         if consola_de_texto(&actual) {
             ctx.aviso(&format!(
@@ -132,6 +116,7 @@ fn ajustar_grub(ctx: &mut Ctx, animacion: bool) {
             ));
         }
         nuevo = grub_con_tema(&nuevo);
+        cambiado |= grub::preparar_entradas(ctx);
     }
     if animacion {
         match grub_con_splash(&nuevo) {
@@ -141,20 +126,12 @@ fn ajustar_grub(ctx: &mut Ctx, animacion: bool) {
             )),
         }
     }
-    let ajustes = nuevo.trim_end() != actual.trim_end();
-    if ajustes {
-        let copia = format!("{GRUB_DEFAULT}.antes-de-macdots");
-        if !ctx.run("cp", &["-n", GRUB_DEFAULT, &copia], true) {
-            return;
-        }
-        escribir_root(ctx, GRUB_DEFAULT, &nuevo);
+    let ajustes = (nuevo.trim_end() != actual.trim_end()).then_some(nuevo.as_str());
+    if (ajustes.is_some() || cambiado) && !grub::regenerar(ctx, ajustes) {
+        return;
     }
-    if (ajustes || cambiado) && !ctx.run("grub-mkconfig", &["-o", "/boot/grub/grub.cfg"], true) {
-        ctx.fallo(
-            "no pude regenerar el menú de GRUB: ejecuta sudo grub-mkconfig -o /boot/grub/grub.cfg",
-        );
-    } else if tema {
-        ctx.ok("menú de arranque con el tema MacDots");
+    if tema {
+        ctx.ok("menú de arranque con el tema MacDots, logos y USBs");
     }
 }
 
@@ -231,7 +208,7 @@ pub fn fase_arranque(ctx: &mut Ctx) {
     }
     ctx.fase("Arranque");
     let animacion = preparar_animacion(ctx);
-    if Path::new("/boot/grub").is_dir() && which("grub-mkconfig").is_some() {
+    if grub::hay_grub() {
         ajustar_grub(ctx, animacion);
     } else if animacion {
         avisar_splash(ctx);
