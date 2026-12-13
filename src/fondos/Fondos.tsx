@@ -128,23 +128,28 @@ export function loadWallpapersProgressive() {
     }
   }
 
-  let lastActivityAt = Date.now()
-  flushTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 120, () => {
+  const startedAt = Date.now()
+  let lastActivityAt = startedAt
+  flushTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 60, () => {
     if (gen !== scanGeneration) {
       flushTimer = null
       return GLib.SOURCE_REMOVE
     }
-    if (activeProc !== null && Date.now() - lastActivityAt > 15_000) {
+    const now = Date.now()
+    if (activeProc !== null && now - lastActivityAt > 15_000) {
       stopActiveScan()
-      recomputeFiltered(false)
-      return GLib.SOURCE_REMOVE
-    }
-    if (committedCount < collected.length) {
-      commitBatch(false)
-    } else if (streamDone) {
       commitBatch(true)
       flushTimer = null
       return GLib.SOURCE_REMOVE
+    }
+    if (streamDone) {
+      commitBatch(true)
+      flushTimer = null
+      return GLib.SOURCE_REMOVE
+    }
+    // Solo hacer un volcado intermedio si el escaneo tarda > 600 ms (evita recrear la rejilla y parpadear)
+    if (committedCount === 0 && collected.length > 0 && now - startedAt > 600) {
+      commitBatch(false)
     }
     return GLib.SOURCE_CONTINUE
   })
