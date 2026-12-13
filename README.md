@@ -9,7 +9,7 @@
 *Estructura y tipografía estilo Vercel Geist · Materiales Apple Liquid Glass · Núcleo e instalador en Rust (`MAC`).*
 
 <p>
-  <img src="https://img.shields.io/badge/MacDots-v1.0%20Beta-EDEDED?style=flat-square&labelColor=111114" alt="MacDots v1.0 Beta" />
+  <img src="https://img.shields.io/badge/MacDots-v1.0-EDEDED?style=flat-square&labelColor=111114" alt="MacDots v1.0" />
   <img src="https://img.shields.io/badge/OS-Arch%20%7C%20CachyOS-0C0C0E?style=flat-square&logo=archlinux&logoColor=EDEDED" alt="Arch / CachyOS" />
   <img src="https://img.shields.io/badge/WM-Hyprland-0C0C0E?style=flat-square&logo=wayland&logoColor=EDEDED" alt="Hyprland" />
   <img src="https://img.shields.io/badge/Shell-AGS%20v3%20%2B%20GTK4-0C0C0E?style=flat-square&logo=typescript&logoColor=EDEDED" alt="AGS v3 + GTK4" />

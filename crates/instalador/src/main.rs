@@ -14,6 +14,8 @@ mod links;
 mod login;
 mod packages;
 mod plataforma;
+#[cfg(test)]
+mod prueba_actualizar;
 mod recarga;
 mod reconocimiento;
 mod system;

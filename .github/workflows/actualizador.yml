@@ -1,0 +1,11 @@
+# Si el actualizador puede volver a atascarse, GitHub lo marca en rojo.
+name: actualizador
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  prueba:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh tests/actualizador.sh

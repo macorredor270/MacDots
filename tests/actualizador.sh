@@ -1,0 +1,114 @@
+#!/usr/bin/env sh
+# Prueba de actualizar.sh: ninguna de estas situaciones puede dejar un equipo sin actualizarse.
+# Uso: sh tests/actualizador.sh   (ACTUALIZAR=ruta prueba otra versión del script)
+set -u
+
+raiz=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+script=${ACTUALIZAR:-$raiz/actualizar.sh}
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+
+# Equipo recién instalado: sin usuario de git, sin configuración y sin salir a internet.
+export HOME="$tmp/casa" XDG_CONFIG_HOME="$tmp/casa/.config" GIT_CONFIG_NOSYSTEM=1
+export GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.$tmp/sin-red.insteadOf"
+export GIT_CONFIG_VALUE_0=https://github.com/macorredor270/MacDots.git
+unset GIT_DIR GIT_WORK_TREE GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL EMAIL 2>/dev/null
+mkdir -p "$HOME"
+
+autor() { git -c user.name=t -c user.email=t@t -c commit.gpgsign=false "$@"; }
+fallos=0
+comprobar() { # descripción, orden
+  d=$1
+  shift
+  if "$@" >/dev/null 2>&1; then echo "  ok    $d"; else echo "  FALLA $d"; fallos=$((fallos + 1)); fi
+}
+contiene() { grep -q -- "$2" "$1"; }
+
+# Prepara un remoto y un equipo atrasado (la carpeta no se llama como el proyecto).
+preparar() {
+  caso=$tmp/$1
+  dev=$caso/dev
+  equipo=$caso/OtraCarpeta
+  mkdir -p "$caso"
+  git init -q -b main "$dev"
+  cp "$script" "$dev/actualizar.sh"
+  printf '#!/usr/bin/env sh\ntouch "$(dirname -- "$0")/../instalado"\n' >"$dev/instalar.sh"
+  chmod +x "$dev/actualizar.sh" "$dev/instalar.sh"
+  printf 'uno\n' >"$dev/config.txt"
+  printf '{}\n' >"$dev/package-lock.json"
+  git -C "$dev" add -A
+  autor -C "$dev" commit -qm v1
+  git clone -q "$dev" "$equipo"
+  printf 'dos\n' >"$dev/config.txt"
+  printf 'nuevo\n' >"$dev/añadido.txt"
+  printf '# versión nueva del propio actualizador\n' >>"$dev/actualizar.sh"
+  git -C "$dev" add -A
+  autor -C "$dev" commit -qm v2
+}
+actualizar() { "$equipo/actualizar.sh" >"$caso/salida" 2>&1; }
+al_dia() { [ "$(git -C "$equipo" rev-parse HEAD)" = "$(git -C "$dev" rev-parse HEAD)" ]; }
+termina_bien() {
+  comprobar "llega a la última versión" al_dia
+  comprobar "ejecuta el instalador" test -f "$caso/instalado"
+}
+
+echo "cambios locales y archivo suelto que choca"
+preparar sucio
+printf 'tocado por npm\n' >"$equipo/package-lock.json"
+printf 'mio\n' >>"$equipo/instalar.sh"
+printf 'mi archivo\n' >"$equipo/añadido.txt"
+actualizar
+termina_bien
+comprobar "conserva mi cambio" contiene "$equipo/instalar.sh" mio
+comprobar "aparta mi archivo" grep -rq "mi archivo" "$HOME/.macdots-apartados"
+
+echo "mi cambio choca con la versión nueva"
+preparar choque
+printf 'mi version\n' >"$equipo/config.txt"
+actualizar
+termina_bien
+comprobar "queda guardado en stash" sh -c 'git -C "$1" stash list | grep -q .' _ "$equipo"
+
+echo "commits propios que no están en GitHub"
+preparar divergido
+printf 'propio\n' >"$equipo/propio.txt"
+git -C "$equipo" add propio.txt
+autor -C "$equipo" commit -qm propio
+actualizar
+termina_bien
+comprobar "el commit propio queda en una rama" sh -c 'git -C "$1" log --branches="respaldo-*" --format=%s | grep -qx propio' _ "$equipo"
+
+echo "actualización anterior cortada (index.lock viejo)"
+preparar candado
+touch -d '1 hour ago' "$equipo/.git/index.lock"
+actualizar
+termina_bien
+
+echo "merge a medias con conflictos"
+preparar conflicto
+git -C "$equipo" checkout -qb otra
+printf 'rama\n' >"$equipo/config.txt"
+autor -C "$equipo" commit -qam rama
+git -C "$equipo" checkout -q main
+printf 'principal\n' >"$equipo/config.txt"
+autor -C "$equipo" commit -qam principal
+autor -C "$equipo" merge -q otra >/dev/null 2>&1
+actualizar
+termina_bien
+comprobar "guarda el conflicto en un parche" sh -c 'cat "$1"/*/mis-cambios.patch | grep -q principal' _ "$HOME/.macdots-apartados"
+
+echo "sin conexión"
+preparar sinred
+git -C "$equipo" remote set-url origin "$caso/no-existe"
+actualizar
+comprobar "aplica la copia local" test -f "$caso/instalado"
+comprobar "lo dice" contiene "$caso/salida" "No pude conectar"
+
+echo "nombre del paquete fijo (si no, npm ensucia el clon)"
+comprobar "package.json se llama macdots" contiene "$raiz/package.json" '"name": "macdots"'
+comprobar "package-lock.json coincide" sh -c '[ "$(grep -c "\"name\": \"macdots\"" "$1")" -ge 2 ]' _ "$raiz/package-lock.json"
+
+[ "$fallos" = 0 ] && echo "actualizador: todo bien" && exit 0
+echo "actualizador: $fallos comprobaciones fallan"
+exit 1

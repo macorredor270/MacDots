@@ -4,10 +4,16 @@ set -u
 
 OFICIAL=https://github.com/macorredor270/MacDots.git
 
-g() { git -C "$dir" "$@"; }
+# Sin usuario de git (equipo recién instalado) y con los acentos sin escapar.
+g() { git -C "$dir" -c core.quotePath=false -c user.name=macdots -c user.email=macdots@localhost "$@"; }
 
 # Lleva la copia a la última versión sin perder nada tuyo.
 descargar() {
+  apartados=$HOME/.macdots-apartados/$(date +%Y%m%d-%H%M%S)
+
+  # Candado que dejó una actualización cortada: sin esto no se actualizaría nunca.
+  find "$dir/.git" -maxdepth 1 -name index.lock -mmin +10 -exec rm -f {} + 2>/dev/null
+
   # npm reescribe este archivo; nunca es un cambio tuyo.
   g checkout -q HEAD -- package-lock.json 2>/dev/null
 
@@ -24,14 +30,17 @@ descargar() {
     echo "> Tu copia va por delante de GitHub: no hay nada que descargar."
     return
   fi
+  # Tus commits no se pierden: quedan en una rama y la copia sigue a GitHub.
   if ! g merge-base --is-ancestor HEAD "$nuevo"; then
-    echo "> Tu copia tiene commits que no están en GitHub: no la toco."
-    echo "  Para quedarte con la de GitHub: git -C \"$dir\" reset --hard FETCH_HEAD"
-    return
+    rama=respaldo-$(date +%Y%m%d-%H%M%S)
+    if ! g branch "$rama" HEAD; then
+      echo "> No pude respaldar tus commits: aplico tu copia."
+      return
+    fi
+    echo "> Tus commits propios quedan en la rama «$rama»."
   fi
 
   # Archivos tuyos sin seguimiento que ahora trae el proyecto: se apartan.
-  apartados=$HOME/.macdots-apartados/$(date +%Y%m%d-%H%M%S)
   g diff --name-only --diff-filter=A HEAD "$nuevo" | while IFS= read -r f; do
     if [ -e "$dir/$f" ] && ! g ls-files --error-unmatch -- "$f" >/dev/null 2>&1; then
       mkdir -p "$apartados/$(dirname -- "$f")" && mv -- "$dir/$f" "$apartados/$f" &&
@@ -41,14 +50,19 @@ descargar() {
 
   guardado=
   if [ -n "$(g status --porcelain --untracked-files=no)" ]; then
-    # Con nombre propio: en un equipo recién instalado git no tiene usuario.
-    if ! g -c user.name=macdots -c user.email=macdots@localhost stash push -q; then
+    if g stash push -q 2>/dev/null; then
+      guardado=1
+    # Un merge a medias no se puede guardar en stash: va a un parche.
+    elif mkdir -p "$apartados" && g diff --binary HEAD >"$apartados/mis-cambios.patch" &&
+      g reset -q --hard HEAD; then
+      echo "> Tus cambios quedan en $apartados/mis-cambios.patch"
+    else
       echo "> No pude guardar tus cambios: aplico tu copia."
       return
     fi
-    guardado=1
   fi
-  if g merge -q --ff-only "$nuevo"; then
+  # --keep avanza (o cambia de línea tras el respaldo) sin pisar nada sin guardar.
+  if g reset -q --keep "$nuevo"; then
     echo "> Actualizado a $(g log -1 --format='%h · %s')"
   else
     echo "> No pude actualizar: aplico tu copia."
