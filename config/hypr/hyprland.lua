@@ -15,7 +15,8 @@ hl.env("PATH", home .. "/.local/bin:" .. (os.getenv("PATH") or "/usr/local/bin:/
 local equipo = (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/equipo.lua"
 local f = io.open(equipo, "r")
 if f then f:close(); dofile(equipo) end
-hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
+-- Resolución nativa a su mayor frecuencia ("preferred" deja muchos monitores a 60 Hz).
+hl.monitor({ output = "", mode = "highres", position = "auto", scale = "auto" })
 
 -----------------
 ---- AUTOSTART ----
@@ -125,6 +126,7 @@ hl.config({
         force_default_wallpaper      = 0,
         animate_manual_resizes       = true,
         animate_mouse_windowdragging = true,
+        vrr = 2,   -- refresco variable solo a pantalla completa (si el monitor lo tiene)
     },
 
     input = {
@@ -138,18 +140,22 @@ hl.config({
     },
 })
 
--- Animaciones fluidas al máximo de Hz del monitor (ease-out Apple/macOS sin rebote)
-hl.curve("fluid", { type = "bezier", points = { { 0.19, 1.0 }, { 0.22, 1.0 } } })
+-- Animaciones: un solo motor (el compositor, a los Hz del monitor). Curva que
+-- arranca de golpe y frena suave; la velocidad va en décimas de segundo.
+hl.curve("fluid", { type = "bezier", points = { { 0.16, 1.0 }, { 0.3, 1.0 } } })
 hl.curve("snap",  { type = "bezier", points = { { 0.05, 0.9 }, { 0.10, 1.0 } } })
-hl.animation({ leaf = "windows",     enabled = true, speed = 2.4, bezier = "fluid", style = "popin 90%" })
-hl.animation({ leaf = "windowsIn",   enabled = true, speed = 2.4, bezier = "fluid", style = "popin 90%" })
-hl.animation({ leaf = "windowsOut",  enabled = true, speed = 2.0, bezier = "fluid", style = "popin 92%" })
-hl.animation({ leaf = "windowsMove", enabled = true, speed = 2.4, bezier = "snap" })
-hl.animation({ leaf = "fade",        enabled = true, speed = 2.0, bezier = "fluid" })
-hl.animation({ leaf = "workspaces",  enabled = true, speed = 2.6, bezier = "fluid", style = "slide" })
-hl.animation({ leaf = "border",      enabled = true, speed = 2.4, bezier = "fluid" })
-hl.animation({ leaf = "layersIn",    enabled = true, speed = 2.0, bezier = "fluid", style = "fade" })
-hl.animation({ leaf = "layersOut",   enabled = true, speed = 1.6, bezier = "fluid", style = "fade" })
+hl.animation({ leaf = "windows",     enabled = true, speed = 2.2, bezier = "fluid", style = "popin 92%" })
+hl.animation({ leaf = "windowsIn",   enabled = true, speed = 2.2, bezier = "fluid", style = "popin 92%" })
+hl.animation({ leaf = "windowsOut",  enabled = true, speed = 1.4, bezier = "fluid", style = "popin 94%" })
+hl.animation({ leaf = "windowsMove", enabled = true, speed = 2.0, bezier = "snap" })
+hl.animation({ leaf = "fade",        enabled = true, speed = 1.5, bezier = "fluid" })
+hl.animation({ leaf = "workspaces",  enabled = true, speed = 2.2, bezier = "fluid", style = "slide" })
+hl.animation({ leaf = "border",      enabled = true, speed = 2.0, bezier = "fluid" })
+hl.animation({ leaf = "layersIn",    enabled = true, speed = 1.8, bezier = "fluid", style = "popin 96%" })
+hl.animation({ leaf = "layersOut",   enabled = true, speed = 1.0, bezier = "fluid", style = "fade" })
+
+-- Juegos a pantalla completa sin esperar al refresco: menos retraso.
+hl.window_rule({ name = "juegos-sin-espera", match = { class = "^(steam_app_.*|gamescope)$" }, immediate = true })
 
 -- Reglas y atajos propios de cada equipo, fuera del repositorio.
 local personal = (os.getenv("HOME") or "") .. "/.config/hypr/personal.lua"

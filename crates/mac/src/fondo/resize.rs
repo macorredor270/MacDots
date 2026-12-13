@@ -39,7 +39,12 @@ pub fn preparar(
         Mode::Fill => {
             cmd.args(["-resize", &format!("{}x{}^", pantalla.ancho, pantalla.alto)]);
             cmd.args(["-gravity", "center"]);
-            cmd.args(["-extent", &pantalla.resolucion()]);
+            let x = foco(img)
+                .zip(medidas(img))
+                .map_or(0, |(f, src)| {
+                    desplazamiento(src, (pantalla.ancho, pantalla.alto), f)
+                });
+            cmd.args(["-extent", &format!("{}{x:+}+0", pantalla.resolucion())]);
         }
         Mode::Fit => {
             cmd.args(["-resize", &pantalla.resolucion()]);
@@ -77,6 +82,40 @@ pub fn preparar(
     Ok(out)
 }
 
+/// Dónde está la M (de 0 a 1, en horizontal) en las muestras incluidas: al
+/// recortar para pantallas que no son 16:9 se encuadra ahí y no en el centro.
+fn foco(img: &Path) -> Option<f64> {
+    match img.file_name()?.to_str()? {
+        "sample-01.jpg" | "sample-02.jpg" | "sample-03.jpg" => Some(0.74),
+        "sample-05.jpg" => Some(0.70),
+        _ => None,
+    }
+}
+
+fn medidas(img: &Path) -> Option<(u32, u32)> {
+    let mut src = img.as_os_str().to_os_string();
+    src.push("[0]");
+    let out = Command::new("magick")
+        .args(["identify", "-ping", "-format", "%w %h"])
+        .arg(src)
+        .output()
+        .ok()?;
+    let texto = String::from_utf8_lossy(&out.stdout);
+    let (w, h) = texto.trim().split_once(' ')?;
+    Some((w.parse().ok()?, h.parse().ok()?))
+}
+
+/// Píxeles que hay que mover el recorte desde el centro, sin salirse.
+fn desplazamiento(src: (u32, u32), dst: (u32, u32), foco: f64) -> i64 {
+    let escala = f64::max(
+        f64::from(dst.0) / f64::from(src.0),
+        f64::from(dst.1) / f64::from(src.1),
+    );
+    let sobra = (f64::from(src.0) * escala - f64::from(dst.0)).max(0.0);
+    let izquierda = foco * f64::from(src.0) * escala - f64::from(dst.0) / 2.0;
+    (izquierda.clamp(0.0, sobra) - sobra / 2.0).round() as i64
+}
+
 fn clave(img: &Path, mode: Mode, pantalla: &Pantalla) -> String {
     let mut h = DefaultHasher::new();
     img.to_string_lossy().hash(&mut h);
@@ -87,6 +126,7 @@ fn clave(img: &Path, mode: Mode, pantalla: &Pantalla) -> String {
         }
     }
     mode.name().hash(&mut h);
+    foco(img).map(f64::to_bits).hash(&mut h);
     pantalla.ancho.hash(&mut h);
     pantalla.alto.hash(&mut h);
     format!("{:016x}", h.finish())
@@ -94,7 +134,17 @@ fn clave(img: &Path, mode: Mode, pantalla: &Pantalla) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::clave;
+    use super::{clave, desplazamiento};
+
+    #[test]
+    fn encuadra_sin_salirse_de_la_imagen() {
+        // 16:9 en 16:9: no sobra nada.
+        assert_eq!(desplazamiento((2000, 1125), (1920, 1080), 0.74), 0);
+        // 5:4 y vertical: se va a la derecha, sin pasar del borde.
+        assert_eq!(desplazamiento((2000, 1125), (1280, 1024), 0.74), 270);
+        assert_eq!(desplazamiento((2000, 1125), (1080, 1920), 0.74), 819);
+        assert_eq!(desplazamiento((2000, 1125), (1280, 1024), 0.5), 0);
+    }
     use crate::fondo::pantallas::Pantalla;
     use crate::fondo::state::Mode;
 

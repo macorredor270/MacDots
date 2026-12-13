@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 """Fotogramas de la animación de arranque (tema Plymouth «macdots»).
 
-Misma geometría y mismos tiempos que src/components/MacAscii3D.tsx, a 50 Hz
-(la frecuencia de refresco de Plymouth). Sin dependencias: el PNG se escribe
-a mano. Uso: scripts/gen_boot_theme.py  (reescribe extras/plymouth/macdots/).
+Misma geometría que src/components/MacAscii3D.tsx, con más calma para el
+arranque: 60 fps, entrada y frenada suaves y 9 muestras por celda para que los
+bordes se deslicen en vez de saltar. Sin dependencias: el PNG se escribe a mano.
+Uso: scripts/gen_boot_theme.py  (reescribe extras/plymouth/macdots/).
 """
 import math
 import struct
 import zlib
 from pathlib import Path
 
-W, H, CELL = 44, 16, 14
-SPIN, SHIMMER = 46, 13  # 920 ms y 260 ms a 20 ms por fotograma
+W, H, CELL = 44, 16, 12
+SPIN, SHIMMER = 84, 24  # 1,4 s de giro y 0,4 s de destello a 60 fps
+FADE_IN, ASENTAR = 18, 14
+NITIDO = ((0.5, 0.5),)
+SUAVE = tuple(((i + 0.5) / 3, (j + 0.5) / 3) for i in range(3) for j in range(3))
 OUT = Path(__file__).resolve().parent.parent / "extras" / "plymouth" / "macdots"
 
 
@@ -39,17 +43,20 @@ def in_mac(x: float, y: float) -> bool:
     return False
 
 
-def sample(angle_y: float, tilt_x: float, shimmer: float) -> list[int]:
-    out = [0] * (W * H)
+def sample(
+    angle_y: float, tilt_x: float, shimmer: float, puntos=NITIDO
+) -> list[tuple[int, float]]:
+    """(brillo, cobertura) de cada celda."""
+    suma = [0] * (W * H)
+    dentro = [0] * (W * H)
     cos_y, sin_y = math.cos(angle_y), math.sin(angle_y)
     cos_x, sin_x = math.cos(tilt_x), math.sin(tilt_x)
     lx, ly, lz = -0.32, -0.42, 0.85
     half, cam, steps = 0.18, 5.2, 28
 
-    for py in range(H):
-        ny = (py + 0.5) / H * 2 - 1
-        for px in range(W):
-            nx = (px + 0.5) / W * 2 - 1
+    for py, px, (ox_, oy_) in ((y, x, p) for y in range(H) for x in range(W) for p in puntos):
+            ny = (py + oy_) / H * 2 - 1
+            nx = (px + ox_) / W * 2 - 1
             rx, ry, rz = nx * 1.78, ny * 0.72, -cam
             n = math.sqrt(rx * rx + ry * ry + rz * rz)
             rx, ry, rz = rx / n, ry / n, rz / n
@@ -113,19 +120,23 @@ def sample(angle_y: float, tilt_x: float, shimmer: float) -> list[int]:
                 else 0.16 + diff * 0.38 + spec * 0.5
             )
             v = int(min(1.0, max(0.14, base)) * 242 + 0.5)
-            out[py * W + px] = max(v, 24)
-    return out
+            suma[py * W + px] += max(v, 24)
+            dentro[py * W + px] += 1
+    return [
+        (round(t / n), n / len(puntos)) if n else (0, 0.0) for t, n in zip(suma, dentro)
+    ]
 
 
-def png(path: Path, buf: list[int]) -> None:
+def png(path: Path, celdas: list[tuple[int, float]]) -> None:
     width, height = W * CELL, H * CELL
     rows = bytearray()
     for y in range(height):
         rows.append(0)  # sin filtro
         for x in range(width):
-            v = buf[(y // CELL) * W + x // CELL]
+            v, a = celdas[(y // CELL) * W + x // CELL]
             gap = x % CELL == CELL - 1 or y % CELL == CELL - 1
-            rows += bytes((v, v, v, 255)) if v and not gap else b"\0\0\0\0"
+            alfa = 0 if gap else round(a * 255)
+            rows += bytes((v, v, v, alfa)) if alfa else b"\0\0\0\0"
 
     def chunk(tag: bytes, data: bytes) -> bytes:
         body = tag + data
@@ -139,14 +150,36 @@ def png(path: Path, buf: list[int]) -> None:
     )
 
 
+def suavizar(t: float) -> float:
+    """Arranca y frena sin tirones (derivadas nulas en los extremos)."""
+    return t * t * t * (t * (t * 6 - 15) + 10)
+
+
+def mezclar(a, b, k: float):
+    return [
+        (round(va + (vb - va) * k) if aa and ab else (va if aa else vb), aa + (ab - aa) * k)
+        for (va, aa), (vb, ab) in zip(a, b)
+    ]
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
+    for viejo in OUT.glob("f*.png"):
+        viejo.unlink()
+    quieto = sample(0, 0, 0)
     frames = []
-    for i in range(SPIN + 1):
-        t = i / SPIN
-        eased = 1 - (1 - t) ** 4
-        frames.append(sample(eased * math.tau, math.sin(t * math.pi) * 0.16, 0))
-    frames += [sample(0, 0, i / SHIMMER) for i in range(1, SHIMMER + 1)]
+    for i in range(SPIN):
+        t = i / (SPIN - 1)
+        e = suavizar(t)
+        buf = sample(e * math.tau, math.sin(e * math.pi) * 0.16, 0, SUAVE)
+        resto = SPIN - 1 - i
+        if resto < ASENTAR:  # los últimos pasan de suave a nítido
+            buf = mezclar(buf, quieto, suavizar(1 - resto / ASENTAR))
+        if i < FADE_IN:
+            k = suavizar((i + 1) / FADE_IN)
+            buf = [(v, a * k) for v, a in buf]
+        frames.append(buf)
+    frames += [sample(0, 0, suavizar(i / SHIMMER)) for i in range(1, SHIMMER + 1)]
     for i, buf in enumerate(frames):
         png(OUT / f"f{i}.png", buf)
     print(f"{len(frames)} fotogramas en {OUT}")

@@ -177,6 +177,8 @@ fn awww_img(
     args.push(os("101010"));
     args.push(os("--transition-type"));
     args.push(os("fade"));
+    args.push(os("--transition-bezier"));
+    args.push(os(".22,1,.36,1"));
     args.push(os("--transition-duration"));
     args.push(os(&format!("{duration:.2}")));
     args.push(os("--transition-fps"));

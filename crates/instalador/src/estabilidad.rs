@@ -1,18 +1,15 @@
-//! Red de seguridad: instantáneas btrfs antes de cada actualización y un kernel
-//! LTS de respaldo para poder arrancar si el principal falla.
+//! Red de seguridad: instantáneas btrfs antes de cada actualización, para volver
+//! atrás desde el menú de arranque. No instala un segundo kernel.
 
 use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use crate::ctx::{command_ok, which, Ctx};
+use crate::ctx::{which, Ctx};
 use crate::packages::{escribir_root, instalar_pacman};
 
 const GRUB_DEFAULT: &str = "/etc/default/grub";
 const RESCATADOS: &str = "/var/lib/macdots/rescatado";
-
-/// Espacio que pide un kernel más su initramfs con módulos NVIDIA.
-const BOOT_MINIMO_MB: u64 = 400;
 
 const CONFIG_SNAPPER: &str = r#"# Generado por MAC: instantáneas solo alrededor de pacman, sin línea temporal.
 SUBVOLUME="/"
@@ -64,36 +61,6 @@ fn registrar_config(actual: &str) -> String {
         .collect();
     out.push(linea);
     out.join("\n") + "\n"
-}
-
-/// Paquetes del kernel de respaldo según la distro y la GPU.
-fn paquetes_lts(cachyos: bool, nvidia: bool, nvidia_vieja: bool) -> Vec<String> {
-    let base = if cachyos {
-        "linux-cachyos-lts"
-    } else {
-        "linux-lts"
-    };
-    let mut v = vec![base.to_string()];
-    if nvidia && nvidia_vieja {
-        // Las ramas antiguas solo existen como DKMS: necesitan cabeceras.
-        v.push(format!("{base}-headers"));
-    } else if nvidia {
-        v.push(if cachyos {
-            "linux-cachyos-lts-nvidia-open".to_string()
-        } else {
-            "nvidia-open-lts".to_string()
-        });
-    }
-    v
-}
-
-fn hay_kernel_lts() -> bool {
-    fs::read_dir("/usr/lib/modules")
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|e| fs::read_to_string(e.path().join("pkgbase")).ok())
-        .any(|p| p.trim().ends_with("-lts"))
 }
 
 pub fn mb_libres(ruta: &str) -> Option<u64> {
@@ -148,31 +115,8 @@ fn instantaneas(ctx: &mut Ctx, grub: bool) {
     }
 }
 
-fn kernel_de_respaldo(ctx: &mut Ctx) {
-    if hay_kernel_lts() {
-        ctx.ok("ya hay un kernel LTS de respaldo");
-        return;
-    }
-    match mb_libres("/boot") {
-        Some(mb) if mb >= BOOT_MINIMO_MB => {}
-        Some(mb) => {
-            ctx.aviso(&format!(
-                "/boot solo tiene {mb} MB libres (hacen falta {BOOT_MINIMO_MB}): no instalo el kernel LTS"
-            ));
-            return;
-        }
-        None => {
-            ctx.aviso("no pude medir /boot: no instalo el kernel LTS");
-            return;
-        }
-    }
-    let cachyos = command_ok("pacman", &["-Si", "linux-cachyos-lts"]);
-    let paquetes = paquetes_lts(cachyos, ctx.gpu_nvidia, ctx.gpu_vieja);
-    instalar_pacman(ctx, &paquetes);
-}
-
-/// Fragmentos que deja `fsck` tras una reparación: ocupan sitio que hace falta
-/// para el kernel de respaldo. Se apartan, no se borran.
+/// Fragmentos que deja `fsck` tras una reparación: ocupan sitio en /boot, que
+/// necesita el initramfs. Se apartan, no se borran.
 fn es_resto_de_fsck(nombre: &str) -> bool {
     nombre.starts_with("FSCK") && nombre.ends_with(".REC")
 }
@@ -231,17 +175,16 @@ pub fn fase_estabilidad(ctx: &mut Ctx) {
     ctx.fase("Estabilidad");
     let grub = Path::new("/boot/grub").is_dir() && which("grub-mkconfig").is_some();
     apartar_restos(ctx);
-    kernel_de_respaldo(ctx);
     instantaneas(ctx, grub);
     if grub {
         acortar_menu(ctx);
         if ctx.run("grub-mkconfig", &["-o", "/boot/grub/grub.cfg"], true) {
-            ctx.ok("menú de arranque actualizado (kernel LTS e instantáneas)");
+            ctx.ok("menú de arranque actualizado (con las instantáneas)");
         } else {
             ctx.fallo("no pude regenerar el menú de GRUB: ejecuta sudo grub-mkconfig -o /boot/grub/grub.cfg");
         }
     } else {
-        ctx.nota("sin GRUB: tu gestor de arranque añade el kernel LTS por su cuenta");
+        ctx.nota("sin GRUB: las instantáneas se restauran con «snapper rollback» o desde una USB");
     }
 }
 
@@ -278,18 +221,5 @@ mod tests {
         assert!(menu_mas_rapido("GRUB_TIMEOUT=10\n").is_none());
         assert!(es_resto_de_fsck("FSCK0000.REC"));
         assert!(!es_resto_de_fsck("vmlinuz-linux"));
-    }
-
-    #[test]
-    fn elige_paquetes_lts() {
-        assert_eq!(paquetes_lts(false, false, false), ["linux-lts"]);
-        assert_eq!(
-            paquetes_lts(true, true, false),
-            ["linux-cachyos-lts", "linux-cachyos-lts-nvidia-open"]
-        );
-        assert_eq!(
-            paquetes_lts(false, true, true),
-            ["linux-lts", "linux-lts-headers"]
-        );
     }
 }

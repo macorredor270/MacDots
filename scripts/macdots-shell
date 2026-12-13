@@ -26,4 +26,16 @@ if stale; then
   fi
 fi
 
+# Dibujar por CPU ahorra ~30 MB de RAM y toda la memoria de vídeo, sin perder
+# fotogramas en las superficies de la shell. En pantallas muy exigentes (más que
+# 4K a 75 Hz) se deja la GPU. MACDOTS_GPU=1 fuerza la GPU.
+if [ -z "$MACDOTS_GPU$GSK_RENDERER$GDK_DISABLE" ]; then
+  carga=$(hyprctl monitors 2>/dev/null | awk -F'[x@ \t]+' '
+    / at / && /@/ { p = $2 * $3 * $4; if (p > max) max = p }
+    END { printf "%d", max / 1000000 }')
+  if [ "${carga:-0}" -gt 0 ] && [ "$carga" -le 625 ]; then
+    export GSK_RENDERER=cairo GDK_DISABLE=gl,vulkan MACDOTS_CAIRO=1
+  fi
+fi
+
 exec "$bundle"

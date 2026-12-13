@@ -189,7 +189,7 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
             (m, s) => m.hasPlayer && s.showMediaChip,
           )}
           transitionType={Gtk.RevealerTransitionType.SLIDE_RIGHT}
-          transitionDuration={180}
+          transitionDuration={150}
         >
           <box spacing={8} valign={Gtk.Align.CENTER}>
             <box cssClasses={["bar-vsep"]} valign={Gtk.Align.CENTER} />

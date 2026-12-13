@@ -170,7 +170,7 @@ fn poner_path(
             .ok_or_else(|| "la ruta no se puede guardar (caracteres no válidos)".to_string())?;
         {
             let _lock = state.lock()?;
-            wallpaper::apply(state, img, mode, 0.7, target)?;
+            wallpaper::apply(state, img, mode, 0.5, target)?;
             state.set("actual", &saved)?;
             state.set("modo", mode.name())?;
             state.set("pantalla", target.unwrap_or(""))?;

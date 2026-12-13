@@ -96,6 +96,13 @@ app.start({
   instanceName: "typetest",
   css: style,
   main() {
+    // GTK ya ha leído el modo de dibujo: que no lo hereden las apps que se
+    // abran desde la barra (se quedarían sin GPU).
+    if (GLib.getenv("MACDOTS_CAIRO")) {
+      for (const v of ["GSK_RENDERER", "GDK_DISABLE", "MACDOTS_CAIRO"]) {
+        GLib.unsetenv(v)
+      }
+    }
     syncThemeWithWallpaper()
     // Las ventanas que se crean después heredan los ajustes de accesibilidad.
     app.connect("window-added", (_app: unknown, win: Gtk.Window) => {

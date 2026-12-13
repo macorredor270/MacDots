@@ -176,7 +176,7 @@ export interface MacAscii3DProps {
 
 /**
  * Logo 3D moderno de MacDots unificado 1:1 con web/BootIntro.tsx y el instalador Rust:
- * rejilla limpia 44×16, giro 360° con ease-out cuártico (920 ms), barrido metálico (260 ms)
+ * rejilla limpia 44×16, giro 360° con ease-out cúbico (1100 ms), barrido metálico (260 ms)
  * y reposo estático nítido (0 % CPU al finalizar). Clic para repetir la animación.
  */
 export function MacAscii3D({
@@ -190,7 +190,7 @@ export function MacAscii3D({
   let startMs = 0
   let settled = false
 
-  const SPIN_MS = 920
+  const SPIN_MS = 1100
   const SHIMMER_MS = 260
   const TOTAL_MS = SPIN_MS + SHIMMER_MS
 
@@ -255,7 +255,7 @@ export function MacAscii3D({
 
           if (elapsed <= SPIN_MS) {
             const t = Math.min(1, elapsed / SPIN_MS)
-            const eased = 1 - Math.pow(1 - t, 4)
+            const eased = 1 - Math.pow(1 - t, 3) // arranca ya, sin saltos
             const angle = eased * Math.PI * 2
             const tilt = Math.sin(t * Math.PI) * 0.16
             sampleMac3D(angle, tilt, 0, buf)

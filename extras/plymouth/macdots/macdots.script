@@ -1,20 +1,23 @@
 # MacDots: la M-A-C en 3D mientras arranca, reinicia o apaga.
-# Fotogramas: scripts/gen_boot_theme.py (f0..f59).
+# Fotogramas: scripts/gen_boot_theme.py (f0..f107), a 60 fps.
 
 Window.SetBackgroundTopColor(0.031, 0.031, 0.039);
 Window.SetBackgroundBottomColor(0.031, 0.031, 0.039);
 
-FRAMES = 60;
-STILL = 46;   # logo quieto de frente; 47..59 son el destello
+Plymouth.SetRefreshRate(60);
+FRAMES = 108;
+STILL = 83;     # logo quieto de frente; 84..107 son el destello
+CADA = 180;     # en arranques largos el destello vuelve cada 3 segundos
+ULTIMO = CADA - (FRAMES - 1 - STILL);
 
-# Se reduce solo si la pantalla es pequeña.
-ancho_original = Image("f46.png").GetWidth();
-escala = Window.GetWidth() * 0.4 / ancho_original;
-if (escala > 1) escala = 1;
+# Se ajusta a la pantalla: cerca del tamaño real no se toca (queda más nítido).
+escala = Window.GetWidth() * 0.3 / Image("f83.png").GetWidth();
+if (escala > 1.5) escala = 1.5;
+if (escala > 0.9 && escala < 1.35) escala = 1;
 
 for (i = 0; i < FRAMES; i++) {
   img = Image("f" + i + ".png");
-  if (escala < 1)
+  if (escala != 1)
     img = img.Scale(Math.Int(img.GetWidth() * escala), Math.Int(img.GetHeight() * escala));
   frames[i] = img;
 }
@@ -31,9 +34,8 @@ fun refresh_callback() {
   if (n < FRAMES) {
     logo.SetImage(frames[n]);
   } else {
-    # Si el arranque se alarga, el destello se repite cada 3 segundos.
-    p = (n - FRAMES) % 150;
-    if (p >= 137) logo.SetImage(frames[STILL + 1 + p - 137]);
+    p = (n - FRAMES) % CADA;
+    if (p >= ULTIMO) logo.SetImage(frames[STILL + 1 + p - ULTIMO]);
     else if (p == 0) logo.SetImage(frames[STILL]);
   }
 }

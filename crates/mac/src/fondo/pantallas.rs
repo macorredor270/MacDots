@@ -59,6 +59,8 @@ pub fn activas(home: &Path) -> Vec<Pantalla> {
             .get(name)
             .copied()
             .unwrap_or((width as u32, height as u32));
+        let girado = m.get("transform").and_then(Value::as_u64).unwrap_or(0) % 2 == 1;
+        let (ancho, alto) = orientar(ancho, alto, girado);
         res.push(Pantalla {
             name: name.to_string(),
             ancho,
@@ -66,6 +68,15 @@ pub fn activas(home: &Path) -> Vec<Pantalla> {
         });
     }
     res
+}
+
+/// Un monitor en vertical informa sus medidas sin girar.
+fn orientar(ancho: u32, alto: u32, girado: bool) -> (u32, u32) {
+    if girado {
+        (alto, ancho)
+    } else {
+        (ancho, alto)
+    }
 }
 
 /// Resoluciones personalizadas guardadas por el instalador.
@@ -148,7 +159,13 @@ fn parse_conf(texto: &str) -> Vec<(String, String)> {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_conf, parse_lua, parse_wxh};
+    use super::{orientar, parse_conf, parse_lua, parse_wxh};
+
+    #[test]
+    fn gira_las_medidas_en_vertical() {
+        assert_eq!(orientar(1920, 1080, false), (1920, 1080));
+        assert_eq!(orientar(1920, 1080, true), (1080, 1920));
+    }
 
     #[test]
     fn lee_wxh_con_hz() {

@@ -66,7 +66,7 @@ cd ~/MacDots && ./instalar.sh
 
 Para actualizar, escribe `actualizar` en cualquier terminal (o `./actualizar.sh`).
 
-Eso es todo: paquetes, configuración, fondos, instantáneas, kernel de respaldo y ajustes de arranque van incluidos. Pide la contraseña una vez y repetirlo es seguro.
+Eso es todo: paquetes, configuración, fondos, instantáneas y ajustes de arranque van incluidos. Pide la contraseña una vez y repetirlo es seguro.
 
 ---
 
@@ -116,6 +116,7 @@ El instalador de `MacDots` detecta automáticamente el equipo y adapta drivers, 
 ## Arranque y fondo
 
 El instalador pone la M-A-C en 3D al encender, reiniciar y apagar (Plymouth) y, si aún no has elegido fondo, la M de cristal.
+La barra se dibuja por CPU (menos RAM y la memoria de vídeo libre para juegos); `MACDOTS_GPU=1` la devuelve a la GPU.
 Para quitar la animación: `sudo rm /etc/mkinitcpio.conf.d/90-macdots-plymouth.conf && sudo mkinitcpio -P`.
 
 ---
