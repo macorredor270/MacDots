@@ -525,10 +525,85 @@ export async function refreshAudioDetail() {
   } catch {}
 }
 
+async function ensureEqBackendUnity() {
+  try {
+    const out = await execAsync(["pw-link", "-l"])
+    let inEq = false
+    for (const line of out.split("\n")) {
+      if (line.startsWith("mac_eq_out:")) {
+        inEq = true
+        continue
+      }
+      if (inEq) {
+        const trimmed = line.trim()
+        if (trimmed.startsWith("|-> ")) {
+          const target = trimmed.slice(4).split(":")[0]
+          if (target && target !== "mac_eq") {
+            await execAsync(["pactl", "set-sink-mute", target, "0"]).catch(
+              () => {},
+            )
+            await execAsync(["pactl", "set-sink-volume", target, "65536"]).catch(
+              () => {},
+            )
+            return
+          }
+        } else if (!line.startsWith(" ")) {
+          inEq = false
+        }
+      }
+    }
+  } catch {}
+}
+
 export function selectAudioSink(name: string) {
-  execAsync(["pactl", "set-default-sink", name])
+  const prep =
+    name === "mac_eq" ? ensureEqBackendUnity() : Promise.resolve()
+
+  prep
+    .then(() => execAsync(["pactl", "set-default-sink", name]))
     .then(() => refreshAudioDetail())
     .catch(() => {})
+}
+
+export const [eqServiceActive, setEqServiceActive] = createState(false)
+
+export async function refreshEqStatus() {
+  try {
+    const out = await execAsync([
+      "systemctl",
+      "--user",
+      "is-active",
+      "filter-chain.service",
+    ])
+    setEqServiceActive(out.trim() === "active")
+  } catch {
+    setEqServiceActive(false)
+  }
+}
+
+export function toggleMacEq(enable: boolean) {
+  setEqServiceActive(enable)
+  const action = enable ? "enable" : "disable"
+  execAsync([
+    "systemctl",
+    "--user",
+    action,
+    "--now",
+    "filter-chain.service",
+  ])
+    .then(async () => {
+      if (enable) {
+        await new Promise((r) => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 450, () => { r(null); return GLib.SOURCE_REMOVE }))
+        await ensureEqBackendUnity()
+        await execAsync(["pactl", "set-default-sink", "mac_eq"]).catch(() => {})
+      }
+      await refreshEqStatus()
+      await refreshAudioDetail()
+      notifySaved(enable ? "MAC EQ activado" : "MAC EQ desactivado")
+    })
+    .catch(() => {
+      void refreshEqStatus()
+    })
 }
 
 export function selectAudioSource(name: string) {

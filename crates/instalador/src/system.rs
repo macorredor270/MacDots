@@ -133,6 +133,7 @@ pub fn fase_servicios(ctx: &mut Ctx) {
             "pipewire.socket",
             "pipewire-pulse.socket",
             "wireplumber.service",
+            "filter-chain.service",
         ] {
             if command_ok("systemctl", &["--user", "list-unit-files", u]) {
                 let _ = ctx.run("systemctl", &["--user", "enable", u], false);

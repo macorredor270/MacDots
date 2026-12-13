@@ -351,6 +351,10 @@ fn terminal_size() -> (usize, usize) {
 }
 
 fn mostrar_banner(ctx: &mut Ctx) {
+    if std::env::var_os("MACDOTS_GUI").is_some() {
+        ctx.log_line("== MAC · MacDots ==");
+        return;
+    }
     let mut out = io::stdout();
     let animado = ctx.color();
     let utf8 = ctx.utf8();

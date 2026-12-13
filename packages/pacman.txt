@@ -99,3 +99,19 @@ zram-generator
 scx-scheds
 vulkan-tools
 libva-utils
+
+## Visores ligeros Wayland (>100 extensiones: imágenes, PDF/eBooks, audio/vídeo y archivos)
+imv
+libavif
+libheif
+libjxl
+librsvg
+mpv
+zathura
+zathura-pdf-mupdf
+zathura-cb
+zathura-djvu
+file-roller
+7zip
+unrar
+unzip

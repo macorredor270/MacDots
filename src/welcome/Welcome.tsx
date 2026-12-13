@@ -9,7 +9,13 @@ import {
   PROJECT_DIR,
   activeModule,
   closeAllModules,
+  state as shellState,
 } from "../services/state"
+import {
+  DiagItem,
+  diagItems,
+  runSystemDiagnostics,
+} from "../services/diagnostics"
 import {
   checkRemoteUpdate,
   getLocalHeadSha,
@@ -23,7 +29,8 @@ import { openTaskManager } from "../taskmanager/TaskManager"
 import { openUpdaterModal } from "../updater/UpdaterModal"
 import { MacAscii3D } from "../components/MacAscii3D"
 
-export type WelcomeTab = "bienvenida" | "atajos" | "novedades" | "acerca"
+export type WelcomeTab =
+  "bienvenida" | "atajos" | "monitor" | "novedades" | "acerca"
 
 export interface AboutInfo {
   os: string
@@ -90,6 +97,7 @@ let welcomeWin: Astal.Window | null = null
 const NAV_ITEMS: { id: WelcomeTab; label: string; icon: string }[] = [
   { id: "bienvenida", label: "Bienvenida", icon: "arch.svg" },
   { id: "atajos", label: "Atajos de teclado", icon: "desktop.svg" },
+  { id: "monitor", label: "Monitor y diagnóstico", icon: "cpu.svg" },
   { id: "novedades", label: "Novedades", icon: "bar.svg" },
   { id: "acerca", label: "Acerca de", icon: "display.svg" },
 ]
@@ -101,23 +109,27 @@ const SHORTCUT_GROUPS: {
   {
     group: "Escritorio y lanzadores",
     items: [
-      { keys: "Super + D", desc: "Lanzador de aplicaciones (Rofi)" },
-      { keys: "Super + Return", desc: "Abrir terminal (Kitty)" },
+      { keys: "Super + D / Alt + Space", desc: "Lanzador de aplicaciones (Rofi)" },
+      { keys: "Super + Return / Ctrl + Alt + T", desc: "Abrir terminal (Kitty)" },
+      { keys: "Super + E", desc: "Gestor de archivos (Nautilus)" },
       { keys: "Super + ,", desc: "Ajustes del sistema" },
+      { keys: "Super + H", desc: "Bienvenida, diagnóstico y novedades" },
+      { keys: "Ctrl + Shift + Esc", desc: "Monitor de procesos nativo" },
       { keys: "Ctrl + Alt + W", desc: "Selector de fondos" },
-      { keys: "Super + H", desc: "Bienvenida, atajos y novedades" },
       { keys: "Super + L", desc: "Bloquear sesión" },
     ],
   },
   {
-    group: "Ventanas, audio y capturas",
+    group: "Conectividad, audio y capturas",
     items: [
-      { keys: "Super + Q", desc: "Cerrar ventana activa" },
-      { keys: "Super + F / V", desc: "Pantalla completa / Flotante" },
-      { keys: "Super + 1–0", desc: "Cambiar de escritorio (1–10)" },
-      { keys: "Super + Shift + 1–0", desc: "Mover ventana al escritorio" },
-      { keys: "Ctrl + Alt + ↑ / ↓", desc: "Subir o bajar volumen" },
+      { keys: "Super + W / B / A", desc: "Wi-Fi / Bluetooth / Audio y EQ" },
+      { keys: "Super + Esc", desc: "Menú de energía y sesión" },
+      { keys: "Super + Shift + V", desc: "Historial del portapapeles" },
+      { keys: "Ctrl + Alt + ↑ / ↓", desc: "Volumen progresivo (±5%)" },
       { keys: "Super + S / Shift + S", desc: "Captura de región / pantalla" },
+      { keys: "Ctrl + Alt + P", desc: "Copiar ruta de última captura" },
+      { keys: "Super + Q / F / V", desc: "Cerrar / Pantalla completa / Flotante" },
+      { keys: "Super + 1–0 / Shift + 1–0", desc: "Cambiar / Mover de escritorio" },
     ],
   },
 ]
@@ -137,6 +149,9 @@ export function openWelcomeModal(initialTab: WelcomeTab = "bienvenida") {
     .catch(() => {})
   if (initialTab === "novedades") {
     checkRemoteUpdate(true).catch(() => {})
+  }
+  if (initialTab === "monitor") {
+    runSystemDiagnostics().catch(() => {})
   }
 }
 
@@ -260,7 +275,12 @@ export function Welcome(monitor: Gdk.Monitor) {
                       ? ["set-nav-btn", "active"]
                       : ["set-nav-btn"],
                   )}
-                  onClicked={() => setActiveTab(item.id)}
+                  onClicked={() => {
+                    setActiveTab(item.id)
+                    if (item.id === "monitor") {
+                      runSystemDiagnostics().catch(() => {})
+                    }
+                  }}
                 >
                   <centerbox hexpand>
                     <box $type="start" spacing={10} valign={Gtk.Align.CENTER}>
@@ -534,7 +554,164 @@ export function Welcome(monitor: Gdk.Monitor) {
                 ))}
               </box>
 
-              {/* ── 3. NOVEDADES ── */}
+              {/* ── 3. MONITOR (BTOP) Y DIAGNÓSTICO ── */}
+              <box
+                orientation={Gtk.Orientation.VERTICAL}
+                spacing={16}
+                visible={activeTab((t) => t === "monitor")}
+              >
+                <WlcPageHead
+                  title="Monitor de tareas (btop) y diagnóstico"
+                  subtitle="Telemetría en vivo de shell-core y comprobación rápida del entorno"
+                />
+
+                <box
+                  orientation={Gtk.Orientation.VERTICAL}
+                  cssClasses={["set-group"]}
+                >
+                  <centerbox cssClasses={["set-row"]}>
+                    <box
+                      $type="start"
+                      orientation={Gtk.Orientation.VERTICAL}
+                      spacing={2}
+                    >
+                      <label
+                        cssClasses={["set-row-title"]}
+                        xalign={0}
+                        label="Administrador de tareas completo"
+                      />
+                      <label
+                        cssClasses={["set-row-desc"]}
+                        xalign={0}
+                        label="Gráfica CPU, barras por núcleo, RAM/Swap, buscador de procesos y señales POSIX"
+                      />
+                    </box>
+                    <button
+                      $type="end"
+                      cssClasses={["set-btn", "primary"]}
+                      valign={Gtk.Align.CENTER}
+                      onClicked={() => {
+                        closeWelcomeModal()
+                        openTaskManager()
+                      }}
+                    >
+                      <label label="Abrir btop" />
+                    </button>
+                  </centerbox>
+
+                  <centerbox cssClasses={["set-info-row"]}>
+                    <label
+                      $type="start"
+                      cssClasses={["set-info-lbl"]}
+                      label="Uso de CPU"
+                    />
+                    <label
+                      $type="end"
+                      cssClasses={["set-info-val"]}
+                      label={shellState((s) => `${s.cpu}%`)}
+                    />
+                  </centerbox>
+                  <centerbox cssClasses={["set-info-row"]}>
+                    <label
+                      $type="start"
+                      cssClasses={["set-info-lbl"]}
+                      label="Temperatura"
+                    />
+                    <label
+                      $type="end"
+                      cssClasses={["set-info-val"]}
+                      label={shellState((s) => `${s.temp}°C`)}
+                    />
+                  </centerbox>
+                  <centerbox cssClasses={["set-info-row"]}>
+                    <label
+                      $type="start"
+                      cssClasses={["set-info-lbl"]}
+                      label="Memoria RAM"
+                    />
+                    <label
+                      $type="end"
+                      cssClasses={["set-info-val"]}
+                      label={shellState(
+                        (s) =>
+                          `${s.mem_used_gb.toFixed(1)} / ${s.mem_total_gb.toFixed(0)} GB (${s.mem_pct}%)`,
+                      )}
+                    />
+                  </centerbox>
+                  <centerbox cssClasses={["set-info-row"]}>
+                    <label
+                      $type="start"
+                      cssClasses={["set-info-lbl"]}
+                      label="Tráfico de red"
+                    />
+                    <label
+                      $type="end"
+                      cssClasses={["set-info-val"]}
+                      label={shellState((s) => s.net_text || "0 B/s")}
+                    />
+                  </centerbox>
+                </box>
+
+                <box orientation={Gtk.Orientation.VERTICAL} spacing={6}>
+                  <centerbox>
+                    <label
+                      $type="start"
+                      cssClasses={["set-sub-lbl"]}
+                      label="Estado del entorno"
+                    />
+                    <button
+                      $type="end"
+                      cssClasses={["set-btn"]}
+                      onClicked={() => {
+                        void runSystemDiagnostics()
+                      }}
+                    >
+                      <label label="Analizar ahora" />
+                    </button>
+                  </centerbox>
+                  <box
+                    orientation={Gtk.Orientation.VERTICAL}
+                    cssClasses={["set-group"]}
+                  >
+                    <For each={diagItems} id={(it) => `${it.id}:${it.detail}`}>
+                      {(item: DiagItem) => (
+                        <centerbox cssClasses={["set-info-row"]}>
+                          <box
+                            $type="start"
+                            spacing={9}
+                            valign={Gtk.Align.CENTER}
+                          >
+                            <box
+                              cssClasses={[
+                                "upd-dot",
+                                item.status === "ok"
+                                  ? "ok"
+                                  : item.status === "warn"
+                                    ? "busy"
+                                    : "err",
+                              ]}
+                              valign={Gtk.Align.CENTER}
+                            />
+                            <label
+                              cssClasses={["set-row-title"]}
+                              label={item.name}
+                            />
+                          </box>
+                          <label
+                            $type="end"
+                            cssClasses={["set-info-val"]}
+                            ellipsize={Pango.EllipsizeMode.END}
+                            maxWidthChars={42}
+                            label={item.detail}
+                          />
+                        </centerbox>
+                      )}
+                    </For>
+                  </box>
+                </box>
+              </box>
+
+              {/* ── 4. NOVEDADES ── */}
               <box
                 orientation={Gtk.Orientation.VERTICAL}
                 spacing={16}

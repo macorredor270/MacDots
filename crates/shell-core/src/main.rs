@@ -76,6 +76,30 @@ fn format_speed(bytes_per_sec: f64) -> String {
     }
 }
 
+const PA_VOL_NORM: f64 = 65536.0;
+const VOL_MIN_DB: f64 = -36.0;
+
+/// Mapea valor PipeWire/PulseAudio (`0..=65536`) a porcentaje perceptual (`0..=100`).
+/// Mantiene paridad exacta con `mac vol` y `src/services/state.ts`:
+///   - `0`     -> `0%`
+///   - `5..100%` <-> `-36.0 dB .. 0.0 dB` (progresivo y audible desde 5%)
+fn pa_to_ui_volume(pa: u32) -> u32 {
+    if pa == 0 {
+        return 0;
+    }
+    if pa >= 65536 {
+        return 100;
+    }
+    let pa5 = PA_VOL_NORM * 10f64.powf(VOL_MIN_DB / 60.0);
+    if (pa as f64) < pa5 {
+        return ((pa as f64 / pa5) * 5.0).round().clamp(1.0, 5.0) as u32;
+    }
+    let db = 60.0 * (pa as f64 / PA_VOL_NORM).log10();
+    (100.0 + db * 95.0 / (-VOL_MIN_DB))
+        .round()
+        .clamp(5.0, 100.0) as u32
+}
+
 fn parse_wpctl_output(output: &str) -> (u32, bool) {
     let muted = output.contains("[MUTED]");
     for token in output.split_whitespace() {
@@ -83,17 +107,33 @@ fn parse_wpctl_output(output: &str) -> (u32, bool) {
             continue;
         }
         if let Ok(v) = token.parse::<f32>() {
-            return (((v * 100.0) as i32).clamp(0, 100) as u32, muted);
+            let pa = ((v.clamp(0.0, 1.0) as f64) * PA_VOL_NORM).round() as u32;
+            return (pa_to_ui_volume(pa), muted);
         }
     }
     (0, muted)
 }
 
 fn parse_pactl_volume(output: &str) -> Option<u32> {
+    // Formato pactl: "Volume: front-left: 41943 /  64% / -11.63 dB, ..."
+    let mut after_colon = false;
+    for token in output.split_whitespace() {
+        if token.ends_with(':') {
+            after_colon = token != "Volume:";
+            continue;
+        }
+        if after_colon {
+            if let Ok(raw) = token.parse::<u32>() {
+                return Some(pa_to_ui_volume(raw));
+            }
+            after_colon = false;
+        }
+    }
     for token in output.split_whitespace() {
         if let Some(num) = token.strip_suffix('%') {
             if let Ok(v) = num.parse::<u32>() {
-                return Some(v.min(100));
+                let pa = ((v.min(100) as f64 / 100.0) * PA_VOL_NORM).round() as u32;
+                return Some(pa_to_ui_volume(pa));
             }
         }
     }
@@ -600,9 +640,10 @@ mod tests {
 
     #[test]
     fn parseo_wpctl() {
-        assert_eq!(parse_wpctl_output("Volume: 0.48"), (48, false));
-        assert_eq!(parse_wpctl_output("Volume: 0.48 [MUTED]"), (48, true));
+        assert_eq!(parse_wpctl_output("Volume: 0.48"), (50, false));
+        assert_eq!(parse_wpctl_output("Volume: 0.48 [MUTED]"), (50, true));
         assert_eq!(parse_wpctl_output("Volume: 1.25"), (100, false));
+        assert_eq!(parse_wpctl_output("Volume: 0.00"), (0, false));
         assert_eq!(parse_wpctl_output("sin datos"), (0, false));
         assert_eq!(parse_wpctl_output(""), (0, false));
         assert_eq!(parse_wpctl_output("Volume: -0.20 [MUTED]"), (0, true));
@@ -614,9 +655,14 @@ mod tests {
             parse_pactl_volume(
                 "Volume: front-left: 41943 /  64% / -11.63 dB,   front-right: 41943 /  64% / -11.63 dB"
             ),
-            Some(64)
+            Some(69)
+        );
+        assert_eq!(
+            parse_pactl_volume("Volume: front-left: 16462 /  25% / -36.00 dB"),
+            Some(5)
         );
         assert_eq!(parse_pactl_volume("Volume: mono: 78643 / 120%"), Some(100));
+        assert_eq!(parse_pactl_volume("Volume: mono: 0 /   0%"), Some(0));
         assert_eq!(parse_pactl_volume(""), None);
     }
 

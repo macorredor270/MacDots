@@ -5,6 +5,8 @@ import { execAsync } from "ags/process"
 import Pango from "gi://Pango"
 import {
   ICONS_DIR,
+  activeModule,
+  closeAllModules,
   setVolumeLive,
   toggleMuteLive,
   volState,
@@ -35,6 +37,7 @@ import {
   audioSources,
   brightnessPct,
   btScanning,
+  eqServiceActive,
   forgetBtDevice,
   forgetSavedWifi,
   micMuted,
@@ -45,6 +48,7 @@ import {
   refreshAboutInfo,
   refreshAudioDetail,
   refreshBrightness,
+  refreshEqStatus,
   refreshMonitors,
   refreshNetSummary,
   refreshPowerProfile,
@@ -76,14 +80,23 @@ import {
   startBtScan,
   syncLiveSettings,
   toggleAppMute,
+  toggleMacEq,
   toggleMicMute,
   userSettings,
 } from "../services/settings"
 import { openFondosModal } from "../fondos/Fondos"
 import { openLockScreen } from "../lockscreen/LockScreen"
 import { openUpdaterModal } from "../updater/UpdaterModal"
+import { openTaskManager } from "../taskmanager/TaskManager"
 import { MacAscii3D } from "../components/MacAscii3D"
 import { updateStatus } from "../services/updater"
+import {
+  DiagItem,
+  diagItems,
+  diagRunning,
+  diagUpdatedAt,
+  runSystemDiagnostics,
+} from "../services/diagnostics"
 
 type SettingsTab =
   | "escritorio"
@@ -93,6 +106,7 @@ type SettingsTab =
   | "red"
   | "bluetooth"
   | "sistema"
+  | "diagnostico"
   | "acerca"
 
 type PowerConfirm = "reboot" | "poweroff" | "logout" | null
@@ -123,6 +137,7 @@ const NAV_SECTIONS: NavSection[] = [
     title: "Equipo",
     items: [
       { id: "sistema", label: "Sistema y energía", icon: "power.svg" },
+      { id: "diagnostico", label: "Diagnóstico", icon: "cpu.svg" },
       { id: "acerca", label: "Acerca de MacDots", icon: "arch.svg" },
     ],
   },
@@ -150,11 +165,14 @@ function refreshTabData(tab: SettingsTab) {
     void refreshBrightness()
   } else if (tab === "audio") {
     void refreshAudioDetail()
+    void refreshEqStatus()
   } else if (tab === "red") {
     void refreshNetSummary()
     void refreshWifi(false)
   } else if (tab === "bluetooth") {
     void refreshBluetooth()
+  } else if (tab === "diagnostico") {
+    void runSystemDiagnostics()
   } else if (tab === "sistema" || tab === "acerca") {
     void syncLiveSettings()
     void refreshPowerProfile()
@@ -163,10 +181,12 @@ function refreshTabData(tab: SettingsTab) {
 }
 
 export function openSettingsModal(tab?: SettingsTab) {
+  if (activeModule.get()) closeAllModules()
   if (tab) setActiveTab(tab)
   setPendingPower(null)
   setWifiPassInput("")
   setSettingsVisible(true)
+  settingsWin?.present()
   refreshTabData(activeTab.get())
 }
 
@@ -192,7 +212,7 @@ function runPowerAction(action: Exclude<PowerConfirm, null>) {
   } else if (action === "poweroff") {
     execAsync(["systemctl", "poweroff"]).catch(() => {})
   } else if (action === "logout") {
-    execAsync(["hyprctl", "dispatch", "exit"]).catch(() => {})
+    execAsync(["hyprctl", "eval", "hl.dispatch(hl.dsp.exit())"]).catch(() => {})
   }
 }
 
@@ -911,6 +931,25 @@ export function Settings(monitor: Gdk.Monitor) {
                         label="No hay aplicaciones reproduciendo sonido ahora mismo."
                       />
                     </box>
+                  </box>
+                </box>
+
+                <box orientation={Gtk.Orientation.VERTICAL} spacing={6}>
+                  <label
+                    cssClasses={["set-sub-lbl"]}
+                    xalign={0}
+                    label="Ecualizador y protección"
+                  />
+                  <box
+                    orientation={Gtk.Orientation.VERTICAL}
+                    cssClasses={["set-group"]}
+                  >
+                    <SettingToggle
+                      title="MAC EQ (7 bandas + anti-clipping)"
+                      desc="Cadena PipeWire universal: corte subsónico 35 Hz, curva musical y techo -0.18 dBFS sin saturación"
+                      active={eqServiceActive}
+                      onToggle={(v) => toggleMacEq(v)}
+                    />
                   </box>
                 </box>
 
@@ -1729,7 +1768,151 @@ export function Settings(monitor: Gdk.Monitor) {
                 </box>
               </box>
 
-              {/* ── 8. ACERCA DE MACDOTS ── */}
+              {/* ── 8. DIAGNÓSTICO Y MONITOR (BTOP) ── */}
+              <box
+                orientation={Gtk.Orientation.VERTICAL}
+                spacing={16}
+                visible={activeTab((t) => t === "diagnostico")}
+              >
+                <PageHeader
+                  title="Diagnóstico del sistema"
+                  subtitle="Salud de servicios, integridad de MacDots y monitor de procesos"
+                  actionLabel="Analizar"
+                  onAction={() => {
+                    void runSystemDiagnostics()
+                  }}
+                />
+
+                <box
+                  orientation={Gtk.Orientation.VERTICAL}
+                  cssClasses={["set-group"]}
+                >
+                  <centerbox cssClasses={["set-row"]}>
+                    <box
+                      $type="start"
+                      orientation={Gtk.Orientation.VERTICAL}
+                      spacing={2}
+                    >
+                      <label
+                        cssClasses={["set-row-title"]}
+                        xalign={0}
+                        label="Administrador de tareas (btop)"
+                      />
+                      <label
+                        cssClasses={["set-row-desc"]}
+                        xalign={0}
+                        label="CPU por núcleo, RAM/Swap, búsqueda de procesos y señales POSIX en tiempo real"
+                      />
+                    </box>
+                    <button
+                      $type="end"
+                      cssClasses={["set-btn", "primary"]}
+                      valign={Gtk.Align.CENTER}
+                      onClicked={() => {
+                        closeSettingsModal()
+                        openTaskManager()
+                      }}
+                    >
+                      <label label="Abrir monitor" />
+                    </button>
+                  </centerbox>
+
+                  <centerbox cssClasses={["set-row"]}>
+                    <box
+                      $type="start"
+                      orientation={Gtk.Orientation.VERTICAL}
+                      spacing={2}
+                    >
+                      <label
+                        cssClasses={["set-row-title"]}
+                        xalign={0}
+                        label="Acciones rápidas de mantenimiento"
+                      />
+                      <label
+                        cssClasses={["set-row-desc"]}
+                        xalign={0}
+                        label={diagUpdatedAt((t) =>
+                          t
+                            ? `Último análisis a las ${t}`
+                            : "Comprueba Hyprland, audio, enlaces y shell-core",
+                        )}
+                      />
+                    </box>
+                    <box $type="end" spacing={8} valign={Gtk.Align.CENTER}>
+                      <button
+                        cssClasses={["set-btn"]}
+                        onClicked={() => {
+                          execAsync(["hyprctl", "reload"]).catch(() => {})
+                        }}
+                      >
+                        <label label="Recargar Hyprland" />
+                      </button>
+                      <button
+                        cssClasses={["set-btn"]}
+                        onClicked={() => {
+                          closeSettingsModal()
+                          openUpdaterModal(false)
+                        }}
+                      >
+                        <label label="Actualizador" />
+                      </button>
+                    </box>
+                  </centerbox>
+                </box>
+
+                <box orientation={Gtk.Orientation.VERTICAL} spacing={6}>
+                  <label
+                    cssClasses={["set-sub-lbl"]}
+                    xalign={0}
+                    label={diagRunning((r) =>
+                      r
+                        ? "Ejecutando comprobaciones..."
+                        : "Resultado de comprobaciones",
+                    )}
+                  />
+                  <box
+                    orientation={Gtk.Orientation.VERTICAL}
+                    cssClasses={["set-group"]}
+                  >
+                    <For each={diagItems} id={(it) => `${it.id}:${it.detail}`}>
+                      {(item: DiagItem) => (
+                        <centerbox cssClasses={["set-info-row"]}>
+                          <box
+                            $type="start"
+                            spacing={9}
+                            valign={Gtk.Align.CENTER}
+                          >
+                            <box
+                              cssClasses={[
+                                "upd-dot",
+                                item.status === "ok"
+                                  ? "ok"
+                                  : item.status === "warn"
+                                    ? "busy"
+                                    : "err",
+                              ]}
+                              valign={Gtk.Align.CENTER}
+                            />
+                            <label
+                              cssClasses={["set-row-title"]}
+                              label={item.name}
+                            />
+                          </box>
+                          <label
+                            $type="end"
+                            cssClasses={["set-info-val"]}
+                            ellipsize={Pango.EllipsizeMode.END}
+                            maxWidthChars={46}
+                            label={item.detail}
+                          />
+                        </centerbox>
+                      )}
+                    </For>
+                  </box>
+                </box>
+              </box>
+
+              {/* ── 9. ACERCA DE MACDOTS ── */}
               <box
                 orientation={Gtk.Orientation.VERTICAL}
                 spacing={16}

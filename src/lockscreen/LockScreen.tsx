@@ -7,7 +7,14 @@ import { createPoll } from "ags/time"
 import { Gtk, Gdk } from "ags/gtk4"
 import { execAsync } from "ags/process"
 import app from "ags/gtk4/app"
-import { ICONS_DIR, state, volState, toggleMuteLive } from "../services/state"
+import {
+  ICONS_DIR,
+  PROJECT_DIR,
+  state,
+  volState,
+  stepVolumeLive,
+  toggleMuteLive,
+} from "../services/state"
 import {
   mediaState,
   mediaPlayPause,
@@ -16,10 +23,10 @@ import {
   formatMediaTime,
 } from "../services/media"
 
-const SCRIPTS_DIR = `${GLib.get_home_dir()}/TypeTest/scripts`
+const SCRIPTS_DIR = `${PROJECT_DIR}/scripts`
 const PASS_SCRIPT = `${SCRIPTS_DIR}/check_pass.py`
 const BLUR_SCRIPT = `${SCRIPTS_DIR}/blur_lock_wall.py`
-const ARCH_ASSET = `${GLib.get_home_dir()}/TypeTest/assets/arch.svg`
+const ARCH_ASSET = `${PROJECT_DIR}/assets/arch.svg`
 
 export const [lockVisible, setLockVisible] = createState(false)
 export const [barHiddenForLock, setBarHiddenForLock] = createState(false)
@@ -691,8 +698,14 @@ function LockSurface({
           } else {
             setCapsLockOn((mod & Gdk.ModifierType.LOCK_MASK) !== 0)
           }
-          if (keyval === Gdk.KEY_Escape && pendingPower.get() !== null) {
-            cancelPower()
+          if (keyval === Gdk.KEY_Escape) {
+            if (pendingPower.get() !== null) {
+              cancelPower()
+            } else {
+              clearPassInput()
+              setLockError("")
+              setShowLockPass(false)
+            }
             focusPrimaryEntry()
             return true
           }
@@ -849,6 +862,7 @@ function LockSurface({
                 />
               </centerbox>
 
+              <box cssClasses={["lock-sep"]} />
               <box spacing={12} valign={Gtk.Align.CENTER} vexpand>
                 <box
                   cssClasses={["media-art-box"]}
@@ -981,71 +995,108 @@ function LockSurface({
               />
             </box>
 
-            {/* Tarjeta de acceso protagonista (400px, solo monitor principal) */}
+            {/* Tarjeta de acceso protagonista (412px, solo monitor principal) */}
             <box
               cssClasses={["lock-card", "lock-auth-card"]}
               orientation={Gtk.Orientation.VERTICAL}
-              widthRequest={400}
+              widthRequest={412}
               spacing={16}
               visible={isPrimary}
             >
-              <box
-                spacing={12}
-                halign={Gtk.Align.START}
-                valign={Gtk.Align.CENTER}
-              >
+              <centerbox valign={Gtk.Align.CENTER}>
                 <box
-                  cssClasses={["arch-avatar"]}
-                  widthRequest={40}
-                  heightRequest={40}
+                  $type="start"
+                  spacing={12}
                   halign={Gtk.Align.START}
                   valign={Gtk.Align.CENTER}
                 >
-                  <image
-                    file={ARCH_ASSET}
-                    pixelSize={18}
-                    cssClasses={["lock-arch-icon"]}
-                    halign={Gtk.Align.CENTER}
+                  <box
+                    cssClasses={["arch-avatar"]}
+                    widthRequest={42}
+                    heightRequest={42}
+                    halign={Gtk.Align.START}
                     valign={Gtk.Align.CENTER}
-                    hexpand
-                  />
+                  >
+                    <image
+                      file={ARCH_ASSET}
+                      pixelSize={19}
+                      cssClasses={["lock-arch-icon"]}
+                      halign={Gtk.Align.CENTER}
+                      valign={Gtk.Align.CENTER}
+                      hexpand
+                    />
+                  </box>
+                  <box
+                    orientation={Gtk.Orientation.VERTICAL}
+                    valign={Gtk.Align.CENTER}
+                    spacing={2}
+                  >
+                    <label
+                      cssClasses={["win-lock-user"]}
+                      halign={Gtk.Align.START}
+                      xalign={0}
+                      label={userName}
+                    />
+                    <label
+                      cssClasses={["lock-user-sub"]}
+                      halign={Gtk.Align.START}
+                      xalign={0}
+                      label={lockChecking((c) =>
+                        c ? "Verificando credenciales..." : "Sesión bloqueada",
+                      )}
+                    />
+                  </box>
                 </box>
+
                 <box
-                  orientation={Gtk.Orientation.VERTICAL}
+                  $type="end"
+                  cssClasses={lockError((e) =>
+                    e.length > 0
+                      ? ["lock-auth-pill", "error"]
+                      : ["lock-auth-pill"],
+                  )}
+                  spacing={6}
                   valign={Gtk.Align.CENTER}
-                  spacing={2}
                 >
                   <label
-                    cssClasses={["win-lock-user"]}
-                    halign={Gtk.Align.START}
-                    xalign={0}
-                    label={userName}
+                    cssClasses={["nf", "lock-auth-pill-ico"]}
+                    label={lockChecking((c) => (c ? "\uf110" : "\uf023"))}
                   />
                   <label
-                    cssClasses={["lock-user-sub"]}
-                    halign={Gtk.Align.START}
-                    xalign={0}
-                    label={lockChecking((c) =>
-                      c ? "Verificando..." : "Sesión bloqueada",
+                    cssClasses={["lock-auth-pill-lbl"]}
+                    label={lockError((e) =>
+                      e.length > 0 ? "Reintenta" : "PAM",
                     )}
                   />
                 </box>
-              </box>
+              </centerbox>
 
               <box cssClasses={["lock-sep"]} />
 
               <box
                 cssClasses={lockError((e) =>
-                  e.length > 0 ? ["win-pass-box", "error"] : ["win-pass-box"],
+                  e.length > 0
+                    ? ["win-pass-box", "error"]
+                    : lockChecking.get()
+                      ? ["win-pass-box", "checking"]
+                      : ["win-pass-box"],
                 )}
                 spacing={6}
                 halign={Gtk.Align.FILL}
                 hexpand
               >
+                <label
+                  cssClasses={["nf", "win-pass-lead"]}
+                  label={"\uf084"}
+                  valign={Gtk.Align.CENTER}
+                />
                 <Gtk.Entry
-                  cssClasses={["win-pass-entry"]}
+                  cssClasses={showLockPass((v) =>
+                    v ? ["win-pass-entry", "revealed"] : ["win-pass-entry"],
+                  )}
                   hexpand
-                  placeholderText="Contraseña"
+                  placeholderText="Introduce tu contraseña"
+                  sensitive={lockChecking((c) => !c)}
                   $={(self: Gtk.Entry) => {
                     lockEntries.push(self)
                     if (isPrimary) primaryEntry = self
@@ -1081,6 +1132,7 @@ function LockSurface({
                 <button
                   cssClasses={["win-eye-btn"]}
                   focusable={false}
+                  tooltipText="Mostrar u ocultar contraseña"
                   visible={lockPass((p) => p.length > 0)}
                   onClicked={() => {
                     setShowLockPass(!showLockPass.get())
@@ -1094,8 +1146,14 @@ function LockSurface({
                 </button>
 
                 <button
-                  cssClasses={["win-submit-btn"]}
+                  cssClasses={lockPass((p) =>
+                    p.length > 0
+                      ? ["win-submit-btn", "ready"]
+                      : ["win-submit-btn"],
+                  )}
                   focusable={false}
+                  sensitive={lockChecking((c) => !c)}
+                  tooltipText="Desbloquear (Enter)"
                   onClicked={() => verifyAndUnlock()}
                 >
                   <label
@@ -1105,21 +1163,47 @@ function LockSurface({
                 </button>
               </box>
 
-              <label
-                cssClasses={["lock-caps-warn"]}
-                halign={Gtk.Align.CENTER}
-                xalign={0.5}
-                visible={capsLockOn}
-                label="Bloq Mayús activado"
-              />
+              <box
+                orientation={Gtk.Orientation.VERTICAL}
+                spacing={4}
+                cssClasses={["lock-feedback-slot"]}
+                valign={Gtk.Align.CENTER}
+              >
+                <box
+                  spacing={6}
+                  halign={Gtk.Align.CENTER}
+                  visible={capsLockOn}
+                >
+                  <label
+                    cssClasses={["nf", "lock-caps-warn"]}
+                    label={"\uf071"}
+                  />
+                  <label
+                    cssClasses={["lock-caps-warn"]}
+                    label="Bloq Mayús activado"
+                  />
+                </box>
 
-              <label
-                cssClasses={["win-lock-err"]}
-                halign={Gtk.Align.CENTER}
-                xalign={0.5}
-                visible={lockError((e) => e.length > 0)}
-                label={lockError}
-              />
+                <label
+                  cssClasses={["win-lock-err"]}
+                  halign={Gtk.Align.CENTER}
+                  xalign={0.5}
+                  visible={lockError((e) => e.length > 0)}
+                  label={lockError}
+                />
+
+                <label
+                  cssClasses={["lock-pass-hint"]}
+                  halign={Gtk.Align.CENTER}
+                  xalign={0.5}
+                  visible={lockError((e) => e.length === 0)}
+                  label={lockPass((p) =>
+                    p.length > 0
+                      ? "Enter para desbloquear · Esc para limpiar"
+                      : "Escribe tu contraseña para continuar",
+                  )}
+                />
+              </box>
             </box>
           </box>
 
@@ -1153,6 +1237,7 @@ function LockSurface({
                   label={state((s) => `${s.temp}°C`)}
                 />
               </centerbox>
+              <box cssClasses={["lock-sep"]} />
               <box
                 orientation={Gtk.Orientation.VERTICAL}
                 valign={Gtk.Align.CENTER}
@@ -1198,10 +1283,19 @@ function LockSurface({
                   label="Audio y energía"
                 />
                 <button
+                  $type="end"
                   focusable={false}
                   cssClasses={["lock-mute-pill"]}
+                  tooltipText="Click: silenciar · Rueda: ±5% volumen"
                   onClicked={() => toggleMuteLive()}
                 >
+                  <Gtk.EventControllerScroll
+                    flags={Gtk.EventControllerScrollFlags.VERTICAL}
+                    onScroll={(_, __, dy) => {
+                      stepVolumeLive(dy < 0 ? 5 : -5)
+                      return true
+                    }}
+                  />
                   <box spacing={5} valign={Gtk.Align.CENTER}>
                     <image
                       file={`${ICONS_DIR}/vol.svg`}
@@ -1218,8 +1312,11 @@ function LockSurface({
                 </button>
               </centerbox>
 
+              <box cssClasses={["lock-sep"]} />
+
               <box spacing={8} homogeneous valign={Gtk.Align.CENTER} vexpand>
                 <button
+                  focusable={false}
                   cssClasses={pendingPower((p) =>
                     p === "suspend"
                       ? ["lock-pwr-tile", "armed"]
@@ -1241,6 +1338,7 @@ function LockSurface({
                   </box>
                 </button>
                 <button
+                  focusable={false}
                   cssClasses={pendingPower((p) =>
                     p === "reboot"
                       ? ["lock-pwr-tile", "armed"]
@@ -1262,6 +1360,7 @@ function LockSurface({
                   </box>
                 </button>
                 <button
+                  focusable={false}
                   cssClasses={pendingPower((p) =>
                     p === "poweroff"
                       ? ["lock-pwr-tile", "armed"]

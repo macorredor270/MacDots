@@ -592,23 +592,27 @@ pub fn fase_equipo(ctx: &mut Ctx) {
         ctx.nota("pon tu foto en ~/Pictures/avatar.png para que salga en el bloqueo");
     }
 
-    // EQ de PipeWire solo con el DAC USB para el que está hecho.
-    let cards = fs::read_to_string("/proc/asound/cards").unwrap_or_default();
-    if cards.contains("UACDemo") {
-        crate::links::enlazar(
-            ctx,
-            &ctx.repo.join("extras/pipewire/mac-eq.conf"),
-            &ctx.home
-                .join(".config/pipewire/filter-chain.conf.d/mac-eq.conf"),
-        );
-        if ctx.run(
-            "systemctl",
-            &["--user", "enable", "--now", "filter-chain.service"],
-            false,
-        ) {
-            ctx.ok("EQ «MAC EQ» activo (DAC USB Jieli detectado)");
-        }
-    } else {
-        ctx.nota("EQ MAC: el DAC USB Jieli no está conectado, no lo activo");
+    // Regla soft-mixer para DACs USB Jieli (solo matchea ese VID/nombre, inocua en otros equipos)
+    crate::links::enlazar(
+        ctx,
+        &ctx.repo
+            .join("config/wireplumber/wireplumber.conf.d/51-jieli-soft-mixer.conf"),
+        &ctx.home
+            .join(".config/wireplumber/wireplumber.conf.d/51-jieli-soft-mixer.conf"),
+    );
+
+    // EQ universal de PipeWire («MAC EQ»): se acopla automáticamente a la salida activa de cualquier PC.
+    crate::links::enlazar(
+        ctx,
+        &ctx.repo.join("extras/pipewire/mac-eq.conf"),
+        &ctx.home
+            .join(".config/pipewire/filter-chain.conf.d/mac-eq.conf"),
+    );
+    if ctx.run(
+        "systemctl",
+        &["--user", "enable", "--now", "filter-chain.service"],
+        false,
+    ) {
+        ctx.ok("EQ universal «MAC EQ» activo (PipeWire filter-chain)");
     }
 }

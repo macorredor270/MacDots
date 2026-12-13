@@ -121,6 +121,30 @@ state.subscribe(() => {
   setVolState({ vol: s.vol, muted: s.muted })
 })
 
+const PA_VOL_NORM = 65536
+const VOL_MIN_DB = -36.0
+
+/**
+ * Curva perceptual compartida con `mac vol` y `shell-core`:
+ *   - 0%       -> 0 (silencio)
+ *   - 5%..100% -> -36 dB .. 0 dB lineales en dB (+1.89 dB por paso de 5%)
+ *   - 100%     -> 65536 (0.00 dB exacto, sin saturación)
+ */
+function uiVolToPa(pct: number): number {
+  const clamped = Math.max(0, Math.min(100, Math.round(pct)))
+  if (clamped === 0) return 0
+  if (clamped >= 100) return PA_VOL_NORM
+  const pa5 = PA_VOL_NORM * Math.pow(10, VOL_MIN_DB / 60)
+  if (clamped < 5) {
+    return Math.max(1, Math.min(Math.round(pa5), Math.round((pa5 * clamped) / 5)))
+  }
+  const db = (VOL_MIN_DB * (100 - clamped)) / 95
+  return Math.max(
+    1,
+    Math.min(PA_VOL_NORM, Math.round(PA_VOL_NORM * Math.pow(10, db / 60))),
+  )
+}
+
 // Una sola cola para volumen y mute: nunca corren en paralelo, así el
 // estado optimista y el real no se cruzan en orden.
 function pumpAudio() {
@@ -129,7 +153,8 @@ function pumpAudio() {
     const target = pendingVolTarget
     pendingVolTarget = null
     audioBusy = true
-    execAsync(["pactl", "set-sink-volume", "@DEFAULT_SINK@", `${target}%`])
+    const paVal = String(uiVolToPa(target))
+    execAsync(["pactl", "set-sink-volume", "@DEFAULT_SINK@", paVal])
       .catch(() => {})
       .finally(() => {
         audioBusy = false
@@ -159,7 +184,26 @@ export function setVolumeLive(pct: number) {
 }
 
 export function stepVolumeLive(delta: number) {
-  setVolumeLive(volState.get().vol + delta)
+  const step = Math.max(1, Math.abs(Math.round(delta)))
+  const cur = volState.get().vol
+  let next: number
+  if (delta > 0) {
+    next = Math.min(100, (Math.floor(cur / step) + 1) * step)
+    if (volState.get().muted && next > 0) {
+      setVolState((c) => ({ ...c, muted: false }))
+      execAsync(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "0"]).catch(
+        () => {},
+      )
+    }
+  } else {
+    next =
+      cur === 0
+        ? 0
+        : cur % step === 0
+          ? Math.max(0, cur - step)
+          : Math.floor(cur / step) * step
+  }
+  setVolumeLive(next)
 }
 
 export function toggleMuteLive() {

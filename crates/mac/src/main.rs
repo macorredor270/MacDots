@@ -9,6 +9,7 @@ mod fondo;
 mod rofi;
 mod screenshot;
 mod util;
+mod vol;
 
 use std::path::Path;
 
@@ -39,6 +40,7 @@ fn main() {
         "rofi-clipboard" => rofi::clipboard(),
         "fmt-code" => fmt::run(rest),
         "claude-sessions" => claude::run(rest),
+        "vol" => vol::run(rest),
         "ayuda" | "--help" | "-h" | "help" => {
             print_help();
             Ok(())

@@ -8,8 +8,11 @@ use crate::util;
 
 pub fn run(args: &[String]) -> Result<(), String> {
     let mode = args.first().map(String::as_str).unwrap_or("");
+    if mode == "path" {
+        return copy_latest_path();
+    }
     if mode != "region" && mode != "full" {
-        return Err("uso: screenshot region|full".to_string());
+        return Err("uso: screenshot region|full|path".to_string());
     }
     if !util::has("grim") {
         return Err("falta grim para hacer capturas".to_string());
@@ -76,6 +79,50 @@ pub fn run(args: &[String]) -> Result<(), String> {
             .arg(&file)
             .arg("Captura guardada")
             .arg(&file)
+            .status();
+    }
+    Ok(())
+}
+
+fn copy_latest_path() -> Result<(), String> {
+    let dir = util::home()?.join("Pictures/Screenshots");
+    let mut latest: Option<(std::time::SystemTime, std::path::PathBuf)> = None;
+    if let Ok(rd) = fs::read_dir(&dir) {
+        for entry in rd.flatten() {
+            let p = entry.path();
+            if p.extension().and_then(|e| e.to_str()) != Some("png") {
+                continue;
+            }
+            if let Ok(mtime) = entry.metadata().and_then(|m| m.modified()) {
+                if latest.as_ref().map(|(t, _)| mtime > *t).unwrap_or(true) {
+                    latest = Some((mtime, p));
+                }
+            }
+        }
+    }
+    let Some((_, file)) = latest else {
+        return Err("no hay capturas recientes en ~/Pictures/Screenshots".to_string());
+    };
+    let path_str = file.to_string_lossy().to_string();
+    if util::has("wl-copy") {
+        if let Ok(mut child) = Command::new("wl-copy")
+            .args(["-t", "text/plain"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+        {
+            if let Some(mut stdin) = child.stdin.take() {
+                use std::io::Write;
+                let _ = stdin.write_all(path_str.as_bytes());
+            }
+            let _ = child.wait();
+        }
+    }
+    if util::has("notify-send") {
+        let _ = Command::new("notify-send")
+            .arg("Ruta copiada")
+            .arg(&path_str)
             .status();
     }
     Ok(())

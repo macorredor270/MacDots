@@ -28,6 +28,19 @@ let scrollRef: Gtk.ScrolledWindow | null = null
 let activeProc: Gio.Subprocess | null = null
 let clockTimer: number | null = null
 let lineSeq = 0
+let runSeq = 0
+let autoScrollPending = false
+
+function scrollToBottom() {
+  if (autoScrollPending) return
+  autoScrollPending = true
+  GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 16, () => {
+    autoScrollPending = false
+    const adj = scrollRef?.get_vadjustment()
+    if (adj) adj.set_value(Math.max(0, adj.get_upper() - adj.get_page_size()))
+    return GLib.SOURCE_REMOVE
+  })
+}
 
 // Elimina códigos ANSI de color/control para renderizar texto limpio con nuestras clases semánticas
 function stripAnsi(raw: string): string {
@@ -80,12 +93,7 @@ function appendLine(raw: string, forcedKind?: LineKind) {
   const next = [...termLines.get(), { id: ++lineSeq, text: clean || " ", kind }]
   if (next.length > 400) next.splice(0, next.length - 400)
   setTermLines(next)
-
-  GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-    const adj = scrollRef?.get_vadjustment()
-    if (adj) adj.set_value(adj.get_upper())
-    return GLib.SOURCE_REMOVE
-  })
+  scrollToBottom()
 }
 
 function stopClock() {
@@ -142,64 +150,96 @@ export async function runCheckOnly() {
 export function runNativeUpdate() {
   if (runPhase.get() === "running") return
   stopRunningProc()
+  const myRun = ++runSeq
   setRunPhase("running")
+  setTermLines([])
   startClock()
 
+  const now = new Date()
+  const hhmmss = `${String(now.getHours()).padStart(2, "0")}:${String(
+    now.getMinutes(),
+  ).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`
   const user = GLib.get_user_name()
   const binPath = `${PROJECT_DIR}/target/release/instalador`
   const hasBin = GLib.file_test(binPath, GLib.FileTest.IS_EXECUTABLE)
   const cmdDisplay = hasBin
-    ? `./target/release/instalador --actualizar --repo "${PROJECT_DIR}"`
+    ? `./target/release/instalador --actualizar --si`
     : `./actualizar.sh`
 
-  appendLine(`$ ${user}@macdots · ${cmdDisplay}`, "cmd")
+  appendLine(`$ [${hhmmss}] ${user}@macdots · ${cmdDisplay}`, "cmd")
 
   try {
     const launcher = new Gio.SubprocessLauncher({
       flags: Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_MERGE,
     })
     launcher.set_cwd(PROJECT_DIR)
+    launcher.setenv("DOTFILES_REPO", PROJECT_DIR, true)
     launcher.setenv("NO_COLOR", "1", true)
     launcher.setenv("TERM", "dumb", true)
     launcher.setenv("MACDOTS_NONINTERACTIVE", "1", true)
+    launcher.setenv("MACDOTS_GUI", "1", true)
 
     const argv = hasBin
-      ? [binPath, "--actualizar", "--repo", PROJECT_DIR]
+      ? [binPath, "--actualizar", "--si"]
       : ["sh", `${PROJECT_DIR}/actualizar.sh`]
 
     const proc = launcher.spawnv(argv)
     activeProc = proc
+
+    let streamDone = false
+    let procDone = false
+    let procOk = false
+    let procErr = ""
+
+    const maybeFinish = () => {
+      if (!streamDone || !procDone || myRun !== runSeq) return
+      stopClock()
+      activeProc = null
+      if (procOk) {
+        appendLine("✓ Sincronización completada correctamente.", "ok")
+        setRunPhase("done")
+        checkRemoteUpdate(true).catch(() => {})
+      } else {
+        appendLine(`✗ Proceso finalizado con error: ${procErr}`, "err")
+        setRunPhase("error")
+      }
+    }
 
     const stdout = proc.get_stdout_pipe()
     if (stdout) {
       const stream = new Gio.DataInputStream({ base_stream: stdout })
       const readNext = () => {
         stream.read_line_async(GLib.PRIORITY_DEFAULT, null, (_s, res) => {
+          if (myRun !== runSeq) return
           try {
             const [lineBytes] = stream.read_line_finish(res)
             if (lineBytes !== null) {
               const decoded = new TextDecoder().decode(lineBytes)
               appendLine(decoded)
               readNext()
+              return
             }
           } catch {}
+          streamDone = true
+          maybeFinish()
         })
       }
       readNext()
+    } else {
+      streamDone = true
     }
 
     proc.wait_check_async(null, (_p, res) => {
-      stopClock()
-      activeProc = null
+      if (myRun !== runSeq) return
       try {
         proc.wait_check_finish(res)
-        appendLine("✓ Actualización completada correctamente.", "ok")
-        setRunPhase("done")
-        checkRemoteUpdate(true).catch(() => {})
+        procOk = true
       } catch (e) {
-        appendLine(`✗ Proceso finalizado con error: ${String(e)}`, "err")
-        setRunPhase("error")
+        procOk = false
+        procErr = String(e)
       }
+      procDone = true
+      maybeFinish()
     })
   } catch (e) {
     stopClock()
@@ -231,6 +271,7 @@ export function openUpdaterModal(autoStart = false) {
 }
 
 export function closeUpdaterModal() {
+  runSeq++
   stopRunningProc()
   setUpdaterVisible(false)
   if (runPhase.get() === "running") setRunPhase("idle")
@@ -372,6 +413,10 @@ export function UpdaterModal(monitor: Gdk.Monitor) {
               hexpand
               $={(sw: Gtk.ScrolledWindow) => {
                 scrollRef = sw
+                const adj = sw.get_vadjustment()
+                adj.connect("notify::upper", () => {
+                  adj.set_value(Math.max(0, adj.get_upper() - adj.get_page_size()))
+                })
               }}
             >
               <box

@@ -195,8 +195,24 @@ app.start({
       return res("fondos-toggled")
     }
     if (verb === "toggle-settings" || verb === "settings") {
-      toggleSettingsModal()
+      toggleSettingsModal(arg as never)
       return res("settings-toggled")
+    }
+    if (cmd === "open-wifi") {
+      toggleSettingsModal("red")
+      return res("wifi-toggled")
+    }
+    if (cmd === "open-bluetooth") {
+      toggleSettingsModal("bluetooth")
+      return res("bluetooth-toggled")
+    }
+    if (cmd === "open-audio") {
+      toggleSettingsModal("audio")
+      return res("audio-toggled")
+    }
+    if (cmd === "open-power") {
+      toggleSettingsModal("sistema")
+      return res("power-toggled")
     }
     if (verb === "toggle-help" || verb === "help" || verb === "welcome") {
       toggleWelcomeModal()
