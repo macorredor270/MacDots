@@ -5,11 +5,12 @@
     "source": "~/.config/fastfetch/logo.txt",
     "padding": {
       "top": 1,
-      "left": 2,
-      "right": 4
+      "left": 1,
+      "right": 3
     }
   },
   "display": {
+    "disableLinewrap": true,
     "separator": "  ",
     "key": {
       "width": 10

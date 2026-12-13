@@ -14,10 +14,10 @@ import sys
 from pathlib import Path
 from typing import Callable
 
-W = 28
-H = 26  # 13 filas de terminal exactas (paridad 1:1 con fastfetch)
-MX0, MX1 = 2.0, 23.5
-MY0, MY1 = 1.0, 23.0
+W = 24
+H = 26  # 13 filas de terminal exactas (compacta para splits estrechos)
+MX0, MX1 = 1.0, 21.0
+MY0, MY1 = 0.6, 24.4
 
 RGB = tuple[int, int, int]
 
@@ -78,22 +78,42 @@ def shade_extrude(base: RGB, depth_t: float, fy: float) -> RGB:
     )
 
 
+M_POLY = [
+    (0.00, 1.00),   # punta inferior exterior izq
+    (0.22, 0.00),   # pico afilado superior izq (cumbre Arch/Vercel)
+    (0.50, 0.56),   # vértice interior de la V
+    (0.78, 0.00),   # pico afilado superior der
+    (1.00, 1.00),   # punta inferior exterior der
+    (0.83, 0.96),   # corte diagonal interior pie der
+    (0.74, 0.42),   # interior pata der
+    (0.50, 0.88),   # punta afilada inferior de la V central
+    (0.26, 0.42),   # interior pata izq
+    (0.17, 0.96),   # corte diagonal interior pie izq
+]
+
+
+def point_in_poly(x: float, y: float, poly: list[tuple[float, float]]) -> bool:
+    inside = False
+    n = len(poly)
+    j = n - 1
+    for i in range(n):
+        xi, yi = poly[i]
+        xj, yj = poly[j]
+        if ((yi > y) != (yj > y)) and (
+            x < (xj - xi) * (y - yi) / (yj - yi + 1e-12) + xi
+        ):
+            inside = not inside
+        j = i
+    return inside
+
+
 def in_m_front(x: float, y: float) -> bool:
     if x < 0.0 or x > 1.0 or y < 0.0 or y > 1.0:
         return False
-    stem = 0.205
-    if x <= stem or x >= 1.0 - stem:
-        return True
-    ax = abs(x - 0.50)
-    y_diag = 0.66 - (ax / 0.37) * 0.66
-    slope = 0.66 / 0.37
-    perp_dist = abs(y - y_diag) / math.sqrt(1.0 + slope * slope)
-    if ax <= 0.38 and perp_dist <= 0.098 and y <= 0.74:
-        return True
-    return False
+    return point_in_poly(x, y, M_POLY)
 
 
-# Precalcular máscara geométrica una sola vez (instantáneo para 52+ variantes)
+# Precalcular máscara geométrica una sola vez (instantáneo para 60+ variantes)
 MASK: list[list[tuple[str, float, float, float] | None]] = [
     [None for _ in range(W)] for _ in range(H)
 ]
@@ -109,18 +129,18 @@ for _py in range(H):
                 fy = (_py + (sy + 0.5) / 4.0 - MY0) / (MY1 - MY0)
                 if in_m_front(fx, fy):
                     front_hits += 1
-                else:
-                    for k in range(1, 9):
-                        t = k / 8.0
-                        if in_m_front(fx - t * 0.115, fy - t * 0.085):
+                elif fy <= 1.02:
+                    for k in range(1, 6):
+                        t = k / 5.0
+                        if in_m_front(fx - t * 0.09, fy - t * 0.035):
                             side_hits += 1
                             depth_acc += t
                             break
         fx_c = max(0.0, min(1.0, (_px + 0.5 - MX0) / (MX1 - MX0)))
         fy_c = max(0.0, min(1.0, (_py + 0.5 - MY0) / (MY1 - MY0)))
-        if front_hits >= 8:
+        if front_hits >= 6:
             MASK[_py][_px] = ("F", fx_c, fy_c, 0.0)
-        elif front_hits + side_hits >= 8:
+        elif front_hits + side_hits >= 6:
             MASK[_py][_px] = ("S", fx_c, fy_c, depth_acc / max(1, side_hits))
 
 
