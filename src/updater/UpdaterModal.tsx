@@ -136,7 +136,7 @@ export async function runCheckOnly() {
   if (runPhase.get() === "running") return
   setRunPhase("checking")
   appendLine("$ git ls-remote origin refs/heads/main", "cmd")
-  const hasUpd = await checkRemoteUpdate(true)
+  const hasUpd = await checkRemoteUpdate()
   const st = updateStatus.get()
   if (hasUpd) {
     appendLine(
@@ -205,7 +205,7 @@ export function runNativeUpdate() {
       if (procOk) {
         appendLine(tx("✓ Sincronización completada correctamente."), "ok")
         setRunPhase("done")
-        checkRemoteUpdate(true).catch(() => {})
+        checkRemoteUpdate().catch(() => {})
         // La barra en marcha es la de antes: sin reiniciarla parece que no cambió nada.
         void Promise.all([before, getLocalHeadSha()]).then(([old, now]) => {
           if (old === now) return

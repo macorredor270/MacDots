@@ -161,7 +161,7 @@ export function openWelcomeModal(initialTab: WelcomeTab = "bienvenida") {
     .then((c) => setChangelog(c))
     .catch(() => {})
   if (initialTab === "novedades") {
-    checkRemoteUpdate(true).catch(() => {})
+    checkRemoteUpdate().catch(() => {})
   }
   if (initialTab === "monitor") {
     runSystemDiagnostics().catch(() => {})
@@ -772,7 +772,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                         sensitive={checkingUpd((c) => !c)}
                         onClicked={() => {
                           setCheckingUpd(true)
-                          checkRemoteUpdate(true)
+                          checkRemoteUpdate()
                             .finally(() => setCheckingUpd(false))
                             .catch(() => {})
                         }}

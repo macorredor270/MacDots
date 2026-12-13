@@ -24,13 +24,12 @@ import {
 import { wifiEnabled } from "../services/network"
 import { barHiddenForLock } from "../lockscreen/LockScreen"
 import { settingsVisible, toggleSettingsModal } from "../settings/Settings"
-import {
-  launchUpdaterInTerminal,
-  userSettings,
-} from "../services/settings"
-import { pendingUpdates, refreshPendingUpdates } from "../services/desktop"
+import { userSettings } from "../services/settings"
+import { pendingUpdates } from "../services/desktop"
+import { updateStatus } from "../services/updater"
 import {
   history,
+  centerOpen,
   notifActive,
   toggleNotifications,
 } from "../notifications/Notifications"
@@ -299,22 +298,6 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
 
       {/* 3. ISLA DERECHA: Métricas + mini-isla independiente de Ajustes */}
       <box $type="end" spacing={8} valign={Gtk.Align.CENTER}>
-        <button
-          valign={Gtk.Align.CENTER}
-          cssClasses={["bar-island", "bar-settings-island"]}
-          visible={pendingUpdates((n) => n > 0)}
-          tooltipText={pendingUpdates(
-            (n) => tx("{0} actualizaciones pendientes (clic: actualizar)", n),
-          )}
-          onClicked={() => {
-            void launchUpdaterInTerminal().then(refreshPendingUpdates)
-          }}
-        >
-          <label
-            cssClasses={["stat-val"]}
-            label={pendingUpdates((n) => `↑ ${n}`)}
-          />
-        </button>
         <TrayIsland />
         <box cssClasses={["bar-island"]} spacing={14} valign={Gtk.Align.CENTER}>
           <box
@@ -491,14 +474,30 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
           </box>
         </box>
 
+        {/* Un solo botón: notificaciones y actualizaciones */}
         <button
           valign={Gtk.Align.CENTER}
-          cssClasses={["bar-island", "bar-settings-island"]}
-          visible={notifActive}
+          cssClasses={centerOpen((open) =>
+            open
+              ? ["bar-island", "bar-settings-island", "active"]
+              : ["bar-island", "bar-settings-island"],
+          )}
+          $={(btn: Gtk.Button) => {
+            const sync = () =>
+              btn.set_visible(
+                notifActive.get() ||
+                  pendingUpdates.get() > 0 ||
+                  updateStatus.get().available,
+              )
+            notifActive.subscribe(sync)
+            pendingUpdates.subscribe(sync)
+            updateStatus.subscribe(sync)
+            sync()
+          }}
           tooltipText={tx("Notificaciones (Super + N)")}
           onClicked={() => toggleNotifications()}
         >
-          <box spacing={4}>
+          <box spacing={5} halign={Gtk.Align.CENTER}>
             <image
               file={`${ICONS_DIR}/bell.svg`}
               pixelSize={14}
@@ -506,9 +505,23 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
               cssClasses={["stat-icon"]}
             />
             <label
-              cssClasses={["stat-val"]}
+              cssClasses={["stat-val", "notif-count"]}
               visible={history((h) => h.length > 0)}
               label={history((h) => `${h.length}`)}
+            />
+            <label
+              cssClasses={["stat-val", "notif-count"]}
+              $={(label: Gtk.Label) => {
+                const sync = () => {
+                  const total =
+                    pendingUpdates.get() + (updateStatus.get().available ? 1 : 0)
+                  label.set_label(`↑${total}`)
+                  label.set_visible(total > 0)
+                }
+                pendingUpdates.subscribe(sync)
+                updateStatus.subscribe(sync)
+                sync()
+              }}
             />
           </box>
         </button>

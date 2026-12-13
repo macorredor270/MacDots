@@ -1,12 +1,17 @@
 import { tx } from "../i18n"
-// Centro de notificaciones (AstalNotifd). Se carga solo si la biblioteca está
-// instalada; sin ella sigue mandando mako.
+// Centro único de avisos: actualizaciones y notificaciones (AstalNotifd). Sin la
+// biblioteca las notificaciones las pinta mako y aquí quedan las actualizaciones.
 import GLib from "gi://GLib"
 import Pango from "gi://Pango"
 import app from "ags/gtk4/app"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
 import { For, createRoot, createState } from "ags"
-import { userSettings } from "../services/settings"
+import {
+  launchUpdaterInTerminal,
+  userSettings,
+} from "../services/settings"
+import { pendingUpdates, refreshPendingUpdates } from "../services/desktop"
+import { checkRemoteUpdate, updateStatus } from "../services/updater"
 
 const POPUP_MS = 6000
 const MAX_POPUPS = 4
@@ -25,7 +30,7 @@ export interface Note {
 export const [notifActive, setNotifActive] = createState(false)
 export const [history, setHistory] = createState<Note[]>([])
 const [popups, setPopups] = createState<Note[]>([])
-const [centerOpen, setCenterOpen] = createState(false)
+export const [centerOpen, setCenterOpen] = createState(false)
 
 let notifd: any = null
 let popupWin: Astal.Window | null = null
@@ -155,6 +160,51 @@ function Card({ note, onClose }: { note: Note; onClose: () => void }) {
   )
 }
 
+// Un solo botón para todo: paquetes del sistema y versión de MacDots.
+function updateAll() {
+  toggleNotifications()
+  void launchUpdaterInTerminal().then(() => {
+    refreshPendingUpdates()
+    return checkRemoteUpdate()
+  })
+}
+
+function Updates() {
+  return (
+    <box
+      orientation={Gtk.Orientation.VERTICAL}
+      cssClasses={["notif"]}
+      spacing={6}
+      $={(box: Gtk.Box) => {
+        const sync = () =>
+          box.set_visible(pendingUpdates.get() > 0 || updateStatus.get().available)
+        pendingUpdates.subscribe(sync)
+        updateStatus.subscribe(sync)
+        sync()
+      }}
+    >
+      <label cssClasses={["notif-summary"]} xalign={0} label={tx("Actualizaciones")} />
+      <label
+        cssClasses={["notif-body"]}
+        xalign={0}
+        visible={pendingUpdates((n) => n > 0)}
+        label={pendingUpdates((n) => tx("{0} paquetes del sistema por actualizar", n))}
+      />
+      <label
+        cssClasses={["notif-body"]}
+        xalign={0}
+        visible={updateStatus((u) => u.available)}
+        label={updateStatus(
+          (u) => `MacDots · ${tx("Actualización disponible ({0})", u.remoteSha)}`,
+        )}
+      />
+      <button cssClasses={["set-btn"]} halign={Gtk.Align.START} onClicked={updateAll}>
+        <label label={tx("Actualizar ahora")} />
+      </button>
+    </box>
+  )
+}
+
 function buildWindows(monitor: Gdk.Monitor) {
   const anchor = Astal.WindowAnchor.TOP | Astal.WindowAnchor.RIGHT
 
@@ -222,10 +272,22 @@ function buildWindows(monitor: Gdk.Monitor) {
           <label label={tx("Borrar todo")} />
         </button>
       </box>
+      <Updates />
       <label
         cssClasses={["notif-empty"]}
-        visible={history((h) => h.length === 0)}
         label={tx("No hay nada pendiente")}
+        $={(label: Gtk.Label) => {
+          const sync = () =>
+            label.set_visible(
+              history.get().length === 0 &&
+                pendingUpdates.get() === 0 &&
+                !updateStatus.get().available,
+            )
+          history.subscribe(sync)
+          pendingUpdates.subscribe(sync)
+          updateStatus.subscribe(sync)
+          sync()
+        }}
       />
       <Gtk.ScrolledWindow
         hscrollbarPolicy={Gtk.PolicyType.NEVER}
@@ -246,14 +308,15 @@ function buildWindows(monitor: Gdk.Monitor) {
 }
 
 export async function initNotifications() {
+  const monitor = app.get_monitors()[0]
+  if (!monitor) return
+  createRoot(() => buildWindows(monitor))
   let lib: any
   try {
     lib = (await import("gi://AstalNotifd" as string)).default
   } catch {
     return // sin biblioteca: mako
   }
-  const monitor = app.get_monitors()[0]
-  if (!monitor) return
   try {
     notifd = lib.get_default()
     // El historial lo decide la persona, no la caducidad que pida cada app.
@@ -262,7 +325,6 @@ export async function initNotifications() {
     userSettings.subscribe(() => {
       notifd.dont_disturb = userSettings.get().dnd
     })
-    createRoot(() => buildWindows(monitor))
     notifd.connect("notified", (_n: unknown, id: number) => {
       const raw = notifd.get_notification(id)
       if (!raw) return

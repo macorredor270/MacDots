@@ -3,7 +3,6 @@ import GLib from "gi://GLib"
 import { createState } from "ags"
 import { execAsync } from "ags/process"
 import { PROJECT_DIR } from "./state"
-import { userSettings } from "./settings"
 
 export interface UpdateStatus {
   available: boolean
@@ -15,7 +14,6 @@ export interface UpdateStatus {
 
 const STATE_DIR = `${GLib.get_home_dir()}/.local/state/macdots`
 const WELCOMED_FILE = `${STATE_DIR}/welcomed_sha`
-const NOTIFIED_FILE = `${STATE_DIR}/notified_sha`
 
 export const [updateStatus, setUpdateStatus] = createState<UpdateStatus>({
   available: false,
@@ -97,7 +95,7 @@ const OFFICIAL_REPO_URL = "https://github.com/macorredor270/MacDots.git"
 
 /** Comprueba en segundo plano (1 sola petición ligera git ls-remote) si hay commits nuevos. */
 // Devuelve null si no se pudo preguntar: no es lo mismo que «estás al día».
-export async function checkRemoteUpdate(silent = false): Promise<boolean | null> {
+export async function checkRemoteUpdate(): Promise<boolean | null> {
   try {
     const localFull = (
       await execAsync(["git", "-C", PROJECT_DIR, "rev-parse", "HEAD"])
@@ -139,19 +137,6 @@ export async function checkRemoteUpdate(silent = false): Promise<boolean | null>
       changes,
     })
 
-    if (available && !silent && !userSettings.get().dnd) {
-      const notified = readTextFile(NOTIFIED_FILE)
-      if (notified !== remoteSha) {
-        writeTextFile(NOTIFIED_FILE, remoteSha)
-        execAsync([
-          "notify-send",
-          "-a",
-          "MacDots",
-          tx("Actualización disponible"),
-          tx("Hay cambios nuevos en MacDots ({0}). Pulsa Super + H o abre Ajustes para actualizar.", remoteSha),
-        ]).catch(() => {})
-      }
-    }
     return available
   } catch {
     return null
@@ -170,11 +155,11 @@ export function startUpdateChecker() {
   updaterStarted = true
 
   GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 90, () => {
-    void checkRemoteUpdate(false)
+    void checkRemoteUpdate()
     const scheduleNext = () => {
       const jitterSec = 300 + Math.floor(Math.random() * 900)
       GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 4 * 3600 + jitterSec, () => {
-        void checkRemoteUpdate(false)
+        void checkRemoteUpdate()
         scheduleNext()
         return GLib.SOURCE_REMOVE
       })

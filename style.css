@@ -335,6 +335,10 @@ tooltip {
 .stat-val.net {
   min-width: 64px;
 }
+/* Junto a la campana el número va pegado y la pastilla queda centrada. */
+.stat-val.notif-count {
+  min-width: 0;
+}
 .stat-val.warn {
   color: var(--sem-amber);
 }
