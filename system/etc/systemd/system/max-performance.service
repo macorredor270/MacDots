@@ -1,6 +1,5 @@
 [Unit]
-Description=CPU and GPU at maximum stable performance
-Documentation=https://github.com/macorredor270/dotfiles
+Description=TypeTest: CPU and GPU at maximum stable performance
 After=local-fs.target systemd-modules-load.service
 ConditionPathExists=/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
 StartLimitIntervalSec=60

@@ -69,6 +69,10 @@ pub fn fase_servicios(ctx: &mut Ctx) {
         return;
     }
     ctx.fase("Servicios");
+    if !ctx.systemd_activo() {
+        ctx.aviso("systemd no está activo (chroot o shell de emergencia): salto systemctl");
+        return;
+    }
     habilitar(ctx, "NetworkManager.service");
     if ctx.tiene_bluetooth {
         habilitar(ctx, "bluetooth.service");
@@ -212,13 +216,15 @@ pub fn fase_sistema(ctx: &mut Ctx) {
         ctx.nota("scx_lavd o sched_ext no disponibles: salto scx-sched");
     }
 
-    if recargar {
+    if recargar && ctx.systemd_activo() {
         let _ = ctx.run("systemctl", &["daemon-reload"], true);
         for u in ["max-performance.service", "scx-sched.service"] {
             if Path::new(&format!("/etc/systemd/system/{u}")).exists() {
                 let _ = ctx.run("systemctl", &["enable", "--now", u], true);
             }
         }
+    } else if recargar {
+        ctx.nota("systemd inactivo: los servicios se activarán al iniciar normalmente");
     }
     ctx.nota("para revertir el servicio: sudo systemctl disable --now max-performance scx-sched");
 }

@@ -393,11 +393,11 @@ function WallpaperCell(item: WallpaperItem | null) {
             hexpand
           />
         </box>
-        <box spacing={6}>
+        <box cssClasses={["wall-footer"]} spacing={8}>
           <label
             cssClasses={["wall-lbl"]}
             ellipsize={Pango.EllipsizeMode.END}
-            maxWidthChars={24}
+            maxWidthChars={20}
             xalign={0}
             hexpand
             label={item.name}
@@ -614,6 +614,7 @@ export function Fondos(monitor: Gdk.Monitor) {
           >
             <box
               orientation={Gtk.Orientation.VERTICAL}
+              cssClasses={["wall-grid"]}
               spacing={12}
               valign={Gtk.Align.START}
             >

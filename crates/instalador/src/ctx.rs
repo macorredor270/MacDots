@@ -20,6 +20,10 @@ pub const BINARIOS: [&str; 5] = [
 #[derive(Default)]
 pub struct Options {
     pub simular: bool,
+    pub si: bool,
+    pub sin_paquetes: bool,
+    pub sin_sistema: bool,
+    pub sin_rendimiento: bool,
     pub visual: bool,
     pub opcionales: bool,
     pub solo: Option<String>,
@@ -29,15 +33,34 @@ pub struct Options {
 impl Options {
     pub fn parse(args: impl Iterator<Item = String>) -> Result<Self, String> {
         let mut o = Options::default();
-        for a in args {
+        let mut iter = args.peekable();
+        while let Some(a) = iter.next() {
             match a.as_str() {
                 "instalar" | "--instalar" => {}
                 "--simular" | "-n" => o.simular = true,
+                "--si" | "-y" | "--yes" => o.si = true,
+                "--sin-paquetes" => o.sin_paquetes = true,
+                "--sin-sistema" => o.sin_sistema = true,
+                "--sin-rendimiento" => o.sin_rendimiento = true,
+                "--pantallas" => o.pantallas = true,
+                "--solo" => {
+                    let fase = iter
+                        .next()
+                        .ok_or_else(|| "falta el nombre de fase tras --solo".to_string())?;
+                    o.solo = Some(fase);
+                }
+                s if s.starts_with("--solo=") => {
+                    let fase = s.trim_start_matches("--solo=").to_string();
+                    if fase.is_empty() {
+                        return Err("falta el nombre de fase en --solo=FASE".to_string());
+                    }
+                    o.solo = Some(fase);
+                }
                 "-h" | "--help" | "ayuda" => {
                     print_help();
                     std::process::exit(0);
                 }
-                x => return Err(format!("orden desconocida: {x}")),
+                x => return Err(format!("orden desconocida: {x} (usa --help)")),
             }
         }
         Ok(o)
@@ -104,6 +127,9 @@ impl Ctx {
             });
         let es_portatil = guardado.unwrap_or_else(tiene_bateria);
         let perfil_guardado = guardado.is_some();
+        let do_paquetes = !opts.sin_paquetes;
+        let do_sistema = !opts.sin_sistema;
+        let do_rendimiento = !opts.sin_rendimiento && do_sistema;
         Ok(Self {
             opts,
             backup_dir: home.join(format!(".dotfiles-backup-{stamp}")),
@@ -118,9 +144,9 @@ impl Ctx {
                 avisos: 0,
                 fallos: 0,
             },
-            do_paquetes: true,
-            do_sistema: true,
-            do_rendimiento: true,
+            do_paquetes,
+            do_sistema,
+            do_rendimiento,
             gpu_nvidia: false,
             gpu_amd: false,
             gpu_intel: false,
@@ -188,9 +214,30 @@ impl Ctx {
             && env::var("TERM").map(|t| t != "dumb").unwrap_or(false)
     }
 
+    pub fn utf8(&self) -> bool {
+        if matches!(env::var("TERM").as_deref(), Ok("linux" | "dumb")) {
+            return false;
+        }
+        let lc = env::var("LC_ALL")
+            .or_else(|_| env::var("LC_CTYPE"))
+            .or_else(|_| env::var("LANG"))
+            .unwrap_or_default()
+            .to_lowercase();
+        lc.contains("utf-8") || lc.contains("utf8")
+    }
+
+    pub fn systemd_activo(&self) -> bool {
+        Path::new("/run/systemd/system").is_dir()
+    }
+
     pub fn say(&mut self, msg: &str) {
-        println!("{msg}");
-        self.log_line(msg);
+        let out = if self.utf8() {
+            msg.to_string()
+        } else {
+            msg.replace('▌', ">").replace('·', "-").replace('→', "->")
+        };
+        println!("{out}");
+        self.log_line(&out);
     }
 
     pub fn nota(&mut self, msg: &str) {
@@ -203,10 +250,11 @@ impl Ctx {
 
     pub fn fase(&mut self, nombre: &str) {
         self.log_line(&format!("\n== {nombre} =="));
+        let mark = if self.utf8() { "▌" } else { ">" };
         if self.color() {
-            println!("\n\x1b[1;36m▌ {nombre}\x1b[0m");
+            println!("\n\x1b[1;36m{mark} {nombre}\x1b[0m");
         } else {
-            println!("\n▌ {nombre}");
+            println!("\n{mark} {nombre}");
         }
     }
 
@@ -504,9 +552,50 @@ pub fn print_help() {
     println!(
         "TypeTest · instalador para Arch / CachyOS + Hyprland\n\
 \n\
-  instalador          reconoce el equipo, actualiza e instala todo\n\
-  --simular, -n       enseña lo que haría sin tocar nada\n\
+  ./install.sh [OPCIONES]\n\
+\n\
+  --simular, -n        enseña lo que haría sin tocar nada\n\
+  --si, -y             modo no interactivo (ideal para TTY o scripts)\n\
+  --solo=FASE          ejecuta solo una fase (copia, paquetes, enlaces, equipo,\n\
+                       shell, servicios, tema, sistema, verificar)\n\
+  --sin-paquetes       salta la instalación de paquetes pacman/AUR\n\
+  --sin-sistema        salta servicios, systemd y ajustes de /etc\n\
+  --sin-rendimiento    salta sysctl, modprobe y servicios de rendimiento\n\
+  --pantallas          vuelve a preguntar la configuración de monitores\n\
 \n\
 Registro: ~/.dotfiles-install.log"
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Options;
+
+    #[test]
+    fn parsea_flags_completos() {
+        let args = [
+            "--simular",
+            "-y",
+            "--sin-paquetes",
+            "--sin-rendimiento",
+            "--solo=enlaces",
+            "--pantallas",
+        ]
+        .into_iter()
+        .map(String::from);
+        let o = Options::parse(args).expect("parse válido");
+        assert!(o.simular);
+        assert!(o.si);
+        assert!(o.sin_paquetes);
+        assert!(o.sin_rendimiento);
+        assert!(!o.sin_sistema);
+        assert!(o.pantallas);
+        assert_eq!(o.solo.as_deref(), Some("enlaces"));
+    }
+
+    #[test]
+    fn rechaza_solo_vacio() {
+        let args = ["--solo="].into_iter().map(String::from);
+        assert!(Options::parse(args).is_err());
+    }
 }

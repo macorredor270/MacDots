@@ -354,13 +354,29 @@ fn configurar_nvidia(ctx: &mut Ctx) {
             nvidia_dropin(),
         );
         if ctx.run("mkinitcpio", &["-P"], true) {
-            ctx.ok("initramfs regenerado con los módulos NVIDIA dentro");
+            ctx.ok("initramfs regenerado con mkinitcpio (módulos NVIDIA incluidos)");
         } else {
             ctx.aviso("no pude regenerar el initramfs; ejecuta sudo mkinitcpio -P");
             ctx.pendiente_reinicio = true;
         }
+    } else if crate::ctx::which("dracut").is_some() {
+        if ctx.run("dracut", &["--regenerate-all", "--force"], true) {
+            ctx.ok("initramfs regenerado con dracut");
+        } else {
+            ctx.aviso(
+                "no pude regenerar el initramfs; ejecuta sudo dracut --regenerate-all --force",
+            );
+            ctx.pendiente_reinicio = true;
+        }
+    } else if crate::ctx::which("booster").is_some() {
+        if ctx.run("booster", &["build", "--force"], true) {
+            ctx.ok("initramfs regenerado con booster");
+        } else {
+            ctx.aviso("no pude regenerar el initramfs; ejecuta sudo booster build --force");
+            ctx.pendiente_reinicio = true;
+        }
     } else {
-        ctx.nota("sin mkinitcpio: no toco el initramfs");
+        ctx.nota("sin mkinitcpio/dracut/booster: no toco el initramfs");
     }
     ctx.nota("reinicia para que NVIDIA arranque con modeset");
 }

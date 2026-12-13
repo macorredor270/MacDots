@@ -390,7 +390,7 @@ pub fn fase_perfil(ctx: &mut Ctx) {
     }
 
     let auto = crate::ctx::tiene_bateria();
-    if io::stdin().is_terminal() && !ctx.opts.simular {
+    if io::stdin().is_terminal() && !ctx.opts.simular && !ctx.opts.si {
         ctx.fase("Tipo de equipo");
         let recomendado = if auto { "s" } else { "n" };
         println!("  Esto ajusta el perfil energético (portátil o escritorio).");
@@ -450,7 +450,8 @@ pub fn fase_equipo(ctx: &mut Ctx) {
 
     let lua = ctx.home.join(".config/hypr/equipo.lua");
     let conf = ctx.home.join(".config/hypr/equipo.conf");
-    let preguntar = io::stdin().is_terminal() && !ctx.opts.simular && ctx.do_pantallas();
+    let preguntar =
+        io::stdin().is_terminal() && !ctx.opts.simular && !ctx.opts.si && ctx.do_pantallas();
     if lua.is_file() && conf.is_file() && !ctx.opts.pantallas {
         ctx.ok("pantallas: equipo.lua y equipo.conf ya existen (borra equipo.lua para cambiarlas)");
     } else {

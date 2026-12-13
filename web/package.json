@@ -1,0 +1,22 @@
+{
+  "name": "typetest-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "build:wasm": "cargo build --manifest-path rust-engine/Cargo.toml --target wasm32-unknown-unknown --release && cp rust-engine/target/wasm32-unknown-unknown/release/dwindle_engine.wasm public/dwindle_engine.wasm",
+    "test:rust": "cargo test --manifest-path rust-engine/Cargo.toml"
+  },
+  "dependencies": {
+    "solid-js": "^1.9.5"
+  },
+  "devDependencies": {
+    "sass-embedded": "^1.86.0",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.0",
+    "vite-plugin-solid": "^2.11.2"
+  }
+}

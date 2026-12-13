@@ -21,6 +21,7 @@ hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" 
 ---- AUTOSTART ----
 -----------------
 hl.on("hyprland.start", function()
+    hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
 --     hl.exec_cmd("waybar")
     hl.exec_cmd("mako")
     hl.exec_cmd("hypridle")
@@ -37,12 +38,12 @@ end)
 -- Las variables de NVIDIA solo se aplican si el driver propietario está cargado: en un equipo
 -- AMD o Intel (p. ej. un portátil) GBM_BACKEND=nvidia-drm daría pantalla negra.
 local nvidia = io.open("/proc/driver/nvidia/version", "r")
-if nvidia then
+local has_nvidia = nvidia ~= nil
+if has_nvidia then
     nvidia:close()
     hl.env("LIBVA_DRIVER_NAME", "nvidia")
     hl.env("GBM_BACKEND", "nvidia-drm")
     hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
-    hl.env("WLR_NO_HARDWARE_CURSORS", "1")
 end
 hl.env("XCURSOR_SIZE", "24")
 hl.env("XCURSOR_THEME", "Bibata-Modern-Ice")
@@ -68,11 +69,11 @@ hl.config({
     decoration = {
         rounding = 10,
         active_opacity   = 1.0,
-        inactive_opacity = 0.97,
+        inactive_opacity = 1.0,
         blur = {
             enabled = true,
-            size = 9,
-            passes = 3,
+            size = 7,
+            passes = 2,
             vibrancy = 0.35,
             vibrancy_darkness = 0.25,
             contrast = 1.04,
@@ -88,7 +89,14 @@ hl.config({
         },
     },
 
-    render = { direct_scanout = 2 },
+    render = {
+        direct_scanout = 2,
+        new_render_scheduling = true,
+    },
+
+    cursor = {
+        no_hardware_cursors = has_nvidia and 1 or 2,
+    },
 
     animations = { enabled = true },
 
@@ -100,8 +108,8 @@ hl.config({
         disable_hyprland_logo        = true,
         disable_splash_rendering     = true,
         force_default_wallpaper      = 0,
-        animate_manual_resizes       = false,
-        animate_mouse_windowdragging = false,
+        animate_manual_resizes       = true,
+        animate_mouse_windowdragging = true,
     },
 
     input = {
@@ -111,15 +119,17 @@ hl.config({
     },
 })
 
--- Animaciones rápidas (curva "snap")
-hl.curve("snap", { type = "bezier", points = { { 0.05, 0.9 }, { 0.1, 1.0 } } })
-hl.animation({ leaf = "windows",     enabled = true,  speed = 1.5, bezier = "snap", style = "popin 90%" })
-hl.animation({ leaf = "windowsOut",  enabled = true,  speed = 1.5, bezier = "snap", style = "popin 90%" })
-hl.animation({ leaf = "windowsMove", enabled = false })
-hl.animation({ leaf = "fade",       enabled = true, speed = 1,   bezier = "snap" })
-hl.animation({ leaf = "workspaces", enabled = true, speed = 1.5, bezier = "snap", style = "slide" })
-hl.animation({ leaf = "border",     enabled = true, speed = 2,   bezier = "snap" })
-hl.animation({ leaf = "layers",     enabled = true, speed = 1.5, bezier = "snap", style = "fade" })
+-- Animaciones fluidas (ease-out suave calibrado para 75 Hz)
+hl.curve("fluid", { type = "bezier", points = { { 0.16, 1.0 }, { 0.30, 1.0 } } })
+hl.animation({ leaf = "windows",     enabled = true, speed = 3.0, bezier = "fluid", style = "popin 88%" })
+hl.animation({ leaf = "windowsIn",   enabled = true, speed = 3.0, bezier = "fluid", style = "popin 88%" })
+hl.animation({ leaf = "windowsOut",  enabled = true, speed = 2.5, bezier = "fluid", style = "popin 90%" })
+hl.animation({ leaf = "windowsMove", enabled = true, speed = 3.0, bezier = "fluid" })
+hl.animation({ leaf = "fade",        enabled = true, speed = 2.5, bezier = "fluid" })
+hl.animation({ leaf = "workspaces",  enabled = true, speed = 3.2, bezier = "fluid", style = "slide" })
+hl.animation({ leaf = "border",      enabled = true, speed = 3.0, bezier = "fluid" })
+hl.animation({ leaf = "layersIn",    enabled = true, speed = 2.5, bezier = "fluid", style = "fade" })
+hl.animation({ leaf = "layersOut",   enabled = true, speed = 2.0, bezier = "fluid", style = "fade" })
 
 -- CS2 sin VSync: presentar en cuanto esta listo el frame (tearing), para pasar de 75 FPS
 hl.window_rule({ name = "cs2-immediate", match = { class = "^cs2$" }, immediate = true })

@@ -1,15 +1,15 @@
-# mako · misma paleta que la waybar y hyprlock: negro casi opaco, borde blanco tenue
-font=Inter Display 11
+# mako · notificaciones alineadas con los tokens de TypeTest (Vercel/Geist + Liquid Glass)
+font=Geist Sans 11
 format=<b>%s</b>\n%b
-background-color=#121212f0
-text-color=#e6e6e6
-border-color=#ffffff1f
+background-color=#0c0c0ef5
+text-color=#ededed
+border-color=#ffffff17
 border-size=1
-border-radius=12
-progress-color=over #ffffff26
+border-radius=10
+progress-color=over #ffffff24
 padding=14,16
 margin=10
-outer-margin=6
+outer-margin=8
 width=360
 height=140
 anchor=top-right
@@ -22,14 +22,14 @@ default-timeout=5000
 group-by=app-name
 
 [urgency=low]
-text-color=#9a9a9a
+text-color=#a0a0a0
 
 [urgency=high]
-border-color=#d0665a
+border-color=#e5484d
 default-timeout=0
 
 [grouped]
-format=<b>%s</b>  <span color="#6e6e6e">%g</span>\n%b
+format=<b>%s</b>  <span color="#707075">%g</span>\n%b
 
 [mode=no-molestar]
 invisible=1

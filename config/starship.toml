@@ -1,14 +1,14 @@
 "$schema" = 'https://starship.rs/config-schema.json'
-# Prompt de dos líneas con pastillas. Revertir: cp ~/.config/starship.toml.bak-v2 ~/.config/starship.toml
-add_newline = true   # línea en blanco entre comandos: evita que las pastillas se peguen
+# TypeTest · prompt monocromo sobrio alineado con Kitty y Geist.
+add_newline = true
 format = "$directory${custom.github}${custom.gitlab}$git_branch$git_status$character"
 right_format = "$status$cmd_duration$time"
 command_timeout = 500
 
 [directory]
-format = "[](fg:#5c9ae6)[ $path]($style)[$read_only]($read_only_style)[](fg:#5c9ae6) "
-style = "bg:#5c9ae6 fg:#0b0d12 bold"
-read_only_style = "bg:#5c9ae6 fg:#0b0d12"
+format = "[](fg:#232328)[ $path]($style)[$read_only]($read_only_style)[](fg:#232328) "
+style = "bg:#232328 fg:#ededed bold"
+read_only_style = "bg:#232328 fg:#a0a0a0"
 home_symbol = " ~"
 read_only = " "
 truncation_length = 4
@@ -18,22 +18,22 @@ truncation_symbol = "…/"
 command = "printf ''"
 when = "git remote get-url origin 2>/dev/null | grep -q github"
 format = "[$output ]($style)"
-style = "fg:#d0d4da"
+style = "fg:#a0a0a0"
 
 [custom.gitlab]
 command = "printf ''"
 when = "git remote get-url origin 2>/dev/null | grep -q gitlab"
 format = "[$output ]($style)"
-style = "fg:#d0d4da"
+style = "fg:#a0a0a0"
 
 [git_branch]
 symbol = " "
-format = "[](fg:#2c2c2c)[$symbol$branch]($style)[](fg:#2c2c2c) "
-style = "bg:#2c2c2c fg:#d0d4da"
+format = "[](fg:#17171b)[$symbol$branch]($style)[](fg:#17171b) "
+style = "bg:#17171b fg:#d4d4d8"
 
 [git_status]
 format = "([$all_status$ahead_behind]($style) )"
-style = "fg:#e5c07b"
+style = "fg:#f5a623"
 conflicted = "="
 untracked = "?"
 modified = "!"
@@ -43,20 +43,20 @@ behind = "⇣"
 diverged = "⇕"
 
 [character]
-success_symbol = "[ ](bold #5c9ae6)"
-error_symbol = "[ ](bold #e06c75)"
+success_symbol = "[ ](bold #ededed)"
+error_symbol = "[ ](bold #e5484d)"
 
 [status]
 disabled = false
 format = "[ $status ]($style)"
-style = "fg:#e06c75"
+style = "fg:#e5484d"
 
 [cmd_duration]
 min_time = 2000
 format = "[ $duration ]($style)"
-style = "fg:#6b7280"
+style = "fg:#707075"
 
 [time]
 disabled = false
 time_format = "%H:%M"
-format = "[](fg:#2c2c2c)[ $time ](bg:#2c2c2c fg:#d0d4da)[](fg:#2c2c2c)"
+format = "[](fg:#17171b)[ $time ](bg:#17171b fg:#a0a0a0)[](fg:#17171b)"
