@@ -35,106 +35,105 @@ const BANNER_ASCII: [&str; 5] = [
     "  M   M  A   A   CCCC",
 ];
 
-/// Mapa 2D de las letras MAC para extrusión en 3D (7x21).
-const MAC_GLYPH: [&str; 7] = [
-    "##   ##  #####   ##### ",
-    "### ### ##   ## ##   ##",
-    "####### ##   ## ##     ",
-    "## # ## ####### ##     ",
-    "##   ## ##   ## ##     ",
-    "##   ## ##   ## ##   ##",
-    "##   ## ##   ##  ##### ",
+/// Mapa sólido de las letras MAC (6x27) para giro 3D continuo sin huecos.
+const MAC_SOLID: [&str; 6] = [
+    "███   ███   █████    ██████",
+    "████ ████  ██   ██  ██     ",
+    "██ ███ ██  ███████  ██     ",
+    "██  █  ██  ██   ██  ██     ",
+    "██     ██  ██   ██  ██     ",
+    "██     ██  ██   ██   ██████",
 ];
 
-fn render_3d_frame(angle_y: f64, tilt_x: f64, width: usize, height: usize) -> Vec<String> {
-    let mut zbuf = vec![f64::NEG_INFINITY; width * height];
-    let mut shade = vec![0u8; width * height];
+/// Renderiza una rotación 3D limpia alrededor del eje Y (efecto placa extruida).
+/// Al usar muestreo continuo por columna + canto extruido proporcional a sin(θ),
+/// nunca aparecen huecos ni píxeles rotos y aterriza sin salto en el logo final.
+fn render_mac_spin(angle_y: f64, canvas_w: usize) -> Vec<String> {
+    let cos_a = angle_y.cos();
+    let sin_a = angle_y.sin();
+    let abs_cos = cos_a.abs();
 
-    let cos_y = angle_y.cos();
-    let sin_y = angle_y.sin();
-    let cos_x = tilt_x.cos();
-    let sin_x = tilt_x.sin();
+    // Brillo Lambertiano de la cara frontal según el ángulo respecto a la luz
+    let (face_color, face_glyph) = if abs_cos > 0.82 {
+        ("\x1b[1;38;5;255m", '█')
+    } else if abs_cos > 0.55 {
+        ("\x1b[38;5;250m", '█')
+    } else if abs_cos > 0.30 {
+        ("\x1b[38;5;245m", '▓')
+    } else {
+        ("\x1b[38;5;240m", '▒')
+    };
 
-    let rows = MAC_GLYPH.len() as f64;
-    let cols = MAC_GLYPH[0].len() as f64;
-    let cx = (cols - 1.0) * 0.5;
-    let cy = (rows - 1.0) * 0.5;
+    // Canto lateral 3D visible al girar de perfil
+    let edge_color = "\x1b[38;5;238m";
+    let edge_glyph = '▒';
+    let depth = (sin_a.abs() * 3.2).round() as isize;
+    let edge_dir: isize = if sin_a >= 0.0 { 1 } else { -1 };
 
-    // Extrusión en profundidad Z (5 capas para volumen real al girar)
-    for (gy, line) in MAC_GLYPH.iter().enumerate() {
-        for (gx, ch) in line.bytes().enumerate() {
-            if ch != b'#' {
+    let src_w = MAC_SOLID[0].chars().count();
+    let center_x = canvas_w as f64 * 0.5;
+    let half_w = (src_w as f64 * 0.5) * abs_cos.max(0.06);
+
+    let mut out = Vec::with_capacity(MAC_SOLID.len());
+    for line in MAC_SOLID {
+        let src: Vec<bool> = line.chars().map(|c| c != ' ').collect();
+        // 0 = vacío, 1 = canto 3D, 2 = cara frontal
+        let mut buf = vec![0u8; canvas_w];
+
+        let x_start = (center_x - half_w).floor() as isize;
+        let x_end = (center_x + half_w).ceil() as isize;
+        let span = (x_end - x_start).max(1) as f64;
+
+        // 1) Dibujar el canto extruido detrás de la cara
+        for x in x_start..=x_end {
+            let mut u = (x - x_start) as f64 / span;
+            if cos_a < 0.0 {
+                u = 1.0 - u;
+            }
+            let si = ((u * src_w as f64).floor() as usize).min(src_w - 1);
+            if src[si] {
+                for d in 1..=depth {
+                    let ex = x + edge_dir * d;
+                    if ex >= 0 && (ex as usize) < canvas_w {
+                        buf[ex as usize] = 1;
+                    }
+                }
+            }
+        }
+
+        // 2) Dibujar la cara frontal encima
+        for x in x_start..=x_end {
+            if x < 0 || (x as usize) >= canvas_w {
                 continue;
             }
-            let x0 = (gx as f64 - cx) * 1.15;
-            let y0 = (gy as f64 - cy) * 1.15;
-
-            for layer in -2i32..=2i32 {
-                let z0 = layer as f64 * 0.65;
-                // Rotación Y (giro principal)
-                let xr = x0 * cos_y + z0 * sin_y;
-                let zr1 = -x0 * sin_y + z0 * cos_y;
-                // Inclinación X sutil para perspectiva 3D
-                let yr = y0 * cos_x - zr1 * sin_x;
-                let zr = y0 * sin_x + zr1 * cos_x;
-
-                let dist = 28.0 - zr;
-                if dist <= 1.0 {
-                    continue;
-                }
-                let scale = 30.0 / dist;
-                let sx = (width as f64 * 0.5 + xr * scale * 1.35).round() as isize;
-                let sy = (height as f64 * 0.5 + yr * scale * 0.68).round() as isize;
-                if sx < 0 || sy < 0 || sx >= width as isize || sy >= height as isize {
-                    continue;
-                }
-                let idx = sy as usize * width + sx as usize;
-                if zr > zbuf[idx] {
-                    zbuf[idx] = zr;
-                    // Iluminación combinando profundidad + cara frontal/trasera
-                    let face_light = if layer.abs() == 2 { 1.0 } else { 0.72 };
-                    let depth_norm = ((zr + 12.0) / 24.0).clamp(0.0, 1.0);
-                    let lum = (depth_norm * 0.75 + face_light * 0.25).clamp(0.0, 1.0);
-                    shade[idx] = match (lum * 4.99) as u8 {
-                        4 => 5,
-                        3 => 4,
-                        2 => 3,
-                        1 => 2,
-                        _ => 1,
-                    };
-                }
+            let mut u = (x - x_start) as f64 / span;
+            if cos_a < 0.0 {
+                u = 1.0 - u;
+            }
+            let si = ((u * src_w as f64).floor() as usize).min(src_w - 1);
+            if src[si] {
+                buf[x as usize] = 2;
             }
         }
-    }
 
-    let mut out = Vec::with_capacity(height);
-    for y in 0..height {
-        let mut row = String::with_capacity(width * 12);
-        let mut last_lvl = 0u8;
-        for x in 0..width {
-            let lvl = shade[y * width + x];
-            if lvl != last_lvl {
-                match lvl {
+        let mut row = String::with_capacity(canvas_w * 8);
+        let mut cur = 0u8;
+        for cell in buf {
+            if cell != cur {
+                match cell {
                     0 => row.push_str("\x1b[0m"),
-                    5 => row.push_str("\x1b[1;38;5;255m"),
-                    4 => row.push_str("\x1b[38;5;250m"),
-                    3 => row.push_str("\x1b[38;5;244m"),
-                    2 => row.push_str("\x1b[38;5;239m"),
-                    _ => row.push_str("\x1b[38;5;236m"),
+                    1 => row.push_str(edge_color),
+                    _ => row.push_str(face_color),
                 }
-                last_lvl = lvl;
+                cur = cell;
             }
-            let glyph = match lvl {
-                5 => '█',
-                4 => '▓',
-                3 => '▒',
-                2 => '░',
-                1 => '·',
-                _ => ' ',
-            };
-            row.push(glyph);
+            match cell {
+                0 => row.push(' '),
+                1 => row.push(edge_glyph),
+                _ => row.push(face_glyph),
+            }
         }
-        if last_lvl != 0 {
+        if cur != 0 {
             row.push_str("\x1b[0m");
         }
         out.push(row);
@@ -163,38 +162,35 @@ fn mostrar_banner(ctx: &mut Ctx) {
         return;
     }
 
-    let w = 44usize;
-    let h = 8usize;
+    let canvas_w = 34usize;
+    let h = MAC_SOLID.len();
     let _ = writeln!(out, "\x1b[?25l");
     for _ in 0..h {
         let _ = writeln!(out);
     }
 
-    // Giro 3D completo (0 -> 2π) con ease-out suave (~1.0 s a ~45 fps)
-    let frames = 44usize;
+    // Vuelta completa 3D (0 -> 2π) suave con ease-out cúbico (~0.9 s)
+    let frames = 48usize;
     for i in 0..=frames {
         let t = i as f64 / frames as f64;
-        // Ease-out cúbico para desacelerar con elegancia al aterrizar de frente
         let eased = 1.0 - (1.0 - t).powi(3);
         let angle = eased * std::f64::consts::TAU;
-        let tilt = (t * std::f64::consts::PI).sin() * 0.28;
-        let frame = render_3d_frame(angle, tilt, w, h);
+        let frame = render_mac_spin(angle, canvas_w);
 
         let _ = write!(out, "\x1b[{h}A");
         for line in frame {
             let _ = writeln!(out, "\x1b[2K{line}");
         }
         let _ = out.flush();
-        thread::sleep(Duration::from_millis(22));
+        thread::sleep(Duration::from_millis(18));
     }
 
-    // Asentamiento limpio en el logo nítido final + subtítulo Geist
+    // Asentamiento exacto en la misma posición con sombra fina de caja
     let _ = write!(out, "\x1b[{h}A");
     for l in lines {
         let _ = writeln!(out, "\x1b[2K\x1b[1;38;5;255m{l}\x1b[0m");
     }
     let _ = writeln!(out, "\x1b[2K\x1b[38;5;244m{sub}\x1b[0m");
-    let _ = writeln!(out, "\x1b[2K");
     let _ = write!(out, "\x1b[?25h");
     let _ = out.flush();
     ctx.log_line("== MAC · TypeTest ==");
