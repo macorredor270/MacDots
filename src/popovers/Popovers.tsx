@@ -1269,6 +1269,11 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
           }}
         />
         <box cssClasses={["popover-pad"]}>
+          <Gtk.EventControllerMotion
+            $={(ctrl: Gtk.EventControllerMotion) =>
+              bindMotion(ctrl, (i) => onCardHover("menu", i, connector))
+            }
+          />
           <box
             orientation={Gtk.Orientation.VERTICAL}
             cssClasses={["dropdown-card", "menu-card"]}

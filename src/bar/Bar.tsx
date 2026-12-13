@@ -125,6 +125,14 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
           tooltipText={tx("Menú MacDots (clic derecho: Rofi)")}
           onClicked={() => toggleModule("menu", connector)}
         >
+          {/* No abre al pasar por encima; solo lo cierra al alejarte. */}
+          <Gtk.EventControllerMotion
+            $={(ctrl: Gtk.EventControllerMotion) => {
+              bindMotion(ctrl, (i) => {
+                if (activeModule.get()?.id === "menu") onBarHover("menu", i, connector)
+              })
+            }}
+          />
           <Gtk.GestureClick
             button={3}
             onPressed={() =>
