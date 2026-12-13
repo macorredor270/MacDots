@@ -71,6 +71,35 @@ export function initSettingsRuntime() {
   }
 }
 
+/** Sincroniza el estado real de Hyprland y Mako al abrir el panel de Ajustes. */
+export async function syncLiveSettings() {
+  const cur = userSettings.get()
+  let blur = cur.blur
+  let dnd = cur.dnd
+  try {
+    const out = await execAsync([
+      "hyprctl",
+      "getoption",
+      "decoration:blur:enabled",
+    ])
+    if (out.includes("int: 0")) blur = false
+    else if (out.includes("int: 1")) blur = true
+  } catch {}
+  try {
+    const modes = await execAsync(["makoctl", "mode"])
+    dnd = modes
+      .split("\n")
+      .map((l) => l.trim())
+      .includes("no-molestar")
+  } catch {}
+  if (blur !== cur.blur || dnd !== cur.dnd) {
+    const next = { ...cur, blur, dnd }
+    setUserSettings(next)
+    saveSettingsToDisk(next)
+    applyWindowClasses(next)
+  }
+}
+
 export function setBlurEnabled(enabled: boolean) {
   const next = { ...userSettings.get(), blur: enabled }
   setUserSettings(next)
