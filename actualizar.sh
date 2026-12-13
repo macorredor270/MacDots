@@ -53,7 +53,7 @@ descargar() {
   else
     echo "> No pude actualizar: aplico tu copia."
   fi
-  if [ -n "$guardado" ] && ! g stash pop -q 2>/dev/null; then
+  if [ -n "$guardado" ] && ! g stash pop -q >/dev/null 2>&1; then
     # La entrada se conserva cuando no encaja; el árbol vuelve a quedar limpio.
     g reset -q --hard HEAD
     echo "> Tus cambios chocan con la versión nueva: quedan en «git -C \"$dir\" stash list»."
