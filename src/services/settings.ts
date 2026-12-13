@@ -111,29 +111,26 @@ export function applyWindowClasses(s: UserSettings) {
   }
 }
 
+function hyprEval(lua: string) {
+  execAsync(["hyprctl", "eval", lua]).catch(() => {})
+}
+
 function applyHyprlandSettings(s: UserSettings) {
   if (s.gameMode) {
-    execAsync([
-      "hyprctl",
-      "--batch",
-      "keyword animations:enabled 0; keyword decoration:blur:enabled 0; keyword decoration:shadow:enabled 0; keyword general:gaps_in 0; keyword general:gaps_out 0; keyword decoration:rounding 0",
-    ]).catch(() => {})
+    hyprEval(
+      "hl.config({ animations = { enabled = false }, decoration = { rounding = 0, blur = { enabled = false }, shadow = { enabled = false } }, general = { gaps_in = 0, gaps_out = 0 } })",
+    )
     return
   }
-  const batch = [
-    `keyword decoration:blur:enabled ${s.blur ? 1 : 0}`,
-    `keyword decoration:blur:size ${s.blurSize}`,
-    `keyword decoration:blur:passes ${s.blurPasses}`,
-    `keyword general:gaps_in ${s.gapsIn}`,
-    `keyword general:gaps_out ${s.gapsOut}`,
-    `keyword decoration:rounding ${s.rounding}`,
-    `keyword general:border_size ${s.borderSize}`,
-    `keyword animations:enabled ${s.animations ? 1 : 0}`,
-    `keyword input:kb_layout ${s.kbLayout}`,
-    `keyword input:sensitivity ${s.mouseSens.toFixed(2)}`,
-    `keyword input:touchpad:natural_scroll ${s.naturalScroll ? "true" : "false"}`,
-  ].join("; ")
-  execAsync(["hyprctl", "--batch", batch]).catch(() => {})
+  const kb = s.kbLayout.replace(/[^a-zA-Z0-9,_-]/g, "")
+  hyprEval(
+    `hl.config({` +
+      ` decoration = { rounding = ${s.rounding}, blur = { enabled = ${s.blur}, size = ${s.blurSize}, passes = ${s.blurPasses} } },` +
+      ` general = { gaps_in = ${s.gapsIn}, gaps_out = ${s.gapsOut}, border_size = ${s.borderSize} },` +
+      ` animations = { enabled = ${s.animations} },` +
+      ` input = { kb_layout = "${kb}", sensitivity = ${s.mouseSens.toFixed(2)}, touchpad = { natural_scroll = ${s.naturalScroll} } }` +
+      ` })`,
+  )
 }
 
 export function initSettingsRuntime() {
@@ -181,86 +178,52 @@ export function resetHyprlandDefaults() {
     .catch(() => {})
 }
 
-// ── Setters en tiempo real (aplican + guardan al instante) ───────────────
+// ── Setters en tiempo real (aplican + guardan al instante vía hyprctl eval) ─
 export function setBlurEnabled(enabled: boolean) {
   const next = updateSettings({ blur: enabled })
   applyWindowClasses(next)
-  execAsync([
-    "hyprctl",
-    "keyword",
-    "decoration:blur:enabled",
-    enabled ? "1" : "0",
-  ]).catch(() => {})
+  hyprEval(`hl.config({ decoration = { blur = { enabled = ${enabled} } } })`)
 }
 
 export function setBlurSize(v: number) {
   const blurSize = Math.max(1, Math.min(16, Math.round(v)))
   updateSettings({ blurSize })
-  execAsync([
-    "hyprctl",
-    "keyword",
-    "decoration:blur:size",
-    String(blurSize),
-  ]).catch(() => {})
+  hyprEval(`hl.config({ decoration = { blur = { size = ${blurSize} } } })`)
 }
 
 export function setBlurPasses(v: number) {
   const blurPasses = Math.max(1, Math.min(5, Math.round(v)))
   updateSettings({ blurPasses })
-  execAsync([
-    "hyprctl",
-    "keyword",
-    "decoration:blur:passes",
-    String(blurPasses),
-  ]).catch(() => {})
+  hyprEval(`hl.config({ decoration = { blur = { passes = ${blurPasses} } } })`)
 }
 
 export function setGapsIn(v: number) {
   const gapsIn = Math.max(0, Math.min(20, Math.round(v)))
   updateSettings({ gapsIn })
-  execAsync(["hyprctl", "keyword", "general:gaps_in", String(gapsIn)]).catch(
-    () => {},
-  )
+  hyprEval(`hl.config({ general = { gaps_in = ${gapsIn} } })`)
 }
 
 export function setGapsOut(v: number) {
   const gapsOut = Math.max(0, Math.min(28, Math.round(v)))
   updateSettings({ gapsOut })
-  execAsync(["hyprctl", "keyword", "general:gaps_out", String(gapsOut)]).catch(
-    () => {},
-  )
+  hyprEval(`hl.config({ general = { gaps_out = ${gapsOut} } })`)
 }
 
 export function setRounding(v: number) {
   const rounding = Math.max(0, Math.min(20, Math.round(v)))
   updateSettings({ rounding })
-  execAsync([
-    "hyprctl",
-    "keyword",
-    "decoration:rounding",
-    String(rounding),
-  ]).catch(() => {})
+  hyprEval(`hl.config({ decoration = { rounding = ${rounding} } })`)
 }
 
 export function setBorderSize(v: number) {
   const borderSize = Math.max(0, Math.min(4, Math.round(v)))
   updateSettings({ borderSize })
-  execAsync([
-    "hyprctl",
-    "keyword",
-    "general:border_size",
-    String(borderSize),
-  ]).catch(() => {})
+  hyprEval(`hl.config({ general = { border_size = ${borderSize} } })`)
 }
 
 export function setAnimationsEnabled(enabled: boolean) {
   updateSettings({ animations: enabled })
-  execAsync([
-    "hyprctl",
-    "keyword",
-    "animations:enabled",
-    enabled ? "1" : "0",
-  ]).catch(() => {})
+  hyprEval(`hl.config({ animations = { enabled = ${enabled} } })`)
 }
 
 export function setReducedMotion(enabled: boolean) {
@@ -291,29 +254,22 @@ export function setBarOption(
 }
 
 export function setKbLayout(layout: string) {
-  updateSettings({ kbLayout: layout })
-  execAsync(["hyprctl", "keyword", "input:kb_layout", layout]).catch(() => {})
+  const safe = layout.replace(/[^a-zA-Z0-9,_-]/g, "")
+  updateSettings({ kbLayout: safe })
+  hyprEval(`hl.config({ input = { kb_layout = "${safe}" } })`)
 }
 
 export function setMouseSens(v: number) {
   const mouseSens = Math.max(-1, Math.min(1, Math.round(v * 20) / 20))
   updateSettings({ mouseSens })
-  execAsync([
-    "hyprctl",
-    "keyword",
-    "input:sensitivity",
-    mouseSens.toFixed(2),
-  ]).catch(() => {})
+  hyprEval(`hl.config({ input = { sensitivity = ${mouseSens.toFixed(2)} } })`)
 }
 
 export function setNaturalScroll(enabled: boolean) {
   updateSettings({ naturalScroll: enabled })
-  execAsync([
-    "hyprctl",
-    "keyword",
-    "input:touchpad:natural_scroll",
-    enabled ? "true" : "false",
-  ]).catch(() => {})
+  hyprEval(
+    `hl.config({ input = { touchpad = { natural_scroll = ${enabled} } } })`,
+  )
 }
 
 export function setGameMode(enabled: boolean) {
@@ -372,8 +328,12 @@ export async function refreshMonitors() {
 }
 
 export function setMonitorScale(mon: MonitorItem, scale: number) {
-  const rule = `${mon.name},preferred,auto,${scale}`
-  execAsync(["hyprctl", "keyword", "monitor", rule])
+  const safeName = mon.name.replace(/[^a-zA-Z0-9._-]/g, "")
+  execAsync([
+    "hyprctl",
+    "eval",
+    `hl.monitor({ output = "${safeName}", mode = "preferred", position = "auto", scale = ${scale} })`,
+  ])
     .then(() => {
       GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
         void refreshMonitors()
@@ -383,7 +343,7 @@ export function setMonitorScale(mon: MonitorItem, scale: number) {
     .catch(() => {})
 }
 
-// ── Brillo ───────────────────────────────────────────────────────────────
+// ── Brillo (solo dispositivos de clase backlight reales) ─────────────────
 export const [brightnessPct, setBrightnessPct] = createState<number | null>(
   null,
 )
@@ -391,8 +351,8 @@ export const [brightnessPct, setBrightnessPct] = createState<number | null>(
 export async function refreshBrightness(): Promise<number | null> {
   try {
     const [cur, max] = await Promise.all([
-      execAsync(["brightnessctl", "g"]),
-      execAsync(["brightnessctl", "m"]),
+      execAsync(["brightnessctl", "-c", "backlight", "g"]),
+      execAsync(["brightnessctl", "-c", "backlight", "m"]),
     ])
     const c = parseFloat(cur.trim())
     const m = parseFloat(max.trim())
@@ -409,7 +369,9 @@ export async function refreshBrightness(): Promise<number | null> {
 export function setBrightness(pct: number) {
   const clamped = Math.max(5, Math.min(100, Math.round(pct)))
   setBrightnessPct(clamped)
-  execAsync(["brightnessctl", "set", `${clamped}%`]).catch(() => {})
+  execAsync(["brightnessctl", "-c", "backlight", "set", `${clamped}%`]).catch(
+    () => {},
+  )
 }
 
 // ── Perfil de energía ────────────────────────────────────────────────────
@@ -458,8 +420,8 @@ async function parsePactlDevices(
 ): Promise<AudioDevice[]> {
   try {
     const [defOut, listOut] = await Promise.all([
-      execAsync(["pactl", defaultCmd]),
-      execAsync(["pactl", "list", kind]),
+      execAsync(["env", "LC_ALL=C", "pactl", defaultCmd]),
+      execAsync(["env", "LC_ALL=C", "pactl", "list", kind]),
     ])
     const defName = defOut.trim()
     const out: AudioDevice[] = []
@@ -496,7 +458,13 @@ async function parsePactlDevices(
 
 export async function refreshAudioApps() {
   try {
-    const out = await execAsync(["pactl", "list", "sink-inputs"])
+    const out = await execAsync([
+      "env",
+      "LC_ALL=C",
+      "pactl",
+      "list",
+      "sink-inputs",
+    ])
     const blocks = out.split(/Sink Input #/).slice(1)
     const apps: AudioAppStream[] = []
     for (const b of blocks) {
