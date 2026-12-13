@@ -1175,7 +1175,6 @@ tooltip {
   box-shadow:
     var(--shadow-lg),
     inset 0 1px 0 var(--border-highlight);
-  animation: popover-materialize var(--dur-in) var(--ease-out);
 }
 .fondos-search-wrap {
   background-color: var(--surface-input);
@@ -1418,7 +1417,6 @@ tooltip {
   box-shadow:
     var(--shadow-lg),
     inset 0 1px 0 var(--border-highlight);
-  animation: popover-materialize var(--dur-in) var(--ease-out);
 }
 .settings-sidebar {
   padding: 16px 10px 12px 10px;

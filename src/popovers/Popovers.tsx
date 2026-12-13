@@ -353,14 +353,15 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
           <box
             cssClasses={["dropdown-card", "media-card"]}
             orientation={Gtk.Orientation.VERTICAL}
-            spacing={14}
+            widthRequest={336}
+            spacing={12}
           >
-            {/* Cabecera: Carátula 72px + Metadatos + Selector de reproductor */}
-            <box spacing={14} valign={Gtk.Align.CENTER}>
+            {/* Cabecera fija: Carátula 64px + Metadatos (sin saltos al cambiar pista) */}
+            <box spacing={12} valign={Gtk.Align.CENTER} heightRequest={68}>
               <box
                 cssClasses={["media-art-box"]}
-                widthRequest={74}
-                heightRequest={74}
+                widthRequest={64}
+                heightRequest={64}
                 overflow={Gtk.Overflow.HIDDEN}
                 valign={Gtk.Align.CENTER}
               >
@@ -368,13 +369,13 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                   cssClasses={["media-art-img"]}
                   visible={mediaState((m) => m.artPath.length > 0)}
                   file={mediaState((m) => m.artPath)}
-                  pixelSize={72}
+                  pixelSize={64}
                   halign={Gtk.Align.CENTER}
                   valign={Gtk.Align.CENTER}
                 />
                 <image
                   file={`${ICONS_DIR}/music.svg`}
-                  pixelSize={26}
+                  pixelSize={24}
                   visible={mediaState((m) => m.artPath.length === 0)}
                   cssClasses={["dim-icon"]}
                   hexpand
@@ -387,59 +388,37 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
               <box
                 orientation={Gtk.Orientation.VERTICAL}
                 valign={Gtk.Align.CENTER}
-                spacing={4}
+                spacing={3}
                 hexpand
               >
-                <centerbox>
-                  <box $type="start" spacing={4} valign={Gtk.Align.CENTER}>
-                    <label
-                      cssClasses={["media-status-lbl"]}
-                      visible={mediaPlayers((list) => list.length <= 1)}
-                      label={mediaState((m) => m.playerName)}
-                    />
-                    <box
-                      spacing={4}
-                      valign={Gtk.Align.CENTER}
-                      visible={mediaPlayers((list) => list.length > 1)}
-                    >
-                      <For each={mediaPlayers}>
-                        {(player: string) => (
-                          <button
-                            focusable={false}
-                            cssClasses={mediaState((m) =>
-                              m.selectedPlayer === player
-                                ? ["media-player-tab", "active"]
-                                : ["media-player-tab"],
-                            )}
-                            onClicked={() => mediaSelectPlayer(player)}
-                          >
-                            <label label={prettyPlayerName(player)} />
-                          </button>
-                        )}
-                      </For>
-                    </box>
-                  </box>
-                  <box $type="end" spacing={5} valign={Gtk.Align.CENTER}>
-                    <box
-                      cssClasses={mediaState((m) =>
-                        m.status === "Playing"
-                          ? ["media-live-dot", "playing"]
-                          : ["media-live-dot"],
+                <box spacing={4} valign={Gtk.Align.CENTER}>
+                  <label
+                    cssClasses={["media-status-lbl"]}
+                    visible={mediaPlayers((list) => list.length <= 1)}
+                    label={mediaState((m) => m.playerName)}
+                  />
+                  <box
+                    spacing={4}
+                    valign={Gtk.Align.CENTER}
+                    visible={mediaPlayers((list) => list.length > 1)}
+                  >
+                    <For each={mediaPlayers}>
+                      {(player: string) => (
+                        <button
+                          focusable={false}
+                          cssClasses={mediaState((m) =>
+                            m.selectedPlayer === player
+                              ? ["media-player-tab", "active"]
+                              : ["media-player-tab"],
+                          )}
+                          onClicked={() => mediaSelectPlayer(player)}
+                        >
+                          <label label={prettyPlayerName(player)} />
+                        </button>
                       )}
-                      valign={Gtk.Align.CENTER}
-                    />
-                    <label
-                      cssClasses={["media-status-lbl"]}
-                      label={mediaState((m) =>
-                        m.status === "Playing"
-                          ? "En vivo"
-                          : m.status === "Paused"
-                            ? "Pausa"
-                            : "Detenido",
-                      )}
-                    />
+                    </For>
                   </box>
-                </centerbox>
+                </box>
 
                 <label
                   cssClasses={["media-title"]}
@@ -447,7 +426,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                   xalign={0}
                   ellipsize={Pango.EllipsizeMode.END}
                   maxWidthChars={24}
-                  label={mediaState((m) => m.title)}
+                  label={mediaState((m) => m.title || "Sin reproducción")}
                 />
                 <label
                   cssClasses={["media-artist"]}
@@ -455,26 +434,16 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                   xalign={0}
                   ellipsize={Pango.EllipsizeMode.END}
                   maxWidthChars={26}
-                  visible={mediaState((m) => m.artist.length > 0)}
-                  label={mediaState((m) => m.artist)}
-                />
-                <label
-                  cssClasses={["media-album"]}
-                  halign={Gtk.Align.START}
-                  xalign={0}
-                  ellipsize={Pango.EllipsizeMode.END}
-                  maxWidthChars={28}
-                  visible={mediaState((m) => m.album.length > 0)}
-                  label={mediaState((m) => m.album)}
+                  label={mediaState((m) => m.artist || " ")}
                 />
               </box>
             </box>
 
-            {/* Progreso y seek */}
+            {/* Progreso y seek (altura fija siempre) */}
             <box
               orientation={Gtk.Orientation.VERTICAL}
               spacing={4}
-              visible={mediaState((m) => m.lengthSec > 0)}
+              sensitive={mediaState((m) => m.lengthSec > 0)}
             >
               <slider
                 cssClasses={["vol-scale", "media-seek"]}

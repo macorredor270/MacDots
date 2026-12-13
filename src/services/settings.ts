@@ -11,6 +11,7 @@ export interface UserSettings {
   gameMode: boolean
   dnd: boolean
   osdEnabled: boolean
+  powerProfile?: string
 }
 
 const DEFAULT_SETTINGS: UserSettings = {
@@ -61,13 +62,22 @@ export function applyWindowClasses(s: UserSettings) {
 export function initSettingsRuntime() {
   const s = userSettings.get()
   applyWindowClasses(s)
-  if (!s.blur) {
+  if (s.gameMode) {
+    execAsync([
+      "hyprctl",
+      "--batch",
+      "keyword animations:enabled 0; keyword decoration:blur:enabled 0; keyword decoration:shadow:enabled 0; keyword general:gaps_in 0; keyword general:gaps_out 0; keyword decoration:rounding 0",
+    ]).catch(() => {})
+  } else if (!s.blur) {
     execAsync(["hyprctl", "keyword", "decoration:blur:enabled", "0"]).catch(
       () => {},
     )
   }
   if (s.dnd) {
     execAsync(["makoctl", "mode", "-a", "no-molestar"]).catch(() => {})
+  }
+  if (s.powerProfile) {
+    execAsync(["powerprofilesctl", "set", s.powerProfile]).catch(() => {})
   }
 }
 
@@ -144,7 +154,18 @@ export function setGameMode(enabled: boolean) {
       "keyword animations:enabled 0; keyword decoration:blur:enabled 0; keyword decoration:shadow:enabled 0; keyword general:gaps_in 0; keyword general:gaps_out 0; keyword decoration:rounding 0",
     ]).catch(() => {})
   } else {
-    execAsync(["hyprctl", "reload"]).catch(() => {})
+    execAsync(["hyprctl", "reload"])
+      .then(() => {
+        if (!userSettings.get().blur) {
+          return execAsync([
+            "hyprctl",
+            "keyword",
+            "decoration:blur:enabled",
+            "0",
+          ])
+        }
+      })
+      .catch(() => {})
   }
 }
 
@@ -205,6 +226,9 @@ export async function refreshPowerProfile() {
 
 export function applyPowerProfile(profile: string) {
   setPowerProfileState(profile)
+  const next = { ...userSettings.get(), powerProfile: profile }
+  setUserSettings(next)
+  saveSettingsToDisk(next)
   execAsync(["powerprofilesctl", "set", profile]).catch(() => {})
 }
 

@@ -164,6 +164,7 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
             <box cssClasses={["bar-vsep"]} valign={Gtk.Align.CENTER} />
             <box
               spacing={6}
+              widthRequest={176}
               valign={Gtk.Align.CENTER}
               cssClasses={activeModule((m) =>
                 m?.id === "media" && m.connector === connector
@@ -200,21 +201,18 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
                 )}
               />
               <label
+                hexpand
+                xalign={0}
                 cssClasses={mediaState((m) =>
                   m.status === "Playing"
                     ? ["media-bar-title"]
                     : ["media-bar-title", "paused"],
                 )}
                 ellipsize={Pango.EllipsizeMode.END}
-                maxWidthChars={16}
-                label={mediaState((m) => m.title)}
-              />
-              <label
-                cssClasses={["media-bar-artist"]}
-                visible={mediaState((m) => m.artist.length > 0)}
-                ellipsize={Pango.EllipsizeMode.END}
-                maxWidthChars={14}
-                label={mediaState((m) => m.artist)}
+                maxWidthChars={20}
+                label={mediaState((m) =>
+                  m.artist ? `${m.title} · ${m.artist}` : m.title,
+                )}
               />
             </box>
           </box>
