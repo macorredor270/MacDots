@@ -149,4 +149,5 @@ fi
 [ -x "$BIN" ] || err "no se pudo preparar el instalador" "no existe $BIN" "cargo clean && ./instalar.sh"
 
 export MIKE_REPO="$REPO_DIR"
-exec "$BIN" "$@"
+"$BIN" "$@" || exit $?
+sh "$REPO_DIR/scripts/completar.sh" "$@"

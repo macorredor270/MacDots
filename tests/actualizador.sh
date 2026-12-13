@@ -105,6 +105,45 @@ actualizar
 comprobar "aplica la copia local" test -f "$caso/instalado"
 comprobar "lo dice" contiene "$caso/salida" "No pude conectar"
 
+echo "lo que el botón no puede hacer sin contraseña"
+preparar boton
+mkdir -p "$equipo/scripts" "$equipo/packages" "$equipo/src" "$caso/bin"
+cp "$raiz/scripts/completar.sh" "$equipo/scripts/"
+printf 'uno\n' >"$equipo/packages/pacman.txt"
+printf '#!/bin/sh\nprintf "%%s" "$FALTAN"\n' >"$caso/bin/pacman"
+printf '#!/bin/sh\nshift\nexec "$@"\n' >"$caso/bin/setsid"
+printf '#!/bin/sh\necho "${MACDOTS_GUI:-limpio}" >"%s/terminal"\n' "$caso" >"$caso/bin/kitty"
+chmod +x "$caso/bin/"*
+git -C "$equipo" add -A
+autor -C "$equipo" commit -qm base
+completar() { # variables..., sin argumentos para el script
+  rm -f "$caso/terminal"
+  env PATH="$caso/bin:$PATH" WAYLAND_DISPLAY=w FALTAN= "$@" sh "$equipo/scripts/completar.sh" >/dev/null 2>&1
+}
+abre() { test -f "$caso/terminal"; }
+no_abre() { ! abre; }
+completar MACDOTS_GUI=1
+comprobar "sin instalación apuntada, abre terminal" abre
+comprobar "la terminal no hereda el modo sin contraseña" grep -qx limpio "$caso/terminal"
+env PATH="$caso/bin:$PATH" sh "$equipo/scripts/completar.sh" --simular
+completar MACDOTS_GUI=1
+comprobar "una simulación no cuenta como instalada" abre
+env PATH="$caso/bin:$PATH" sh "$equipo/scripts/completar.sh" --si
+completar MACDOTS_GUI=1
+comprobar "todo al día, no molesta" no_abre
+completar MACDOTS_GUI=1 FALTAN=algo
+comprobar "falta un paquete, abre terminal" abre
+printf 'x\n' >"$equipo/src/a"
+git -C "$equipo" add -A
+autor -C "$equipo" commit -qm barra
+completar MACDOTS_GUI=1
+comprobar "solo cambió la barra, no molesta" no_abre
+printf 'dos\n' >"$equipo/packages/pacman.txt"
+autor -C "$equipo" commit -qam paquetes
+completar MACDOTS_GUI=1
+comprobar "cambió el sistema, abre terminal" abre
+comprobar "instalar.sh lo llama al terminar" contiene "$raiz/instalar.sh" 'scripts/completar.sh'
+
 echo "nombre del paquete fijo (si no, npm ensucia el clon)"
 comprobar "package.json se llama macdots" contiene "$raiz/package.json" '"name": "macdots"'
 comprobar "package-lock.json coincide" sh -c '[ "$(grep -c "\"name\": \"macdots\"" "$1")" -ge 2 ]' _ "$raiz/package-lock.json"

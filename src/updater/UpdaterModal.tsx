@@ -288,10 +288,12 @@ export function openUpdaterModal(autoStart = false) {
 }
 
 export function closeUpdaterModal() {
-  runSeq++
-  stopRunningProc()
+  // Un clic fuera no corta una actualización a medias: sigue por detrás.
+  if (runPhase.get() !== "running") {
+    runSeq++
+    stopRunningProc()
+  }
   setUpdaterVisible(false)
-  if (runPhase.get() === "running") setRunPhase("idle")
 }
 
 export function UpdaterModal(monitor: Gdk.Monitor) {
