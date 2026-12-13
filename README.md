@@ -5,55 +5,77 @@
 <br />
 <br />
 
-**`MacDots` — entorno de escritorio minimalista y de ultra-baja latencia para Arch Linux / CachyOS + Hyprland.**  
-*Estructura y tipografía estilo Vercel Geist · Materiales Apple Liquid Glass · Núcleo e instalador en Rust (`MAC`).*
+**Un escritorio completo para Arch y CachyOS con Hyprland: se instala con una orden y se actualiza con un botón.**
 
 <p>
   <img src="https://img.shields.io/badge/MacDots-v1.0-EDEDED?style=flat-square&labelColor=111114" alt="MacDots v1.0" />
   <img src="https://img.shields.io/badge/OS-Arch%20%7C%20CachyOS-0C0C0E?style=flat-square&logo=archlinux&logoColor=EDEDED" alt="Arch / CachyOS" />
   <img src="https://img.shields.io/badge/WM-Hyprland-0C0C0E?style=flat-square&logo=wayland&logoColor=EDEDED" alt="Hyprland" />
   <img src="https://img.shields.io/badge/Shell-AGS%20v3%20%2B%20GTK4-0C0C0E?style=flat-square&logo=typescript&logoColor=EDEDED" alt="AGS v3 + GTK4" />
-  <img src="https://img.shields.io/badge/Core-Rust%20Workspace-0C0C0E?style=flat-square&logo=rust&logoColor=EDEDED" alt="Rust" />
-  <img src="https://img.shields.io/badge/License-MIT-0C0C0E?style=flat-square&labelColor=18181B" alt="MIT" />
+  <img src="https://img.shields.io/badge/Core-Rust-0C0C0E?style=flat-square&logo=rust&logoColor=EDEDED" alt="Rust" />
+</p>
+<p>
+  <img src="https://img.shields.io/github/stars/macorredor270/MacDots?style=flat-square&labelColor=111114&color=EDEDED" alt="Estrellas" />
+  <img src="https://img.shields.io/github/last-commit/macorredor270/MacDots?style=flat-square&labelColor=111114&color=EDEDED" alt="Último cambio" />
+  <img src="https://img.shields.io/github/commit-activity/m/macorredor270/MacDots?style=flat-square&labelColor=111114&color=EDEDED" alt="Cambios al mes" />
+  <img src="https://img.shields.io/github/actions/workflow/status/macorredor270/MacDots/actualizador.yml?style=flat-square&labelColor=111114&label=pruebas" alt="Pruebas" />
 </p>
 
-<br />
-
-<img src="docs/assets/shot-desktop.jpg" alt="Escritorio macdots en Hyprland" width="100%" />
+<img src="docs/assets/shot-desktop.jpg" alt="Escritorio MacDots con la barra y una terminal" width="100%" />
 
 </div>
 
 ---
 
-## Galería
+## En cifras
 
-<table>
-  <tr>
-    <td width="50%">
-      <img src="docs/assets/shot-terminal.jpg" alt="Terminal Kitty + Fastfetch" width="100%" />
-      <p align="center"><sub><b>Kitty + Fastfetch + Starship</b> · paleta monocroma Geist</sub></p>
-    </td>
-    <td width="50%">
-      <img src="docs/assets/shot-waves-kitty.jpg" alt="Escritorio macdots con wallpaper" width="100%" />
-      <p align="center"><sub><b>Liquid Glass</b> · blur real por capa en Hyprland</sub></p>
-    </td>
-  </tr>
-</table>
+| ≈36 000 | 12 | 10 MB | ≈100–135 MB |
+|:---:|:---:|:---:|:---:|
+| líneas propias | idiomas en la barra | por archivo en el chat | de memoria usa la barra |
+
+Medidas en el repositorio y en un equipo en marcha. Además: 76 pruebas automáticas (58 de Rust y 18 del servidor) y las del actualizador, que se repiten en GitHub con cada cambio.
 
 ---
 
-## Por qué `MacDots`
+## Un vistazo
 
-| Pilar | Detalle técnico |
-| :--- | :--- |
-| **Ligero y sin sondeos** (≈128 MB en total; el backend Rust, ~4 MB) | `crates/shell-core` (Rust) escucha sockets de Hyprland y `pactl subscribe` (misma API en tiempo real que `pavucontrol`) sin hacer *forks* en el tick de 1 Hz y deduplica snapshots JSON antes de emitir. |
-| **Panel de Ajustes en tiempo real** | Ventana nativa (`Super + ,` o icono derecho de la barra) con control en vivo vía `hyprctl eval` (Hyprland Lua 0.57+) de **Hyprland** (`gaps`, `rounding`, `blur`, `Game Mode`), **Barra**, **Monitores HiDPI**, **Mezclador de audio por app**, **Wi-Fi**, **Bluetooth**, **Energía** y **Acerca de**. |
-| **Administrador de tareas (`btop`)** | Monitor nativo de CPU, barras por núcleo, RAM/Caché/Swap y tabla de procesos (`/proc`) con búsqueda, ordenación y señales POSIX (`STOP`/`CONT`/`TERM`/`KILL`), accesible en el menú rápido del logo Arch (0 % CPU/RAM al cerrarse). |
-| **Bienvenida (`Super + H`) y Actualizador nativo** | Modal de bienvenida, atajos, novedades y **Acerca de** con logo 3D `MAC` sincronizado al VSync nativo del monitor, comprobador discreto en segundo plano (cada 30 s) y actualizador nativo con consola terminal integrada. |
-| **Diseño coherente** | Barra de 3 islas flotantes, popovers (menú rápido, calendario, sistema, audio/red, reproductor MPRIS, mapa de escritorios), OSD flotante, lockscreen nativo con PAM, selector de fondos 16:10, Rofi, Mako y Kitty compartiendo los mismos tokens. |
-| **Instalador `MAC` ultrarrobusto** | `instalar.sh` en **POSIX `sh` puro** (compatible con `sh`, `bash`, `zsh`, `fish`, TTY pura `tty1–tty6`, chroot y shell de emergencia) con el mismo logo 3D raycast unificado en Rust puro. |
-| **Actualización inteligente** | `./actualizar.sh` baja la última versión, compila solo lo que cambió y recarga la sesión en vivo. |
-| **Claude Code integrado** | Configuración custom nativa en `extras/claude/` (`settings.json`, `CLAUDE.md`, agentes, comandos, skills, hooks y tema) enlazada automáticamente a `~/.claude/`. |
+### Chat de la comunidad · `Super + M`
+
+<img src="docs/assets/shot-chat.jpg" alt="Chat de la comunidad" width="100%" />
+
+Al estilo Telegram: canal general, **mensajes directos cifrados de extremo a extremo**, archivos de hasta 10 MB arrastrándolos, avatares, quién está en línea y pantalla completa (`F11`). Viene apagado: hasta que lo activas no se envía nada.
+
+### Ajustes en vivo · `Super + ,`
+
+<img src="docs/assets/shot-ajustes.jpg" alt="Panel de Ajustes" width="100%" />
+
+Idioma, huecos y esquinas, cristal, monitores, audio por aplicación, Wi-Fi, Bluetooth, energía y diagnóstico, aplicados al momento.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/assets/shot-avisos.jpg" alt="Centro de avisos" /><p align="center"><sub><b>Un solo botón</b> para notificaciones, actualizaciones y mensajes</sub></p></td>
+<td width="50%"><img src="docs/assets/shot-bienvenida.jpg" alt="Bienvenida" /><p align="center"><sub><b>Bienvenida</b> (<code>Super + H</code>) con atajos y novedades</sub></p></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/assets/shot-fondos.jpg" alt="Selector de fondos" /><p align="center"><sub><b>Fondos</b> (<code>Ctrl + Alt + W</code>): la barra toma sus colores</sub></p></td>
+<td width="50%"><img src="docs/assets/shot-bloqueo.jpg" alt="Pantalla de bloqueo" /><p align="center"><sub><b>Bloqueo</b> (<code>Super + L</code>) con PAM, sistema y música</sub></p></td>
+</tr>
+</table>
+
+Las capturas las genera [`scripts/capturas.sh`](scripts/capturas.sh) en un escritorio aislado; las personas del chat son inventadas.
+
+---
+
+## Qué incluye
+
+| | |
+|---|---|
+| **Barra** | Tres islas flotantes: escritorios, reloj y sistema, con desplegables que se cierran al retirar el cursor. |
+| **Actualizar con un botón** | Comprueba cada 30 s, avisa, muestra cada paso con su estado y pide la contraseña en su propia ventana. |
+| **Instalador en Rust** | Funciona desde cualquier shell o una TTY; si un paso falla sigue con el resto y lo cuenta en la Ayuda. |
+| **Arranque propio** | Menú de GRUB, animación de encendido e inicio de sesión con el logo M. |
+| **Doble clic** | Imágenes, PDF, vídeo, audio, comprimidos y documentos de Office abren sin preguntar. |
+| **Extras** | Lanzador `rofi`, administrador de tareas, historial del portapapeles, capturas y grabación. |
 
 ---
 
@@ -156,8 +178,17 @@ Para quitar la animación: `sudo rm /etc/mkinitcpio.conf.d/90-macdots-plymouth.c
 | `Super + V` | Historial del portapapeles (`rofi-clipboard`) |
 | `Super + Shift + A` / `R` / `C` | Anotar captura / grabar pantalla / cuentagotas |
 | `Super + N` | Centro de notificaciones |
+| `Super + M` | Chat de la comunidad (`F11` pantalla completa) |
 | `Super + L` | Pantalla de bloqueo nativa (con fallback a `hyprlock`) |
 | `Ctrl + Alt + ↑ / ↓` | Volumen ±5 % (también teclas `XF86Audio*` y `XF86MonBrightness*`) |
+
+---
+
+## Comunidad y privacidad
+
+El chat está **desactivado de fábrica**. Al activarlo se envían tu apodo, tu foto y lo que escribas, identificados por una clave al azar; nada sobre tu equipo. Los directos viajan cifrados con [`age`](https://age-encryption.org) y el servidor no puede leerlos. Todo se borra a los 30 días.
+
+Puedes montar **tu propio servidor** con Docker: [`server/README.md`](server/README.md). El proyecto todavía no publica uno en internet.
 
 ---
 
@@ -174,6 +205,8 @@ MacDots/
 │   ├── shell-core/           # Daemon Rust residente (~4 MB RAM): Hyprland, PipeWire, sysfs, batería
 │   ├── mac/                  # CLI MAC: fondo, screenshot, rofi-clipboard, fmt-code, claude-sessions
 │   └── instalador/           # Instalador + actualizador + banner 3D MAC en Rust puro
+├── server/                   # Servidor de la comunidad (Python, Docker)
+├── local-share/              # Lanzadores que aparecen en rofi
 ├── config/                   # Dotfiles enlazados a ~/.config/ (Hyprland, Kitty, Rofi, Mako, Starship…)
 ├── extras/                   # GRUB, inicio de sesión (SDDM), Plymouth, ecualizador y Claude Code
 ├── i18n/                     # Traducciones (12 idiomas)
