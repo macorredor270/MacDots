@@ -101,6 +101,24 @@ El instalador termina con la sección **«Qué pasó y cómo arreglarlo»**: la 
 
 ---
 
+## Terminal universal: zsh, bash y fish a la vez
+
+La terminal es zsh, pero puedes escribir o pegar órdenes de las tres:
+
+| Escribes | La ejecuta |
+| :--- | :--- |
+| `ls -la`, bucles y condiciones de zsh | zsh |
+| `set -gx EDITOR nvim` | zsh, traducida a `export` (la variable se queda) |
+| `for x in a b; echo $x; end`, `orden; and otra` | fish |
+| `echo ${!matriz[@]}` y otra sintaxis que zsh no entiende | bash |
+| `bash: …` o `fish: …` | la que digas |
+
+Antes de ejecutar ves la línea convertida, y el historial guarda lo que tú escribiste. Ante la duda, zsh. No es un traductor de scripts: un `cd` o una función definidos dentro de una línea enviada a bash o fish no se quedan en tu sesión. Se apaga con `export MAC_SHELL_ROUTE=0`.
+
+`bash` y `fish` comparten prompt y alias con zsh (`~/.config/macdots/alias.list`).
+
+---
+
 ## Compatibilidad de hardware
 
 El instalador de `MacDots` detecta automáticamente el equipo y adapta drivers, servicios, escalado y variables de Hyprland sin intervención manual:

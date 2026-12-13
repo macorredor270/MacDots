@@ -42,8 +42,9 @@ export DXVK_CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/dxvk/dxvk.conf"
 
 export PATH="$HOME/src/depot_tools:$PATH"
 
-# Auto-lanzar zsh si estamos en un terminal interactivo y no ya en zsh
-if [ -t 1 ] && [ -z "$ZSH_VERSION" ] && command -v zsh >/dev/null 2>&1; then
+# Si bash es la shell de inicio de sesión, saltar a zsh. Cuando escribes `bash`
+# dentro de otra shell (SHLVL > 1) te quedas en bash.
+if [ -t 1 ] && [ "${SHLVL:-1}" -le 1 ] && command -v zsh >/dev/null 2>&1; then
   exec zsh
 fi
 
@@ -57,6 +58,12 @@ fi
 # Added by Antigravity CLI installer
 export PATH="$HOME/.local/bin:$PATH"
 
-# Dynamic TypeTest wallpaper prompt theme
-__typetest_load_theme() { [ -f ~/.cache/bash_theme.sh ] && source ~/.cache/bash_theme.sh; }
-PROMPT_COMMAND="__typetest_load_theme${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
+# Mismos alias y mismo prompt que en zsh y fish.
+if [ -r "$HOME/.config/macdots/alias.list" ]; then
+  while IFS='=' read -r _nombre _valor; do
+    case $_nombre in [A-Za-z._]*) alias -- "$_nombre=$_valor" ;; esac
+  done <"$HOME/.config/macdots/alias.list"
+  unset _nombre _valor
+fi
+[ -r /usr/share/doc/pkgfile/command-not-found.bash ] && . /usr/share/doc/pkgfile/command-not-found.bash
+command -v starship >/dev/null && eval "$(starship init bash)"

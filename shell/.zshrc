@@ -92,6 +92,13 @@ zstyle ':completion:*' menu select
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
 autoload -Uz bashcompinit && bashcompinit
 
+# ── Terminal universal (zsh + bash + fish) ──
+# Antes de los plugins, para que ellos envuelvan también este Enter.
+source ~/.config/macdots/traductor.zsh 2>/dev/null
+# Ctrl+R busca en el historial; una orden que falta sugiere su paquete.
+command -v fzf >/dev/null && source <(fzf --zsh) 2>/dev/null
+source /usr/share/doc/pkgfile/command-not-found.zsh 2>/dev/null
+
 # ── Plugins ──
 source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh 2>/dev/null
 source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh 2>/dev/null
@@ -120,14 +127,13 @@ export EDITOR=nano
 export PATH="$HOME/.local/bin:$PATH"
 
 # ── Alias ──
-alias ls='ls --color=auto --group-directories-first'
-alias ll='ls -lh'
-alias la='ls -lAh'
-alias grep='grep --color=auto'
-alias ..='cd ..'
-alias ...='cd ../..'
-alias ff='fastfetch'
-alias upd='sudo pacman -Syu'
+# Lista compartida con bash y fish (config/macdots/alias.list).
+if [[ -r ~/.config/macdots/alias.list ]]; then
+  while IFS='=' read -r _nombre _valor; do
+    [[ $_nombre == [[:alnum:]._-]* ]] && alias -- "$_nombre=$_valor"
+  done < ~/.config/macdots/alias.list
+  unset _nombre _valor
+fi
 
 # ── Prompt ──
 setopt TRANSIENT_RPROMPT   # quita la pastilla de la hora del prompt de la derecha al ejecutar: así no se descuadra al redimensionar
@@ -154,10 +160,6 @@ claude() {
 
 # ── atajos del sistema ──
 alias actualizar='sudo pacman -Syu && (command -v yay &>/dev/null && yay -Sua --noconfirm || true)'
-alias limpiar='mac limpiar --aplicar'   # enseña y pregunta antes de borrar
-alias espejos='sudo cachyos-rate-mirrors'
-alias puertos='sudo ss -tulpn'
-alias mi-ip='curl -s ifconfig.me && echo'
 
 # Modo bestia (solo si los scripts están en este equipo)
 if command -v bestia-on >/dev/null; then
