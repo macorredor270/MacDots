@@ -4,6 +4,7 @@
     "type": "kitty-direct",
     "source": "~/.config/fastfetch/logo.png",
     "height": 12,
+    "preserveAspectRatio": true,
     "padding": {
       "top": 1,
       "left": 2,

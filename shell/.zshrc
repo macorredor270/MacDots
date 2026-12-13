@@ -39,9 +39,9 @@ _ff_render() {
       return
     fi
   fi
-  # Sin kitty o ventana mínima: logo ASCII
-  if (( l >= 22 && c >= 90 )); then fastfetch
-  elif (( l >= 9 )); then fastfetch --logo arch_small --logo-padding-top 0 -s title:separator:os:cpu:memory:disk
+  # Sin kitty o ventana mínima: logo ASCII de MacDots
+  if (( l >= 22 && c >= 90 )); then fastfetch --logo-type file --logo "${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/logo.txt"
+  elif (( l >= 9 )); then fastfetch --logo-type file --logo "${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/logo.txt" --logo-padding-top 0 -s title:separator:os:cpu:memory:disk
   fi
 }
 if [[ -o interactive && -z "$_ff_shown" ]]; then
