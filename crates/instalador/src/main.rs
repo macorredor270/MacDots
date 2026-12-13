@@ -141,6 +141,52 @@ fn render_mac_spin(angle_y: f64, canvas_w: usize) -> Vec<String> {
     out
 }
 
+/// RAII guard: garantiza que el cursor y los colores ANSI se restauren
+/// siempre al salir de `mostrar_banner`, incluso ante errores de escritura.
+struct CursorGuard;
+
+impl Drop for CursorGuard {
+    fn drop(&mut self) {
+        let mut out = io::stdout();
+        let _ = write!(out, "\x1b[0m\x1b[?25h");
+        let _ = out.flush();
+    }
+}
+
+/// Detecta dimensiones actuales del terminal (columnas, filas).
+/// Si no se pueden leer con seguridad, asume un tamaño estándar seguro (80x24).
+fn terminal_size() -> (usize, usize) {
+    if let Ok(cols) = std::env::var("COLUMNS") {
+        if let Ok(c) = cols.trim().parse::<usize>() {
+            let rows = std::env::var("LINES")
+                .ok()
+                .and_then(|r| r.trim().parse::<usize>().ok())
+                .unwrap_or(24);
+            if c > 0 && rows > 0 {
+                return (c, rows);
+            }
+        }
+    }
+    if let Ok(out) = Command::new("stty")
+        .arg("size")
+        .stdin(std::process::Stdio::inherit())
+        .output()
+    {
+        if out.status.success() {
+            let txt = String::from_utf8_lossy(&out.stdout);
+            let mut parts = txt.split_whitespace();
+            if let (Some(r), Some(c)) = (parts.next(), parts.next()) {
+                if let (Ok(rows), Ok(cols)) = (r.parse::<usize>(), c.parse::<usize>()) {
+                    if cols > 0 && rows > 0 {
+                        return (cols, rows);
+                    }
+                }
+            }
+        }
+    }
+    (80, 24)
+}
+
 fn mostrar_banner(ctx: &mut Ctx) {
     let mut out = io::stdout();
     let animado = ctx.color();
@@ -152,48 +198,79 @@ fn mostrar_banner(ctx: &mut Ctx) {
         "  TypeTest - Arch / CachyOS + Hyprland"
     };
 
-    if !animado || !utf8 {
-        println!();
+    let (term_cols, term_rows) = if animado { terminal_size() } else { (80, 24) };
+    let cabe_animacion = term_cols >= 38 && term_rows >= 12;
+
+    if !animado || !utf8 || !cabe_animacion {
+        let _ = writeln!(out);
         for l in lines {
-            println!("{l}");
+            if writeln!(out, "{l}").is_err() {
+                return;
+            }
         }
-        println!("{sub}");
+        let _ = writeln!(out, "{sub}");
+        let _ = out.flush();
         ctx.log_line("== MAC · TypeTest ==");
         return;
     }
 
+    // 1) Pre-cargar todos los frames en memoria antes de dibujar el primero
+    //    (evita cualquier tirón de CPU y garantiza fluidez constante).
     let canvas_w = 34usize;
     let h = MAC_SOLID.len();
-    let _ = writeln!(out, "\x1b[?25l");
-    for _ in 0..h {
-        let _ = writeln!(out);
-    }
-
-    // Vuelta completa 3D (0 -> 2π) suave con ease-out cúbico (~0.9 s)
-    let frames = 48usize;
-    for i in 0..=frames {
-        let t = i as f64 / frames as f64;
+    let total_frames = 48usize;
+    let mut preloaded: Vec<Vec<String>> = Vec::with_capacity(total_frames + 1);
+    for i in 0..=total_frames {
+        let t = i as f64 / total_frames as f64;
         let eased = 1.0 - (1.0 - t).powi(3);
         let angle = eased * std::f64::consts::TAU;
-        let frame = render_mac_spin(angle, canvas_w);
+        preloaded.push(render_mac_spin(angle, canvas_w));
+    }
 
-        let _ = write!(out, "\x1b[{h}A");
-        for line in frame {
-            let _ = writeln!(out, "\x1b[2K{line}");
+    // 2) Ocultar cursor protegido con RAII guard (siempre se restaura al salir)
+    let _guard = CursorGuard;
+    if writeln!(out, "\x1b[?25l").is_err() {
+        return;
+    }
+    for _ in 0..h {
+        if writeln!(out).is_err() {
+            return;
         }
-        let _ = out.flush();
+    }
+    if out.flush().is_err() {
+        return;
+    }
+
+    // 3) Reproducir la animación 3D ya cargada (~0.9 s)
+    for frame in &preloaded {
+        if write!(out, "\x1b[{h}A").is_err() {
+            return;
+        }
+        for line in frame {
+            if writeln!(out, "\x1b[2K{line}").is_err() {
+                return;
+            }
+        }
+        if out.flush().is_err() {
+            return;
+        }
         thread::sleep(Duration::from_millis(18));
     }
 
-    // Asentamiento exacto en la misma posición con sombra fina de caja
-    let _ = write!(out, "\x1b[{h}A");
+    // 4) Asentamiento final nítido + subtítulo y pausa obligatoria de 2 s
+    if write!(out, "\x1b[{h}A").is_err() {
+        return;
+    }
     for l in lines {
-        let _ = writeln!(out, "\x1b[2K\x1b[1;38;5;255m{l}\x1b[0m");
+        if writeln!(out, "\x1b[2K\x1b[1;38;5;255m{l}\x1b[0m").is_err() {
+            return;
+        }
     }
     let _ = writeln!(out, "\x1b[2K\x1b[38;5;244m{sub}\x1b[0m");
-    let _ = write!(out, "\x1b[?25h");
     let _ = out.flush();
+
     ctx.log_line("== MAC · TypeTest ==");
+    thread::sleep(Duration::from_secs(2));
 }
 
 fn main() {
