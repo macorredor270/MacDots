@@ -470,6 +470,13 @@ export async function refreshAudioApps() {
     for (const b of blocks) {
       const idMatch = b.match(/^(\d+)/)
       if (!idMatch) continue
+      // Ignorar el flujo interno del ecualizador PipeWire (mac_eq_out)
+      if (
+        /node\.name\s*=\s*"mac_eq_out"/i.test(b) ||
+        /media\.name\s*=\s*"MAC EQ"/i.test(b)
+      ) {
+        continue
+      }
       const id = parseInt(idMatch[1], 10)
       const muted = /Mute:\s*yes/i.test(b)
       const volMatch = b.match(/Volume:[^\n]*?(\d+)%/)
@@ -486,17 +493,30 @@ export async function refreshAudioApps() {
   }
 }
 
+const appVolQueue = new Map<number, number>()
+const appVolBusy = new Set<number>()
+
+function pumpAppVolume(id: number) {
+  if (appVolBusy.has(id)) return
+  const next = appVolQueue.get(id)
+  if (next === undefined) return
+  appVolQueue.delete(id)
+  appVolBusy.add(id)
+  execAsync(["pactl", "set-sink-input-volume", String(id), `${next}%`])
+    .catch(() => {})
+    .finally(() => {
+      appVolBusy.delete(id)
+      pumpAppVolume(id)
+    })
+}
+
 export function setAppVolume(id: number, pct: number) {
   const clamped = Math.max(0, Math.min(150, Math.round(pct)))
   setAudioApps(
     audioApps.get().map((a) => (a.id === id ? { ...a, vol: clamped } : a)),
   )
-  execAsync([
-    "pactl",
-    "set-sink-input-volume",
-    String(id),
-    `${clamped}%`,
-  ]).catch(() => {})
+  appVolQueue.set(id, clamped)
+  pumpAppVolume(id)
 }
 
 export function toggleAppMute(id: number) {

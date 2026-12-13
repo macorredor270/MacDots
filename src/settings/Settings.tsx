@@ -875,51 +875,83 @@ export function Settings(monitor: Gdk.Monitor) {
                     orientation={Gtk.Orientation.VERTICAL}
                     cssClasses={["set-group"]}
                   >
-                    <For each={audioApps}>
-                      {(stream) => (
-                        <box
-                          orientation={Gtk.Orientation.VERTICAL}
-                          cssClasses={["set-row"]}
-                          spacing={8}
-                        >
-                          <centerbox>
-                            <label
-                              $type="start"
-                              cssClasses={["set-row-title"]}
-                              ellipsize={Pango.EllipsizeMode.END}
-                              maxWidthChars={42}
-                              label={stream.name}
-                            />
-                            <box $type="end" spacing={8}>
+                    <For each={audioApps} id={(s) => s.id}>
+                      {(stream) => {
+                        const sid = stream.id
+                        return (
+                          <box
+                            orientation={Gtk.Orientation.VERTICAL}
+                            cssClasses={["set-row"]}
+                            spacing={8}
+                          >
+                            <centerbox>
                               <label
-                                cssClasses={["set-val-pill"]}
-                                label={
-                                  stream.muted ? "Silenciado" : `${stream.vol}%`
-                                }
+                                $type="start"
+                                cssClasses={["set-row-title"]}
+                                ellipsize={Pango.EllipsizeMode.END}
+                                maxWidthChars={42}
+                                label={audioApps(
+                                  (list) =>
+                                    list.find((a) => a.id === sid)?.name ??
+                                    stream.name,
+                                )}
                               />
-                              <button
-                                cssClasses={["set-btn"]}
-                                onClicked={() => toggleAppMute(stream.id)}
-                              >
+                              <box $type="end" spacing={8}>
                                 <label
-                                  label={stream.muted ? "Activar" : "Silenciar"}
+                                  cssClasses={["set-val-pill"]}
+                                  label={audioApps((list) => {
+                                    const cur = list.find((a) => a.id === sid)
+                                    if (!cur) return `${stream.vol}%`
+                                    return cur.muted
+                                      ? "Silenciado"
+                                      : `${cur.vol}%`
+                                  })}
                                 />
-                              </button>
-                            </box>
-                          </centerbox>
-                          <slider
-                            cssClasses={["set-slider"]}
-                            min={0}
-                            max={150}
-                            value={stream.vol}
-                            onChangeValue={(_, __, value: number) => {
-                              if (Number.isFinite(value))
-                                setAppVolume(stream.id, value)
-                              return false
-                            }}
-                          />
-                        </box>
-                      )}
+                                <button
+                                  cssClasses={["set-btn"]}
+                                  onClicked={() => toggleAppMute(sid)}
+                                >
+                                  <label
+                                    label={audioApps((list) => {
+                                      const cur = list.find((a) => a.id === sid)
+                                      return cur?.muted
+                                        ? "Activar"
+                                        : "Silenciar"
+                                    })}
+                                  />
+                                </button>
+                              </box>
+                            </centerbox>
+                            <Gtk.Scale
+                              cssClasses={["set-slider"]}
+                              hexpand
+                              drawValue={false}
+                              $={(self: Gtk.Scale) => {
+                                self.set_range(0, 150)
+                                self.set_increments(5, 10)
+                                self.set_value(stream.vol)
+                                const unsub = audioApps.subscribe(() => {
+                                  const cur = audioApps
+                                    .get()
+                                    .find((a) => a.id === sid)
+                                  if (
+                                    cur &&
+                                    Math.abs(self.get_value() - cur.vol) >= 1
+                                  ) {
+                                    self.set_value(cur.vol)
+                                  }
+                                })
+                                self.connect("destroy", unsub)
+                              }}
+                              onChangeValue={(_, __, value: number) => {
+                                if (Number.isFinite(value))
+                                  setAppVolume(sid, value)
+                                return false
+                              }}
+                            />
+                          </box>
+                        )
+                      }}
                     </For>
                     <box
                       cssClasses={["set-row"]}
