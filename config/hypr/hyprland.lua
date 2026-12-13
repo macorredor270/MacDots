@@ -197,7 +197,7 @@ hl.animation({ leaf = "layersIn",    enabled = true, speed = 1.8, bezier = "flui
 hl.animation({ leaf = "layersOut",   enabled = true, speed = 1.0, bezier = "fluid", style = "fade" })
 
 -- El chat de la comunidad flota y centrado.
-hl.window_rule({ name = "chat-macdots", match = { title = "^MacDots Chat$" }, float = true, size = { 940, 640 }, center = true })
+hl.window_rule({ name = "chat-macdots", match = { title = "^MacDots Chat$" }, float = true, size = { 1040, 680 }, center = true, opacity = "1.0 override 1.0 override" })
 
 -- Juegos a pantalla completa sin esperar al refresco: menos retraso.
 hl.window_rule({ name = "juegos-sin-espera", match = { class = "^(steam_app_.*|gamescope)$" }, immediate = true })

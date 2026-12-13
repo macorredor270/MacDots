@@ -25,6 +25,7 @@ import {
   updateStatus,
 } from "../services/updater"
 import { openSettingsModal } from "../settings/Settings"
+import { openChat } from "../community/ChatWindow"
 import { openFondosModal } from "../fondos/Fondos"
 import { openTaskManager } from "../taskmanager/TaskManager"
 import { openUpdaterModal } from "../updater/UpdaterModal"
@@ -139,6 +140,7 @@ const SHORTCUT_GROUPS: {
       { keys: "Ctrl + Alt + P", desc: tx("Copiar ruta de última captura") },
       { keys: "Super + Shift + A / R / C", desc: tx("Anotar / Grabar / Color") },
       { keys: "Super + N", desc: tx("Notificaciones") },
+      { keys: "Super + M", desc: tx("Chat de la comunidad") },
       { keys: "Super + Q / F / V", desc: tx("Cerrar / Pantalla completa / Flotante") },
       { keys: "Super + 1–0 / Shift + 1–0", desc: tx("Cambiar / Mover de escritorio") },
     ],
@@ -370,6 +372,23 @@ export function Welcome(monitor: Gdk.Monitor) {
                   subtitle={tx("Arch / CachyOS con Hyprland")}
                 />
 
+                <box cssClasses={["wlc-feature"]} spacing={14}>
+                  <image iconName="user-available-symbolic" pixelSize={32} />
+                  <box orientation={Gtk.Orientation.VERTICAL} spacing={3} hexpand>
+                    <label cssClasses={["wlc-feature-title"]} xalign={0} label={tx("Chat de la comunidad")} />
+                    <label xalign={0} wrap label={tx("Habla en directo con quienes usan MacDots")} />
+                  </box>
+                  <button
+                    cssClasses={["set-btn", "primary"]}
+                    valign={Gtk.Align.CENTER}
+                    onClicked={() => {
+                      closeWelcomeModal()
+                      openChat()
+                    }}
+                  >
+                    <label label={tx("Abrir chat")} />
+                  </button>
+                </box>
                 <ProjectCard />
 
                 <box

@@ -34,7 +34,7 @@ import {
 import { Osd } from "./src/osd/Osd"
 import { initDesktopServices } from "./src/services/desktop"
 import { startCommunity } from "./src/services/community"
-import { toggleChat } from "./src/community/ChatWindow"
+import { openChat, toggleChat } from "./src/community/ChatWindow"
 import {
   initNotifications,
   toggleNotifications,
@@ -229,7 +229,8 @@ app.start({
       return res("module-toggled")
     }
     if (verb === "chat") {
-      toggleChat()
+      if (arg === "open") openChat()
+      else toggleChat()
       return res("chat-toggled")
     }
     if (cmd === "notifications") {

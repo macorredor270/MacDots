@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=MacDots Chat
+Name[es]=MacDots Chat
+Name[en]=MacDots Chat
+Name[pt]=MacDots Chat
+Name[fr]=MacDots Chat
+Name[de]=MacDots Chat
+Name[it]=MacDots Chat
+Name[ru]=MacDots Chat
+Name[pl]=MacDots Chat
+Name[tr]=MacDots Chat
+Name[zh]=MacDots Chat
+Name[ja]=MacDots Chat
+Name[ko]=MacDots Chat
+Exec=ags request -i typetest chat open
+Icon=internet-chat
+Keywords=chat;comunidad;macdots;mensajes;telegram;
+Categories=Utility;
+Terminal=false

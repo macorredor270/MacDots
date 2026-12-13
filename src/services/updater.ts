@@ -3,6 +3,7 @@ import GLib from "gi://GLib"
 import { createState } from "ags"
 import { execAsync } from "ags/process"
 import { PROJECT_DIR } from "./state"
+import { userSettings } from "./settings"
 
 export interface UpdateStatus {
   available: boolean
@@ -91,6 +92,21 @@ export async function markWelcomeSeen() {
   if (head) writeTextFile(WELCOMED_FILE, head)
 }
 
+// Se avisa una vez por versión y sesión: al volver a entrar se recuerda.
+let announced = ""
+
+function announce(remoteSha: string) {
+  if (announced === remoteSha || userSettings.get().dnd) return
+  announced = remoteSha
+  execAsync([
+    "notify-send",
+    "-a",
+    "MacDots",
+    tx("Tu MacDots está desactualizado"),
+    tx("Hay una versión nueva ({0}). Pulsa la campana para actualizar.", remoteSha),
+  ]).catch(() => {})
+}
+
 const OFFICIAL_REPO_URL = "https://github.com/macorredor270/MacDots.git"
 
 /** Comprueba en segundo plano (1 sola petición ligera git ls-remote) si hay commits nuevos. */
@@ -150,6 +166,7 @@ export async function checkRemoteUpdate(): Promise<boolean | null> {
       checkedAt,
       changes,
     })
+    if (available) announce(remoteSha)
 
     return available
   } catch {
