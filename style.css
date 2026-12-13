@@ -1474,6 +1474,13 @@ tooltip {
   border-color: rgba(255, 255, 255, 0.09);
   color: var(--fg-primary);
 }
+.set-nav-svg {
+  opacity: 0.78;
+}
+.set-nav-btn:hover .set-nav-svg,
+.set-nav-svg.active {
+  opacity: 1;
+}
 .set-sidebar-foot {
   padding-top: 12px;
   border-top: 1px solid var(--border-default);

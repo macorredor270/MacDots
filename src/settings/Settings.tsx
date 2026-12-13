@@ -102,9 +102,9 @@ const NAV_SECTIONS: NavSection[] = [
   {
     title: "Entorno",
     items: [
-      { id: "escritorio", label: "Escritorio y Hyprland", icon: "settings.svg" },
-      { id: "barra", label: "Barra e interfaz", icon: "mem.svg" },
-      { id: "pantallas", label: "Pantallas y entrada", icon: "cpu.svg" },
+      { id: "escritorio", label: "Escritorio y Hyprland", icon: "desktop.svg" },
+      { id: "barra", label: "Barra e interfaz", icon: "bar.svg" },
+      { id: "pantallas", label: "Pantallas y entrada", icon: "display.svg" },
     ],
   },
   {
@@ -112,13 +112,13 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { id: "audio", label: "Audio y mezclador", icon: "vol.svg" },
       { id: "red", label: "Red", icon: "wifi.svg" },
-      { id: "bluetooth", label: "Bluetooth", icon: "wifi.svg" },
+      { id: "bluetooth", label: "Bluetooth", icon: "bluetooth.svg" },
     ],
   },
   {
     title: "Equipo",
     items: [
-      { id: "sistema", label: "Sistema y energía", icon: "temp.svg" },
+      { id: "sistema", label: "Sistema y energía", icon: "power.svg" },
     ],
   },
 ]
@@ -416,11 +416,11 @@ export function Settings(monitor: Gdk.Monitor) {
                       <box spacing={10} valign={Gtk.Align.CENTER}>
                         <image
                           file={`${ICONS_DIR}/${t.icon}`}
-                          pixelSize={14}
+                          pixelSize={16}
                           cssClasses={activeTab((cur) =>
                             cur === t.id
-                              ? ["stat-icon"]
-                              : ["stat-icon", "dim-icon"],
+                              ? ["set-nav-svg", "active"]
+                              : ["set-nav-svg"],
                           )}
                         />
                         <label label={t.label} xalign={0} hexpand />
