@@ -12,6 +12,7 @@ import {
 } from "../services/settings"
 import { pendingUpdates, refreshPendingUpdates } from "../services/desktop"
 import { checkRemoteUpdate, updateStatus } from "../services/updater"
+import { HOVER_CLOSE_MS, bindMotion } from "../services/state"
 
 const POPUP_MS = 6000
 const MAX_POPUPS = 4
@@ -95,8 +96,26 @@ export function clearNotifications() {
   for (const n of history.get()) dismiss(n.id)
 }
 
+// Como los demás desplegables: al retirar el cursor, se cierra solo. Abierto con
+// el teclado y sin pasar el cursor por encima, se queda hasta pulsar Esc.
+let closeTimer = 0
+function keepCenterOpen() {
+  if (closeTimer) GLib.source_remove(closeTimer)
+  closeTimer = 0
+}
+export function hoverCenter(inside: boolean) {
+  keepCenterOpen()
+  if (inside || !centerOpen.get()) return
+  closeTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, HOVER_CLOSE_MS, () => {
+    closeTimer = 0
+    if (centerOpen.get()) toggleNotifications()
+    return GLib.SOURCE_REMOVE
+  })
+}
+
 export function toggleNotifications() {
   if (!centerWin) return
+  keepCenterOpen()
   const open = !centerOpen.get()
   setCenterOpen(open)
   centerWin.set_visible(open)
@@ -239,6 +258,9 @@ function buildWindows(monitor: Gdk.Monitor) {
     gdkmonitor={monitor}
     layer={Astal.Layer.OVERLAY}
     anchor={anchor}
+    // Pegado a la barra como los demás desplegables: sin franja muerta.
+    exclusivity={Astal.Exclusivity.IGNORE}
+    marginTop={44}
     keymode={Astal.Keymode.ON_DEMAND}
     visible={false}
     $={(self: Astal.Window) => {
@@ -252,57 +274,63 @@ function buildWindows(monitor: Gdk.Monitor) {
         return false
       }}
     />
-    <box
-      orientation={Gtk.Orientation.VERTICAL}
-      cssClasses={["notif-center"]}
-      spacing={10}
-    >
-      <box spacing={8}>
-        <label
-          cssClasses={["notif-title"]}
-          xalign={0}
-          hexpand
-          label={tx("Notificaciones")}
-        />
-        <button
-          cssClasses={["set-btn"]}
-          sensitive={history((h) => h.length > 0)}
-          onClicked={clearNotifications}
-        >
-          <label label={tx("Borrar todo")} />
-        </button>
-      </box>
-      <Updates />
-      <label
-        cssClasses={["notif-empty"]}
-        label={tx("No hay nada pendiente")}
-        $={(label: Gtk.Label) => {
-          const sync = () =>
-            label.set_visible(
-              history.get().length === 0 &&
-                pendingUpdates.get() === 0 &&
-                !updateStatus.get().available,
-            )
-          history.subscribe(sync)
-          pendingUpdates.subscribe(sync)
-          updateStatus.subscribe(sync)
-          sync()
-        }}
+    {/* El margen transparente también cuenta: el cursor llega desde la campana */}
+    <box cssClasses={["notif-pad"]}>
+      <Gtk.EventControllerMotion
+        $={(ctrl: Gtk.EventControllerMotion) => bindMotion(ctrl, hoverCenter)}
       />
-      <Gtk.ScrolledWindow
-        hscrollbarPolicy={Gtk.PolicyType.NEVER}
-        propagateNaturalHeight
-        maxContentHeight={520}
-        visible={history((h) => h.length > 0)}
+      <box
+        orientation={Gtk.Orientation.VERTICAL}
+        cssClasses={["notif-center"]}
+        spacing={10}
       >
-        <box orientation={Gtk.Orientation.VERTICAL} spacing={8}>
-          <For each={history}>
-            {(note: Note) => (
-              <Card note={note} onClose={() => dismiss(note.id)} />
-            )}
-          </For>
+        <box spacing={8}>
+          <label
+            cssClasses={["notif-title"]}
+            xalign={0}
+            hexpand
+            label={tx("Notificaciones")}
+          />
+          <button
+            cssClasses={["set-btn"]}
+            sensitive={history((h) => h.length > 0)}
+            onClicked={clearNotifications}
+          >
+            <label label={tx("Borrar todo")} />
+          </button>
         </box>
-      </Gtk.ScrolledWindow>
+        <Updates />
+        <label
+          cssClasses={["notif-empty"]}
+          label={tx("No hay nada pendiente")}
+          $={(label: Gtk.Label) => {
+            const sync = () =>
+              label.set_visible(
+                history.get().length === 0 &&
+                  pendingUpdates.get() === 0 &&
+                  !updateStatus.get().available,
+              )
+            history.subscribe(sync)
+            pendingUpdates.subscribe(sync)
+            updateStatus.subscribe(sync)
+            sync()
+          }}
+        />
+        <Gtk.ScrolledWindow
+          hscrollbarPolicy={Gtk.PolicyType.NEVER}
+          propagateNaturalHeight
+          maxContentHeight={520}
+          visible={history((h) => h.length > 0)}
+        >
+          <box orientation={Gtk.Orientation.VERTICAL} spacing={8}>
+            <For each={history}>
+              {(note: Note) => (
+                <Card note={note} onClose={() => dismiss(note.id)} />
+              )}
+            </For>
+          </box>
+        </Gtk.ScrolledWindow>
+      </box>
     </box>
   </window>
 }

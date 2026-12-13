@@ -30,6 +30,7 @@ import { updateStatus } from "../services/updater"
 import {
   history,
   centerOpen,
+  hoverCenter,
   notifActive,
   toggleNotifications,
 } from "../notifications/Notifications"
@@ -497,6 +498,11 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
           tooltipText={tx("Notificaciones (Super + N)")}
           onClicked={() => toggleNotifications()}
         >
+          <Gtk.EventControllerMotion
+            $={(ctrl: Gtk.EventControllerMotion) =>
+              bindMotion(ctrl, hoverCenter)
+            }
+          />
           <box spacing={5} halign={Gtk.Align.CENTER}>
             <image
               file={`${ICONS_DIR}/bell.svg`}

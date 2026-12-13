@@ -152,7 +152,7 @@ button:focus-visible {
 
 /* Tooltips estilo Geist (radio 6px) */
 tooltip {
-  background-color: #111113;
+  background-color: var(--glass-popover);
   color: var(--fg-primary);
   border: 1px solid var(--border-hover);
   border-radius: var(--radius-sm);
@@ -1532,12 +1532,12 @@ tooltip {
 .bar-settings-island:hover,
 .bar-settings-island.active {
   border-color: var(--border-hover);
-  background-color: rgba(24, 24, 28, 0.96);
+  background-image: linear-gradient(var(--state-hover), var(--state-hover));
 }
 .settings-card {
   min-width: 1060px;
   min-height: 680px;
-  background-color: #0d0d10;
+  background-color: var(--glass-popover);
   color: var(--fg-primary);
   border: 1px solid var(--border-hover);
   border-radius: var(--radius-lg);
@@ -1546,7 +1546,7 @@ tooltip {
 .wlc-window {
   min-width: 1060px;
   min-height: 620px;
-  background-color: #0d0d10;
+  background-color: var(--glass-popover);
 }
 .settings-sidebar {
   padding: 18px 14px 14px 14px;
@@ -2018,7 +2018,7 @@ tooltip {
 
 .welcome-window,
 .upd-window {
-  background-color: #0d0d10;
+  background-color: var(--glass-popover);
   color: var(--fg-primary);
   border: 1px solid var(--border-hover);
   border-radius: var(--radius-lg);
@@ -2211,11 +2211,13 @@ tooltip {
 .notif-stack {
   margin: 8px 8px 0 0;
 }
+.notif-pad {
+  padding: 8px 8px var(--space-4) var(--space-4);
+}
 .notif-center {
-  margin: 8px 8px 0 0;
   padding: var(--space-4);
   min-width: 340px;
-  background-color: #0d0d10;
+  background-color: var(--glass-popover);
   color: var(--fg-primary);
   border: 1px solid var(--border-hover);
   border-radius: var(--radius-lg);

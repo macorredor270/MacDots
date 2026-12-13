@@ -370,7 +370,7 @@ export function onBarHover(id: ModuleKey, inside: boolean, connector = "") {
     })
   } else {
     if (sameModule(hoveredBar, target)) hoveredBar = null
-    scheduleClose(id)
+    scheduleClose()
   }
 }
 
@@ -381,15 +381,16 @@ export function onCardHover(id: ModuleKey, inside: boolean, connector = "") {
     clearTimers()
   } else {
     if (sameModule(hoveredCard, target)) hoveredCard = null
-    scheduleClose(id)
+    scheduleClose()
   }
 }
 
-function scheduleClose(id: ModuleKey) {
-  // Del icono de la M al menú hay un hueco más largo que en las demás islas.
-  const delay = id === "menu" ? 350 : 110
+// Lo que tarda cualquier desplegable en cerrarse al retirar el cursor.
+export const HOVER_CLOSE_MS = 110
+
+function scheduleClose() {
   if (closeTimer !== null) GLib.source_remove(closeTimer)
-  closeTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
+  closeTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, HOVER_CLOSE_MS, () => {
     closeTimer = null
     if (
       hoveredBar === null &&
