@@ -108,3 +108,6 @@ textbox-hints {
     padding: 10px 4px 2px 4px;
     horizontal-align: 0.5;
 }
+
+// Textos en el idioma de la barra (los escribe scripts/rofi_fijar.py).
+?import "~/.config/rofi/macdots-idioma.rasi"

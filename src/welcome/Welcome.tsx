@@ -1,4 +1,5 @@
 import { tx } from "../i18n"
+import { fit } from "../services/fit"
 import GLib from "gi://GLib"
 import Pango from "gi://Pango"
 import app from "ags/gtk4/app"
@@ -198,6 +199,7 @@ function WlcPageHead(props: { title: string; subtitle: string }) {
 }
 
 export function Welcome(monitor: Gdk.Monitor) {
+  const size = fit(monitor, 1060, 620)
   const showSideLogo = createComputed(
     [welcomeVisible, activeTab],
     (vis, tab) => vis && tab !== "acerca",
@@ -251,8 +253,8 @@ export function Welcome(monitor: Gdk.Monitor) {
           halign={Gtk.Align.CENTER}
           valign={Gtk.Align.CENTER}
           cssClasses={["settings-card", "wlc-window"]}
-          widthRequest={1060}
-          heightRequest={620}
+          widthRequest={size.width}
+          heightRequest={size.height}
           overflow={Gtk.Overflow.HIDDEN}
         >
           {/* Barra lateral izquierda */}

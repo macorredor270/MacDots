@@ -5,6 +5,7 @@ repo=$(CDPATH= cd -- "$(dirname -- "$(readlink -f -- "$0")")/.." && pwd)
 cache=${XDG_CACHE_HOME:-$HOME/.cache}/macdots
 bundle=$cache/shell
 mkdir -p "$cache" || exec ags run "$repo/app.tsx"
+python3 -I "$repo/scripts/rofi_fijar.py" 2>/dev/null || true
 
 stale() {
   [ ! -x "$bundle" ] && return 0

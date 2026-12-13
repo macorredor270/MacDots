@@ -1,7 +1,8 @@
 import { tx } from "../i18n"
+import { fit } from "../services/fit"
 import app from "ags/gtk4/app"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
-import { For, createState, createRoot } from "ags"
+import { For, createComputed, createState, createRoot } from "ags"
 import { execAsync, subprocess, Process } from "ags/process"
 import Pango from "gi://Pango"
 import { CORE_BIN } from "../services/state"
@@ -53,7 +54,6 @@ const [signalMsg, setSignalMsg] = createState("")
 
 const cpuHistory: number[] = Array(60).fill(0)
 let tmWin: Astal.Window | null = null
-
 // La ventana se construye al abrirla por primera vez: menos memoria y arranque.
 function ensureWindow() {
   const monitor = app.get_monitors()[0]
@@ -61,6 +61,7 @@ function ensureWindow() {
 }
 
 let graphArea: Gtk.DrawingArea | null = null
+let coresArea: Gtk.DrawingArea | null = null
 let procSub: Process | null = null
 
 export function setTaskManagerMonitor(monitor: Gdk.Monitor) {
@@ -102,6 +103,7 @@ function startProcsStream() {
         cpuHistory.push(snap.cpu_total)
         if (cpuHistory.length > 60) cpuHistory.shift()
         graphArea?.queue_draw()
+        coresArea?.queue_draw()
 
         const totalGb = snap.mem_total_mb / 1024
         const usedGb = snap.mem_used_mb / 1024
@@ -166,7 +168,157 @@ function fmtMem(mb: number): string {
   return `${mb.toFixed(1)} MiB`
 }
 
+function drawGraph(_a: unknown, cr: any, w: number, h: number) {
+  const n = cpuHistory.length
+  const x = (i: number) => (i * w) / (n - 1)
+  const y = (v: number) => h - 2 - (Math.min(100, v) / 100) * (h - 4)
+  cr.setLineWidth(1)
+  cr.setSourceRGBA(1, 1, 1, 0.06)
+  for (const at of [0, 50, 100]) {
+    cr.moveTo(0, y(at))
+    cr.lineTo(w, y(at))
+    cr.stroke()
+  }
+  cr.moveTo(0, h)
+  cpuHistory.forEach((v, i) => cr.lineTo(x(i), y(v)))
+  cr.lineTo(w, h)
+  cr.closePath()
+  cr.setSourceRGBA(0.48, 0.72, 1, 0.12)
+  cr.fill()
+  cpuHistory.forEach((v, i) => (i ? cr.lineTo(x(i), y(v)) : cr.moveTo(x(i), y(v))))
+  cr.setSourceRGBA(0.48, 0.72, 1, 0.95)
+  cr.setLineWidth(1.5)
+  cr.stroke()
+}
+
+// Un palito por núcleo: se ven de un vistazo aunque sean 64.
+function drawCores(_a: unknown, cr: any, w: number, h: number) {
+  const cores = coresPct.get()
+  if (!cores.length) return
+  const gap = 2
+  const bar = (w - gap * (cores.length - 1)) / cores.length
+  cores.forEach((pct, i) => {
+    const x = i * (bar + gap)
+    cr.setSourceRGBA(1, 1, 1, 0.07)
+    cr.rectangle(x, 0, bar, h)
+    cr.fill()
+    const full = (Math.min(100, pct) / 100) * h
+    cr.setSourceRGBA(0.93, 0.93, 0.93, 0.75)
+    cr.rectangle(x, h - full, bar, full)
+    cr.fill()
+  })
+}
+
+function Figure({ label, value }: { label: string; value: any }) {
+  return (
+    <box orientation={Gtk.Orientation.VERTICAL} spacing={2} hexpand>
+      <label cssClasses={["tm-label"]} xalign={0} ellipsize={Pango.EllipsizeMode.END} label={label} />
+      <label cssClasses={["tm-num"]} xalign={0} label={value} />
+    </box>
+  )
+}
+
+function Summary() {
+  return (
+    <box spacing={12} homogeneous vexpand={false}>
+      <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["tm-panel"]} spacing={8}>
+        <box spacing={8}>
+          <label cssClasses={["tm-label"]} xalign={0} hexpand label="CPU" />
+          <label cssClasses={["tm-big"]} label={cpuTotal((v) => `${v.toFixed(0)}%`)} />
+        </box>
+        <Gtk.DrawingArea
+          heightRequest={52}
+          hexpand
+          $={(area: Gtk.DrawingArea) => {
+            graphArea = area
+            area.set_draw_func(drawGraph)
+          }}
+        />
+        <Gtk.DrawingArea
+          heightRequest={18}
+          hexpand
+          $={(area: Gtk.DrawingArea) => {
+            coresArea = area
+            area.set_draw_func(drawCores)
+          }}
+        />
+      </box>
+
+      <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["tm-panel"]} spacing={8}>
+        <box spacing={8}>
+          <label cssClasses={["tm-label"]} xalign={0} hexpand label={tx("Memoria")} />
+          <label cssClasses={["tm-big"]} label={memInfo((m) => `${m.pct}%`)} />
+        </box>
+        <Gtk.ProgressBar cssClasses={["tm-mem-bar"]} fraction={memInfo((m) => Math.min(1, m.pct / 100))} />
+        <box spacing={12} homogeneous vexpand valign={Gtk.Align.END}>
+          <Figure label="RAM" value={memInfo((m) => `${m.usedGb.toFixed(1)} / ${m.totalGb.toFixed(1)} GiB`)} />
+          <Figure label={tx("Caché / Buffers")} value={memInfo((m) => `${m.cachedGb.toFixed(1)} GiB`)} />
+          <Figure
+            label={tx("Swap / Zram")}
+            value={memInfo((m) => (m.swapTotalGb > 0 ? `${m.swapUsedGb.toFixed(1)} / ${m.swapTotalGb.toFixed(1)} GiB` : tx("Sin swap")))}
+          />
+        </box>
+      </box>
+    </box>
+  )
+}
+
+// Las cabeceras ordenan: no hace falta otra fila de botones.
+function Head({ id, label, width, end }: { id?: SortKey; label: string; width?: number; end?: boolean }) {
+  const inner = <label xalign={end ? 1 : 0} hexpand label={label} />
+  if (!id)
+    return (
+      <box cssClasses={["tm-head"]} widthRequest={width} hexpand={false}>
+        {inner}
+      </box>
+    )
+  return (
+    <button
+      cssClasses={sortKey((cur) => (cur === id ? ["tm-head", "active"] : ["tm-head"]))}
+      widthRequest={width}
+      hexpand={!width}
+      onClicked={() => {
+        setSortKey(id)
+        recomputeProcs()
+      }}
+    >
+      {inner}
+    </button>
+  )
+}
+
+// La fila se crea una vez por proceso y solo cambian sus textos: nada parpadea.
+function Row({ first }: { first: ProcRow }) {
+  const pid = first.pid
+  const row = shownProcs((list) => list.find((p) => p.pid === pid) ?? first)
+  return (
+    <button
+      cssClasses={selectedPid((sel) => (sel === pid ? ["tm-row", "active"] : ["tm-row"]))}
+      tooltipText={row((p) => p.cmd)}
+      onClicked={() => {
+        setSignalMsg("")
+        setSelectedPid(selectedPid.get() === pid ? null : pid)
+      }}
+    >
+      <box spacing={12}>
+        <label cssClasses={["tm-mono", "dim"]} xalign={0} widthRequest={64} label={String(pid)} />
+        <label cssClasses={["tm-proc-name"]} xalign={0} hexpand ellipsize={Pango.EllipsizeMode.END} maxWidthChars={20} label={row((p) => p.name)} />
+        <label cssClasses={["tm-mono", "dim"]} xalign={0} widthRequest={90} maxWidthChars={10} ellipsize={Pango.EllipsizeMode.END} label={row((p) => p.user)} />
+        <label cssClasses={["tm-mono", "dim"]} xalign={0} widthRequest={40} label={row((p) => p.state)} />
+        <box orientation={Gtk.Orientation.VERTICAL} spacing={3} widthRequest={84} valign={Gtk.Align.CENTER}>
+          <label cssClasses={row((p) => (p.cpu >= 50 ? ["tm-mono", "warn"] : ["tm-mono"]))} xalign={1} label={row((p) => `${p.cpu.toFixed(1)}%`)} />
+          <Gtk.ProgressBar cssClasses={["tm-load"]} fraction={row((p) => Math.min(1, p.cpu / 100))} />
+        </box>
+        <label cssClasses={["tm-mono"]} xalign={1} widthRequest={90} label={row((p) => fmtMem(p.mem_mb))} />
+      </box>
+    </button>
+  )
+}
+
 export function TaskManager(monitor: Gdk.Monitor) {
+  const size = fit(monitor, 960, 640)
+  const selected = createComputed([selectedPid, shownProcs], (pid, list) => list.find((p) => p.pid === pid))
+  const chosen = selectedPid((s) => s !== null)
   return (
     <window
       name="typetest-taskmanager"
@@ -175,12 +327,7 @@ export function TaskManager(monitor: Gdk.Monitor) {
       gdkmonitor={monitor}
       exclusivity={Astal.Exclusivity.IGNORE}
       layer={Astal.Layer.OVERLAY}
-      anchor={
-        Astal.WindowAnchor.TOP |
-        Astal.WindowAnchor.BOTTOM |
-        Astal.WindowAnchor.LEFT |
-        Astal.WindowAnchor.RIGHT
-      }
+      anchor={Astal.WindowAnchor.TOP | Astal.WindowAnchor.BOTTOM | Astal.WindowAnchor.LEFT | Astal.WindowAnchor.RIGHT}
       keymode={Astal.Keymode.ON_DEMAND}
       visible={tmVisible}
       $={(self: Astal.Window) => {
@@ -198,191 +345,31 @@ export function TaskManager(monitor: Gdk.Monitor) {
         }}
       />
       <Gtk.Overlay hexpand vexpand>
-        <button
-          cssClasses={["backdrop"]}
-          hexpand
-          vexpand
-          onClicked={() => closeTaskManager()}
-        />
+        <button cssClasses={["backdrop"]} hexpand vexpand onClicked={() => closeTaskManager()} />
 
         <box
           $type="overlay"
           orientation={Gtk.Orientation.VERTICAL}
           cssClasses={["tm-card"]}
-          widthRequest={1010}
-          heightRequest={660}
+          widthRequest={size.width}
+          heightRequest={size.height}
           overflow={Gtk.Overflow.HIDDEN}
           halign={Gtk.Align.CENTER}
           valign={Gtk.Align.CENTER}
-          spacing={14}
+          spacing={12}
         >
-          {/* Cabecera */}
-          <centerbox cssClasses={["tm-header"]}>
-            <box $type="start" spacing={10} valign={Gtk.Align.CENTER}>
-              <label
-                cssClasses={["set-page-title-plain"]}
-                label={tx("Administrador de tareas")}
-              />
-              <label
-                cssClasses={["set-val-pill"]}
-                label={procCount((n) => tx("{0} procesos", n))}
-              />
+          <box spacing={12} cssClasses={["tm-header"]}>
+            <box orientation={Gtk.Orientation.VERTICAL} hexpand valign={Gtk.Align.CENTER}>
+              <label cssClasses={["tm-title"]} xalign={0} ellipsize={Pango.EllipsizeMode.END} label={tx("Administrador de tareas")} />
+              <label cssClasses={["tm-label"]} xalign={0} label={procCount((n) => tx("{0} procesos", n))} />
             </box>
-            <button
-              $type="end"
-              cssClasses={["set-close-btn"]}
-              tooltipText={tx("Cerrar (Esc)")}
-              onClicked={() => closeTaskManager()}
-            >
-              <label label="×" />
-            </button>
-          </centerbox>
-
-          {/* Fila superior de gráficas (CPU estilo btop + Memoria/Swap) */}
-          <box spacing={12} homogeneous>
-            <box
-              orientation={Gtk.Orientation.VERTICAL}
-              cssClasses={["tm-panel"]}
-              spacing={8}
-            >
-              <centerbox>
-                <label
-                  $type="start"
-                  cssClasses={["set-row-title"]}
-                  label="CPU"
-                />
-                <label
-                  $type="end"
-                  cssClasses={["set-val-pill"]}
-                  label={cpuTotal((v) => `${v.toFixed(1)}%`)}
-                />
-              </centerbox>
-              <Gtk.DrawingArea
-                heightRequest={76}
-                hexpand
-                $={(area: Gtk.DrawingArea) => {
-                  graphArea = area
-                  area.set_draw_func((_a, cr, w, h) => {
-                    // Rejilla sutil
-                    cr.setSourceRGBA(1, 1, 1, 0.06)
-                    cr.setLineWidth(1)
-                    for (let i = 1; i < 4; i++) {
-                      const y = (h / 4) * i
-                      cr.moveTo(0, y)
-                      cr.lineTo(w, y)
-                      cr.stroke()
-                    }
-                    // Área rellena + curva monocroma Geist
-                    const n = cpuHistory.length
-                    if (n < 2) return
-                    const step = w / (n - 1)
-                    cr.moveTo(0, h)
-                    for (let i = 0; i < n; i++) {
-                      const x = i * step
-                      const y =
-                        h - (Math.min(100, cpuHistory[i]) / 100) * (h - 6) - 2
-                      cr.lineTo(x, y)
-                    }
-                    cr.lineTo(w, h)
-                    cr.closePath()
-                    cr.setSourceRGBA(0.93, 0.93, 0.93, 0.14)
-                    cr.fill()
-
-                    cr.setSourceRGBA(0.93, 0.93, 0.93, 0.92)
-                    cr.setLineWidth(1.6)
-                    for (let i = 0; i < n; i++) {
-                      const x = i * step
-                      const y =
-                        h - (Math.min(100, cpuHistory[i]) / 100) * (h - 6) - 2
-                      if (i === 0) cr.moveTo(x, y)
-                      else cr.lineTo(x, y)
-                    }
-                    cr.stroke()
-                  })
-                }}
-              />
-              {/* Mini barras por núcleo */}
-              <box spacing={4} homogeneous>
-                <For
-                  each={coresPct((arr) =>
-                    arr.map((pct, idx) => ({ idx, pct })),
-                  )}
-                  id={(c) => `${c.idx}:${c.pct}`}
-                >
-                  {(c: { idx: number; pct: number }) => (
-                    <Gtk.ProgressBar
-                      cssClasses={["tm-core-bar"]}
-                      fraction={Math.min(1, c.pct / 100)}
-                      tooltipText={`Core ${c.idx}: ${c.pct}%`}
-                    />
-                  )}
-                </For>
-              </box>
-            </box>
-
-            <box
-              orientation={Gtk.Orientation.VERTICAL}
-              cssClasses={["tm-panel"]}
-              spacing={10}
-            >
-              <centerbox>
-                <label
-                  $type="start"
-                  cssClasses={["set-row-title"]}
-                  label={tx("Memoria")}
-                />
-                <label
-                  $type="end"
-                  cssClasses={["set-val-pill"]}
-                  label={memInfo(
-                    (m) =>
-                      `${m.usedGb.toFixed(1)} / ${m.totalGb.toFixed(1)} GiB (${m.pct}%)`,
-                  )}
-                />
-              </centerbox>
-              <Gtk.ProgressBar
-                cssClasses={["tm-mem-bar"]}
-                fraction={memInfo((m) => Math.min(1, m.pct / 100))}
-              />
-              <box spacing={16}>
-                <box orientation={Gtk.Orientation.VERTICAL} spacing={2} hexpand>
-                  <label
-                    cssClasses={["set-row-desc"]}
-                    xalign={0}
-                    label={tx("Caché / Buffers")}
-                  />
-                  <label
-                    cssClasses={["set-mono-val"]}
-                    xalign={0}
-                    label={memInfo((m) => `${m.cachedGb.toFixed(1)} GiB`)}
-                  />
-                </box>
-                <box orientation={Gtk.Orientation.VERTICAL} spacing={2} hexpand>
-                  <label
-                    cssClasses={["set-row-desc"]}
-                    xalign={0}
-                    label={tx("Swap / Zram")}
-                  />
-                  <label
-                    cssClasses={["set-mono-val"]}
-                    xalign={0}
-                    label={memInfo((m) =>
-                      m.swapTotalGb > 0
-                        ? `${m.swapUsedGb.toFixed(1)} / ${m.swapTotalGb.toFixed(1)} GiB`
-                        : tx("Sin swap"),
-                    )}
-                  />
-                </box>
-              </box>
-            </box>
-          </box>
-
-          {/* Barra de filtro y ordenación */}
-          <box spacing={10}>
             <entry
-              hexpand
-              cssClasses={["set-entry"]}
-              placeholderText={tx("Filtrar por proceso, PID, usuario o comando...")}
+              cssClasses={["tm-search"]}
+              widthChars={24}
+              valign={Gtk.Align.CENTER}
+              primaryIconName="system-search-symbolic"
+              placeholderText={tx("Buscar")}
+              tooltipText={tx("Filtrar por proceso, PID, usuario o comando...")}
               $={(e: Gtk.Entry) => {
                 e.connect("notify::text", () => {
                   setSearchText(e.text)
@@ -390,185 +377,55 @@ export function TaskManager(monitor: Gdk.Monitor) {
                 })
               }}
             />
-            <box cssClasses={["set-segmented"]}>
-              {(
-                [
-                  { id: "cpu", lbl: "CPU" },
-                  { id: "mem", lbl: "RAM" },
-                  { id: "pid", lbl: "PID" },
-                  { id: "name", lbl: tx("Nombre") },
-                ] as { id: SortKey; lbl: string }[]
-              ).map((s) => (
-                <button
-                  cssClasses={sortKey((cur) =>
-                    cur === s.id ? ["set-seg", "active"] : ["set-seg"],
-                  )}
-                  onClicked={() => {
-                    setSortKey(s.id)
-                    recomputeProcs()
-                  }}
-                >
-                  <label label={s.lbl} />
-                </button>
-              ))}
-            </box>
+            <button cssClasses={["tm-close"]} valign={Gtk.Align.CENTER} tooltipText={tx("Cerrar (Esc)")} onClicked={() => closeTaskManager()}>
+              <image iconName="window-close-symbolic" />
+            </button>
           </box>
 
-          {/* Cabecera de tabla */}
-          <box cssClasses={["tm-table-head"]} spacing={10}>
+          <Summary />
+
+          <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["tm-table"]} vexpand>
+            <box spacing={12} cssClasses={["tm-table-head"]}>
+              <Head id="pid" label="PID" width={64} />
+              <Head id="name" label={tx("Proceso")} />
+              <Head label={tx("Usuario")} width={90} />
+              <Head label={tx("Est")} width={40} />
+              <Head id="cpu" label="CPU %" width={84} end />
+              <Head id="mem" label="RAM" width={90} end />
+            </box>
+            <Gtk.ScrolledWindow hscrollbarPolicy={Gtk.PolicyType.NEVER} propagateNaturalHeight={false} vexpand hexpand>
+              <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.START}>
+                <For each={shownProcs} id={(p: ProcRow) => p.pid}>
+                  {(p: ProcRow) => <Row first={p} />}
+                </For>
+              </box>
+            </Gtk.ScrolledWindow>
+          </box>
+
+          <box spacing={8} cssClasses={["tm-footer"]}>
             <label
-              cssClasses={["tm-col-pid"]}
-              xalign={0}
-              widthRequest={68}
-              label="PID"
-            />
-            <label
-              cssClasses={["tm-col-name"]}
+              cssClasses={["tm-label"]}
               xalign={0}
               hexpand
-              label={tx("Proceso")}
-            />
-            <label
-              cssClasses={["tm-col-user"]}
-              xalign={0}
-              widthRequest={96}
-              label={tx("Usuario")}
-            />
-            <label
-              cssClasses={["tm-col-st"]}
-              xalign={0}
-              widthRequest={46}
-              label={tx("Est")}
-            />
-            <label
-              cssClasses={["tm-col-cpu"]}
-              xalign={1}
-              widthRequest={72}
-              label="CPU %"
-            />
-            <label
-              cssClasses={["tm-col-mem"]}
-              xalign={1}
-              widthRequest={96}
-              label="RAM"
-            />
-          </box>
-
-          {/* Lista de procesos */}
-          <Gtk.ScrolledWindow
-            hscrollbarPolicy={Gtk.PolicyType.NEVER}
-            propagateNaturalWidth={false}
-            propagateNaturalHeight={false}
-            vexpand
-            hexpand
-          >
-            <box orientation={Gtk.Orientation.VERTICAL} spacing={2}>
-              <For each={shownProcs}>
-                {(p: ProcRow) => (
-                  <button
-                    cssClasses={selectedPid((sel) =>
-                      sel === p.pid ? ["tm-row", "active"] : ["tm-row"],
-                    )}
-                    tooltipText={p.cmd}
-                    onClicked={() =>
-                      setSelectedPid(selectedPid.get() === p.pid ? null : p.pid)
-                    }
-                  >
-                    <box spacing={10}>
-                      <label
-                        cssClasses={["set-mono-val"]}
-                        xalign={0}
-                        widthRequest={68}
-                        label={String(p.pid)}
-                      />
-                      <label
-                        cssClasses={["tm-proc-name"]}
-                        xalign={0}
-                        hexpand
-                        ellipsize={Pango.EllipsizeMode.END}
-                        maxWidthChars={42}
-                        label={p.name}
-                      />
-                      <label
-                        cssClasses={["set-row-desc"]}
-                        xalign={0}
-                        widthRequest={96}
-                        ellipsize={Pango.EllipsizeMode.END}
-                        label={p.user}
-                      />
-                      <label
-                        cssClasses={["set-mono-val"]}
-                        xalign={0}
-                        widthRequest={46}
-                        label={p.state}
-                      />
-                      <label
-                        cssClasses={
-                          p.cpu >= 50
-                            ? ["set-mono-val", "warn"]
-                            : ["set-mono-val"]
-                        }
-                        xalign={1}
-                        widthRequest={72}
-                        label={`${p.cpu.toFixed(1)}%`}
-                      />
-                      <label
-                        cssClasses={["set-mono-val"]}
-                        xalign={1}
-                        widthRequest={96}
-                        label={fmtMem(p.mem_mb)}
-                      />
-                    </box>
-                  </button>
-                )}
-              </For>
-            </box>
-          </Gtk.ScrolledWindow>
-
-          {/* Barra inferior de acciones POSIX */}
-          <centerbox cssClasses={["tm-footer"]}>
-            <label
-              $type="start"
-              cssClasses={["set-row-desc"]}
-              label={signalMsg((m) =>
-                m.length > 0
-                  ? m
-                  : selectedPid.get() !== null
-                    ? tx("PID {0} seleccionado", selectedPid.get())
-                    : tx("Selecciona un proceso para enviar señales"),
+              ellipsize={Pango.EllipsizeMode.END}
+              maxWidthChars={20}
+              label={createComputed([signalMsg, selected], (msg, p) =>
+                msg ? msg : p ? `${p.name} · PID ${p.pid}` : tx("Selecciona un proceso para enviar señales"),
               )}
             />
-            <box $type="end" spacing={8}>
-              <button
-                cssClasses={["set-btn"]}
-                sensitive={selectedPid((s) => s !== null)}
-                onClicked={() => sendSignalToSelected("STOP")}
-              >
-                <label label={tx("Pausar")} />
-              </button>
-              <button
-                cssClasses={["set-btn"]}
-                sensitive={selectedPid((s) => s !== null)}
-                onClicked={() => sendSignalToSelected("CONT")}
-              >
-                <label label={tx("Reanudar")} />
-              </button>
-              <button
-                cssClasses={["set-btn", "warn"]}
-                sensitive={selectedPid((s) => s !== null)}
-                onClicked={() => sendSignalToSelected("TERM")}
-              >
-                <label label={tx("Terminar (TERM)")} />
-              </button>
-              <button
-                cssClasses={["set-btn", "danger-solid"]}
-                sensitive={selectedPid((s) => s !== null)}
-                onClicked={() => sendSignalToSelected("KILL")}
-              >
-                <label label={tx("Forzar (KILL)")} />
-              </button>
-            </box>
-          </centerbox>
+            <button cssClasses={["tm-btn"]} sensitive={chosen} onClicked={() => sendSignalToSelected("STOP")}>
+              <label label={tx("Pausar")} />
+            </button>
+            <button cssClasses={["tm-btn"]} sensitive={chosen} onClicked={() => sendSignalToSelected("CONT")}>
+              <label label={tx("Reanudar")} />
+            </button>
+            <button cssClasses={["tm-btn", "warn"]} sensitive={chosen} onClicked={() => sendSignalToSelected("TERM")}>
+              <label label={tx("Terminar (TERM)")} />
+            </button>
+            <button cssClasses={["tm-btn", "danger"]} sensitive={chosen} onClicked={() => sendSignalToSelected("KILL")}>
+              <label label={tx("Forzar (KILL)")} />
+            </button>
+          </box>
         </box>
       </Gtk.Overlay>
     </window>

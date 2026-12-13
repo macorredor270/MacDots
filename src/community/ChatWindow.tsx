@@ -10,6 +10,7 @@ import { online, openConversation, people, sendFile, status } from "../services/
 import { Avatar, GeneralBadge, chatWindow, conversation, nameOf, panel, setChatWindow, setPanel, statusText } from "./common"
 import { Composer, MessageList } from "./Messages"
 import { Sidebar } from "./Sidebar"
+import { isMuted, mutes, setMuted } from "./notify"
 import { InfoPanel } from "./InfoPanel"
 
 const [full, setFull] = createState(false)
@@ -40,6 +41,20 @@ function Header({ toggleFull }: { toggleFull: () => void }) {
             />
           </box>
         </box>
+      </button>
+      <button
+        cssClasses={["tg-icon"]}
+        valign={Gtk.Align.CENTER}
+        tooltipText={createComputed([mutes, conversation], (all, c) =>
+          isMuted(all, c) ? tx("Activar los avisos") : tx("Silenciar esta conversación"),
+        )}
+        onClicked={() => setMuted(conversation.get(), isMuted(mutes.get(), conversation.get()) ? null : 0)}
+      >
+        <image
+          iconName={createComputed([mutes, conversation], (all, c) =>
+            isMuted(all, c) ? "notifications-disabled-symbolic" : "preferences-system-notifications-symbolic",
+          )}
+        />
       </button>
       <button
         cssClasses={panel((p) => (p === null ? ["tg-icon"] : ["tg-icon", "active"]))}

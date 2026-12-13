@@ -20,6 +20,7 @@ import {
 } from "./src/settings/Settings"
 import {
   setTaskManagerMonitor,
+  openTaskManager,
   toggleTaskManager,
 } from "./src/taskmanager/TaskManager"
 import {
@@ -36,6 +37,7 @@ import { Osd } from "./src/osd/Osd"
 import { initDesktopServices } from "./src/services/desktop"
 import { startCommunity } from "./src/services/community"
 import { openChat, toggleChat } from "./src/community/ChatWindow"
+import { startChatNotifications } from "./src/community/notify"
 import {
   initNotifications,
   toggleNotifications,
@@ -122,6 +124,7 @@ app.start({
     void initTray()
     startUpdateChecker()
     startCommunity()
+    startChatNotifications(openChat)
 
     // Abrir Bienvenida en primera instalación o Novedades tras actualizar
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1200, () => {
@@ -218,7 +221,8 @@ app.start({
       return res("help-toggled")
     }
     if (verb === "toggle-taskmanager" || verb === "taskmanager") {
-      toggleTaskManager()
+      if (arg === "open") openTaskManager()
+      else toggleTaskManager()
       return res("taskmanager-toggled")
     }
     if (cmd === "clave-lista") return res("si")

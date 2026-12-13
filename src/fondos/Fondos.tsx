@@ -1,4 +1,5 @@
 import { tx } from "../i18n"
+import { fit } from "../services/fit"
 import Gio from "gi://Gio"
 import GLib from "gi://GLib"
 import Pango from "gi://Pango"
@@ -433,6 +434,7 @@ function WallpaperCell(item: WallpaperItem | null) {
 }
 
 export function Fondos(monitor: Gdk.Monitor) {
+  const size = fit(monitor, 1026, 620)
   return (
     <window
       name="typetest-fondos"
@@ -476,8 +478,8 @@ export function Fondos(monitor: Gdk.Monitor) {
           $type="overlay"
           orientation={Gtk.Orientation.VERTICAL}
           cssClasses={["fondos-card"]}
-          widthRequest={1026}
-          heightRequest={620}
+          widthRequest={size.width}
+          heightRequest={size.height}
           overflow={Gtk.Overflow.HIDDEN}
           halign={Gtk.Align.CENTER}
           valign={Gtk.Align.CENTER}

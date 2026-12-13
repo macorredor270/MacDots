@@ -216,6 +216,10 @@ export function openConversation(conv: string | null) {
   countUnread()
 }
 
+// Quien quiera enterarse de cada mensaje nuevo (los avisos del escritorio).
+let arrived: (m: Message) => void = () => {}
+export const onMessage = (fn: (m: Message) => void) => (arrived = fn)
+
 // ── Lo que llega ─────────────────────────────────────────────────────────
 const text = (v: unknown, max: number) =>
   String(v ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f​-‏‪-‮⁦-⁩]/g, "").slice(0, max)
@@ -281,6 +285,7 @@ function handle(event: string, data: any) {
         const self = me.get()?.uid ?? ""
         if (viewing.get() === conversationOf(m, self)) openConversation(viewing.get())
         else countUnread()
+        arrived(m)
       } else if (event === "borrado") {
         const gone = new Set<number>(data.n ?? [])
         setMessages(messages.get().filter((m) => !gone.has(m.n)))

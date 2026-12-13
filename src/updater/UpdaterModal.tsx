@@ -1,4 +1,5 @@
 import { restartShell, tx } from "../i18n"
+import { fit } from "../services/fit"
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import Pango from "gi://Pango"
@@ -403,6 +404,7 @@ export function closeUpdaterModal() {
 }
 
 export function UpdaterModal(monitor: Gdk.Monitor) {
+  const size = fit(monitor, 820, 600)
   const phaseLabel = runPhase((p) => {
     switch (p) {
       case "checking":
@@ -469,8 +471,8 @@ export function UpdaterModal(monitor: Gdk.Monitor) {
           valign={Gtk.Align.CENTER}
           orientation={Gtk.Orientation.VERTICAL}
           cssClasses={["upd-window"]}
-          widthRequest={820}
-          heightRequest={600}
+          widthRequest={size.width}
+          heightRequest={size.height}
           overflow={Gtk.Overflow.HIDDEN}
         >
           {/* Barra superior nativa */}

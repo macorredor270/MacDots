@@ -5,6 +5,7 @@ import { tx } from "../i18n"
 import { updateSettings, userSettings } from "../services/settings"
 import { online } from "../services/community"
 import { openChat } from "../community/ChatWindow"
+import { ALL, isMuted, mutes, setMuted } from "../community/notify"
 
 export function CommunityPage({ visible, onLeave }: { visible: Accessor<boolean>; onLeave: () => void }) {
   return (
@@ -31,6 +32,28 @@ export function CommunityPage({ visible, onLeave }: { visible: Accessor<boolean>
           $={(sw: Gtk.Switch) => {
             sw.connect("state-set", (_s, state: boolean) => {
               if (state !== userSettings.get().community) updateSettings({ community: state })
+              return true
+            })
+          }}
+        />
+      </box>
+
+      <box spacing={12} cssClasses={["set-row"]} visible={userSettings((s) => s.community)}>
+        <box orientation={Gtk.Orientation.VERTICAL} spacing={2} hexpand>
+          <label cssClasses={["set-row-title"]} xalign={0} label={tx("Avisos de mensajes nuevos")} />
+          <label cssClasses={["set-row-desc"]} xalign={0} wrap label={tx("Una notificación cuando alguien escribe en el chat")} />
+        </box>
+        <Gtk.Switch
+          valign={Gtk.Align.CENTER}
+          cssClasses={["set-gtk-switch"]}
+          active={mutes((all) => !isMuted(all, ALL))}
+          $={(sw: Gtk.Switch) => {
+            sw.connect("state-set", (_s, state: boolean) => {
+              if (state === isMuted(mutes.get(), ALL)) {
+                // Encender vuelve a avisar también de lo silenciado suelto.
+                if (state) Object.keys(mutes.get()).forEach((conv) => setMuted(conv, null))
+                else setMuted(ALL, 0)
+              }
               return true
             })
           }}

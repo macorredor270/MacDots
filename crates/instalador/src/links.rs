@@ -201,15 +201,14 @@ pub fn fase_enlaces(ctx: &mut Ctx) {
     let share = ctx.repo.join("local-share");
     if share.is_dir() {
         for f in archivos(&share) {
-            if f.extension().and_then(|e| e.to_str()) != Some("desktop") {
-                continue;
-            }
+            // Las entradas del menú y sus iconos, cada cosa en su sitio.
+            let destino = match f.extension().and_then(|e| e.to_str()) {
+                Some("desktop") => ".local/share/applications",
+                Some("svg") => ".local/share/icons/hicolor/scalable/apps",
+                _ => continue,
+            };
             if let Some(name) = f.file_name() {
-                enlazar(
-                    ctx,
-                    &f,
-                    &ctx.home.join(".local/share/applications").join(name),
-                );
+                enlazar(ctx, &f, &ctx.home.join(destino).join(name));
             }
         }
     }
@@ -517,6 +516,7 @@ pub fn enlaces_rotos(ctx: &Ctx) -> Vec<PathBuf> {
         ctx.home.join(".config"),
         ctx.home.join(".local/bin"),
         ctx.home.join(".local/share/applications"),
+        ctx.home.join(".local/share/icons/hicolor/scalable/apps"),
     ] {
         walk_links(&base, 6, &mut links);
     }

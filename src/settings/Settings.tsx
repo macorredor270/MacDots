@@ -1,4 +1,5 @@
 import app from "ags/gtk4/app"
+import { fit } from "../services/fit"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
 import { Accessor, For, createComputed, createState, createRoot } from "ags"
 import { execAsync } from "ags/process"
@@ -515,6 +516,7 @@ function InfoRow(props: { label: string; value: string | Accessor<string> }) {
 }
 
 export function Settings(monitor: Gdk.Monitor) {
+  const size = fit(monitor, 1060, 680)
   return (
     <window
       name="typetest-settings"
@@ -559,8 +561,8 @@ export function Settings(monitor: Gdk.Monitor) {
         <box
           $type="overlay"
           cssClasses={["settings-card"]}
-          widthRequest={1060}
-          heightRequest={680}
+          widthRequest={size.width}
+          heightRequest={size.height}
           overflow={Gtk.Overflow.HIDDEN}
           halign={Gtk.Align.CENTER}
           valign={Gtk.Align.CENTER}
@@ -596,7 +598,8 @@ export function Settings(monitor: Gdk.Monitor) {
               </button>
             </centerbox>
 
-            <box orientation={Gtk.Orientation.VERTICAL} spacing={14}>
+            <Gtk.ScrolledWindow vexpand hscrollbarPolicy={Gtk.PolicyType.NEVER}>
+            <box orientation={Gtk.Orientation.VERTICAL} spacing={2} valign={Gtk.Align.START}>
               {NAV_SECTIONS.map((sec) => (
                 <box orientation={Gtk.Orientation.VERTICAL} spacing={3}>
                   <label
@@ -634,8 +637,7 @@ export function Settings(monitor: Gdk.Monitor) {
                 </box>
               ))}
             </box>
-
-            <box vexpand />
+            </Gtk.ScrolledWindow>
 
             <box
               cssClasses={["set-sidebar-foot"]}
