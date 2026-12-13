@@ -7,7 +7,7 @@ use std::io::{BufRead, IsTerminal, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 pub const BINARIOS: [&str; 5] = [
     "fondo",
@@ -100,6 +100,7 @@ pub struct Ctx {
     pub tiene_wifi: bool,
     pub tiene_bluetooth: bool,
     pub tiene_ssd: bool,
+    pub inicio: Instant,
 }
 
 impl Ctx {
@@ -161,6 +162,7 @@ impl Ctx {
             tiene_wifi: false,
             tiene_bluetooth: false,
             tiene_ssd: true,
+            inicio: Instant::now(),
         })
     }
 
@@ -238,14 +240,26 @@ impl Ctx {
                 .replace('·', "-")
                 .replace('→', "->")
         };
-        println!("{out}");
+        if self.color() && self.utf8() {
+            if out.trim().is_empty() {
+                println!();
+            } else {
+                println!(
+                    "  \x1b[38;5;239m│\x1b[0m  \x1b[38;5;250m{}\x1b[0m",
+                    out.trim_start()
+                );
+            }
+        } else {
+            println!("{out}");
+        }
         self.log_line(&out);
     }
 
     pub fn nota(&mut self, msg: &str) {
-        if self.color() {
-            let bullet = if self.utf8() { "·" } else { "-" };
-            println!("  \x1b[90m{bullet} {msg}\x1b[0m");
+        if self.color() && self.utf8() {
+            println!("  \x1b[38;5;239m│\x1b[0m  \x1b[38;5;243m· {msg}\x1b[0m");
+        } else if self.color() {
+            println!("  \x1b[90m- {msg}\x1b[0m");
         } else {
             println!("  - {msg}");
         }
@@ -254,8 +268,11 @@ impl Ctx {
     pub fn fase(&mut self, nombre: &str) {
         self.log_line(&format!("\n== {nombre} =="));
         if self.color() && self.utf8() {
-            println!("\n\x1b[90m────────────────────────────────────────────────────\x1b[0m");
-            println!("\x1b[1;97m◆ {nombre}\x1b[0m");
+            let line_len = 46usize.saturating_sub(nombre.chars().count());
+            let rule = "─".repeat(line_len.max(4));
+            println!(
+                "\n  \x1b[38;5;239m╭─\x1b[0m \x1b[1;38;5;255m{nombre}\x1b[0m \x1b[38;5;239m{rule}\x1b[0m"
+            );
         } else if self.color() {
             println!("\n\x1b[90m----------------------------------------------------\x1b[0m");
             println!("\x1b[1;97m> {nombre}\x1b[0m");
@@ -269,7 +286,9 @@ impl Ctx {
     pub fn ok(&mut self, msg: &str) {
         self.counts.ok += 1;
         if self.color() && self.utf8() {
-            println!("  \x1b[32m✓\x1b[0m  {msg}");
+            println!(
+                "  \x1b[38;5;239m│\x1b[0m  \x1b[38;5;114m✓\x1b[0m  \x1b[38;5;252m{msg}\x1b[0m"
+            );
         } else if self.color() {
             println!("  \x1b[32mOK\x1b[0m     {msg}");
         } else {
@@ -281,7 +300,9 @@ impl Ctx {
     pub fn aviso(&mut self, msg: &str) {
         self.counts.avisos += 1;
         if self.color() && self.utf8() {
-            println!("  \x1b[33m!\x1b[0m  \x1b[33m{msg}\x1b[0m");
+            println!(
+                "  \x1b[38;5;239m│\x1b[0m  \x1b[38;5;221m!\x1b[0m  \x1b[38;5;221m{msg}\x1b[0m"
+            );
         } else if self.color() {
             println!("  \x1b[33mAVISO\x1b[0m  {msg}");
         } else {
@@ -293,7 +314,9 @@ impl Ctx {
     pub fn fallo(&mut self, msg: &str) {
         self.counts.fallos += 1;
         if self.color() && self.utf8() {
-            println!("  \x1b[31m×\x1b[0m  \x1b[31m{msg}\x1b[0m");
+            println!(
+                "  \x1b[38;5;239m│\x1b[0m  \x1b[38;5;203m×\x1b[0m  \x1b[38;5;203m{msg}\x1b[0m"
+            );
         } else if self.color() {
             println!("  \x1b[31mFALLO\x1b[0m  {msg}");
         } else {
@@ -326,11 +349,17 @@ impl Ctx {
             .join(" ");
 
         if self.opts.simular {
-            println!("  [sim] {texto}");
+            if self.color() && self.utf8() {
+                println!("  \x1b[38;5;239m│\x1b[0m  \x1b[38;5;242m[sim] {texto}\x1b[0m");
+            } else {
+                println!("  [sim] {texto}");
+            }
             return true;
         }
         self.log_line(&format!("  $ {texto}"));
-        if self.color() {
+        if self.color() && self.utf8() {
+            println!("  \x1b[38;5;239m│\x1b[0m  \x1b[38;5;242m$ {texto}\x1b[0m");
+        } else if self.color() {
             println!("  \x1b[2m$ {texto}\x1b[0m");
         } else {
             println!("  $ {texto}");

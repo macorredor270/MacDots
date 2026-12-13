@@ -35,6 +35,113 @@ const BANNER_ASCII: [&str; 5] = [
     "  M   M  A   A   CCCC",
 ];
 
+/// Mapa 2D de las letras MAC para extrusión en 3D (7x21).
+const MAC_GLYPH: [&str; 7] = [
+    "##   ##  #####   ##### ",
+    "### ### ##   ## ##   ##",
+    "####### ##   ## ##     ",
+    "## # ## ####### ##     ",
+    "##   ## ##   ## ##     ",
+    "##   ## ##   ## ##   ##",
+    "##   ## ##   ##  ##### ",
+];
+
+fn render_3d_frame(angle_y: f64, tilt_x: f64, width: usize, height: usize) -> Vec<String> {
+    let mut zbuf = vec![f64::NEG_INFINITY; width * height];
+    let mut shade = vec![0u8; width * height];
+
+    let cos_y = angle_y.cos();
+    let sin_y = angle_y.sin();
+    let cos_x = tilt_x.cos();
+    let sin_x = tilt_x.sin();
+
+    let rows = MAC_GLYPH.len() as f64;
+    let cols = MAC_GLYPH[0].len() as f64;
+    let cx = (cols - 1.0) * 0.5;
+    let cy = (rows - 1.0) * 0.5;
+
+    // Extrusión en profundidad Z (5 capas para volumen real al girar)
+    for (gy, line) in MAC_GLYPH.iter().enumerate() {
+        for (gx, ch) in line.bytes().enumerate() {
+            if ch != b'#' {
+                continue;
+            }
+            let x0 = (gx as f64 - cx) * 1.15;
+            let y0 = (gy as f64 - cy) * 1.15;
+
+            for layer in -2i32..=2i32 {
+                let z0 = layer as f64 * 0.65;
+                // Rotación Y (giro principal)
+                let xr = x0 * cos_y + z0 * sin_y;
+                let zr1 = -x0 * sin_y + z0 * cos_y;
+                // Inclinación X sutil para perspectiva 3D
+                let yr = y0 * cos_x - zr1 * sin_x;
+                let zr = y0 * sin_x + zr1 * cos_x;
+
+                let dist = 28.0 - zr;
+                if dist <= 1.0 {
+                    continue;
+                }
+                let scale = 30.0 / dist;
+                let sx = (width as f64 * 0.5 + xr * scale * 1.35).round() as isize;
+                let sy = (height as f64 * 0.5 + yr * scale * 0.68).round() as isize;
+                if sx < 0 || sy < 0 || sx >= width as isize || sy >= height as isize {
+                    continue;
+                }
+                let idx = sy as usize * width + sx as usize;
+                if zr > zbuf[idx] {
+                    zbuf[idx] = zr;
+                    // Iluminación combinando profundidad + cara frontal/trasera
+                    let face_light = if layer.abs() == 2 { 1.0 } else { 0.72 };
+                    let depth_norm = ((zr + 12.0) / 24.0).clamp(0.0, 1.0);
+                    let lum = (depth_norm * 0.75 + face_light * 0.25).clamp(0.0, 1.0);
+                    shade[idx] = match (lum * 4.99) as u8 {
+                        4 => 5,
+                        3 => 4,
+                        2 => 3,
+                        1 => 2,
+                        _ => 1,
+                    };
+                }
+            }
+        }
+    }
+
+    let mut out = Vec::with_capacity(height);
+    for y in 0..height {
+        let mut row = String::with_capacity(width * 12);
+        let mut last_lvl = 0u8;
+        for x in 0..width {
+            let lvl = shade[y * width + x];
+            if lvl != last_lvl {
+                match lvl {
+                    0 => row.push_str("\x1b[0m"),
+                    5 => row.push_str("\x1b[1;38;5;255m"),
+                    4 => row.push_str("\x1b[38;5;250m"),
+                    3 => row.push_str("\x1b[38;5;244m"),
+                    2 => row.push_str("\x1b[38;5;239m"),
+                    _ => row.push_str("\x1b[38;5;236m"),
+                }
+                last_lvl = lvl;
+            }
+            let glyph = match lvl {
+                5 => '█',
+                4 => '▓',
+                3 => '▒',
+                2 => '░',
+                1 => '·',
+                _ => ' ',
+            };
+            row.push(glyph);
+        }
+        if last_lvl != 0 {
+            row.push_str("\x1b[0m");
+        }
+        out.push(row);
+    }
+    out
+}
+
 fn mostrar_banner(ctx: &mut Ctx) {
     let mut out = io::stdout();
     let animado = ctx.color();
@@ -46,7 +153,7 @@ fn mostrar_banner(ctx: &mut Ctx) {
         "  TypeTest - Arch / CachyOS + Hyprland"
     };
 
-    if !animado {
+    if !animado || !utf8 {
         println!();
         for l in lines {
             println!("{l}");
@@ -56,52 +163,38 @@ fn mostrar_banner(ctx: &mut Ctx) {
         return;
     }
 
+    let w = 44usize;
+    let h = 8usize;
     let _ = writeln!(out, "\x1b[?25l");
-    // 1) Revelado progresivo en gris tenue
-    for l in lines {
-        let _ = writeln!(out, "\x1b[90m{l}\x1b[0m");
-        let _ = out.flush();
-        thread::sleep(Duration::from_millis(26));
+    for _ in 0..h {
+        let _ = writeln!(out);
     }
 
-    // 2) Barrido diagonal de luz monocroma (gris -> blanco puro Geist)
-    let height = lines.len();
-    let max_cols = lines.iter().map(|l| l.chars().count()).max().unwrap_or(0);
-    let steps = max_cols + height + 6;
-    for step in (0..steps).step_by(2) {
-        let _ = write!(out, "\x1b[{height}A");
-        for (r, l) in lines.iter().enumerate() {
-            let mut buf = String::with_capacity(l.len() * 2);
-            for (c, ch) in l.chars().enumerate() {
-                if ch == ' ' {
-                    buf.push(' ');
-                    continue;
-                }
-                let diag = c + r * 2;
-                if diag + 4 >= step && diag <= step + 2 {
-                    buf.push_str("\x1b[1;97m");
-                    buf.push(ch);
-                } else if diag < step {
-                    buf.push_str("\x1b[37m");
-                    buf.push(ch);
-                } else {
-                    buf.push_str("\x1b[90m");
-                    buf.push(ch);
-                }
-            }
-            buf.push_str("\x1b[0m");
-            let _ = writeln!(out, "{buf}");
+    // Giro 3D completo (0 -> 2π) con ease-out suave (~1.0 s a ~45 fps)
+    let frames = 44usize;
+    for i in 0..=frames {
+        let t = i as f64 / frames as f64;
+        // Ease-out cúbico para desacelerar con elegancia al aterrizar de frente
+        let eased = 1.0 - (1.0 - t).powi(3);
+        let angle = eased * std::f64::consts::TAU;
+        let tilt = (t * std::f64::consts::PI).sin() * 0.28;
+        let frame = render_3d_frame(angle, tilt, w, h);
+
+        let _ = write!(out, "\x1b[{h}A");
+        for line in frame {
+            let _ = writeln!(out, "\x1b[2K{line}");
         }
         let _ = out.flush();
-        thread::sleep(Duration::from_millis(16));
+        thread::sleep(Duration::from_millis(22));
     }
 
-    // 3) Asentamiento final en blanco nítido + subtítulo tenue
-    let _ = write!(out, "\x1b[{height}A");
+    // Asentamiento limpio en el logo nítido final + subtítulo Geist
+    let _ = write!(out, "\x1b[{h}A");
     for l in lines {
-        let _ = writeln!(out, "\x1b[1;97m{l}\x1b[0m");
+        let _ = writeln!(out, "\x1b[2K\x1b[1;38;5;255m{l}\x1b[0m");
     }
-    let _ = writeln!(out, "\x1b[90m{sub}\x1b[0m");
+    let _ = writeln!(out, "\x1b[2K\x1b[38;5;244m{sub}\x1b[0m");
+    let _ = writeln!(out, "\x1b[2K");
     let _ = write!(out, "\x1b[?25h");
     let _ = out.flush();
     ctx.log_line("== MAC · TypeTest ==");
@@ -277,24 +370,43 @@ fn resumen(ctx: &mut Ctx) {
     let ok = ctx.counts.ok;
     let avisos = ctx.counts.avisos;
     let fallos = ctx.counts.fallos;
+    let secs = ctx.inicio.elapsed().as_secs_f32();
     let log = ctx.log.display().to_string();
 
     if ctx.color() && ctx.utf8() {
-        println!("\n\x1b[90m╭──────────────────────────────────────────────────╮\x1b[0m");
-        println!("\x1b[90m│\x1b[0m  \x1b[1;97mMAC · {titulo}\x1b[0m");
+        let head_plain = format!("MAC · {titulo} ({secs:.1}s)");
+        let stats_plain = format!("{ok} ok · {avisos} avisos · {fallos} fallos");
+        let log_plain = format!("Registro: {log}");
+        let inner = head_plain
+            .chars()
+            .count()
+            .max(stats_plain.chars().count())
+            .max(log_plain.chars().count())
+            .max(46);
+        let pad_head = " ".repeat(inner - head_plain.chars().count());
+        let pad_stats = " ".repeat(inner - stats_plain.chars().count());
+        let pad_log = " ".repeat(inner - log_plain.chars().count());
+        let bar = "─".repeat(inner + 4);
+
+        println!("\n  \x1b[38;5;239m╭{bar}╮\x1b[0m");
         println!(
-            "\x1b[90m│\x1b[0m  \x1b[32m{ok} ok\x1b[0m \x1b[90m·\x1b[0m \x1b[33m{avisos} avisos\x1b[0m \x1b[90m·\x1b[0m \x1b[31m{fallos} fallos\x1b[0m"
+            "  \x1b[38;5;239m│\x1b[0m  \x1b[1;38;5;255mMAC\x1b[0m \x1b[38;5;244m·\x1b[0m \x1b[1;38;5;252m{titulo}\x1b[0m \x1b[38;5;242m({secs:.1}s)\x1b[0m{pad_head}  \x1b[38;5;239m│\x1b[0m"
         );
-        println!("\x1b[90m│\x1b[0m  \x1b[90mRegistro: {log}\x1b[0m");
-        println!("\x1b[90m╰──────────────────────────────────────────────────╯\x1b[0m");
+        println!(
+            "  \x1b[38;5;239m│\x1b[0m  \x1b[38;5;114m{ok} ok\x1b[0m \x1b[38;5;240m·\x1b[0m \x1b[38;5;221m{avisos} avisos\x1b[0m \x1b[38;5;240m·\x1b[0m \x1b[38;5;203m{fallos} fallos\x1b[0m{pad_stats}  \x1b[38;5;239m│\x1b[0m"
+        );
+        println!(
+            "  \x1b[38;5;239m│\x1b[0m  \x1b[38;5;243mRegistro: {log}\x1b[0m{pad_log}  \x1b[38;5;239m│\x1b[0m"
+        );
+        println!("  \x1b[38;5;239m╰{bar}╯\x1b[0m");
     } else {
         ctx.say("");
-        ctx.say(&format!("> MAC - {titulo}"));
+        ctx.say(&format!("> MAC - {titulo} ({secs:.1}s)"));
         ctx.say(&format!("  {ok} ok - {avisos} avisos - {fallos} fallos"));
         ctx.say(&format!("  Registro: {log}"));
     }
     ctx.log_line(&format!(
-        "Resumen: {ok} ok, {avisos} avisos, {fallos} fallos ({titulo})"
+        "Resumen: {ok} ok, {avisos} avisos, {fallos} fallos ({secs:.1}s, {titulo})"
     ));
     if fallos == 0 {
         ctx.nota("Cierra sesión y vuelve a entrar para aplicar tema, shell y servicios.");
