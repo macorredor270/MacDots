@@ -4,7 +4,13 @@ import { createState } from "ags"
 import { execAsync, subprocess, Process } from "ags/process"
 import { refreshConnectivity, setWifiPassSsid, wifiPassSsid } from "./network"
 
-export const PROJECT_DIR = `${GLib.get_home_dir()}/TypeTest`
+const HOME_DIR = GLib.get_home_dir()
+export const PROJECT_DIR =
+  GLib.getenv("MACDOTS_DIR") ||
+  [`${HOME_DIR}/TypeTest`, `${HOME_DIR}/MacDots`, `${HOME_DIR}/dotfiles`].find(
+    (d) => GLib.file_test(`${d}/app.tsx`, GLib.FileTest.IS_REGULAR),
+  ) ||
+  `${HOME_DIR}/MacDots`
 export const CORE_BIN = `${PROJECT_DIR}/target/release/shell-core`
 export const FONDO_BIN = `${GLib.get_home_dir()}/.local/bin/fondo`
 export const ICONS_DIR = `${PROJECT_DIR}/assets/icons`

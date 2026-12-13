@@ -705,7 +705,7 @@ export function launchUpdaterInTerminal() {
   execAsync([
     "kitty",
     "--title",
-    "macdots · Actualizar",
+    "MacDots · Actualizar",
     "sh",
     "-c",
     `'${PROJECT_DIR}/actualizar.sh'; echo ''; read -r -p 'Pulsa Enter para cerrar...' _`,

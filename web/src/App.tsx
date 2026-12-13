@@ -44,7 +44,6 @@ export default function App() {
     });
   });
 
-  // Scroll suave con Lenis sincronizado a los Hz del monitor (solo fuera del simulador)
   createEffect(() => {
     if (simOpen()) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -90,7 +89,7 @@ export default function App() {
             <div class="header-inner">
               <button class="brand" onClick={() => navigate("home")}>
                 <img src="/assets/arch.svg" alt="" class="arch-logo-icon" />
-                <span>TypeTest</span>
+                <span>macdots</span>
               </button>
 
               <nav class="desktop-nav">
@@ -163,7 +162,7 @@ export default function App() {
           </main>
 
           <footer class="site-foot">
-            <span>TypeTest Dotfiles</span>
+            <span>macdots</span>
             <span>Hyprland 0.57 · GTK4 · Rust · SolidJS</span>
           </footer>
         </div>

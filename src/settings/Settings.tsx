@@ -1575,7 +1575,7 @@ export function Settings(monitor: Gdk.Monitor) {
                       <label
                         cssClasses={["set-row-title"]}
                         xalign={0}
-                        label="Actualizar macdots"
+                        label="Actualizar MacDots"
                       />
                       <label
                         cssClasses={["set-row-desc"]}

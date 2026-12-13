@@ -1,5 +1,8 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { Tabs } from "@kobalte/core/tabs";
+import gsap from "gsap";
 import { Check, Copy, Expand, Monitor, Terminal } from "../components/Icons";
+import { CodeBlock } from "../components/CodeBlock";
 
 export type RouteId = "home" | "arquitectura" | "atajos" | "instalar";
 
@@ -9,10 +12,9 @@ export interface HomePageProps {
   onLightbox: (src: string) => void;
 }
 
-type Category = "all" | "desktop" | "terminal";
-
 const VIEWS = [
   {
+    id: "kitty",
     cat: "terminal" as const,
     label: "Terminal Kitty",
     caption: "kitty 0.51 · JetBrains Mono 11.5pt · borde 45° · blur 2 pasadas",
@@ -20,13 +22,15 @@ const VIEWS = [
     specs: ["1920×1080", "JetBrains Mono", "Blur 2 passes"],
   },
   {
+    id: "waves",
     cat: "desktop" as const,
     label: "Ondas azules",
-    caption: "Barra TypeTest 3 islas · Apple Page Control · awww-daemon",
+    caption: "Barra de 3 islas · Apple Page Control · awww-daemon",
     src: "/assets/wallpaper-waves.jpg",
     specs: ["34px barra", "gaps_out 8px", "Geist Dark"],
   },
   {
+    id: "lake",
     cat: "desktop" as const,
     label: "Lago alpino",
     caption: "Liquid Glass sobre fotografía · contraste ≥ 4.5:1 · 75 Hz",
@@ -34,6 +38,7 @@ const VIEWS = [
     specs: ["awww-daemon", "Liquid Glass", "75 Hz"],
   },
   {
+    id: "glass",
     cat: "terminal" as const,
     label: "Liquid Glass",
     caption: "Traslucidez #0e0e12 al 80 % con prompt powerline zsh",
@@ -42,14 +47,31 @@ const VIEWS = [
   },
 ];
 
-const QUICK_CMD = "git clone https://github.com/m1ke/TypeTest.git ~/TypeTest && cd ~/TypeTest && cargo run --release -p instalador";
+const QUICK_CMD = "git clone https://github.com/m1ke/macdots.git ~/macdots && cd ~/macdots && cargo run --release -p instalador";
+
+const HERO_SNIPPET = `hl.curve("fluid", { type = "bezier", points = { { 0.16, 1.0 }, { 0.30, 1.0 } } })
+hl.animation({ leaf = "windowsMove", enabled = true, speed = 3.0, bezier = "fluid" })
+render = { direct_scanout = 2, new_render_scheduling = true }`;
 
 export function HomePage(props: HomePageProps) {
-  const [activeView, setActiveView] = createSignal(0);
-  const [cat, setCat] = createSignal<Category>("all");
+  let rootRef: HTMLDivElement | undefined;
+  const [activeTab, setActiveTab] = createSignal("kitty");
+  const [cat, setCat] = createSignal("all");
   const [copied, setCopied] = createSignal(false);
 
-  const current = () => VIEWS[activeView()];
+  onMount(() => {
+    if (!rootRef) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        "[data-reveal]",
+        { y: 16, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.5, stagger: 0.07, ease: "power3.out", clearProps: "transform" },
+      );
+    }, rootRef);
+    onCleanup(() => ctx.revert());
+  });
+
+  const current = createMemo(() => VIEWS.find((v) => v.id === activeTab()) ?? VIEWS[0]);
   const filteredShots = createMemo(() =>
     cat() === "all" ? VIEWS : VIEWS.filter((v) => v.cat === cat()),
   );
@@ -61,14 +83,14 @@ export function HomePage(props: HomePageProps) {
   };
 
   return (
-    <div class="page-enter">
+    <div ref={rootRef}>
       <section class="hero-block">
-        <div class="hero-header">
-          <div class="hero-meta">Arch Linux · Hyprland 0.57 · GTK4 · Rust</div>
+        <div class="hero-header" data-reveal>
+          <div class="hero-meta">macdots · Arch Linux · Hyprland 0.57 · GTK4 · Rust</div>
           <h1>Un escritorio rápido, limpio y tuyo.</h1>
           <p>
-            Monorepo completo sobre Hyprland en Lua con shell propia en GTK4/TypeScript (barra de 3 islas,
-            popovers, bloqueo y fondos) y herramientas nativas en Rust.
+            Configuración completa de Hyprland en Lua, shell propia en GTK4/TypeScript (barra de 3 islas,
+            popovers, pantalla de bloqueo y selector de fondos) y herramientas nativas en Rust.
           </p>
 
           <div class="hero-cta-row">
@@ -86,7 +108,7 @@ export function HomePage(props: HomePageProps) {
           </div>
         </div>
 
-        <div class="stage-card">
+        <div class="stage-card" data-reveal>
           <div class="stage-viewport" onClick={() => props.onLightbox(current().src)}>
             <img src={current().src} alt={current().label} />
             <button
@@ -101,39 +123,41 @@ export function HomePage(props: HomePageProps) {
               <Expand size={15} />
             </button>
           </div>
+
           <div class="stage-footer">
-            <div class="stage-tabs" role="tablist">
-              <For each={VIEWS}>
-                {(v, i) => (
-                  <button
-                    class="stage-tab"
-                    classList={{ active: activeView() === i() }}
-                    onClick={() => setActiveView(i())}
-                  >
-                    {v.label}
-                  </button>
-                )}
-              </For>
-            </div>
+            <Tabs value={activeTab()} onChange={setActiveTab} class="kb-tabs">
+              <Tabs.List class="kb-tabs-list">
+                <For each={VIEWS}>
+                  {(v) => (
+                    <Tabs.Trigger value={v.id} class="kb-tab-trigger">
+                      {v.label}
+                    </Tabs.Trigger>
+                  )}
+                </For>
+                <Tabs.Indicator class="kb-tab-indicator" />
+              </Tabs.List>
+            </Tabs>
             <span class="stage-caption">{current().caption}</span>
           </div>
         </div>
       </section>
 
-      {/* Galería unificada en la homepage */}
-      <section class="block">
+      <section class="block" data-reveal>
         <div class="subpage-head" style={{ "margin-bottom": "24px" }}>
           <div>
             <h2 style={{ "font-size": "clamp(22px, 3vw, 28px)", "font-weight": 600, "letter-spacing": "-0.025em" }}>
               Capturas del entorno
             </h2>
-            <p style={{ "margin-top": "6px" }}>Pulsa en cualquier vista para ampliarla a resolución nativa.</p>
+            <p style={{ "margin-top": "6px" }}>Pulsa en cualquier vista para abrirla a resolución nativa.</p>
           </div>
-          <div class="stage-tabs">
-            <button class="stage-tab" classList={{ active: cat() === "all" }} onClick={() => setCat("all")}>Todas</button>
-            <button class="stage-tab" classList={{ active: cat() === "desktop" }} onClick={() => setCat("desktop")}>Escritorio</button>
-            <button class="stage-tab" classList={{ active: cat() === "terminal" }} onClick={() => setCat("terminal")}>Terminal</button>
-          </div>
+          <Tabs value={cat()} onChange={setCat} class="kb-tabs">
+            <Tabs.List class="kb-tabs-list">
+              <Tabs.Trigger value="all" class="kb-tab-trigger">Todas</Tabs.Trigger>
+              <Tabs.Trigger value="desktop" class="kb-tab-trigger">Escritorio</Tabs.Trigger>
+              <Tabs.Trigger value="terminal" class="kb-tab-trigger">Terminal</Tabs.Trigger>
+              <Tabs.Indicator class="kb-tab-indicator" />
+            </Tabs.List>
+          </Tabs>
         </div>
 
         <div class="gallery-full-grid">
@@ -159,47 +183,38 @@ export function HomePage(props: HomePageProps) {
         </div>
       </section>
 
-      {/* Accesos directos a las 3 páginas técnicas */}
-      <section class="block">
-        <div class="bento-grid">
-          <button class="bento-card span-2" onClick={() => props.onNavigate("arquitectura")}>
-            <div class="bento-top">
-              <span class="bento-kicker">HYPRLAND 0.57 LUA</span>
-              <span class="route-link">Explorar código →</span>
-            </div>
-            <h3>Arquitectura y Estudio de animaciones</h3>
-            <p>Inspecciona el código real del monorepo y prueba en vivo la curva Bezier sobre ventanas Dwindle.</p>
-            <div class="bento-code-preview">
-              <span><i class="tok-prop">hl</i>.<i class="tok-fn">curve</i>(<i class="tok-str">"fluid"</i>, &#123; <i class="tok-num">0.16</i>, <i class="tok-num">1.0</i>, <i class="tok-num">0.30</i>, <i class="tok-num">1.0</i> &#125;)</span>
-              <span><i class="tok-kw">render</i> = &#123; direct_scanout = <i class="tok-num">2</i>, new_render_scheduling = <i class="tok-kw">true</i> &#125;</span>
-            </div>
-          </button>
+      <section class="block" data-reveal>
+        <div class="split-layout">
+          <CodeBlock
+            title="config/hypr/hyprland.lua"
+            lang="lua"
+            langLabel="Hyprland 0.57"
+            code={HERO_SNIPPET}
+          />
 
-          <button class="bento-card" onClick={() => props.onNavigate("atajos")}>
-            <div class="bento-top">
-              <span class="bento-kicker">21 ATAJOS</span>
-              <span class="route-link">Ver mapa →</span>
-            </div>
-            <h3>Control por teclado</h3>
-            <p>Buscador instantáneo y filtros por ventanas, workspaces, audio y capturas.</p>
-            <div class="bento-keys">
-              <kbd class="keycap">SUPER</kbd><span>+</span><kbd class="keycap">↵</kbd>
-              <kbd class="keycap">SUPER</kbd><span>+</span><kbd class="keycap">V</kbd>
-            </div>
-          </button>
-
-          <button class="bento-card span-3" onClick={() => props.onNavigate("instalar")}>
-            <div class="bento-top">
-              <span class="bento-kicker">RUST INSTALLER</span>
-              <span class="route-link">Ir a instalación →</span>
-            </div>
-            <h3>Despliegue automático con respaldos</h3>
-            <p>Detecta tu GPU (AMD/Intel o NVIDIA), genera <code>equipo.lua</code>, compila <code>shell-core</code> y enlaza todo en un solo paso.</p>
-            <div class="bento-code-preview">
-              <span><i class="tok-cmt">$</i> <i class="tok-fn">cargo</i> run --release -p <i class="tok-str">instalador</i></span>
-              <span><i class="tok-str">✓</i> respaldos creados · <i class="tok-str">✓</i> equipo.lua generado · <i class="tok-str">✓</i> hyprctl reload ok</span>
-            </div>
-          </button>
+          <div class="quick-nav-list">
+            <button class="qn-row" onClick={() => props.onNavigate("arquitectura")}>
+              <div>
+                <strong>Arquitectura y código fuente</strong>
+                <span>hyprland.lua · style.css · kitty.conf · Rust workspace</span>
+              </div>
+              <span class="qn-arrow">→</span>
+            </button>
+            <button class="qn-row" onClick={() => props.onNavigate("atajos")}>
+              <div>
+                <strong>Mapa de atajos de teclado</strong>
+                <span>21 bindings reales con buscador y filtros</span>
+              </div>
+              <span class="qn-arrow">→</span>
+            </button>
+            <button class="qn-row" onClick={() => props.onNavigate("instalar")}>
+              <div>
+                <strong>Guía de instalación</strong>
+                <span>Instalador en Rust con perfil AMD/Intel o NVIDIA</span>
+              </div>
+              <span class="qn-arrow">→</span>
+            </button>
+          </div>
         </div>
       </section>
     </div>

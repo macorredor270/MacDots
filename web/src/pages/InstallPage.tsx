@@ -1,22 +1,30 @@
-import { createSignal, Show } from "solid-js";
-import { Check, Copy } from "../components/Icons";
+import { createSignal, onCleanup, onMount } from "solid-js";
+import { Tabs } from "@kobalte/core/tabs";
+import gsap from "gsap";
+import { CodeBlock } from "../components/CodeBlock";
 
 export function InstallPage() {
-  const [gpu, setGpu] = createSignal<"amd" | "nvidia">("amd");
-  const [dryRun, setDryRun] = createSignal(false);
-  const [copiedKey, setCopiedKey] = createSignal<string | null>(null);
+  let rootRef: HTMLDivElement | undefined;
+  const [gpu, setGpu] = createSignal("amd");
+  const [mode, setMode] = createSignal("real");
 
-  const copyText = (key: string, text: string) => {
-    navigator.clipboard?.writeText(text).catch(() => {});
-    setCopiedKey(key);
-    setTimeout(() => setCopiedKey(null), 1600);
-  };
+  onMount(() => {
+    if (!rootRef) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        "[data-reveal]",
+        { y: 14, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.45, stagger: 0.07, ease: "power3.out", clearProps: "transform" },
+      );
+    }, rootRef);
+    onCleanup(() => ctx.revert());
+  });
 
-  const step1 = `git clone https://github.com/m1ke/TypeTest.git ~/TypeTest
-cd ~/TypeTest`;
+  const step1 = `git clone https://github.com/m1ke/macdots.git ~/macdots
+cd ~/macdots`;
 
   const step2 = () =>
-    dryRun()
+    mode() === "sim"
       ? `cargo run --release -p instalador -- --simular`
       : `cargo run --release -p instalador`;
 
@@ -38,90 +46,74 @@ hyprctl reload && hyprctl configerrors`
 hyprctl reload && hyprctl configerrors`;
 
   return (
-    <div class="page-enter">
-      <div class="subpage-head">
+    <div ref={rootRef}>
+      <div class="subpage-head" data-reveal>
         <div>
-          <div class="hero-meta">04 / INSTALACIÓN</div>
+          <div class="hero-meta">macdots / INSTALACIÓN</div>
           <h1>Despliegue automatizado</h1>
           <p>El crate <code>instalador</code> detecta tu hardware, respalda tus dotfiles actuales y genera <code>equipo.lua</code> automáticamente.</p>
         </div>
       </div>
 
-      <div class="install-options">
+      <div class="install-options" data-reveal>
         <div class="opt-group">
           <span class="opt-lbl">Tarjeta gráfica</span>
-          <div class="stage-tabs">
-            <button class="stage-tab" classList={{ active: gpu() === "amd" }} onClick={() => setGpu("amd")}>AMD / Intel</button>
-            <button class="stage-tab" classList={{ active: gpu() === "nvidia" }} onClick={() => setGpu("nvidia")}>NVIDIA</button>
-          </div>
+          <Tabs value={gpu()} onChange={setGpu} class="kb-tabs">
+            <Tabs.List class="kb-tabs-list">
+              <Tabs.Trigger value="amd" class="kb-tab-trigger">AMD / Intel</Tabs.Trigger>
+              <Tabs.Trigger value="nvidia" class="kb-tab-trigger">NVIDIA</Tabs.Trigger>
+              <Tabs.Indicator class="kb-tab-indicator" />
+            </Tabs.List>
+          </Tabs>
         </div>
 
         <div class="opt-group">
           <span class="opt-lbl">Modo</span>
-          <div class="stage-tabs">
-            <button class="stage-tab" classList={{ active: !dryRun() }} onClick={() => setDryRun(false)}>Instalación real</button>
-            <button class="stage-tab" classList={{ active: dryRun() }} onClick={() => setDryRun(true)}>Simular (--simular)</button>
-          </div>
+          <Tabs value={mode()} onChange={setMode} class="kb-tabs">
+            <Tabs.List class="kb-tabs-list">
+              <Tabs.Trigger value="real" class="kb-tab-trigger">Instalación real</Tabs.Trigger>
+              <Tabs.Trigger value="sim" class="kb-tab-trigger">Simular (--simular)</Tabs.Trigger>
+              <Tabs.Indicator class="kb-tab-indicator" />
+            </Tabs.List>
+          </Tabs>
         </div>
       </div>
 
-      <div class="timeline">
+      <div class="timeline" data-reveal>
         <div class="tl-step">
           <div class="tl-rail"><span class="step-num">01</span><div class="tl-line" /></div>
-          <div class="install-card">
-            <h3>Clonar el monorepo</h3>
+          <div class="tl-content">
+            <h3>Clonar macdots</h3>
             <p>Requiere Arch Linux o CachyOS con <code>git</code> y <code>rust</code> instalados.</p>
-            <div class="install-cmd-box">
-              <pre>{step1}</pre>
-              <button class="btn-primary" onClick={() => copyText("s1", step1)}>
-                <Show when={copiedKey() === "s1"} fallback={<><Copy size={14} /><span>Copiar</span></>}>
-                  <Check size={14} /><span>Copiado</span>
-                </Show>
-              </button>
-            </div>
+            <CodeBlock title="Terminal" lang="bash" code={step1} />
           </div>
         </div>
 
         <div class="tl-step">
           <div class="tl-rail"><span class="step-num">02</span><div class="tl-line" /></div>
-          <div class="install-card">
+          <div class="tl-content">
             <h3>Ejecutar el instalador en Rust</h3>
             <p>
-              {dryRun()
+              {mode() === "sim"
                 ? "Muestra cada enlace y archivo que se crearía sin modificar nada en disco."
                 : "Compila shell-core, instala paquetes base, respalda configuraciones previas y enlaza el entorno."}
             </p>
-            <div class="install-cmd-box">
-              <pre>{step2()}</pre>
-              <button class="btn-primary" onClick={() => copyText("s2", step2())}>
-                <Show when={copiedKey() === "s2"} fallback={<><Copy size={14} /><span>Copiar</span></>}>
-                  <Check size={14} /><span>Copiado</span>
-                </Show>
-              </button>
-            </div>
-            <div class="code-panel" style={{ "margin-top": "4px" }}>
-              <div class="code-panel-bar">
-                <span>~/.config/hypr/equipo.lua</span>
-                <span>{gpu() === "nvidia" ? "Perfil NVIDIA" : "Perfil Mesa"}</span>
-              </div>
-              <pre class="lua-code"><code>{equipoPreview()}</code></pre>
-            </div>
+            <CodeBlock title="Terminal" lang="bash" code={step2()} />
+            <CodeBlock
+              title="~/.config/hypr/equipo.lua"
+              lang="lua"
+              langLabel={gpu() === "nvidia" ? "NVIDIA" : "Mesa"}
+              code={equipoPreview()}
+            />
           </div>
         </div>
 
         <div class="tl-step">
           <div class="tl-rail"><span class="step-num">03</span></div>
-          <div class="install-card">
+          <div class="tl-content">
             <h3>Verificación ({gpu() === "nvidia" ? "NVIDIA Wayland" : "Mesa / DRM"})</h3>
             <p>Comprueba que el monitor corre a su frecuencia máxima y sin errores de configuración.</p>
-            <div class="install-cmd-box">
-              <pre>{step3()}</pre>
-              <button class="btn-primary" onClick={() => copyText("s3", step3())}>
-                <Show when={copiedKey() === "s3"} fallback={<><Copy size={14} /><span>Copiar</span></>}>
-                  <Check size={14} /><span>Copiado</span>
-                </Show>
-              </button>
-            </div>
+            <CodeBlock title="Terminal" lang="bash" code={step3()} />
           </div>
         </div>
       </div>

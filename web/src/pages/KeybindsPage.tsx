@@ -1,8 +1,8 @@
-import { createMemo, createSignal, For } from "solid-js";
+import { createMemo, createSignal, For, onCleanup, onMount } from "solid-js";
+import { Tabs } from "@kobalte/core/tabs";
+import gsap from "gsap";
 
-type Group = "all" | "apps" | "windows" | "workspaces" | "system";
-
-const BINDS: { combo: string; desc: string; group: Exclude<Group, "all"> }[] = [
+const BINDS: { combo: string; desc: string; group: string }[] = [
   { combo: "SUPER + Return", desc: "Abrir terminal kitty", group: "apps" },
   { combo: "CTRL + ALT + T", desc: "Abrir terminal kitty (alternativo)", group: "apps" },
   { combo: "SUPER + E", desc: "Abrir gestor de archivos Nautilus", group: "apps" },
@@ -19,7 +19,7 @@ const BINDS: { combo: string; desc: string; group: Exclude<Group, "all"> }[] = [
   { combo: "SUPER + 1..0", desc: "Cambiar al workspace 1–10 (slide)", group: "workspaces" },
   { combo: "SUPER + Shift + 1..0", desc: "Mover ventana activa al workspace 1–10", group: "workspaces" },
   { combo: "SUPER + Rueda ratón", desc: "Cambiar al workspace anterior / siguiente", group: "workspaces" },
-  { combo: "SUPER + L", desc: "Pantalla de bloqueo TypeTest", group: "system" },
+  { combo: "SUPER + L", desc: "Pantalla de bloqueo", group: "system" },
   { combo: "CTRL + ALT + W", desc: "Selector visual de fondos (awww)", group: "system" },
   { combo: "CTRL + ALT + S / K", desc: "Captura de región / pantalla completa", group: "system" },
   { combo: "CTRL + ALT + ↑ / ↓", desc: "Subir o bajar volumen (±5 %)", group: "system" },
@@ -27,8 +27,21 @@ const BINDS: { combo: string; desc: string; group: Exclude<Group, "all"> }[] = [
 ];
 
 export function KeybindsPage() {
-  const [group, setGroup] = createSignal<Group>("all");
+  let rootRef: HTMLDivElement | undefined;
+  const [group, setGroup] = createSignal("all");
   const [query, setQuery] = createSignal("");
+
+  onMount(() => {
+    if (!rootRef) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        "[data-reveal]",
+        { y: 14, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.45, stagger: 0.06, ease: "power3.out", clearProps: "transform" },
+      );
+    }, rootRef);
+    onCleanup(() => ctx.revert());
+  });
 
   const filtered = createMemo(() => {
     const q = query().trim().toLowerCase();
@@ -40,32 +53,35 @@ export function KeybindsPage() {
   });
 
   return (
-    <div class="page-enter">
-      <div class="subpage-head">
+    <div ref={rootRef}>
+      <div class="subpage-head" data-reveal>
         <div>
-          <div class="hero-meta">03 / ATAJOS</div>
+          <div class="hero-meta">macdots / ATAJOS</div>
           <h1>Mapa de teclado</h1>
-          <p>Todos los atajos definidos en <code>config/hypr/hyprland.lua</code>. Filtra por categoría o busca cualquier acción.</p>
+          <p>Los 21 atajos definidos en <code>config/hypr/hyprland.lua</code>. Filtra por categoría o busca cualquier acción.</p>
         </div>
       </div>
 
-      <div class="keys-toolbar">
+      <div class="keys-toolbar" data-reveal>
         <input
           class="search-input"
-          placeholder="Buscar atajo (ej. kitty, flotante, fondo, volumen)..."
+          placeholder="Buscar atajo (kitty, flotante, fondo, volumen)..."
           value={query()}
           onInput={(e) => setQuery(e.currentTarget.value)}
         />
-        <div class="stage-tabs">
-          <button class="stage-tab" classList={{ active: group() === "all" }} onClick={() => setGroup("all")}>Todos</button>
-          <button class="stage-tab" classList={{ active: group() === "apps" }} onClick={() => setGroup("apps")}>Apps</button>
-          <button class="stage-tab" classList={{ active: group() === "windows" }} onClick={() => setGroup("windows")}>Ventanas</button>
-          <button class="stage-tab" classList={{ active: group() === "workspaces" }} onClick={() => setGroup("workspaces")}>Workspaces</button>
-          <button class="stage-tab" classList={{ active: group() === "system" }} onClick={() => setGroup("system")}>Sistema</button>
-        </div>
+        <Tabs value={group()} onChange={setGroup} class="kb-tabs">
+          <Tabs.List class="kb-tabs-list">
+            <Tabs.Trigger value="all" class="kb-tab-trigger">Todos</Tabs.Trigger>
+            <Tabs.Trigger value="apps" class="kb-tab-trigger">Apps</Tabs.Trigger>
+            <Tabs.Trigger value="windows" class="kb-tab-trigger">Ventanas</Tabs.Trigger>
+            <Tabs.Trigger value="workspaces" class="kb-tab-trigger">Workspaces</Tabs.Trigger>
+            <Tabs.Trigger value="system" class="kb-tab-trigger">Sistema</Tabs.Trigger>
+            <Tabs.Indicator class="kb-tab-indicator" />
+          </Tabs.List>
+        </Tabs>
       </div>
 
-      <div class="binds-grid">
+      <div class="binds-grid" data-reveal>
         <For each={filtered()}>
           {(b) => (
             <div class="bind-item">

@@ -355,9 +355,9 @@ fn mostrar_banner(ctx: &mut Ctx) {
     let animado = ctx.color();
     let utf8 = ctx.utf8();
     let sub = if utf8 {
-        "  macdots · Arch / CachyOS + Hyprland"
+        "  MacDots · Arch / CachyOS + Hyprland"
     } else {
-        "  macdots - Arch / CachyOS + Hyprland"
+        "  MacDots - Arch / CachyOS + Hyprland"
     };
 
     let (term_cols, term_rows) = if animado { terminal_size() } else { (80, 24) };
@@ -372,7 +372,7 @@ fn mostrar_banner(ctx: &mut Ctx) {
         }
         let _ = writeln!(out, "{sub}");
         let _ = out.flush();
-        ctx.log_line("== MAC · macdots ==");
+        ctx.log_line("== MAC · MacDots ==");
         return;
     }
 
@@ -446,7 +446,7 @@ fn mostrar_banner(ctx: &mut Ctx) {
     let _ = writeln!(out, "\x1b[2K\x1b[38;5;244m{sub}\x1b[0m");
     let _ = out.flush();
 
-    ctx.log_line("== MAC · macdots ==");
+    ctx.log_line("== MAC · MacDots ==");
     thread::sleep(Duration::from_secs(2));
 }
 

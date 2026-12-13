@@ -1,8 +1,8 @@
-# Arquitectura de macdots
+# Arquitectura de MacDots
 
 ## Visión general
 
-macdots separa la capa de presentación (TypeScript + GTK4 en AGS v3) del trabajo de sistema en tiempo real (Rust), evitando sondeos costosos desde JavaScript y manteniendo un consumo mínimo de RAM y CPU.
+MacDots separa la capa de presentación (TypeScript + GTK4 en AGS v3) del trabajo de sistema en tiempo real (Rust), evitando sondeos costosos desde JavaScript y manteniendo un consumo mínimo de RAM y CPU.
 
 ```text
 Hyprland IPC + PipeWire (pactl) + /proc + /sys

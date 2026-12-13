@@ -1,15 +1,15 @@
 <div align="center">
 
-<img src="docs/assets/banner.svg" alt="MAC · macdots" width="100%" />
+<img src="docs/assets/banner.svg" alt="MAC · MacDots" width="100%" />
 
 <br />
 <br />
 
-**`macdots` — entorno de escritorio minimalista y de ultra-baja latencia para Arch Linux / CachyOS + Hyprland.**  
+**`MacDots` — entorno de escritorio minimalista y de ultra-baja latencia para Arch Linux / CachyOS + Hyprland.**  
 *Estructura y tipografía estilo Vercel Geist · Materiales Apple Liquid Glass · Núcleo e instalador en Rust (`MAC`).*
 
 <p>
-  <img src="https://img.shields.io/badge/macdots-v4.0-EDEDED?style=flat-square&labelColor=111114" alt="macdots v4.0" />
+  <img src="https://img.shields.io/badge/MacDots-v4.0-EDEDED?style=flat-square&labelColor=111114" alt="MacDots v4.0" />
   <img src="https://img.shields.io/badge/OS-Arch%20%7C%20CachyOS-0C0C0E?style=flat-square&logo=archlinux&logoColor=EDEDED" alt="Arch / CachyOS" />
   <img src="https://img.shields.io/badge/WM-Hyprland-0C0C0E?style=flat-square&logo=wayland&logoColor=EDEDED" alt="Hyprland" />
   <img src="https://img.shields.io/badge/Shell-AGS%20v3%20%2B%20GTK4-0C0C0E?style=flat-square&logo=typescript&logoColor=EDEDED" alt="AGS v3 + GTK4" />
@@ -42,7 +42,7 @@
 
 ---
 
-## Por qué `macdots`
+## Por qué `MacDots`
 
 | Pilar | Detalle técnico |
 | :--- | :--- |
@@ -60,8 +60,8 @@
 ### Instalar desde cero (Arch Linux / CachyOS)
 
 ```sh
-git clone https://github.com/macorredor270/dotfiles.git ~/dotfiles
-cd ~/dotfiles
+git clone https://github.com/macorredor270/MacDots.git ~/MacDots
+cd ~/MacDots
 ./install.sh
 ```
 
@@ -91,7 +91,7 @@ Si solo cambiaste la barra o `style.css`, recarga únicamente `ags` sin reinstal
 
 ## Compatibilidad de hardware
 
-El instalador de `macdots` detecta automáticamente el equipo y adapta drivers, servicios, escalado y variables de Hyprland sin intervención manual:
+El instalador de `MacDots` detecta automáticamente el equipo y adapta drivers, servicios, escalado y variables de Hyprland sin intervención manual:
 
 | Entorno | Detección automática y ajustes aplicados |
 | :--- | :--- |
@@ -110,7 +110,7 @@ El instalador de `macdots` detecta automáticamente el equipo y adapta drivers, 
 | :--- | :--- |
 | `Super + Enter` | Abrir terminal (`kitty`) |
 | `Super + D` | Lanzador de aplicaciones (`rofi` con búsqueda difusa `fzf`) |
-| `Super + ,` | Panel de Ajustes de `macdots` (Hyprland, Barra, Audio, Red, BT, Energía) |
+| `Super + ,` | Panel de Ajustes de `MacDots` (Hyprland, Barra, Audio, Red, BT, Energía) |
 | `Super + Q` | Cerrar ventana activa |
 | `Super + 1–0` | Cambiar de escritorio (`Shift` mueve la ventana) |
 | `Ctrl + Alt + W` | Selector de fondos de pantalla (`Super + Shift + W` aleatorio) |
@@ -124,7 +124,7 @@ El instalador de `macdots` detecta automáticamente el equipo y adapta drivers, 
 ## Arquitectura y estructura
 
 ```text
-macdots/
+MacDots/
 ├── install.sh                # Bootstrapper POSIX (sh / bash / zsh / fish / TTY)
 ├── actualizar.sh             # Actualizador incremental inteligente
 ├── Cargo.toml                # Workspace Rust unificado
