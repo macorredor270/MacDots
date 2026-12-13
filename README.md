@@ -64,8 +64,8 @@
 ### Instalar desde cero (Arch Linux / CachyOS)
 
 ```sh
-git clone https://github.com/tu-usuario/TypeTest.git ~/TypeTest
-cd ~/TypeTest
+git clone https://github.com/macorredor270/dotfiles.git ~/dotfiles
+cd ~/dotfiles
 ./install.sh
 ```
 
