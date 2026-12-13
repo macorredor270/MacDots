@@ -1,183 +1,177 @@
-import { createSignal, For, Show } from "solid-js";
-import { DesktopSimulator } from "./components/DesktopSimulator";
+import { createEffect, createSignal, lazy, Match, onCleanup, onMount, Show, Suspense, Switch } from "solid-js";
+import Lenis from "lenis";
+import { Maximize2, Menu, Monitor, X } from "./components/Icons";
+import { BootIntro } from "./components/BootIntro";
+import { HomePage, type RouteId } from "./pages/HomePage";
+import { ArchPage } from "./pages/ArchPage";
+import { KeybindsPage } from "./pages/KeybindsPage";
+import { InstallPage } from "./pages/InstallPage";
 
-const SPECS = [
-  ["Compositor", "Hyprland 0.57 en Lua con curva fluid (0.16, 1.0, 0.30, 1.0), windowsMove activo y new_render_scheduling.", "config/hypr/hyprland.lua"],
-  ["Shell", "Barra de 3 islas flotantes, calendario, MPRIS, sistema, audio/red, pantalla de bloqueo y selector de fondos en GTK4.", "src/{bar,popovers,lockscreen,fondos}"],
-  ["Workspace Rust", "Telemetría en shell-core, instalador idempotente con respaldos automáticos y CLI mac.", "crates/{shell-core,instalador,mac}"],
-  ["Entorno", "kitty acelerada por GPU, rofi, mako, awww-daemon para fondos y scripts de capturas.", "config/{kitty,rofi,zsh}"],
-];
+const DesktopSimulator = lazy(() =>
+  import("./components/DesktopSimulator").then((m) => ({ default: m.DesktopSimulator })),
+);
 
-const KEYBINDS = [
-  ["SUPER + Return", "Abrir kitty"],
-  ["SUPER + D / Alt+Space", "Lanzador rofi"],
-  ["SUPER + Q", "Cerrar ventana"],
-  ["SUPER + V / F", "Flotante / Pantalla completa"],
-  ["SUPER + 1..0", "Cambiar workspace (slide)"],
-  ["SUPER + L", "Bloquear sesión"],
-  ["Ctrl + Alt + W", "Selector de fondos"],
-  ["Ctrl + Alt + S / K", "Captura región / completa"],
-];
-
-const INSTALL_CMD = `git clone https://github.com/m1ke/TypeTest.git ~/TypeTest
-cd ~/TypeTest
-cargo run --release -p instalador`;
+function parseHash(): RouteId {
+  const h = window.location.hash.replace(/^#\/?/, "").toLowerCase();
+  if (h === "arquitectura" || h === "atajos" || h === "instalar") return h;
+  return "home";
+}
 
 export default function App() {
+  const [booting, setBooting] = createSignal(true);
+  const [route, setRoute] = createSignal<RouteId>(parseHash());
   const [simOpen, setSimOpen] = createSignal(false);
+  const [menuOpen, setMenuOpen] = createSignal(false);
   const [lightbox, setLightbox] = createSignal<string | null>(null);
-  const [copied, setCopied] = createSignal(false);
 
-  const copyInstall = () => {
-    navigator.clipboard?.writeText(INSTALL_CMD).catch(() => {});
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1600);
+  const navigate = (next: RouteId) => {
+    setRoute(next);
+    setMenuOpen(false);
+    const hash = next === "home" ? "#/" : `#/${next}`;
+    if (window.location.hash !== hash) {
+      window.history.pushState(null, "", hash);
+    }
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   };
 
+  onMount(() => {
+    const onHash = () => setRoute(parseHash());
+    window.addEventListener("hashchange", onHash);
+    window.addEventListener("popstate", onHash);
+    onCleanup(() => {
+      window.removeEventListener("hashchange", onHash);
+      window.removeEventListener("popstate", onHash);
+    });
+  });
+
+  // Scroll suave con Lenis sincronizado a los Hz del monitor (solo fuera del simulador)
+  createEffect(() => {
+    if (simOpen()) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const lenis = new Lenis({
+      duration: 0.85,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true,
+    });
+
+    let rafId = 0;
+    const raf = (time: number) => {
+      lenis.raf(time);
+      rafId = requestAnimationFrame(raf);
+    };
+    rafId = requestAnimationFrame(raf);
+
+    onCleanup(() => {
+      cancelAnimationFrame(rafId);
+      lenis.destroy();
+    });
+  });
+
+  const navItems: { id: RouteId; label: string }[] = [
+    { id: "home", label: "Inicio" },
+    { id: "arquitectura", label: "Arquitectura" },
+    { id: "atajos", label: "Atajos" },
+    { id: "instalar", label: "Instalar" },
+  ];
+
   return (
-    <Show when={!simOpen()} fallback={<DesktopSimulator onExit={() => setSimOpen(false)} />}>
-      <div class="page">
-        <header class="topbar-nav">
-          <a class="nav-brand" href="#">
-            <img src="/assets/arch.svg" alt="" class="arch-logo-icon" />
-            <span>TypeTest</span>
-          </a>
-
-          <div class="nav-right">
-            <a href="#capturas">Capturas</a>
-            <a href="#sistema">Sistema</a>
-            <a href="#atajos">Atajos</a>
-            <a href="#instalar">Instalar</a>
-            <button class="btn-solid" onClick={() => setSimOpen(true)}>
-              Probar escritorio
-            </button>
-          </div>
-        </header>
-
-        <section class="hero-cover">
-          <div class="hero-bg" />
-
-          <div class="hero-top">
-            <span class="hero-kicker">ARCH LINUX · HYPRLAND 0.57 · GTK4 · RUST</span>
-            <span class="hero-kicker">LIQUID GLASS / GEIST</span>
-          </div>
-
-          <div class="hero-bottom">
-            <h1 class="hero-title">
-              TypeTest
-              <br />
-              Dotfiles.
-            </h1>
-
-            <div class="hero-side">
-              <p>
-                Entorno completo sobre Hyprland en Lua con shell propia en GTK4/TypeScript,
-                animaciones calibradas a la frecuencia del monitor y herramientas nativas en Rust.
-              </p>
-              <div class="hero-actions">
-                <button class="btn-solid" onClick={() => setSimOpen(true)}>
-                  Abrir escritorio en vivo
-                </button>
-                <a class="btn-ghost" href="#instalar" style={{ "text-decoration": "none" }}>
-                  Instalar
-                </a>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="capturas" class="ed-section">
-          <div class="ed-lead">
-            <div class="ed-label">01 / Capturas</div>
-            <div class="gallery-mosaic">
-              <div class="gallery-col">
-                <figure class="ed-shot" onClick={() => setLightbox("/assets/shot-waves-kitty.jpg")}>
-                  <img src="/assets/shot-waves-kitty.jpg" alt="Kitty con fastfetch sobre ondas azules" />
-                  <figcaption>
-                    <strong>Kitty + Fastfetch</strong>
-                    <span>Hyprland 0.57 · Borde 45°</span>
-                  </figcaption>
-                </figure>
-                <figure class="ed-shot" onClick={() => setLightbox("/assets/shot-desktop.jpg")}>
-                  <img src="/assets/shot-desktop.jpg" alt="Escritorio limpio lago alpino" loading="lazy" />
-                  <figcaption>
-                    <strong>Escritorio · Lago alpino</strong>
-                    <span>Barra 3 islas · awww</span>
-                  </figcaption>
-                </figure>
-              </div>
-
-              <div class="gallery-col">
-                <figure class="ed-shot" onClick={() => setLightbox("/assets/wallpaper-waves.jpg")}>
-                  <img src="/assets/wallpaper-waves.jpg" alt="Fondo ondas azules" loading="lazy" />
-                  <figcaption>
-                    <strong>Ondas azules</strong>
-                    <span>1920×1080</span>
-                  </figcaption>
-                </figure>
-                <figure class="ed-shot" onClick={() => setLightbox("/assets/shot-terminal.jpg")}>
-                  <img src="/assets/shot-terminal.jpg" alt="Terminal traslúcida" loading="lazy" />
-                  <figcaption>
-                    <strong>Liquid Glass</strong>
-                    <span>Blur 2 pasadas</span>
-                  </figcaption>
-                </figure>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="sistema" class="ed-section">
-          <div class="ed-lead">
-            <div class="ed-label">02 / Sistema</div>
-            <div class="spec-list">
-              <For each={SPECS}>
-                {([k, v, code]) => (
-                  <div class="spec-row">
-                    <div class="spec-k">{k}</div>
-                    <div class="spec-v">{v}</div>
-                    <div class="spec-code">{code}</div>
-                  </div>
-                )}
-              </For>
-            </div>
-          </div>
-        </section>
-
-        <section id="atajos" class="ed-section">
-          <div class="ed-lead">
-            <div class="ed-label">03 / Atajos</div>
-            <div class="spec-list">
-              <For each={KEYBINDS}>
-                {([combo, desc]) => (
-                  <div class="spec-row">
-                    <div class="spec-code" style={{ color: "var(--fg-primary)" }}>{combo}</div>
-                    <div class="spec-v">{desc}</div>
-                    <div class="spec-code">hyprland.lua</div>
-                  </div>
-                )}
-              </For>
-            </div>
-          </div>
-        </section>
-
-        <section id="instalar" class="ed-section">
-          <div class="ed-lead">
-            <div class="ed-label">04 / Instalar</div>
-            <div class="install-line">
-              <pre>{INSTALL_CMD}</pre>
-              <button class="btn-solid" onClick={copyInstall}>
-                {copied() ? "Copiado" : "Copiar"}
+    <>
+      <Show
+        when={!simOpen()}
+        fallback={
+          <Suspense fallback={<div class="desktop-stage" />}>
+            <DesktopSimulator onExit={() => setSimOpen(false)} />
+          </Suspense>
+        }
+      >
+        <div class="home">
+          <header class="site-header">
+            <div class="header-inner">
+              <button class="brand" onClick={() => navigate("home")}>
+                <img src="/assets/arch.svg" alt="" class="arch-logo-icon" />
+                <span>TypeTest</span>
               </button>
-            </div>
-          </div>
-        </section>
 
-        <footer class="ed-footer">
-          <span>TypeTest</span>
-          <span>Hyprland · GTK4 · Rust · SolidJS</span>
-        </footer>
-      </div>
+              <nav class="desktop-nav">
+                {navItems.map((item) => (
+                  <button
+                    class="nav-item"
+                    classList={{ active: route() === item.id }}
+                    onClick={() => navigate(item.id)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </nav>
+
+              <div class="header-actions">
+                <button class="btn-primary" onClick={() => setSimOpen(true)}>
+                  <Maximize2 size={14} />
+                  <span>Simulador</span>
+                </button>
+                <button
+                  class="mobile-menu-btn"
+                  aria-label="Menú"
+                  onClick={() => setMenuOpen((o) => !o)}
+                >
+                  <Show when={menuOpen()} fallback={<Menu size={20} />}>
+                    <X size={20} />
+                  </Show>
+                </button>
+              </div>
+            </div>
+
+            <Show when={menuOpen()}>
+              <nav class="mobile-drawer">
+                {navItems.map((item) => (
+                  <button
+                    class="mobile-nav-item"
+                    classList={{ active: route() === item.id }}
+                    onClick={() => navigate(item.id)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+                <button class="btn-primary full" onClick={() => { setMenuOpen(false); setSimOpen(true); }}>
+                  <Monitor size={15} />
+                  <span>Abrir escritorio en vivo</span>
+                </button>
+              </nav>
+            </Show>
+          </header>
+
+          <main class="home-main">
+            <Switch>
+              <Match when={route() === "home"}>
+                <HomePage
+                  onNavigate={navigate}
+                  onOpenSim={() => setSimOpen(true)}
+                  onLightbox={setLightbox}
+                />
+              </Match>
+              <Match when={route() === "arquitectura"}>
+                <ArchPage />
+              </Match>
+              <Match when={route() === "atajos"}>
+                <KeybindsPage />
+              </Match>
+              <Match when={route() === "instalar"}>
+                <InstallPage />
+              </Match>
+            </Switch>
+          </main>
+
+          <footer class="site-foot">
+            <span>TypeTest Dotfiles</span>
+            <span>Hyprland 0.57 · GTK4 · Rust · SolidJS</span>
+          </footer>
+        </div>
+      </Show>
+
+      <Show when={booting()}>
+        <BootIntro onDone={() => setBooting(false)} />
+      </Show>
 
       <Show when={lightbox()}>
         {(url) => (
@@ -186,6 +180,6 @@ export default function App() {
           </div>
         )}
       </Show>
-    </Show>
+    </>
   );
 }

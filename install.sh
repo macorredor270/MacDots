@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# TypeTest · lanzador POSIX del instalador.
+# macdots (MAC) · lanzador POSIX del instalador.
 # Compatible con sh, bash, zsh, fish (vía shebang), dash, TTY pura y shell de emergencia.
 
 set -eu
@@ -75,7 +75,7 @@ ensure_cargo() {
 
 if needs_build; then
   ensure_cargo
-  say "Compilando instalador de TypeTest (release)..."
+  say "Compilando instalador de macdots (release)..."
   cargo build --release -p instalador --manifest-path "$REPO_DIR/Cargo.toml"
 fi
 

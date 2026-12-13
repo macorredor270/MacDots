@@ -8,8 +8,22 @@ export interface KittyWindowProps {
 
 interface LogEntry {
   text: string;
+  cmd?: string;
   tone?: "muted" | "accent" | "green";
 }
+
+const HomeIcon = () => (
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M12 3.1 2.8 11h2.7v9.5h5.2v-6h2.6v6h5.2V11h2.7L12 3.1z" />
+  </svg>
+);
+
+const ClockIcon = () => (
+  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="9.5" />
+    <path d="M12 7v5l3.2 2" />
+  </svg>
+);
 
 export function KittyWindow(props: KittyWindowProps) {
   let inputRef: HTMLInputElement | undefined;
@@ -28,7 +42,7 @@ export function KittyWindow(props: KittyWindowProps) {
     setHistory((h) => [cmd, ...h.slice(0, 29)]);
     setHistIdx(-1);
 
-    const next: LogEntry[] = [{ text: `⌂ ~ » ${cmd}`, tone: "accent" }];
+    const next: LogEntry[] = [{ text: cmd, cmd }];
     const lower = cmd.toLowerCase();
 
     if (lower === "clear") {
@@ -103,18 +117,22 @@ export function KittyWindow(props: KittyWindowProps) {
     <div class="kitty-body" onClick={() => inputRef?.focus()}>
       {showFetch() && (
         <div class="fastfetch-grid">
-          <svg class="arch-svg" viewBox="0 0 256 256" fill="none">
-            <path
-              d="M128 16C116 46 105 66 93 88c10 10 22 22 40 35-20-8-34-16-45-25-17 31-36 68-68 128 38-22 68-36 94-41-1-6-2-12-2-18 0-22 11-39 24-39 12 0 21 11 21 27 0 10-2 20-4 30 27 5 55 19 88 41-13-24-24-46-35-66-11-9-23-19-46-31 17 4 29 10 39 16-28-54-42-81-71-130z"
-              fill="#6ea8fe"
-            />
-          </svg>
+          <div class="arch-logo-wrap">
+            <svg class="arch-svg" viewBox="0 0 256 256" fill="none">
+              <path
+                d="M128 16C116 46 105 66 93 88c10 10 22 22 40 35-20-8-34-16-45-25-17 31-36 68-68 128 38-22 68-36 94-41-1-6-2-12-2-18 0-22 11-39 24-39 12 0 21 11 21 27 0 10-2 20-4 30 27 5 55 19 88 41-13-24-24-46-35-66-11-9-23-19-46-31 17 4 29 10 39 16-28-54-42-81-71-130z"
+                fill="#52a8ff"
+              />
+            </svg>
+            <span class="arch-tm">TM</span>
+          </div>
           <div>
             <div class="ff-host">
               {SYSTEM_PROFILE.user}<span>@</span>{SYSTEM_PROFILE.host}
             </div>
             <div class="ff-row"><span class="k">OS</span><span class="v">{SYSTEM_PROFILE.os}</span></div>
             <div class="ff-row"><span class="k">Kernel</span><span class="v">{SYSTEM_PROFILE.kernel}</span></div>
+            <div class="ff-row"><span class="k">Uptime</span><span class="v">3 hours, 40 mins</span></div>
             <div class="ff-row"><span class="k">Packages</span><span class="v">{SYSTEM_PROFILE.packages}</span></div>
             <div class="ff-row"><span class="k">Shell</span><span class="v">{SYSTEM_PROFILE.shell}</span></div>
             <div class="ff-row"><span class="k">Terminal</span><span class="v">{SYSTEM_PROFILE.terminal}</span></div>
@@ -134,7 +152,17 @@ export function KittyWindow(props: KittyWindowProps) {
       )}
 
       <For each={logs()}>
-        {(entry) => <div class={`term-line ${entry.tone ?? ""}`}>{entry.text}</div>}
+        {(entry) =>
+          entry.cmd ? (
+            <div class="term-cmd-echo">
+              <span class="prompt-pill"><HomeIcon /> ~</span>
+              <span class="prompt-chev">»</span>
+              <span class="term-cmd-text">{entry.cmd}</span>
+            </div>
+          ) : (
+            <div class={`term-line ${entry.tone ?? ""}`}>{entry.text}</div>
+          )
+        }
       </For>
 
       <form
@@ -145,10 +173,11 @@ export function KittyWindow(props: KittyWindowProps) {
           setInput("");
         }}
       >
-        <span class="prompt-pill">⌂ ~</span>
+        <span class="prompt-pill"><HomeIcon /> ~</span>
         <span class="prompt-chev">»</span>
         <input
           ref={inputRef}
+          autofocus
           value={input()}
           onInput={(e) => setInput(e.currentTarget.value)}
           onKeyDown={(e) => {
@@ -169,7 +198,7 @@ export function KittyWindow(props: KittyWindowProps) {
           spellcheck={false}
           autocomplete="off"
         />
-        <span class="prompt-clock">{nowClock()}</span>
+        <span class="prompt-clock"><ClockIcon /> {nowClock()}</span>
       </form>
     </div>
   );

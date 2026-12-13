@@ -1,4 +1,4 @@
-# TypeTest · paquetes oficiales (Arch Linux / CachyOS).
+# macdots · paquetes oficiales (Arch Linux / CachyOS).
 # Una línea por paquete; # = comentario.
 # El instalador instala solo lo que falta y omite paquetes inexistentes en tus repos.
 

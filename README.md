@@ -1,14 +1,15 @@
 <div align="center">
 
-<img src="docs/assets/banner.svg" alt="MAC · TypeTest" width="100%" />
+<img src="docs/assets/banner.svg" alt="MAC · macdots" width="100%" />
 
 <br />
 <br />
 
-**Entorno de escritorio minimalista y de ultra-baja latencia para Arch Linux / CachyOS + Hyprland.**  
-*Estructura y tipografía estilo Vercel Geist · Materiales y capas estilo Apple Liquid Glass · Núcleo en Rust.*
+**`macdots` — entorno de escritorio minimalista y de ultra-baja latencia para Arch Linux / CachyOS + Hyprland.**  
+*Estructura y tipografía estilo Vercel Geist · Materiales Apple Liquid Glass · Núcleo e instalador en Rust (`MAC`).*
 
 <p>
+  <img src="https://img.shields.io/badge/macdots-v4.0-EDEDED?style=flat-square&labelColor=111114" alt="macdots v4.0" />
   <img src="https://img.shields.io/badge/OS-Arch%20%7C%20CachyOS-0C0C0E?style=flat-square&logo=archlinux&logoColor=EDEDED" alt="Arch / CachyOS" />
   <img src="https://img.shields.io/badge/WM-Hyprland-0C0C0E?style=flat-square&logo=wayland&logoColor=EDEDED" alt="Hyprland" />
   <img src="https://img.shields.io/badge/Shell-AGS%20v3%20%2B%20GTK4-0C0C0E?style=flat-square&logo=typescript&logoColor=EDEDED" alt="AGS v3 + GTK4" />
@@ -18,7 +19,7 @@
 
 <br />
 
-<img src="docs/assets/shot-desktop.jpg" alt="Escritorio TypeTest en Hyprland" width="100%" />
+<img src="docs/assets/shot-desktop.jpg" alt="Escritorio macdots en Hyprland" width="100%" />
 
 </div>
 
@@ -33,7 +34,7 @@
       <p align="center"><sub><b>Kitty + Fastfetch + Starship</b> · paleta monocroma Geist</sub></p>
     </td>
     <td width="50%">
-      <img src="docs/assets/shot-waves-kitty.jpg" alt="Escritorio con wallpaper y terminal" width="100%" />
+      <img src="docs/assets/shot-waves-kitty.jpg" alt="Escritorio macdots con wallpaper" width="100%" />
       <p align="center"><sub><b>Liquid Glass</b> · blur real por capa en Hyprland</sub></p>
     </td>
   </tr>
@@ -41,13 +42,14 @@
 
 ---
 
-## Por qué TypeTest
+## Por qué `macdots`
 
 | Pilar | Detalle técnico |
 | :--- | :--- |
 | **Ultra-ligero (~10 MB RAM)** | `crates/shell-core` (Rust) escucha sockets de Hyprland y `pactl subscribe` sin hacer *forks* en el tick de 1 Hz y deduplica snapshots JSON antes de emitir. |
-| **Diseño coherente** | Barra de 3 islas flotantes, popovers (calendario, sistema, Wi-Fi/Bluetooth, reproductor MPRIS, mapa de escritorios), lockscreen nativo con PAM, selector de fondos 16:10, Rofi, Mako y Kitty compartiendo los mismos tokens. |
-| **Instalador ultrarrobusto** | `install.sh` en **POSIX `sh` puro** (compatible con `sh`, `bash`, `zsh`, `fish`, TTY pura `tty1–tty6`, chroot y shell de emergencia). Compila Rust automáticamente si falta. |
+| **Panel de Ajustes en tiempo real** | Ventana nativa (`Super + ,` o icono derecho de la barra) con control en vivo de **Hyprland** (`gaps`, `rounding`, `blur`, `Game Mode`), **Barra**, **Monitores HiDPI**, **Mezclador de audio por app**, **Wi-Fi**, **Bluetooth** y **Energía**. |
+| **Diseño coherente** | Barra de 3 islas flotantes, popovers (calendario, sistema, audio/red, reproductor MPRIS, mapa de escritorios), OSD flotante, lockscreen nativo con PAM, selector de fondos 16:10, Rofi, Mako y Kitty compartiendo los mismos tokens. |
+| **Instalador `MAC` ultrarrobusto** | `install.sh` en **POSIX `sh` puro** (compatible con `sh`, `bash`, `zsh`, `fish`, TTY pura `tty1–tty6`, chroot y shell de emergencia) con banner 3D raycast en Rust puro. |
 | **Actualización inteligente** | `./actualizar.sh` (o `./install.sh --actualizar`) lee qué archivos cambiaron en git y solo recompila, re-enlaza o recarga en vivo (`ags`, `hyprctl`, `makoctl`) los módulos afectados. |
 | **Claude Code integrado** | Configuración custom nativa en `extras/claude/` (`settings.json`, `CLAUDE.md`, agentes, comandos, skills, hooks y tema) enlazada automáticamente a `~/.claude/`. |
 
@@ -89,7 +91,7 @@ Si solo cambiaste la barra o `style.css`, recarga únicamente `ags` sin reinstal
 
 ## Compatibilidad de hardware
 
-El instalador detecta automáticamente el equipo y adapta drivers, servicios, escalado y variables de Hyprland sin intervención manual:
+El instalador de `macdots` detecta automáticamente el equipo y adapta drivers, servicios, escalado y variables de Hyprland sin intervención manual:
 
 | Entorno | Detección automática y ajustes aplicados |
 | :--- | :--- |
@@ -107,7 +109,8 @@ El instalador detecta automáticamente el equipo y adapta drivers, servicios, es
 | Atajo | Acción |
 | :--- | :--- |
 | `Super + Enter` | Abrir terminal (`kitty`) |
-| `Super + D` | Lanzador de aplicaciones (`rofi`) |
+| `Super + D` | Lanzador de aplicaciones (`rofi` con búsqueda difusa `fzf`) |
+| `Super + ,` | Panel de Ajustes de `macdots` (Hyprland, Barra, Audio, Red, BT, Energía) |
 | `Super + Q` | Cerrar ventana activa |
 | `Super + 1–0` | Cambiar de escritorio (`Shift` mueve la ventana) |
 | `Ctrl + Alt + W` | Selector de fondos de pantalla (`Super + Shift + W` aleatorio) |
@@ -121,16 +124,16 @@ El instalador detecta automáticamente el equipo y adapta drivers, servicios, es
 ## Arquitectura y estructura
 
 ```text
-TypeTest/
+macdots/
 ├── install.sh                # Bootstrapper POSIX (sh / bash / zsh / fish / TTY)
 ├── actualizar.sh             # Actualizador incremental inteligente
 ├── Cargo.toml                # Workspace Rust unificado
 ├── app.tsx · style.css       # Shell AGS v3 + GTK4 y tokens Vercel/Geist + Liquid Glass
-├── src/                      # Módulos TypeScript: bar, popovers, lockscreen, fondos, services
+├── src/                      # Módulos TypeScript: bar, popovers, settings, osd, lockscreen, fondos, services
 ├── crates/
 │   ├── shell-core/           # Daemon Rust residente (~10 MB RAM): Hyprland, PipeWire, sysfs, batería
-│   ├── mac/                  # CLI del escritorio: fondo, screenshot, rofi-clipboard, fmt-code, claude-sessions
-│   └── instalador/           # Instalador + actualizador + banner 3D raycast en Rust puro
+│   ├── mac/                  # CLI MAC: fondo, screenshot, rofi-clipboard, fmt-code, claude-sessions
+│   └── instalador/           # Instalador + actualizador + banner 3D MAC en Rust puro
 ├── config/                   # Dotfiles enlazados a ~/.config/ (Hyprland, Kitty, Rofi, Mako, Starship…)
 ├── extras/                   # Claude Code custom (~/.claude) y ecualización PipeWire
 ├── shell/                    # .zshrc y .bashrc

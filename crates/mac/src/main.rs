@@ -1,4 +1,4 @@
-//! MAC — herramientas CLI del escritorio TypeTest en un solo binario.
+//! MAC — herramientas CLI del escritorio macdots en un solo binario.
 //!
 //! Se puede llamar como `mac ORDEN` o mediante un enlace con el nombre de la
 //! orden (`fondo`, `screenshot`, `rofi-clipboard`, `fmt-code`, `claude-sessions`).
@@ -54,7 +54,7 @@ fn main() {
 
 fn print_help() {
     println!(
-        "mac — herramientas del escritorio TypeTest\n\
+        "mac — herramientas del escritorio macdots\n\
 \n\
   mac fondo […]                     gestión de fondos (también como `fondo`)\n\
   mac screenshot region|full        captura al portapapeles\n\
@@ -62,6 +62,6 @@ fn print_help() {
   mac fmt-code [--lang X] ARCHIVO   formatea un archivo\n\
   mac claude-sessions [--here|--pick]   sesiones de Claude Code\n\
 \n\
-Los enlaces con estos nombres se crean al ejecutar el instalador de TypeTest."
+Los enlaces con estos nombres se crean al ejecutar el instalador de macdots."
     );
 }

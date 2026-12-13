@@ -1,4 +1,4 @@
-# TypeTest · paquetes del AUR (instalados con paru o yay sin sudo).
+# macdots · paquetes del AUR (instalados con paru o yay sin sudo).
 libastal-io-git
 libastal-git
 libastal-4-git

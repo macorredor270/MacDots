@@ -1,4 +1,4 @@
-# Guía del Instalador de TypeTest
+# Guía del Instalador de macdots (MAC)
 
 El instalador está dividido en dos piezas:
 1. **`install.sh`** (POSIX `sh` puro): funciona desde `sh`, `bash`, `zsh`, `fish`, `dash`, consolas TTY (`tty1–tty6`) y shells de emergencia. Si falta `cargo`, instala `rust base-devel git` en Arch/CachyOS y compila `target/release/instalador`.

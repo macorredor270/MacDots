@@ -653,7 +653,7 @@ pub fn copiar_con_permisos(from: &Path, to: &Path) -> Result<(), String> {
 
 pub fn print_help() {
     println!(
-        "TypeTest · instalador para Arch / CachyOS + Hyprland\n\
+        "MAC · macdots — instalador para Arch / CachyOS + Hyprland\n\
 \n\
   ./install.sh [OPCIONES]\n\
   ./actualizar.sh [OPCIONES]\n\

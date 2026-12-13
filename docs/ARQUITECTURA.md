@@ -1,8 +1,8 @@
-# Arquitectura de TypeTest
+# Arquitectura de macdots
 
 ## Visión general
 
-TypeTest separa la capa de presentación (TypeScript + GTK4 en AGS v3) del trabajo de sistema en tiempo real (Rust), evitando sondeos costosos desde JavaScript y manteniendo un consumo mínimo de RAM y CPU.
+macdots separa la capa de presentación (TypeScript + GTK4 en AGS v3) del trabajo de sistema en tiempo real (Rust), evitando sondeos costosos desde JavaScript y manteniendo un consumo mínimo de RAM y CPU.
 
 ```text
 Hyprland IPC + PipeWire (pactl) + /proc + /sys

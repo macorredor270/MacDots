@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# TypeTest · actualizador rápido POSIX (compatible con sh, bash, zsh, fish y TTY).
+# macdots (MAC) · actualizador rápido POSIX (compatible con sh, bash, zsh, fish y TTY).
 # Comprueba cambios en el repositorio y aplica/recarga solo lo que haya cambiado.
 
 set -eu

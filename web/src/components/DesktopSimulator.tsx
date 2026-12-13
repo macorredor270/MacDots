@@ -6,6 +6,7 @@ import { BtopWindow } from "./BtopWindow";
 import { LockScreen } from "./LockScreen";
 import { FondosModal } from "./FondosModal";
 import { computeDwindle, initDwindleEngine } from "../engine/dwindle";
+import { getBlurredWallpaper } from "../engine/blurCache";
 import { createShellTelemetry } from "../services/shellState";
 
 type AppKind = "kitty" | "btop";
@@ -46,6 +47,12 @@ export function DesktopSimulator(props: DesktopSimulatorProps) {
   const [activeWs, setActiveWs] = createSignal(1);
   const [slideDir, setSlideDir] = createSignal<"left" | "right" | null>(null);
   const [wallpaper, setWallpaper] = createSignal("/assets/wallpaper-waves.jpg");
+  const [blurredWall, setBlurredWall] = createSignal("/assets/wallpaper-waves.jpg");
+
+  const applyWallpaper = (url: string) => {
+    setWallpaper(url);
+    getBlurredWallpaper(url).then(setBlurredWall);
+  };
   const [rofiOpen, setRofiOpen] = createSignal(false);
   const [rofiQuery, setRofiQuery] = createSignal("");
   const [fondosOpen, setFondosOpen] = createSignal(false);
@@ -199,6 +206,7 @@ export function DesktopSimulator(props: DesktopSimulatorProps) {
   onMount(() => {
     const stopTelemetry = telemetry.start();
     initDwindleEngine();
+    getBlurredWallpaper(wallpaper()).then(setBlurredWall);
     measure();
     const ro = new ResizeObserver(measure);
     if (viewportRef) ro.observe(viewportRef);
@@ -329,7 +337,14 @@ export function DesktopSimulator(props: DesktopSimulatorProps) {
                     onPointerEnter={() => draggingId() === null && setActiveWinId(win.id)}
                     onPointerDown={(e) => { setActiveWinId(win.id); startDrag(win, e); }}
                   >
-                    <div class="hypr-win-surface">
+                    <div
+                      class="hypr-win-surface"
+                      style={{
+                        "background-image": `linear-gradient(rgba(14, 14, 18, 0.78), rgba(14, 14, 18, 0.78)), url(${blurredWall()})`,
+                        "background-size": `100% 100%, ${vp().w}px ${vp().h + 42}px`,
+                        "background-position": `0 0, ${-rect().x - 2}px ${-rect().y - 44}px`,
+                      }}
+                    >
                       <div class="win-body">
                         <Show when={win.kind === "kitty"}>
                           <KittyWindow
@@ -400,11 +415,16 @@ export function DesktopSimulator(props: DesktopSimulatorProps) {
       </Show>
 
       <Show when={fondosOpen()}>
-        <FondosModal current={wallpaper} onSelect={setWallpaper} onClose={() => setFondosOpen(false)} />
+        <FondosModal current={wallpaper} onSelect={applyWallpaper} onClose={() => setFondosOpen(false)} />
       </Show>
 
       <Show when={locked()}>
-        <LockScreen shell={telemetry.shell} onUnlock={() => setLocked(false)} />
+        <LockScreen
+          shell={telemetry.shell}
+          backdropUrl={blurredWall}
+          onToggleMute={telemetry.toggleMute}
+          onUnlock={() => setLocked(false)}
+        />
       </Show>
     </section>
   );
