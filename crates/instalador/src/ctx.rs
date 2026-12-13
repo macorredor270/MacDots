@@ -47,6 +47,7 @@ pub struct Options {
     pub solo: Option<String>,
     pub pantallas: bool,
     pub claude: bool,
+    pub idioma: Option<&'static str>,
 }
 
 impl Options {
@@ -64,6 +65,15 @@ impl Options {
                 "--sin-rendimiento" => o.sin_rendimiento = true,
                 "--pantallas" => o.pantallas = true,
                 "--claude" => o.claude = true,
+                s if s.starts_with("--idioma=") => {
+                    let id = s.trim_start_matches("--idioma=");
+                    o.idioma = Some(crate::idioma::conocido(id).ok_or_else(|| {
+                        format!(
+                            "idioma desconocido: {id} (usa uno de: {})",
+                            crate::idioma::IDIOMAS.join(", ")
+                        )
+                    })?);
+                }
                 "--solo" => {
                     let fase = iter
                         .next()
@@ -738,6 +748,7 @@ pub fn print_help() {
 \n\
   ./instalar.sh      instala todo (repetirlo repara lo que falte)\n\
   ./actualizar.sh    baja la última versión y la aplica\n\
+  --idioma=XX        es en pt fr de it ru pl tr zh ja ko (por defecto, el del sistema)\n\
 \n\
 Después de instalar puedes escribir «instalar» o «actualizar» en cualquier carpeta."
     );

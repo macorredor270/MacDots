@@ -1,3 +1,4 @@
+import { tx } from "../i18n"
 import GLib from "gi://GLib"
 import { createState } from "ags"
 import { execAsync, subprocess, type Process } from "ags/process"
@@ -64,7 +65,7 @@ let mediaVolBusy = false
 
 export function prettyPlayerName(raw: string): string {
   const base = raw.split(".")[0] || raw
-  if (!base) return "Reproductor"
+  if (!base) return tx("Reproductor")
   const lower = base.toLowerCase()
   if (lower === "spotify") return "Spotify"
   if (lower === "firefox") return "Firefox"

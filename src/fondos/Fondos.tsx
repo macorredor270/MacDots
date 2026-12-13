@@ -1,3 +1,4 @@
+import { tx } from "../i18n"
 import Gio from "gi://Gio"
 import GLib from "gi://GLib"
 import Pango from "gi://Pango"
@@ -90,10 +91,10 @@ function recomputeFiltered(scanning = false) {
     setEmptyHint("")
   } else if (wallDirs.get().length === 0) {
     setEmptyHint(
-      "No hay carpetas configuradas. Pulsa «Examinar» para añadir una.",
+      tx("No hay carpetas configuradas. Pulsa «Examinar» para añadir una."),
     )
   } else {
-    setEmptyHint("Sin fondos en esta vista.")
+    setEmptyHint(tx("Sin fondos en esta vista."))
   }
 }
 
@@ -420,7 +421,7 @@ function WallpaperCell(item: WallpaperItem | null) {
           <label
             cssClasses={["wall-active-badge"]}
             visible={currentWall((cw) => isSelectedWall(item, cw))}
-            label="Activo"
+            label={tx("Activo")}
           />
         </box>
       </box>
@@ -485,7 +486,7 @@ export function Fondos(monitor: Gdk.Monitor) {
               <Gtk.Entry
                 cssClasses={["fondos-search"]}
                 hexpand
-                placeholderText="Buscar fondo..."
+                placeholderText={tx("Buscar fondo...")}
                 $={(self: Gtk.Entry) => {
                   searchEntryRef = self
                   self.connect("notify::text", () => {
@@ -516,7 +517,7 @@ export function Fondos(monitor: Gdk.Monitor) {
             >
               <box spacing={6}>
                 <label cssClasses={["nf"]} label={"\uf07b"} />
-                <label label={wallDirs((d) => `Carpetas (${d.length})`)} />
+                <label label={wallDirs((d) => tx("Carpetas ({0})", d.length))} />
               </box>
             </button>
 
@@ -529,7 +530,7 @@ export function Fondos(monitor: Gdk.Monitor) {
             >
               <box spacing={6}>
                 <label cssClasses={["nf"]} label={"\uf067"} />
-                <label label="Examinar" />
+                <label label={tx("Examinar")} />
               </box>
             </button>
           </box>
@@ -551,7 +552,7 @@ export function Fondos(monitor: Gdk.Monitor) {
                   <button
                     $type="end"
                     cssClasses={["dir-del-btn"]}
-                    tooltipText="Quitar carpeta"
+                    tooltipText={tx("Quitar carpeta")}
                     onClicked={() => removeFolderPath(dir.path)}
                   >
                     <label cssClasses={["nf"]} label={"\uf00d"} />
@@ -563,7 +564,7 @@ export function Fondos(monitor: Gdk.Monitor) {
               cssClasses={["dir-empty"]}
               xalign={0}
               visible={wallDirs((d) => d.length === 0)}
-              label="Sin carpetas configuradas."
+              label={tx("Sin carpetas configuradas.")}
             />
           </box>
 
@@ -578,7 +579,7 @@ export function Fondos(monitor: Gdk.Monitor) {
                 recomputeFiltered(false)
               }}
             >
-              <label label="Todas" />
+              <label label={tx("Todas")} />
             </button>
             <For each={wallDirs}>
               {(dir) => (
@@ -600,7 +601,7 @@ export function Fondos(monitor: Gdk.Monitor) {
                   <button
                     focusable={false}
                     cssClasses={["chip-del"]}
-                    tooltipText={`Quitar ${dir.short}`}
+                    tooltipText={tx("Quitar {0}", dir.short)}
                     onClicked={() => removeFolderPath(dir.path)}
                   >
                     <label cssClasses={["nf"]} label={"\uf00d"} />

@@ -1,3 +1,4 @@
+import { tx } from "../i18n"
 import GLib from "gi://GLib"
 import Pango from "gi://Pango"
 import app from "ags/gtk4/app"
@@ -102,11 +103,11 @@ function ensureWindow() {
 
 
 const NAV_ITEMS: { id: WelcomeTab; label: string; icon: string }[] = [
-  { id: "bienvenida", label: "Bienvenida", icon: "arch.svg" },
-  { id: "atajos", label: "Atajos de teclado", icon: "desktop.svg" },
-  { id: "monitor", label: "Monitor y diagnóstico", icon: "cpu.svg" },
-  { id: "novedades", label: "Novedades", icon: "bar.svg" },
-  { id: "acerca", label: "Acerca de", icon: "display.svg" },
+  { id: "bienvenida", label: tx("Bienvenida"), icon: "arch.svg" },
+  { id: "atajos", label: tx("Atajos de teclado"), icon: "desktop.svg" },
+  { id: "monitor", label: tx("Monitor y diagnóstico"), icon: "cpu.svg" },
+  { id: "novedades", label: tx("Novedades"), icon: "bar.svg" },
+  { id: "acerca", label: tx("Acerca de"), icon: "display.svg" },
 ]
 
 const SHORTCUT_GROUPS: {
@@ -114,31 +115,31 @@ const SHORTCUT_GROUPS: {
   items: { keys: string; desc: string }[]
 }[] = [
   {
-    group: "Escritorio y lanzadores",
+    group: tx("Escritorio y lanzadores"),
     items: [
-      { keys: "Super + D / Alt + Space", desc: "Lanzador de aplicaciones (Rofi)" },
-      { keys: "Super + Return / Ctrl + Alt + T", desc: "Abrir terminal (Kitty)" },
-      { keys: "Super + E", desc: "Gestor de archivos (Nautilus)" },
-      { keys: "Super + ,", desc: "Ajustes del sistema" },
-      { keys: "Super + H", desc: "Bienvenida, diagnóstico y novedades" },
-      { keys: "Ctrl + Shift + Esc", desc: "Monitor de procesos nativo" },
-      { keys: "Ctrl + Alt + W", desc: "Selector de fondos" },
-      { keys: "Super + L", desc: "Bloquear sesión" },
+      { keys: "Super + D / Alt + Space", desc: tx("Lanzador de aplicaciones (Rofi)") },
+      { keys: "Super + Return / Ctrl + Alt + T", desc: tx("Abrir terminal (Kitty)") },
+      { keys: "Super + E", desc: tx("Gestor de archivos (Nautilus)") },
+      { keys: "Super + ,", desc: tx("Ajustes del sistema") },
+      { keys: "Super + H", desc: tx("Bienvenida, diagnóstico y novedades") },
+      { keys: "Ctrl + Shift + Esc", desc: tx("Monitor de procesos nativo") },
+      { keys: "Ctrl + Alt + W", desc: tx("Selector de fondos") },
+      { keys: "Super + L", desc: tx("Bloquear sesión") },
     ],
   },
   {
-    group: "Conectividad, audio y capturas",
+    group: tx("Conectividad, audio y capturas"),
     items: [
-      { keys: "Super + W / B / A", desc: "Wi-Fi / Bluetooth / Audio y EQ" },
-      { keys: "Super + Esc", desc: "Menú de energía y sesión" },
-      { keys: "Super + Shift + V", desc: "Historial del portapapeles" },
-      { keys: "Ctrl + Alt + ↑ / ↓", desc: "Volumen progresivo (±5%)" },
-      { keys: "Super + S / Shift + S", desc: "Captura de región / pantalla" },
-      { keys: "Ctrl + Alt + P", desc: "Copiar ruta de última captura" },
-      { keys: "Super + Shift + A / R / C", desc: "Anotar / Grabar / Color" },
-      { keys: "Super + N", desc: "Notificaciones" },
-      { keys: "Super + Q / F / V", desc: "Cerrar / Pantalla completa / Flotante" },
-      { keys: "Super + 1–0 / Shift + 1–0", desc: "Cambiar / Mover de escritorio" },
+      { keys: "Super + W / B / A", desc: tx("Wi-Fi / Bluetooth / Audio y EQ") },
+      { keys: "Super + Esc", desc: tx("Menú de energía y sesión") },
+      { keys: "Super + Shift + V", desc: tx("Historial del portapapeles") },
+      { keys: "Ctrl + Alt + ↑ / ↓", desc: tx("Volumen progresivo (±5%)") },
+      { keys: "Super + S / Shift + S", desc: tx("Captura de región / pantalla") },
+      { keys: "Ctrl + Alt + P", desc: tx("Copiar ruta de última captura") },
+      { keys: "Super + Shift + A / R / C", desc: tx("Anotar / Grabar / Color") },
+      { keys: "Super + N", desc: tx("Notificaciones") },
+      { keys: "Super + Q / F / V", desc: tx("Cerrar / Pantalla completa / Flotante") },
+      { keys: "Super + 1–0 / Shift + 1–0", desc: tx("Cambiar / Mover de escritorio") },
     ],
   },
 ]
@@ -332,13 +333,13 @@ export function Welcome(monitor: Gdk.Monitor) {
                   openUpdaterModal(false)
                 }}
               >
-                <label label="Abrir actualizador" />
+                <label label={tx("Abrir actualizador")} />
               </button>
               <button
                 cssClasses={["set-btn"]}
                 onClicked={() => closeWelcomeModal()}
               >
-                <label label="Cerrar (Esc)" />
+                <label label={tx("Cerrar (Esc)")} />
               </button>
             </box>
           </box>
@@ -363,8 +364,8 @@ export function Welcome(monitor: Gdk.Monitor) {
                 visible={activeTab((t) => t === "bienvenida")}
               >
                 <WlcPageHead
-                  title="Bienvenido a MacDots"
-                  subtitle="Arch / CachyOS con Hyprland"
+                  title={tx("Bienvenido a MacDots")}
+                  subtitle={tx("Arch / CachyOS con Hyprland")}
                 />
 
                 <box
@@ -380,12 +381,12 @@ export function Welcome(monitor: Gdk.Monitor) {
                       <label
                         cssClasses={["set-row-title"]}
                         xalign={0}
-                        label="Administrador de tareas"
+                        label={tx("Administrador de tareas")}
                       />
                       <label
                         cssClasses={["set-row-desc"]}
                         xalign={0}
-                        label="Monitor nativo de CPU, RAM y procesos"
+                        label={tx("Monitor nativo de CPU, RAM y procesos")}
                       />
                     </box>
                     <button
@@ -397,7 +398,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                         openTaskManager()
                       }}
                     >
-                      <label label="Abrir" />
+                      <label label={tx("Abrir")} />
                     </button>
                   </centerbox>
 
@@ -410,12 +411,12 @@ export function Welcome(monitor: Gdk.Monitor) {
                       <label
                         cssClasses={["set-row-title"]}
                         xalign={0}
-                        label="Ajustes del sistema"
+                        label={tx("Ajustes del sistema")}
                       />
                       <label
                         cssClasses={["set-row-desc"]}
                         xalign={0}
-                        label="Hyprland, barra, pantallas, audio, Wi-Fi y Bluetooth en tiempo real"
+                        label={tx("Hyprland, barra, pantallas, audio, Wi-Fi y Bluetooth en tiempo real")}
                       />
                     </box>
                     <button
@@ -440,12 +441,12 @@ export function Welcome(monitor: Gdk.Monitor) {
                       <label
                         cssClasses={["set-row-title"]}
                         xalign={0}
-                        label="Selector de fondos"
+                        label={tx("Selector de fondos")}
                       />
                       <label
                         cssClasses={["set-row-desc"]}
                         xalign={0}
-                        label="Cambia el fondo y los colores del escritorio"
+                        label={tx("Cambia el fondo y los colores del escritorio")}
                       />
                     </box>
                     <button
@@ -466,7 +467,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                   <label
                     cssClasses={["set-sub-lbl"]}
                     xalign={0}
-                    label="Resumen del sistema"
+                    label={tx("Resumen del sistema")}
                   />
                   <box
                     orientation={Gtk.Orientation.VERTICAL}
@@ -476,7 +477,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                       <label
                         $type="start"
                         cssClasses={["set-info-lbl"]}
-                        label="Sistema"
+                        label={tx("Sistema")}
                       />
                       <label
                         $type="end"
@@ -488,7 +489,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                       <label
                         $type="start"
                         cssClasses={["set-info-lbl"]}
-                        label="Compositor"
+                        label={tx("Compositor")}
                       />
                       <label
                         $type="end"
@@ -500,7 +501,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                       <label
                         $type="start"
                         cssClasses={["set-info-lbl"]}
-                        label="Kernel"
+                        label={tx("Kernel")}
                       />
                       <label
                         $type="end"
@@ -512,7 +513,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                       <label
                         $type="start"
                         cssClasses={["set-info-lbl"]}
-                        label="Memoria"
+                        label={tx("Memoria")}
                       />
                       <label
                         $type="end"
@@ -531,8 +532,8 @@ export function Welcome(monitor: Gdk.Monitor) {
                 visible={activeTab((t) => t === "atajos")}
               >
                 <WlcPageHead
-                  title="Atajos de teclado"
-                  subtitle="Definidos en config/hypr/hyprland.lua"
+                  title={tx("Atajos de teclado")}
+                  subtitle={tx("Definidos en config/hypr/hyprland.lua")}
                 />
                 {SHORTCUT_GROUPS.map((grp) => (
                   <box orientation={Gtk.Orientation.VERTICAL} spacing={6}>
@@ -571,8 +572,8 @@ export function Welcome(monitor: Gdk.Monitor) {
                 visible={activeTab((t) => t === "monitor")}
               >
                 <WlcPageHead
-                  title="Monitor de tareas y diagnóstico"
-                  subtitle="Estado del equipo y del escritorio"
+                  title={tx("Monitor de tareas y diagnóstico")}
+                  subtitle={tx("Estado del equipo y del escritorio")}
                 />
 
                 <box
@@ -588,12 +589,12 @@ export function Welcome(monitor: Gdk.Monitor) {
                       <label
                         cssClasses={["set-row-title"]}
                         xalign={0}
-                        label="Administrador de tareas completo"
+                        label={tx("Administrador de tareas completo")}
                       />
                       <label
                         cssClasses={["set-row-desc"]}
                         xalign={0}
-                        label="Gráfica CPU, barras por núcleo, RAM/Swap, buscador de procesos y señales POSIX"
+                        label={tx("Gráfica CPU, barras por núcleo, RAM/Swap, buscador de procesos y señales POSIX")}
                       />
                     </box>
                     <button
@@ -605,7 +606,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                         openTaskManager()
                       }}
                     >
-                      <label label="Abrir monitor" />
+                      <label label={tx("Abrir monitor")} />
                     </button>
                   </centerbox>
 
@@ -613,7 +614,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                     <label
                       $type="start"
                       cssClasses={["set-info-lbl"]}
-                      label="Uso de CPU"
+                      label={tx("Uso de CPU")}
                     />
                     <label
                       $type="end"
@@ -625,7 +626,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                     <label
                       $type="start"
                       cssClasses={["set-info-lbl"]}
-                      label="Temperatura"
+                      label={tx("Temperatura")}
                     />
                     <label
                       $type="end"
@@ -637,7 +638,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                     <label
                       $type="start"
                       cssClasses={["set-info-lbl"]}
-                      label="Memoria RAM"
+                      label={tx("Memoria RAM")}
                     />
                     <label
                       $type="end"
@@ -652,7 +653,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                     <label
                       $type="start"
                       cssClasses={["set-info-lbl"]}
-                      label="Tráfico de red"
+                      label={tx("Tráfico de red")}
                     />
                     <label
                       $type="end"
@@ -667,7 +668,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                     <label
                       $type="start"
                       cssClasses={["set-sub-lbl"]}
-                      label="Estado del entorno"
+                      label={tx("Estado del entorno")}
                     />
                     <button
                       $type="end"
@@ -676,7 +677,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                         void runSystemDiagnostics()
                       }}
                     >
-                      <label label="Analizar ahora" />
+                      <label label={tx("Analizar ahora")} />
                     </button>
                   </centerbox>
                   <box
@@ -728,8 +729,8 @@ export function Welcome(monitor: Gdk.Monitor) {
                 visible={activeTab((t) => t === "novedades")}
               >
                 <WlcPageHead
-                  title="Novedades y actualizaciones"
-                  subtitle="Se compara con origin/main"
+                  title={tx("Novedades y actualizaciones")}
+                  subtitle={tx("Se compara con origin/main")}
                 />
 
                 <box
@@ -747,8 +748,8 @@ export function Welcome(monitor: Gdk.Monitor) {
                         xalign={0}
                         label={updateStatus((u) =>
                           u.available
-                            ? `Actualización disponible (${u.remoteSha})`
-                            : "MacDots está al día",
+                            ? tx("Actualización disponible ({0})", u.remoteSha)
+                            : tx("MacDots está al día"),
                         )}
                       />
                       <label
@@ -756,8 +757,8 @@ export function Welcome(monitor: Gdk.Monitor) {
                         xalign={0}
                         label={updateStatus((u) =>
                           u.checkedAt
-                            ? `Local ${u.localSha || "—"} · Remoto ${u.remoteSha || "—"} · Comprobado ${u.checkedAt}`
-                            : "Pulsa Comprobar o abre el actualizador nativo",
+                            ? tx("Local {0} · Remoto {1} · Comprobado {2}", u.localSha || "—", u.remoteSha || "—", u.checkedAt)
+                            : tx("Pulsa Comprobar o abre el actualizador nativo"),
                         )}
                       />
                     </box>
@@ -774,7 +775,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                       >
                         <label
                           label={checkingUpd((c) =>
-                            c ? "Comprobando..." : "Comprobar",
+                            c ? tx("Comprobando...") : tx("Comprobar"),
                           )}
                         />
                       </button>
@@ -785,7 +786,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                           openUpdaterModal(true)
                         }}
                       >
-                        <label label="Actualizar ahora" />
+                        <label label={tx("Actualizar ahora")} />
                       </button>
                     </box>
                   </centerbox>
@@ -795,7 +796,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                   <label
                     cssClasses={["set-sub-lbl"]}
                     xalign={0}
-                    label="Últimos cambios"
+                    label={tx("Últimos cambios")}
                   />
                   <box
                     orientation={Gtk.Orientation.VERTICAL}
@@ -825,8 +826,8 @@ export function Welcome(monitor: Gdk.Monitor) {
                 visible={activeTab((t) => t === "acerca")}
               >
                 <WlcPageHead
-                  title="Acerca de MacDots"
-                  subtitle="Escritorio para Arch / CachyOS con Hyprland"
+                  title={tx("Acerca de MacDots")}
+                  subtitle={tx("Escritorio para Arch / CachyOS con Hyprland")}
                 />
 
                 <box
@@ -836,7 +837,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                   <MacAscii3D
                     active={showAboutLogo}
                     height={146}
-                    subtitle="macdots · Arch / CachyOS + Hyprland"
+                    subtitle={tx("macdots · Arch / CachyOS + Hyprland")}
                   />
                 </box>
 
@@ -848,7 +849,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                     <label
                       $type="start"
                       cssClasses={["set-info-lbl"]}
-                      label="Autor"
+                      label={tx("Autor")}
                     />
                     <label
                       $type="end"
@@ -860,7 +861,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                     <label
                       $type="start"
                       cssClasses={["set-info-lbl"]}
-                      label="Repositorio"
+                      label={tx("Repositorio")}
                     />
                     <label
                       $type="end"
@@ -872,7 +873,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                     <label
                       $type="start"
                       cssClasses={["set-info-lbl"]}
-                      label="Commit local"
+                      label={tx("Commit local")}
                     />
                     <label
                       $type="end"
@@ -912,7 +913,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                     <label
                       $type="start"
                       cssClasses={["set-info-lbl"]}
-                      label="Ruta local"
+                      label={tx("Ruta local")}
                     />
                     <label
                       $type="end"
@@ -934,7 +935,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                       ]).catch(() => {})
                     }}
                   >
-                    <label label="Abrir GitHub" />
+                    <label label={tx("Abrir GitHub")} />
                   </button>
                   <button
                     cssClasses={["set-btn", "primary"]}
@@ -943,7 +944,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                       openUpdaterModal(false)
                     }}
                   >
-                    <label label="Actualizador" />
+                    <label label={tx("Actualizador")} />
                   </button>
                 </box>
               </box>

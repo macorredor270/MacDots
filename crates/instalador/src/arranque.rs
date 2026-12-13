@@ -117,6 +117,11 @@ fn ajustar_grub(ctx: &mut Ctx, animacion: bool) {
         grub::copiar_tema(ctx)
     };
     let mut nuevo = grub::detectar_sistemas(ctx, &actual);
+    nuevo = grub::idioma_de_entradas(
+        &nuevo,
+        crate::idioma::elegido(&ctx.home),
+        crate::idioma::del_sistema(),
+    );
     if tema {
         nuevo = grub::gfxmode_legible(&nuevo, grub::alto_del_panel());
         if consola_de_texto(&actual) {

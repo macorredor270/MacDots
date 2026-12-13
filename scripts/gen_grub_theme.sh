@@ -1,8 +1,8 @@
 #!/bin/sh
 # Genera imágenes, logos, fotogramas y fuentes del tema de GRUB «macdots»
 # (extras/grub/macdots). theme.txt y 99_macdots se editan a mano.
-# Necesita ImageMagick, rsvg-convert, grub-mkfont, Inter, JetBrainsMono Nerd Font
-# y los iconos Papirus.
+# Necesita ImageMagick, rsvg-convert, grub-mkfont, python3, Inter, JetBrainsMono
+# Nerd Font, Noto Sans CJK y los iconos Papirus.
 set -eu
 repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 out=$repo/extras/grub/macdots
@@ -91,9 +91,23 @@ for k in 25 50 75 90 100; do
   frame "$tmp/x.png"
 done
 
-# ── Fuentes: solo latín, flechas y marcos ──
+# ── Fuentes: latín (también polaco y turco), cirílico y flechas ──
 for s in 15 22 36; do
-  grub-mkfont -n MacDots -s "$s" -r 0x20-0x17f,0x2026-0x2026,0x2190-0x2193 -o "$out/inter$s.pf2" "$inter"
+  grub-mkfont -n MacDots -s "$s" -r 0x20-0x17f,0x400-0x4ff,0x2026-0x2026,0x2190-0x2193 -o "$out/inter$s.pf2" "$inter"
+done
+# Chino, japonés y coreano: solo las letras que usan las frases de i18n/grub.jsonl
+# (lo que no esté, GRUB lo toma de unicode.pf2). El instalador copia una sola.
+cjk=${CJK:-$(fc-match -f '%{file}' 'Noto Sans CJK SC')}
+for par in zh:9:2 ja:10:0 ko:11:1; do
+  idioma=${par%%:*}
+  resto=${par#*:}
+  rangos=$(python3 -I -c 'import json, sys
+letras = {ord(c) for l in open(sys.argv[1], encoding="utf-8") for c in json.loads(l)[int(sys.argv[2])]}
+print(",".join(f"{n:#x}-{n:#x}" for n in sorted(letras) if n > 0x2fff))' "$repo/i18n/grub.jsonl" "${resto%:*}")
+  for s in 15 22 36; do
+    grub-mkfont -n 'MacDots CJK' -i "${resto#*:}" -s "$s" -r "0x20-0x7e,0x2026-0x2026,0x2190-0x2193,$rangos" \
+      -o "$out/cjk-$idioma$s.pf2" "$cjk"
+  done
 done
 # La consola (teclas «e» y «c») usa la última fuente cargada, en orden
 # alfabético: tiene que ser monoespaciada.

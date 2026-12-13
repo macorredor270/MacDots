@@ -1,3 +1,4 @@
+import { tx } from "../i18n"
 import GLib from "gi://GLib"
 import { createState } from "ags"
 import { execAsync } from "ags/process"
@@ -157,8 +158,8 @@ export async function checkRemoteUpdate(silent = false): Promise<boolean> {
           "notify-send",
           "-a",
           "MacDots",
-          "Actualización disponible",
-          `Hay cambios nuevos en MacDots (${remoteSha}). Pulsa Super + H o abre Ajustes para actualizar.`,
+          tx("Actualización disponible"),
+          tx("Hay cambios nuevos en MacDots ({0}). Pulsa Super + H o abre Ajustes para actualizar.", remoteSha),
         ]).catch(() => {})
       }
     }

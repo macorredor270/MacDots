@@ -1,3 +1,4 @@
+import { tx } from "../i18n"
 import GLib from "gi://GLib"
 import { createState } from "ags"
 import { execAsync } from "ags/process"
@@ -37,23 +38,23 @@ export async function runSystemDiagnostics(): Promise<void> {
       } catch {}
       items.push({
         id: "shell-core",
-        name: "Núcleo Rust (shell-core)",
-        detail: `PID ${pidOut} · ${rssMb} RAM`,
+        name: tx("Núcleo Rust (shell-core)"),
+        detail: tx("PID {0} · {1} RAM", pidOut, rssMb),
         status: "ok",
       })
     } else {
       items.push({
         id: "shell-core",
-        name: "Núcleo Rust (shell-core)",
-        detail: "No está en ejecución",
+        name: tx("Núcleo Rust (shell-core)"),
+        detail: tx("No está en ejecución"),
         status: "err",
       })
     }
   } catch {
     items.push({
       id: "shell-core",
-      name: "Núcleo Rust (shell-core)",
-      detail: "No está en ejecución",
+      name: tx("Núcleo Rust (shell-core)"),
+      detail: tx("No está en ejecución"),
       status: "err",
     })
   }
@@ -74,15 +75,15 @@ export async function runSystemDiagnostics(): Promise<void> {
       id: "hyprland",
       name: "Hyprland",
       detail: hasErr
-        ? `${ver.trim()} · errores de config detectados`
-        : `${ver.trim() || "Hyprland"} · 0 errores de configuración`,
+        ? tx("{0} · errores de config detectados", ver.trim())
+        : tx("{0} · 0 errores de configuración", ver.trim() || "Hyprland"),
       status: hasErr ? "warn" : "ok",
     })
   } catch {
     items.push({
       id: "hyprland",
       name: "Hyprland",
-      detail: "No responde a hyprctl",
+      detail: tx("No responde a hyprctl"),
       status: "err",
     })
   }
@@ -99,15 +100,15 @@ export async function runSystemDiagnostics(): Promise<void> {
     const shortSink = sink.trim().split(".").pop() || sink.trim()
     items.push({
       id: "audio",
-      name: "Audio (PipeWire + MAC EQ)",
-      detail: `${shortSink} · ${vol.trim()} · EQ ${eqActive ? "activo" : "inactivo"}`,
+      name: tx("Audio (PipeWire + MAC EQ)"),
+      detail: tx("{0} · {1} · EQ {2}", shortSink, vol.trim(), eqActive ? tx("activo") : tx("inactivo")),
       status: "ok",
     })
   } catch {
     items.push({
       id: "audio",
-      name: "Audio (PipeWire + MAC EQ)",
-      detail: "Sin servidor de audio accesible",
+      name: tx("Audio (PipeWire + MAC EQ)"),
+      detail: tx("Sin servidor de audio accesible"),
       status: "err",
     })
   }
@@ -129,8 +130,8 @@ export async function runSystemDiagnostics(): Promise<void> {
     ])
     items.push({
       id: "perf",
-      name: "Rendimiento del kernel",
-      detail: `scx_lavd ${scx ? "activo" : "inactivo"} · CPU ${gov.trim()} · TCP ${bbr.trim()}`,
+      name: tx("Rendimiento del kernel"),
+      detail: tx("scx_lavd {0} · CPU {1} · TCP {2}", scx ? tx("activo") : tx("inactivo"), gov.trim(), bbr.trim()),
       status: scx && bbr.trim() === "bbr" ? "ok" : "warn",
     })
   } catch {}
@@ -151,15 +152,15 @@ export async function runSystemDiagnostics(): Promise<void> {
     const ok = nm.startsWith("connected")
     items.push({
       id: "network",
-      name: "Red (NetworkManager)",
-      detail: ok ? `Conectado (${nm})` : `Estado: ${nm || "desconocido"}`,
+      name: tx("Red (NetworkManager)"),
+      detail: ok ? tx("Conectado ({0})", nm) : tx("Estado: {0}", nm || tx("desconocido")),
       status: ok ? "ok" : "warn",
     })
   } catch {
     items.push({
       id: "network",
-      name: "Red (NetworkManager)",
-      detail: "nmcli no disponible",
+      name: tx("Red (NetworkManager)"),
+      detail: tx("nmcli no disponible"),
       status: "warn",
     })
   }
@@ -177,8 +178,8 @@ export async function runSystemDiagnostics(): Promise<void> {
     const active = checks.filter((x): x is string => x !== null)
     items.push({
       id: "session",
-      name: "Servicios de sesión",
-      detail: `${active.length}/${daemons.length} activos (${active.join(", ") || "ninguno"})`,
+      name: tx("Servicios de sesión"),
+      detail: tx("{0}/{1} activos ({2})", active.length, daemons.length, active.join(", ") || tx("ninguno")),
       status: active.length === daemons.length ? "ok" : "warn",
     })
   } catch {}
@@ -196,8 +197,8 @@ export async function runSystemDiagnostics(): Promise<void> {
   ).length
   items.push({
     id: "links",
-    name: "Configuración y asociaciones MIME",
-    detail: `${present}/${expectedLinks.length} archivos activos (>115 tipos MIME)`,
+    name: tx("Configuración y asociaciones MIME"),
+    detail: tx("{0}/{1} archivos activos (>115 tipos MIME)", present, expectedLinks.length),
     status: present === expectedLinks.length ? "ok" : "warn",
   })
 
@@ -212,26 +213,26 @@ export async function runSystemDiagnostics(): Promise<void> {
         .filter((l) => /error|critical|warning/i.test(l)).length
       items.push({
         id: "shell-log",
-        name: "Registro de shell (shell.log)",
+        name: tx("Registro de shell (shell.log)"),
         detail:
           errLines === 0
-            ? "Limpio · 0 errores o advertencias"
-            : `${errLines} líneas de aviso/error`,
+            ? tx("Limpio · 0 errores o advertencias")
+            : tx("{0} líneas de aviso/error", errLines),
         status: errLines === 0 ? "ok" : "warn",
       })
     } else {
       items.push({
         id: "shell-log",
-        name: "Registro de shell (shell.log)",
-        detail: "Limpio",
+        name: tx("Registro de shell (shell.log)"),
+        detail: tx("Limpio"),
         status: "ok",
       })
     }
   } catch {
     items.push({
       id: "shell-log",
-      name: "Registro de shell (shell.log)",
-      detail: "Sin archivo de registro",
+      name: tx("Registro de shell (shell.log)"),
+      detail: tx("Sin archivo de registro"),
       status: "ok",
     })
   }
@@ -253,15 +254,15 @@ export async function runSystemDiagnostics(): Promise<void> {
     const clean = dirty.trim().length === 0
     items.push({
       id: "git",
-      name: "Repositorio MacDots",
-      detail: `${branch.trim()} · ${sha.trim()} · ${clean ? "árbol limpio" : "cambios locales"}`,
+      name: tx("Repositorio MacDots"),
+      detail: `${branch.trim()} · ${sha.trim()} · ${clean ? tx("árbol limpio") : tx("cambios locales")}`,
       status: "ok",
     })
   } catch {
     items.push({
       id: "git",
-      name: "Repositorio MacDots",
-      detail: "No se pudo leer el estado de git",
+      name: tx("Repositorio MacDots"),
+      detail: tx("No se pudo leer el estado de git"),
       status: "warn",
     })
   }

@@ -1,3 +1,4 @@
+import { tx } from "../i18n"
 // Inactividad, luz nocturna, aviso de batería y contador de actualizaciones.
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
@@ -116,8 +117,8 @@ function watchBattery() {
       "notify-send",
       "-u",
       next.notify <= 10 ? "critical" : "normal",
-      "Batería baja",
-      `Queda un ${s.battery_pct}%. Conecta el cargador.`,
+      tx("Batería baja"),
+      tx("Queda un {0}%. Conecta el cargador.", s.battery_pct),
     ]).catch(() => {})
   })
 }

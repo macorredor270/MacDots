@@ -1,3 +1,4 @@
+import { tx } from "../i18n"
 import GLib from "gi://GLib"
 import { Gtk } from "ags/gtk4"
 import { createState } from "ags"
@@ -209,39 +210,39 @@ export function toggleMuteLive() {
 
 function buildClockSnapshot() {
   const now = new Date()
-  const days = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"]
+  const days = [tx("dom"), tx("lun"), tx("mar|martes"), tx("mié"), tx("jue"), tx("vie"), tx("sáb")]
   const months = [
-    "ene",
-    "feb",
-    "mar",
-    "abr",
-    "may",
-    "jun",
-    "jul",
-    "ago",
-    "sep",
-    "oct",
-    "nov",
-    "dic",
+    tx("ene"),
+    tx("feb"),
+    tx("mar"),
+    tx("abr"),
+    tx("may"),
+    tx("jun"),
+    tx("jul"),
+    tx("ago"),
+    tx("sep"),
+    tx("oct"),
+    tx("nov"),
+    tx("dic"),
   ]
   const fullMonths = [
-    "enero",
-    "febrero",
-    "marzo",
-    "abril",
-    "mayo",
-    "junio",
-    "julio",
-    "agosto",
-    "septiembre",
-    "octubre",
-    "noviembre",
-    "diciembre",
+    tx("Enero"),
+    tx("Febrero"),
+    tx("Marzo"),
+    tx("Abril"),
+    tx("Mayo"),
+    tx("Junio"),
+    tx("Julio"),
+    tx("Agosto"),
+    tx("Septiembre"),
+    tx("Octubre"),
+    tx("Noviembre"),
+    tx("Diciembre"),
   ]
   return {
-    date: `${days[now.getDay()]} ${String(now.getDate()).padStart(2, "0")} ${months[now.getMonth()]}`,
+    date: tx("{0} {1} {2}|fecha corta", days[now.getDay()], String(now.getDate()).padStart(2, "0"), months[now.getMonth()]),
     time: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
-    monthHeader: `${fullMonths[now.getMonth()]} ${now.getFullYear()}`,
+    monthHeader: tx("{0} {1}|mes y año", fullMonths[now.getMonth()], now.getFullYear()),
   }
 }
 

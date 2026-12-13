@@ -1,3 +1,4 @@
+import { tx } from "../i18n"
 import Pango from "gi://Pango"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
 import app from "ags/gtk4/app"
@@ -121,7 +122,7 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
               : ["logo-btn"],
           )}
           focusable={false}
-          tooltipText="Menú MacDots (clic derecho: Rofi)"
+          tooltipText={tx("Menú MacDots (clic derecho: Rofi)")}
           onClicked={() => toggleModule("menu", connector)}
         >
           <Gtk.GestureClick
@@ -159,10 +160,9 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
                 tooltipText={state((s) => {
                   const count = s.ws_windows[String(ws)] ?? 0
                   const apps = s.ws_apps[String(ws)] ?? []
-                  if (count === 0) return `Escritorio ${ws} · vacío`
-                  const winWord = count === 1 ? "ventana" : "ventanas"
+                  if (count === 0) return tx("Escritorio {0} · vacío", ws)
                   const suffix = apps.length > 0 ? ` (${apps.join(", ")})` : ""
-                  return `Escritorio ${ws} · ${count} ${winWord}${suffix}`
+                  return tx("Escritorio {0} · ventanas: {1}{2}", ws, count, suffix)
                 })}
                 onClicked={() =>
                   execAsync([CORE_BIN, "ws", String(ws)]).catch(() => {})
@@ -296,7 +296,7 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
           cssClasses={["bar-island", "bar-settings-island"]}
           visible={pendingUpdates((n) => n > 0)}
           tooltipText={pendingUpdates(
-            (n) => `${n} actualizaciones pendientes (clic: actualizar)`,
+            (n) => tx("{0} actualizaciones pendientes (clic: actualizar)", n),
           )}
           onClicked={() => {
             void launchUpdaterInTerminal().then(refreshPendingUpdates)
@@ -340,7 +340,7 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
             <BarMetric
               icon="temp.svg"
               visible={userSettings((s) => s.showTemp)}
-              tooltip={state((s) => `Temperatura CPU: ${s.temp}°C`)}
+              tooltip={state((s) => tx("Temperatura CPU: {0}°C", s.temp))}
               cssClasses={state((s) => [
                 "stat-val",
                 ...(s.temp >= 85 ? ["crit"] : s.temp >= 75 ? ["warn"] : []),
@@ -352,7 +352,7 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
               visible={userSettings((s) => s.showMem)}
               tooltip={state(
                 (s) =>
-                  `Memoria: ${s.mem_used_gb.toFixed(1)} / ${s.mem_total_gb.toFixed(0)} GB (${s.mem_pct}%)`,
+                  tx("Memoria: {0} / {1} GB ({2}%)", s.mem_used_gb.toFixed(1), s.mem_total_gb.toFixed(0), s.mem_pct),
               )}
               cssClasses={state((s) => [
                 "stat-val",
@@ -372,8 +372,8 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
                 s.battery_pct === null
                   ? ""
                   : s.battery_charging
-                    ? `Batería: ${s.battery_pct}% (cargando)`
-                    : `Batería: ${s.battery_pct}%`,
+                    ? tx("Batería: {0}% (cargando)", s.battery_pct)
+                    : tx("Batería: {0}%", s.battery_pct),
               )}
             >
               <image
@@ -440,8 +440,8 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
               valign={Gtk.Align.CENTER}
               tooltipText={volState((v) =>
                 v.muted
-                  ? "Audio silenciado (clic central: activar)"
-                  : `Volumen: ${v.vol}%`,
+                  ? tx("Audio silenciado (clic central: activar)")
+                  : tx("Volumen: {0}%", v.vol),
               )}
             >
               <image
@@ -464,7 +464,7 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
               spacing={4}
               valign={Gtk.Align.CENTER}
               visible={userSettings((s) => s.showNet)}
-              tooltipText={state((s) => `Red: ${s.net_text}`)}
+              tooltipText={state((s) => tx("Red: {0}", s.net_text))}
             >
               <image
                 file={`${ICONS_DIR}/wifi.svg`}
@@ -487,7 +487,7 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
           valign={Gtk.Align.CENTER}
           cssClasses={["bar-island", "bar-settings-island"]}
           visible={notifActive}
-          tooltipText="Notificaciones (Super + N)"
+          tooltipText={tx("Notificaciones (Super + N)")}
           onClicked={() => toggleNotifications()}
         >
           <box spacing={4}>
@@ -507,7 +507,7 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
 
         <button
           valign={Gtk.Align.CENTER}
-          tooltipText="Ajustes y energía (Super + ,)"
+          tooltipText={tx("Ajustes y energía (Super + ,)")}
           cssClasses={settingsVisible((open) =>
             open
               ? ["bar-island", "bar-settings-island", "active"]

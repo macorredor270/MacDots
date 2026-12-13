@@ -1,3 +1,4 @@
+import { tx } from "../i18n"
 import Gio from "gi://Gio"
 import GLib from "gi://GLib"
 import Pango from "gi://Pango"
@@ -75,10 +76,10 @@ let shotTimer: number | null = null
 
 type PowerAction = "suspend" | "reboot" | "poweroff"
 
-const POWER_LABEL: Record<PowerAction, string> = {
-  suspend: "suspender",
-  reboot: "reiniciar",
-  poweroff: "apagar",
+const POWER_ERROR: Record<PowerAction, string> = {
+  suspend: tx("No se pudo suspender"),
+  reboot: tx("No se pudo reiniciar"),
+  poweroff: tx("No se pudo apagar"),
 }
 
 let lockEntries: Gtk.Entry[] = []
@@ -127,31 +128,31 @@ const lockClock = createPoll(
   () => {
     const now = new Date()
     const days = [
-      "domingo",
-      "lunes",
-      "martes",
-      "miércoles",
-      "jueves",
-      "viernes",
-      "sábado",
+      tx("domingo"),
+      tx("lunes"),
+      tx("martes"),
+      tx("miércoles"),
+      tx("jueves"),
+      tx("viernes"),
+      tx("sábado"),
     ]
     const months = [
-      "enero",
-      "febrero",
-      "marzo",
-      "abril",
-      "mayo",
-      "junio",
-      "julio",
-      "agosto",
-      "septiembre",
-      "octubre",
-      "noviembre",
-      "diciembre",
+      tx("de enero"),
+      tx("de febrero"),
+      tx("de marzo"),
+      tx("de abril"),
+      tx("de mayo"),
+      tx("de junio"),
+      tx("de julio"),
+      tx("de agosto"),
+      tx("de septiembre"),
+      tx("de octubre"),
+      tx("de noviembre"),
+      tx("de diciembre"),
     ]
     return {
       time: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
-      fullDate: `${days[now.getDay()]}, ${now.getDate()} de ${months[now.getMonth()]}`,
+      fullDate: tx("{0}, {1} {2}", days[now.getDay()], now.getDate(), months[now.getMonth()]),
       uptime: readUptimeShort(),
     }
   },
@@ -356,7 +357,7 @@ async function verifyAndUnlock() {
     lockInstance?.unlock()
   } else {
     clearPassInput()
-    setLockError("Contraseña incorrecta")
+    setLockError(tx("Contraseña incorrecta"))
     focusPrimaryEntry()
   }
 }
@@ -399,7 +400,7 @@ async function runPower(action: PowerAction) {
     try {
       await execAsync(["systemctl", action])
     } catch {
-      setPowerError(`No se pudo ${POWER_LABEL[action]}`)
+      setPowerError(POWER_ERROR[action])
     }
     return
   }
@@ -416,7 +417,7 @@ async function runPower(action: PowerAction) {
   // antes de que logind mate la sesión.
   GLib.timeout_add(GLib.PRIORITY_DEFAULT, 600, () => {
     execAsync(["systemctl", action]).catch(() => {
-      setPowerError(`No se pudo ${POWER_LABEL[action]}`)
+      setPowerError(POWER_ERROR[action])
     })
     return GLib.SOURCE_REMOVE
   })
@@ -456,8 +457,8 @@ export function fallbackToHyprlock(reason: string) {
     "notify-send",
     "-u",
     "critical",
-    "Bloqueo de sesión",
-    "No se pudo usar la pantalla de bloqueo de TypeTest. Revisa el log.",
+    tx("Bloqueo de sesión"),
+    tx("No se pudo usar la pantalla de bloqueo de TypeTest. Revisa el log."),
   ]).catch(() => {})
 }
 
@@ -676,7 +677,7 @@ function LockSurface({
   isPrimary: boolean
   compact: boolean
 }) {
-  const userName = GLib.get_user_name() || "usuario"
+  const userName = GLib.get_user_name() || tx("usuario")
   const [capsLockOn, setCapsLockOn] = createState(false)
   const syncCapsLock = () => {
     try {
@@ -720,7 +721,7 @@ function LockSurface({
           ) {
             execAsync(["screenshot", "full"])
               .then(() => {
-                setShotHint("Captura guardada")
+                setShotHint(tx("Captura guardada"))
                 if (shotTimer !== null) GLib.source_remove(shotTimer)
                 shotTimer = GLib.timeout_add(
                   GLib.PRIORITY_DEFAULT,
@@ -811,7 +812,7 @@ function LockSurface({
                   <label
                     $type="start"
                     cssClasses={["lock-kv-key"]}
-                    label="Kernel"
+                    label={tx("Kernel")}
                   />
                   <label
                     $type="end"
@@ -823,7 +824,7 @@ function LockSurface({
                   <label
                     $type="start"
                     cssClasses={["lock-kv-key"]}
-                    label="Tiempo activo"
+                    label={tx("Tiempo activo")}
                   />
                   <label
                     $type="end"
@@ -846,7 +847,7 @@ function LockSurface({
                   $type="start"
                   cssClasses={["lock-section-tag"]}
                   label={mediaState((m) =>
-                    m.hasPlayer ? m.playerName : "Multimedia",
+                    m.hasPlayer ? m.playerName : tx("Multimedia"),
                   )}
                 />
                 <label
@@ -854,10 +855,10 @@ function LockSurface({
                   cssClasses={["lock-user-sub"]}
                   label={mediaState((m) =>
                     !m.hasPlayer
-                      ? "Inactivo"
+                      ? tx("Inactivo")
                       : m.status === "Playing"
-                        ? "Reproduciendo"
-                        : "En pausa",
+                        ? tx("Reproduciendo")
+                        : tx("En pausa"),
                   )}
                 />
               </centerbox>
@@ -903,7 +904,7 @@ function LockSurface({
                     ellipsize={Pango.EllipsizeMode.END}
                     maxWidthChars={19}
                     label={mediaState((m) =>
-                      m.hasPlayer ? m.title : "Sin reproducción",
+                      m.hasPlayer ? m.title : tx("Sin reproducción"),
                     )}
                   />
                   <label
@@ -915,7 +916,7 @@ function LockSurface({
                     label={mediaState((m) =>
                       m.hasPlayer
                         ? m.artist || m.playerName
-                        : "Abre Spotify o un reproductor",
+                        : tx("Abre Spotify o un reproductor"),
                     )}
                   />
                 </box>
@@ -1042,7 +1043,7 @@ function LockSurface({
                       halign={Gtk.Align.START}
                       xalign={0}
                       label={lockChecking((c) =>
-                        c ? "Verificando credenciales..." : "Sesión bloqueada",
+                        c ? tx("Verificando credenciales...") : tx("Sesión bloqueada"),
                       )}
                     />
                   </box>
@@ -1065,7 +1066,7 @@ function LockSurface({
                   <label
                     cssClasses={["lock-auth-pill-lbl"]}
                     label={lockError((e) =>
-                      e.length > 0 ? "Reintenta" : "PAM",
+                      e.length > 0 ? tx("Reintenta") : "PAM",
                     )}
                   />
                 </box>
@@ -1095,7 +1096,7 @@ function LockSurface({
                     v ? ["win-pass-entry", "revealed"] : ["win-pass-entry"],
                   )}
                   hexpand
-                  placeholderText="Introduce tu contraseña"
+                  placeholderText={tx("Introduce tu contraseña")}
                   sensitive={lockChecking((c) => !c)}
                   $={(self: Gtk.Entry) => {
                     lockEntries.push(self)
@@ -1132,7 +1133,7 @@ function LockSurface({
                 <button
                   cssClasses={["win-eye-btn"]}
                   focusable={false}
-                  tooltipText="Mostrar u ocultar contraseña"
+                  tooltipText={tx("Mostrar u ocultar contraseña")}
                   visible={lockPass((p) => p.length > 0)}
                   onClicked={() => {
                     setShowLockPass(!showLockPass.get())
@@ -1153,7 +1154,7 @@ function LockSurface({
                   )}
                   focusable={false}
                   sensitive={lockChecking((c) => !c)}
-                  tooltipText="Desbloquear (Enter)"
+                  tooltipText={tx("Desbloquear (Enter)")}
                   onClicked={() => verifyAndUnlock()}
                 >
                   <label
@@ -1180,7 +1181,7 @@ function LockSurface({
                   />
                   <label
                     cssClasses={["lock-caps-warn"]}
-                    label="Bloq Mayús activado"
+                    label={tx("Bloq Mayús activado")}
                   />
                 </box>
 
@@ -1199,8 +1200,8 @@ function LockSurface({
                   visible={lockError((e) => e.length === 0)}
                   label={lockPass((p) =>
                     p.length > 0
-                      ? "Enter para desbloquear · Esc para limpiar"
-                      : "Escribe tu contraseña para continuar",
+                      ? tx("Enter para desbloquear · Esc para limpiar")
+                      : tx("Escribe tu contraseña para continuar"),
                   )}
                 />
               </box>
@@ -1229,7 +1230,7 @@ function LockSurface({
                 <label
                   $type="start"
                   cssClasses={["lock-section-tag"]}
-                  label="Sistema"
+                  label={tx("Sistema")}
                 />
                 <label
                   $type="end"
@@ -1250,7 +1251,7 @@ function LockSurface({
                   fraction={state((s) => Math.max(0, Math.min(1, s.cpu / 100)))}
                 />
                 <LockResourceRow
-                  label="Memoria"
+                  label={tx("Memoria")}
                   value={state(
                     (s) =>
                       `${s.mem_used_gb.toFixed(1)} / ${s.mem_total_gb.toFixed(0)} GB`,
@@ -1260,7 +1261,7 @@ function LockSurface({
                   )}
                 />
                 <LockResourceRow
-                  label="Disco"
+                  label={tx("Disco")}
                   value={state((s) => `${s.disk_pct}%`)}
                   fraction={state((s) =>
                     Math.max(0, Math.min(1, s.disk_pct / 100)),
@@ -1280,13 +1281,13 @@ function LockSurface({
                 <label
                   $type="start"
                   cssClasses={["lock-section-tag"]}
-                  label="Audio y energía"
+                  label={tx("Audio y energía")}
                 />
                 <button
                   $type="end"
                   focusable={false}
                   cssClasses={["lock-mute-pill"]}
-                  tooltipText="Click: silenciar · Rueda: ±5% volumen"
+                  tooltipText={tx("Click: silenciar · Rueda: ±5% volumen")}
                   onClicked={() => toggleMuteLive()}
                 >
                   <Gtk.EventControllerScroll
@@ -1306,7 +1307,7 @@ function LockSurface({
                     />
                     <label
                       cssClasses={["lock-kv-val"]}
-                      label={volState((v) => (v.muted ? "Mute" : `${v.vol}%`))}
+                      label={volState((v) => (v.muted ? tx("Mute") : `${v.vol}%`))}
                     />
                   </box>
                 </button>
@@ -1334,7 +1335,7 @@ function LockSurface({
                       cssClasses={["nf", "lock-pwr-ico"]}
                       label={"\uf186"}
                     />
-                    <label cssClasses={["lock-pwr-lbl"]} label="Suspender" />
+                    <label cssClasses={["lock-pwr-lbl"]} label={tx("Suspender")} />
                   </box>
                 </button>
                 <button
@@ -1356,7 +1357,7 @@ function LockSurface({
                       cssClasses={["nf", "lock-pwr-ico"]}
                       label={"\uf021"}
                     />
-                    <label cssClasses={["lock-pwr-lbl"]} label="Reiniciar" />
+                    <label cssClasses={["lock-pwr-lbl"]} label={tx("Reiniciar")} />
                   </box>
                 </button>
                 <button
@@ -1378,7 +1379,7 @@ function LockSurface({
                       cssClasses={["nf", "lock-pwr-ico"]}
                       label={"\uf011"}
                     />
-                    <label cssClasses={["lock-pwr-lbl"]} label="Apagar" />
+                    <label cssClasses={["lock-pwr-lbl"]} label={tx("Apagar")} />
                   </box>
                 </button>
               </box>
@@ -1394,10 +1395,10 @@ function LockSurface({
                   halign={Gtk.Align.START}
                   label={pendingPower((p) =>
                     p === "reboot"
-                      ? "¿Reiniciar?"
+                      ? tx("¿Reiniciar?")
                       : p === "poweroff"
-                        ? "¿Apagar?"
-                        : "¿Suspender?",
+                        ? tx("¿Apagar?")
+                        : tx("¿Suspender?"),
                   )}
                 />
                 <button
@@ -1408,7 +1409,7 @@ function LockSurface({
                     if (action) void runPower(action)
                   }}
                 >
-                  <label label="Sí" />
+                  <label label={tx("Sí")} />
                 </button>
                 <button
                   cssClasses={["lock-cancel-btn"]}
@@ -1418,7 +1419,7 @@ function LockSurface({
                     focusPrimaryEntry()
                   }}
                 >
-                  <label label="No" />
+                  <label label={tx("No")} />
                 </button>
               </box>
 

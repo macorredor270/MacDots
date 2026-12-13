@@ -1,3 +1,4 @@
+import { tx } from "../i18n"
 import app from "ags/gtk4/app"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
 import { For, createState, createRoot } from "ags"
@@ -154,9 +155,9 @@ function sendSignalToSelected(sig: "TERM" | "KILL" | "STOP" | "CONT") {
   const pid = selectedPid.get()
   if (pid === null) return
   execAsync(["kill", `-${sig}`, String(pid)])
-    .then(() => setSignalMsg(`Señal SIG${sig} enviada a PID ${pid}`))
+    .then(() => setSignalMsg(tx("Señal SIG{0} enviada a PID {1}", sig, pid)))
     .catch(() =>
-      setSignalMsg(`No se pudo enviar SIG${sig} a PID ${pid} (permisos)`),
+      setSignalMsg(tx("No se pudo enviar SIG{0} a PID {1} (permisos)", sig, pid)),
     )
 }
 
@@ -220,17 +221,17 @@ export function TaskManager(monitor: Gdk.Monitor) {
             <box $type="start" spacing={10} valign={Gtk.Align.CENTER}>
               <label
                 cssClasses={["set-page-title-plain"]}
-                label="Administrador de tareas"
+                label={tx("Administrador de tareas")}
               />
               <label
                 cssClasses={["set-val-pill"]}
-                label={procCount((n) => `${n} procesos`)}
+                label={procCount((n) => tx("{0} procesos", n))}
               />
             </box>
             <button
               $type="end"
               cssClasses={["set-close-btn"]}
-              tooltipText="Cerrar (Esc)"
+              tooltipText={tx("Cerrar (Esc)")}
               onClicked={() => closeTaskManager()}
             >
               <label label="×" />
@@ -328,7 +329,7 @@ export function TaskManager(monitor: Gdk.Monitor) {
                 <label
                   $type="start"
                   cssClasses={["set-row-title"]}
-                  label="Memoria"
+                  label={tx("Memoria")}
                 />
                 <label
                   $type="end"
@@ -348,7 +349,7 @@ export function TaskManager(monitor: Gdk.Monitor) {
                   <label
                     cssClasses={["set-row-desc"]}
                     xalign={0}
-                    label="Caché / Buffers"
+                    label={tx("Caché / Buffers")}
                   />
                   <label
                     cssClasses={["set-mono-val"]}
@@ -360,7 +361,7 @@ export function TaskManager(monitor: Gdk.Monitor) {
                   <label
                     cssClasses={["set-row-desc"]}
                     xalign={0}
-                    label="Swap / Zram"
+                    label={tx("Swap / Zram")}
                   />
                   <label
                     cssClasses={["set-mono-val"]}
@@ -368,7 +369,7 @@ export function TaskManager(monitor: Gdk.Monitor) {
                     label={memInfo((m) =>
                       m.swapTotalGb > 0
                         ? `${m.swapUsedGb.toFixed(1)} / ${m.swapTotalGb.toFixed(1)} GiB`
-                        : "Sin swap",
+                        : tx("Sin swap"),
                     )}
                   />
                 </box>
@@ -381,7 +382,7 @@ export function TaskManager(monitor: Gdk.Monitor) {
             <entry
               hexpand
               cssClasses={["set-entry"]}
-              placeholderText="Filtrar por proceso, PID, usuario o comando..."
+              placeholderText={tx("Filtrar por proceso, PID, usuario o comando...")}
               $={(e: Gtk.Entry) => {
                 e.connect("notify::text", () => {
                   setSearchText(e.text)
@@ -395,7 +396,7 @@ export function TaskManager(monitor: Gdk.Monitor) {
                   { id: "cpu", lbl: "CPU" },
                   { id: "mem", lbl: "RAM" },
                   { id: "pid", lbl: "PID" },
-                  { id: "name", lbl: "Nombre" },
+                  { id: "name", lbl: tx("Nombre") },
                 ] as { id: SortKey; lbl: string }[]
               ).map((s) => (
                 <button
@@ -425,19 +426,19 @@ export function TaskManager(monitor: Gdk.Monitor) {
               cssClasses={["tm-col-name"]}
               xalign={0}
               hexpand
-              label="Proceso"
+              label={tx("Proceso")}
             />
             <label
               cssClasses={["tm-col-user"]}
               xalign={0}
               widthRequest={96}
-              label="Usuario"
+              label={tx("Usuario")}
             />
             <label
               cssClasses={["tm-col-st"]}
               xalign={0}
               widthRequest={46}
-              label="Est"
+              label={tx("Est")}
             />
             <label
               cssClasses={["tm-col-cpu"]}
@@ -533,8 +534,8 @@ export function TaskManager(monitor: Gdk.Monitor) {
                 m.length > 0
                   ? m
                   : selectedPid.get() !== null
-                    ? `PID ${selectedPid.get()} seleccionado`
-                    : "Selecciona un proceso para enviar señales",
+                    ? tx("PID {0} seleccionado", selectedPid.get())
+                    : tx("Selecciona un proceso para enviar señales"),
               )}
             />
             <box $type="end" spacing={8}>
@@ -543,28 +544,28 @@ export function TaskManager(monitor: Gdk.Monitor) {
                 sensitive={selectedPid((s) => s !== null)}
                 onClicked={() => sendSignalToSelected("STOP")}
               >
-                <label label="Pausar" />
+                <label label={tx("Pausar")} />
               </button>
               <button
                 cssClasses={["set-btn"]}
                 sensitive={selectedPid((s) => s !== null)}
                 onClicked={() => sendSignalToSelected("CONT")}
               >
-                <label label="Reanudar" />
+                <label label={tx("Reanudar")} />
               </button>
               <button
                 cssClasses={["set-btn", "warn"]}
                 sensitive={selectedPid((s) => s !== null)}
                 onClicked={() => sendSignalToSelected("TERM")}
               >
-                <label label="Terminar (TERM)" />
+                <label label={tx("Terminar (TERM)")} />
               </button>
               <button
                 cssClasses={["set-btn", "danger-solid"]}
                 sensitive={selectedPid((s) => s !== null)}
                 onClicked={() => sendSignalToSelected("KILL")}
               >
-                <label label="Forzar (KILL)" />
+                <label label={tx("Forzar (KILL)")} />
               </button>
             </box>
           </centerbox>

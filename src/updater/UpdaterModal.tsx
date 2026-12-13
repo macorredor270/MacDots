@@ -1,3 +1,4 @@
+import { tx } from "../i18n"
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import Pango from "gi://Pango"
@@ -68,21 +69,23 @@ function classifyLine(text: string): LineKind {
     t.startsWith("╰") ||
     t.startsWith("==") ||
     t.startsWith("Actualización") ||
+    t.startsWith("Update") ||
     t.startsWith("Enlaces") ||
+    t.startsWith("Links") ||
     t.startsWith("MAC ·")
   ) {
     return "phase"
   }
-  if (t.startsWith("✓") || t.includes(" ok ") || t.includes("Todo listo")) {
+  if (t.startsWith("✓") || /\sok\s/i.test(t) || t.includes("Todo listo") || t.includes("All done")) {
     return "ok"
   }
-  if (t.startsWith("!") || t.startsWith("⚠") || t.includes("aviso")) {
+  if (t.startsWith("!") || t.startsWith("⚠") || /aviso|warning/.test(t)) {
     return "warn"
   }
   if (
     t.startsWith("✗") ||
     t.toLowerCase().startsWith("error") ||
-    t.includes("fallo")
+    /fallo|failed/.test(t)
   ) {
     return "err"
   }
@@ -94,7 +97,7 @@ function appendLine(raw: string, forcedKind?: LineKind) {
   const clean = stripAnsi(raw)
   // Filtrar frames de animación de banner si aparecieran por stdout
   if (/^[█▀▄\s]+$/.test(clean) && clean.trim().length > 0) return
-  if (clean.includes("Pulsa Enter para cerrar")) return
+  if (/Pulsa Enter para cerrar|Press Enter to close/.test(clean)) return
 
   const kind = forcedKind ?? classifyLine(clean)
   const next = [...termLines.get(), { id: ++lineSeq, text: clean || " ", kind }]
@@ -137,17 +140,17 @@ export async function runCheckOnly() {
   const st = updateStatus.get()
   if (hasUpd) {
     appendLine(
-      `! Actualización disponible: ${st.localSha || "local"} → ${st.remoteSha} (origin/main)`,
+      tx("! Actualización disponible: {0} → {1} (origin/main)", st.localSha || "local", st.remoteSha),
       "warn",
     )
   } else if (st.remoteSha) {
     appendLine(
-      `✓ Estás en la última versión de MacDots (${st.localSha || st.remoteSha} · origin/main)`,
+      tx("✓ Estás en la última versión de MacDots ({0} · origin/main)", st.localSha || st.remoteSha),
       "ok",
     )
   } else {
     appendLine(
-      "! No se pudo contactar con origin/main (sin conexión o timeout).",
+      tx("! No se pudo contactar con origin/main (sin conexión o timeout)."),
       "warn",
     )
   }
@@ -169,7 +172,7 @@ export function runNativeUpdate() {
   const user = GLib.get_user_name()
   const cmdDisplay = `./actualizar.sh`
 
-  appendLine(`$ [${hhmmss}] ${user}@macdots · ${cmdDisplay}`, "cmd")
+  appendLine(tx("$ [{0}] {1}@macdots · {2}", hhmmss, user, cmdDisplay), "cmd")
 
   try {
     const launcher = new Gio.SubprocessLauncher({
@@ -195,11 +198,11 @@ export function runNativeUpdate() {
       stopClock()
       activeProc = null
       if (procOk) {
-        appendLine("✓ Sincronización completada correctamente.", "ok")
+        appendLine(tx("✓ Sincronización completada correctamente."), "ok")
         setRunPhase("done")
         checkRemoteUpdate(true).catch(() => {})
       } else {
-        appendLine(`✗ Proceso finalizado con error: ${procErr}`, "err")
+        appendLine(tx("✗ Proceso finalizado con error: {0}", procErr), "err")
         setRunPhase("error")
       }
     }
@@ -242,7 +245,7 @@ export function runNativeUpdate() {
     })
   } catch (e) {
     stopClock()
-    appendLine(`✗ No se pudo lanzar el actualizador: ${String(e)}`, "err")
+    appendLine(tx("✗ No se pudo lanzar el actualizador: {0}", String(e)), "err")
     setRunPhase("error")
   }
 }
@@ -256,7 +259,7 @@ export function openUpdaterModal(autoStart = false) {
   if (activeModule.get()) closeAllModules()
   if (termLines.get().length === 0) {
     appendLine(
-      `› MacDots Updater · repo: ${PROJECT_DIR} · remoto: origin/main`,
+      tx("› MacDots Updater · repo: {0} · remoto: origin/main", PROJECT_DIR),
       "dim",
     )
   }
@@ -281,15 +284,15 @@ export function UpdaterModal(monitor: Gdk.Monitor) {
   const phaseLabel = runPhase((p) => {
     switch (p) {
       case "checking":
-        return "Comprobando remoto..."
+        return tx("Comprobando remoto...")
       case "running":
-        return "Actualizando..."
+        return tx("Actualizando...")
       case "done":
-        return "Actualizado"
+        return tx("Actualizado")
       case "error":
-        return "Error"
+        return tx("Error")
       default:
-        return "Listo"
+        return tx("Listo")
     }
   })
 
@@ -354,12 +357,12 @@ export function UpdaterModal(monitor: Gdk.Monitor) {
               <box cssClasses={phaseDotCls} valign={Gtk.Align.CENTER} />
               <label
                 cssClasses={["upd-title"]}
-                label="Actualizador de MacDots"
+                label={tx("Actualizador de MacDots")}
               />
               <label
                 cssClasses={["upd-branch-pill"]}
                 label={updateStatus((u) =>
-                  u.localSha ? `origin/main · ${u.localSha}` : "origin/main",
+                  u.localSha ? tx("origin/main · {0}", u.localSha) : "origin/main",
                 )}
               />
             </box>
@@ -367,7 +370,7 @@ export function UpdaterModal(monitor: Gdk.Monitor) {
               <label cssClasses={["upd-status-txt"]} label={phaseLabel} />
               <button
                 cssClasses={["set-close-btn"]}
-                tooltipText="Cerrar (Esc)"
+                tooltipText={tx("Cerrar (Esc)")}
                 onClicked={() => closeUpdaterModal()}
               >
                 <label label="×" />
@@ -380,7 +383,7 @@ export function UpdaterModal(monitor: Gdk.Monitor) {
             <MacAscii3D
               active={updaterVisible}
               height={124}
-              subtitle="macdots · Actualización inteligente"
+              subtitle={tx("macdots · Actualización inteligente")}
             />
           </box>
 
@@ -395,7 +398,7 @@ export function UpdaterModal(monitor: Gdk.Monitor) {
               <label
                 $type="start"
                 cssClasses={["upd-term-prompt"]}
-                label={`${GLib.get_user_name()}@macdots — consola`}
+                label={tx("{0}@macdots — consola", GLib.get_user_name())}
               />
               <label
                 $type="end"
@@ -451,13 +454,13 @@ export function UpdaterModal(monitor: Gdk.Monitor) {
                   runCheckOnly().catch(() => {})
                 }}
               >
-                <label label="Comprobar remoto" />
+                <label label={tx("Comprobar remoto")} />
               </button>
               <button
                 cssClasses={["set-btn"]}
                 onClicked={() => setTermLines([])}
               >
-                <label label="Limpiar consola" />
+                <label label={tx("Limpiar consola")} />
               </button>
             </box>
             <box $type="end" spacing={8}>
@@ -465,7 +468,7 @@ export function UpdaterModal(monitor: Gdk.Monitor) {
                 cssClasses={["set-btn"]}
                 onClicked={() => closeUpdaterModal()}
               >
-                <label label="Cerrar" />
+                <label label={tx("Cerrar")} />
               </button>
               <button
                 cssClasses={["set-btn", "primary"]}
@@ -475,10 +478,10 @@ export function UpdaterModal(monitor: Gdk.Monitor) {
                 <label
                   label={runPhase((p) =>
                     p === "running"
-                      ? "Actualizando..."
+                      ? tx("Actualizando...")
                       : p === "done"
-                        ? "Sincronizar de nuevo"
-                        : "Actualizar ahora",
+                        ? tx("Sincronizar de nuevo")
+                        : tx("Actualizar ahora"),
                   )}
                 />
               </button>

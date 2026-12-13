@@ -7,6 +7,9 @@ mod diagnostico;
 mod equipo;
 mod estabilidad;
 mod grub;
+#[cfg(test)]
+mod i18n_tabla;
+mod idioma;
 mod links;
 mod packages;
 mod recarga;
@@ -481,6 +484,9 @@ fn explicar(error: &str) {
 fn run() -> Result<(), String> {
     let opts = Options::parse(std::env::args().skip(1))?;
     let mut ctx = Ctx::new(opts)?;
+    if let Some(id) = ctx.opts.idioma.filter(|_| !ctx.opts.simular) {
+        idioma::guardar(&ctx.home, id).map_err(|e| format!("no pude guardar el idioma: {e}"))?;
+    }
     instalar(&mut ctx)
 }
 

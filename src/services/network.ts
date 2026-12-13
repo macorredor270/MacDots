@@ -1,3 +1,4 @@
+import { tx } from "../i18n"
 import GLib from "gi://GLib"
 import { createState } from "ags"
 import { execAsync } from "ags/process"
@@ -48,10 +49,10 @@ function logErr(op: string, e: unknown) {
 }
 
 function syncDerivedUi() {
-    setWifiHeaderLabel(!wifiEnabled.get() ? "Wi-Fi apagado" : (wifiActiveSsid.get() || "Wi-Fi"))
+    setWifiHeaderLabel(!wifiEnabled.get() ? tx("Wi-Fi apagado") : (wifiActiveSsid.get() || "Wi-Fi"))
     setWifiListVisible(wifiEnabled.get() && wifiExpanded.get())
     const activeBt = btDevices.get().find((d) => d.connected)
-    setBtHeaderLabel(!btEnabled.get() ? "Bluetooth apagado" : (activeBt ? activeBt.name : "Bluetooth"))
+    setBtHeaderLabel(!btEnabled.get() ? tx("Bluetooth apagado") : (activeBt ? activeBt.name : "Bluetooth"))
     setBtListVisible(btEnabled.get() && btExpanded.get())
 }
 
@@ -187,7 +188,7 @@ export async function handleWifiClick(net: WifiNetwork) {
                 await execAsync(["nmcli", "device", "wifi", "connect", net.ssid])
             }
         } catch {
-            setWifiError("No se pudo conectar")
+            setWifiError(tx("No se pudo conectar"))
             if (!isOpen) setWifiPassSsid(net.ssid)
         }
         await refreshWifi(false)
@@ -207,7 +208,7 @@ export async function submitWifiPassword(ssid: string, password: string) {
         if (wifiBusySsid.get()) return
         const manual = wifiManualSsid.get().trim()
         if (!manual) {
-            setWifiError("Escribe el nombre (SSID) de la red oculta")
+            setWifiError(tx("Escribe el nombre (SSID) de la red oculta"))
             return
         }
         setWifiBusySsid(manual)
@@ -222,7 +223,7 @@ export async function submitWifiPassword(ssid: string, password: string) {
             setWifiPassSsid(null)
             setWifiManualSsid("")
         } catch {
-            setWifiError("No se pudo conectar a la red oculta (revisa SSID y contraseña)")
+            setWifiError(tx("No se pudo conectar a la red oculta (revisa SSID y contraseña)"))
         }
         await refreshWifi(false)
         setWifiBusySsid(null)
@@ -242,7 +243,7 @@ export async function submitWifiPassword(ssid: string, password: string) {
         }
         setWifiPassSsid(null)
     } catch {
-        setWifiError("Contraseña incorrecta o tiempo agotado")
+        setWifiError(tx("Contraseña incorrecta o tiempo agotado"))
     }
     await refreshWifi(false)
     setWifiBusySsid(null)

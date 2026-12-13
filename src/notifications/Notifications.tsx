@@ -1,3 +1,4 @@
+import { tx } from "../i18n"
 // Centro de notificaciones (AstalNotifd). Se carga solo si la biblioteca está
 // instalada; sin ella sigue mandando mako.
 import GLib from "gi://GLib"
@@ -35,7 +36,7 @@ function toNote(n: any): Note {
   const at = GLib.DateTime.new_from_unix_local(Number(n.time))
   return {
     id: n.id,
-    app: n.app_name || "Sistema",
+    app: n.app_name || tx("Sistema"),
     summary: n.summary || "",
     body: (n.body || "").replace(/<[^>]*>/g, ""),
     time: at?.format("%H:%M") ?? "",
@@ -211,20 +212,20 @@ function buildWindows(monitor: Gdk.Monitor) {
           cssClasses={["notif-title"]}
           xalign={0}
           hexpand
-          label="Notificaciones"
+          label={tx("Notificaciones")}
         />
         <button
           cssClasses={["set-btn"]}
           sensitive={history((h) => h.length > 0)}
           onClicked={clearNotifications}
         >
-          <label label="Borrar todo" />
+          <label label={tx("Borrar todo")} />
         </button>
       </box>
       <label
         cssClasses={["notif-empty"]}
         visible={history((h) => h.length === 0)}
-        label="No hay nada pendiente"
+        label={tx("No hay nada pendiente")}
       />
       <Gtk.ScrolledWindow
         hscrollbarPolicy={Gtk.PolicyType.NEVER}

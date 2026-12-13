@@ -224,10 +224,88 @@ fn difiere(origen: &Path, destino: &Path) -> bool {
     })
 }
 
+/// theme.txt con las frases traducidas y, en CJK, con su fuente.
+fn tema_traducido(tema: &str, textos: &[(String, String)], idioma: &str) -> String {
+    let mut out = tema.to_string();
+    for (es, propio) in textos {
+        out = out.replace(&format!("\"{es}\""), &format!("\"{propio}\""));
+    }
+    if matches!(idioma, "zh" | "ja" | "ko") {
+        out = out.replace("\"MacDots Regular ", "\"MacDots CJK Regular ");
+    }
+    out
+}
+
+/// El tema tal como irá a /boot. Se prepara en tu carpeta, no en /tmp: de ahí
+/// lo copia `sudo`.
+fn preparar_tema(ctx: &Ctx) -> std::io::Result<PathBuf> {
+    let origen = ctx.repo.join("extras/grub/macdots");
+    let destino = ctx.home.join(".local/state/dotfiles/grub-tema");
+    let idioma = crate::idioma::elegido(&ctx.home);
+    let textos = crate::idioma::textos_grub(&ctx.repo, idioma);
+    let _ = fs::remove_dir_all(&destino);
+    for sub in SUBCARPETAS {
+        fs::create_dir_all(destino.join(sub))?;
+        for e in fs::read_dir(origen.join(sub))?.flatten() {
+            let nombre = e.file_name().to_string_lossy().into_owned();
+            // De las fuentes CJK solo va la del idioma elegido.
+            if !e.path().is_file()
+                || (nombre.starts_with("cjk-") && !nombre.starts_with(&format!("cjk-{idioma}")))
+            {
+                continue;
+            }
+            fs::copy(e.path(), destino.join(sub).join(&nombre))?;
+        }
+    }
+    let tema = fs::read_to_string(origen.join("theme.txt"))?;
+    fs::write(
+        destino.join("theme.txt"),
+        tema_traducido(&tema, &textos, idioma),
+    )?;
+    // Líneas que lee /etc/grub.d/99_macdots: «buscar USB» y «no hay USB».
+    let de = |es: &str| {
+        textos
+            .iter()
+            .find(|(k, _)| k == es)
+            .map_or(es, |(_, v)| v.as_str())
+            .to_string()
+    };
+    fs::write(
+        destino.join("textos"),
+        format!(
+            "{}\n{}\n",
+            de("Buscar más USB…"),
+            de("No hay ningún USB arrancable")
+        ),
+    )?;
+    Ok(destino)
+}
+
+/// `grub-mkconfig` titula sus entradas («Opciones avanzadas…») según LANGUAGE.
+/// Una línea propia en /etc/default/grub la fija también tras cada kernel nuevo.
+pub fn idioma_de_entradas(grub: &str, idioma: &str, sistema: &str) -> String {
+    const MARCA: &str = "# macdots: idioma del menú";
+    let mut lineas: Vec<String> = grub
+        .lines()
+        .filter(|l| !l.ends_with(MARCA))
+        .map(String::from)
+        .collect();
+    if idioma != sistema {
+        lineas.push(format!("export LANGUAGE={idioma} {MARCA}"));
+    }
+    lineas.join("\n") + "\n"
+}
+
 /// Copia el tema a /boot. Con `cp`, porque /boot suele ser vfat y no admite los
 /// permisos de `install`. Devuelve (listo, hubo cambios).
 pub fn copiar_tema(ctx: &mut Ctx) -> (bool, bool) {
-    let origen = ctx.repo.join("extras/grub/macdots");
+    let origen = match preparar_tema(ctx) {
+        Ok(o) => o,
+        Err(e) => {
+            ctx.fallo(&format!("no pude preparar el tema de GRUB: {e}"));
+            return (false, false);
+        }
+    };
     if !difiere(&origen, Path::new(TEMA)) {
         return (true, false);
     }
@@ -344,6 +422,36 @@ mod tests {
         assert_eq!(con_clases(&n), n);
         let otra = "menuentry 'Mi cosa' {\n";
         assert_eq!(con_clases(otra), otra);
+    }
+
+    #[test]
+    fn traduce_el_tema_y_fija_el_idioma_de_las_entradas() {
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let tema = fs::read_to_string(repo.join("extras/grub/macdots/theme.txt")).unwrap();
+        for idioma in crate::idioma::IDIOMAS.into_iter().skip(1) {
+            let textos = crate::idioma::textos_grub(&repo, idioma);
+            assert_eq!(textos.len(), 4, "{idioma}");
+            let t = tema_traducido(&tema, &textos, idioma);
+            assert!(
+                !t.contains("Arranca solo") && !t.contains("Intro arrancar"),
+                "{idioma}"
+            );
+            assert_eq!(
+                t.contains("MacDots CJK"),
+                ["zh", "ja", "ko"].contains(&idioma)
+            );
+            let con_fuente = ["zh", "ja", "ko"].contains(&idioma);
+            let fuente = repo.join(format!("extras/grub/macdots/cjk-{idioma}22.pf2"));
+            assert_eq!(fuente.is_file(), con_fuente, "{idioma}");
+        }
+        assert_eq!(
+            tema_traducido(&tema, &crate::idioma::textos_grub(&repo, "es"), "es"),
+            tema
+        );
+        let g = idioma_de_entradas("A=1\n", "de", "es");
+        assert!(g.contains("export LANGUAGE=de "));
+        assert_eq!(idioma_de_entradas(&g, "de", "es"), g);
+        assert_eq!(idioma_de_entradas(&g, "es", "es"), "A=1\n");
     }
 
     #[test]

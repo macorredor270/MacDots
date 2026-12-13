@@ -1,9 +1,10 @@
+import { tx } from "../i18n"
 import GLib from "gi://GLib"
 import app from "ags/gtk4/app"
 import { createState } from "ags"
 import { execAsync } from "ags/process"
 import { PROJECT_DIR, volState } from "./state"
-import { systemLayout } from "./keyboard"
+import { systemLayout, withLatin } from "./keyboard"
 
 export interface UserSettings {
   // Apariencia / Hyprland en vivo
@@ -178,13 +179,12 @@ function applyHyprlandSettings(s: UserSettings) {
     )
     return
   }
-  const kb = s.kbLayout.replace(/[^a-zA-Z0-9,_-]/g, "")
   hyprEval(
     `hl.config({` +
       ` decoration = { rounding = ${s.rounding}, blur = { enabled = ${s.blur}, size = ${s.blurSize}, passes = ${s.blurPasses} } },` +
       ` general = { gaps_in = ${s.gapsIn}, gaps_out = ${s.gapsOut}, border_size = ${s.borderSize} },` +
       ` animations = { enabled = ${s.animations} },` +
-      ` input = { kb_layout = "${kb}", sensitivity = ${s.mouseSens.toFixed(2)}, touchpad = { natural_scroll = ${s.naturalScroll} } }` +
+      ` input = { ${kbInput(s.kbLayout)}, sensitivity = ${s.mouseSens.toFixed(2)}, touchpad = { natural_scroll = ${s.naturalScroll} } }` +
       ` })`,
   )
 }
@@ -309,10 +309,18 @@ export function setBarOption(
   updateSettings({ [key]: enabled })
 }
 
-export function setKbLayout(layout: string) {
-  const safe = layout.replace(/[^a-zA-Z0-9,_-]/g, "")
-  updateSettings({ kbLayout: safe })
-  hyprEval(`hl.config({ input = { kb_layout = "${safe}" } })`)
+// Con la del sistema no se tocan variante ni opciones (son las del usuario).
+function kbInput(layout: string): string {
+  const kb = `kb_layout = "${layout.replace(/[^a-zA-Z0-9,_-]/g, "")}"`
+  if (layout === systemLayout()) return kb
+  const alternar = layout.includes(",") ? `, kb_options = "grp:alt_shift_toggle"` : ""
+  return `${kb}, kb_variant = ""${alternar}`
+}
+
+export async function setKbLayout(id: string) {
+  const layout = await withLatin(id.replace(/[^a-zA-Z0-9_-]/g, ""))
+  updateSettings({ kbLayout: layout })
+  hyprEval(`hl.config({ input = { ${kbInput(layout)} } })`)
 }
 
 export function setMouseSens(v: number) {
@@ -540,7 +548,7 @@ export async function refreshAudioApps() {
       const nameMatch =
         b.match(/application\.name\s*=\s*"([^"]+)"/) ||
         b.match(/media\.name\s*=\s*"([^"]+)"/)
-      const name = nameMatch ? nameMatch[1] : `Aplicación #${id}`
+      const name = nameMatch ? nameMatch[1] : tx("Aplicación #{0}", id)
       apps.push({ id, name, vol, muted })
     }
     setAudioApps(apps)
@@ -659,11 +667,11 @@ export async function refreshEqStatus() {
 
 // ── Perfiles del MAC EQ: el enlace de PipeWire apunta al perfil elegido ────
 export const EQ_PROFILES = [
-  { id: "musical", label: "Musical" },
-  { id: "plano", label: "Plano" },
-  { id: "graves", label: "Graves" },
-  { id: "voz", label: "Voz" },
-  { id: "juego", label: "Juego" },
+  { id: "musical", label: tx("Musical") },
+  { id: "plano", label: tx("Plano") },
+  { id: "graves", label: tx("Graves") },
+  { id: "voz", label: tx("Voz") },
+  { id: "juego", label: tx("Juego") },
 ] as const
 export type EqProfile = (typeof EQ_PROFILES)[number]["id"]
 
@@ -889,7 +897,7 @@ export async function refreshAboutInfo() {
     cpu,
     gpu,
     ram,
-    hypr: hypr ? `Hyprland ${hypr}` : "Hyprland",
+    hypr: hypr ? tx("Hyprland {0}", hypr) : "Hyprland",
     uptime,
   })
 }
@@ -898,13 +906,14 @@ export function launchUpdaterInTerminal(): Promise<unknown> {
   return execAsync([
     "kitty",
     "--title",
-    "MacDots · Actualizar",
+    tx("MacDots · Actualizar"),
     "sh",
     "-c",
     // la ruta va como $1: no se interpola en el script
-    `"$1/actualizar.sh"; echo ''; printf 'Pulsa Enter para cerrar...'; read -r _`,
+    `"$1/actualizar.sh"; echo ''; printf '%s' "$2"; read -r _`,
     "sh",
     PROJECT_DIR,
+    tx("Pulsa Enter para cerrar..."),
   ]).catch(() => {})
 }
 

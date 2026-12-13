@@ -1,3 +1,4 @@
+import { tx } from "../i18n"
 import app from "ags/gtk4/app"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
 import { ICONS_DIR } from "../services/state"
@@ -47,7 +48,7 @@ export function Osd(monitor: Gdk.Monitor): Astal.Window {
             o.muted
               ? "mute"
               : o.kind === "mic"
-                ? `mic ${o.value}%`
+                ? tx("mic {0}%", o.value)
                 : `${o.value}%`,
           )}
         />

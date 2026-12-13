@@ -33,6 +33,16 @@ MACOS
   break
 done
 
+# Frases en el idioma elegido: las deja el instalador junto al tema.
+buscar='Buscar más USB…'
+ninguno='No hay ningún USB arrancable'
+if [ -r "$theme/textos" ]; then
+  t=$(sed -n 1p "$theme/textos" | tr -d '"$\\')
+  [ -n "$t" ] && buscar=$t
+  t=$(sed -n 2p "$theme/textos" | tr -d '"$\\')
+  [ -n "$t" ] && ninguno=$t
+fi
+
 # ── USBs: particiones externas con un cargador UEFI real ──
 # Las entradas USB que crea el firmware existen aunque el disco no arranque;
 # aquí solo sale lo que tiene \EFI\BOOT\BOOTX64.EFI.
@@ -84,14 +94,14 @@ listar_usbs
 cat <<EOF2
 
   # Por si el firmware no había conectado los USB al arrancar.
-  submenu "Buscar más USB…" --class usb {
+  submenu "$buscar" --class usb {
     insmod connectefi
     connectefi pciroot
 EOF2
 listar_usbs
 cat <<EOF2
     if [ "\$macdots_hay" = no ]; then
-      menuentry "No hay ningún USB arrancable" --class usb { true; }
+      menuentry "$ninguno" --class usb { true; }
     fi
   }
 fi

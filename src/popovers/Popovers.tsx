@@ -1,3 +1,4 @@
+import { tx } from "../i18n"
 import GLib from "gi://GLib"
 import Pango from "gi://Pango"
 import { Accessor, createState, createComputed, For } from "ags"
@@ -74,18 +75,18 @@ import {
 } from "../services/media"
 
 const FULL_MONTHS = [
-  "Enero",
-  "Febrero",
-  "Marzo",
-  "Abril",
-  "Mayo",
-  "Junio",
-  "Julio",
-  "Agosto",
-  "Septiembre",
-  "Octubre",
-  "Noviembre",
-  "Diciembre",
+  tx("Enero"),
+  tx("Febrero"),
+  tx("Marzo"),
+  tx("Abril"),
+  tx("Mayo"),
+  tx("Junio"),
+  tx("Julio"),
+  tx("Agosto"),
+  tx("Septiembre"),
+  tx("Octubre"),
+  tx("Noviembre"),
+  tx("Diciembre"),
 ]
 
 interface CalendarCell {
@@ -138,7 +139,7 @@ function buildCalendarData(monthOffset: number) {
   const weeks: CalendarCell[][] = []
   for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7))
   return {
-    header: `${FULL_MONTHS[month]} ${year}`,
+    header: tx("{0} {1}|mes y año", FULL_MONTHS[month], year),
     weeks,
   }
 }
@@ -216,7 +217,7 @@ function SysMetricRow({
 export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
   const connector = monitor.get_connector() ?? ""
   const windows: Astal.Window[] = []
-  const weekDays = ["L", "M", "X", "J", "V", "S", "D"]
+  const weekDays = tx("L M X J V S D").split(" ")
   const [calOffset, setCalOffset] = createState(0)
   const calendarData = createComputed(
     [calendarDayKey, calOffset],
@@ -270,7 +271,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
             <label
               cssClasses={["cal-month"]}
               halign={Gtk.Align.START}
-              label="Escritorios"
+              label={tx("Escritorios")}
             />
             {[
               [1, 2, 3, 4, 5],
@@ -288,10 +289,10 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                     tooltipText={state((s) => {
                       const apps = s.ws_apps[String(ws)] ?? []
                       const count = s.ws_windows[String(ws)] ?? 0
-                      if (count === 0) return `Escritorio ${ws} · vacío`
+                      if (count === 0) return tx("Escritorio {0} · vacío", ws)
                       return apps.length > 0
-                        ? `Escritorio ${ws} · ${apps.join(", ")}`
-                        : `Escritorio ${ws} · ${count} ventanas`
+                        ? tx("Escritorio {0} · {1}", ws, apps.join(", "))
+                        : tx("Escritorio {0} · {1} ventanas", ws, count)
                     })}
                     onClicked={() => {
                       execAsync([CORE_BIN, "ws", String(ws)]).catch(() => {})
@@ -432,7 +433,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                   xalign={0}
                   ellipsize={Pango.EllipsizeMode.END}
                   maxWidthChars={24}
-                  label={mediaState((m) => m.title || "Sin reproducción")}
+                  label={mediaState((m) => m.title || tx("Sin reproducción"))}
                 />
                 <label
                   cssClasses={["media-artist"]}
@@ -480,7 +481,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
             <box halign={Gtk.Align.CENTER} spacing={16}>
               <button
                 focusable={false}
-                tooltipText="Aleatorio"
+                tooltipText={tx("Aleatorio")}
                 cssClasses={mediaState((m) =>
                   m.shuffle ? ["media-ctrl-btn", "on"] : ["media-ctrl-btn"],
                 )}
@@ -490,7 +491,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
               </button>
               <button
                 focusable={false}
-                tooltipText="Anterior"
+                tooltipText={tx("Anterior")}
                 cssClasses={["media-ctrl-btn"]}
                 onClicked={() => mediaPrev()}
               >
@@ -499,7 +500,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
               <button
                 focusable={false}
                 tooltipText={mediaState((m) =>
-                  m.status === "Playing" ? "Pausar" : "Reproducir",
+                  m.status === "Playing" ? tx("Pausar") : tx("Reproducir"),
                 )}
                 cssClasses={["media-play-btn"]}
                 onClicked={() => mediaPlayPause()}
@@ -513,7 +514,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
               </button>
               <button
                 focusable={false}
-                tooltipText="Siguiente"
+                tooltipText={tx("Siguiente")}
                 cssClasses={["media-ctrl-btn"]}
                 onClicked={() => mediaNext()}
               >
@@ -523,10 +524,10 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                 focusable={false}
                 tooltipText={mediaState((m) =>
                   m.loop === "Track"
-                    ? "Repetir canción"
+                    ? tx("Repetir canción")
                     : m.loop === "Playlist"
-                      ? "Repetir lista"
-                      : "Sin repetición",
+                      ? tx("Repetir lista")
+                      : tx("Sin repetición"),
                 )}
                 cssClasses={mediaState((m) =>
                   m.loop !== "None"
@@ -637,12 +638,12 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                   visible={calOffset((o) => o !== 0)}
                   onClicked={() => setCalOffset(0)}
                 >
-                  <label label="Hoy" />
+                  <label label={tx("Hoy")} />
                 </button>
                 <button
                   focusable={false}
                   cssClasses={["cal-nav-btn"]}
-                  tooltipText="Mes anterior"
+                  tooltipText={tx("Mes anterior")}
                   onClicked={() => setCalOffset((o) => o - 1)}
                 >
                   <label label="‹" />
@@ -650,7 +651,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                 <button
                   focusable={false}
                   cssClasses={["cal-nav-btn"]}
-                  tooltipText="Mes siguiente"
+                  tooltipText={tx("Mes siguiente")}
                   onClicked={() => setCalOffset((o) => o + 1)}
                 >
                   <label label="›" />
@@ -736,7 +737,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
             <label
               cssClasses={["cal-month"]}
               halign={Gtk.Align.START}
-              label="Sistema"
+              label={tx("Sistema")}
             />
             <SysMetricRow
               title="CPU"
@@ -747,7 +748,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
               )}
             />
             <SysMetricRow
-              title="Temperatura"
+              title={tx("Temperatura")}
               value={state((s) => `${s.temp}°C`)}
               fraction={state((s) => Math.min(1, s.temp / 100))}
               level={state((s) =>
@@ -755,7 +756,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
               )}
             />
             <SysMetricRow
-              title="Memoria"
+              title={tx("Memoria")}
               value={state(
                 (s) =>
                   `${s.mem_used_gb.toFixed(1)} / ${s.mem_total_gb.toFixed(0)} GB`,
@@ -766,7 +767,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
               )}
             />
             <SysMetricRow
-              title="Disco"
+              title={tx("Disco")}
               value={state((s) => `${s.disk_pct}%`)}
               fraction={state((s) => Math.min(1, s.disk_pct / 100))}
               level={state((s) =>
@@ -923,7 +924,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                     )}
                     onClicked={() => toggleWifiPower()}
                   >
-                    <label label={wifiEnabled((on) => (on ? "ON" : "OFF"))} />
+                    <label label={wifiEnabled((on) => (on ? tx("ON") : tx("OFF")))} />
                   </button>
                 </box>
               </centerbox>
@@ -951,7 +952,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                         ellipsize={Pango.EllipsizeMode.END}
                         maxWidthChars={20}
                         label={wifiPassSsid((s) =>
-                          s === HIDDEN_SSID ? "Red oculta" : (s ?? ""),
+                          s === HIDDEN_SSID ? tx("Red oculta") : (s ?? ""),
                         )}
                       />
                     </box>
@@ -977,7 +978,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                     <Gtk.Entry
                       cssClasses={["pass-entry"]}
                       hexpand
-                      placeholderText="Nombre de la red (SSID)"
+                      placeholderText={tx("Nombre de la red (SSID)")}
                       $={(self: Gtk.Entry) => {
                         self.connect("notify::text", () =>
                           setWifiManualSsid(self.text),
@@ -995,7 +996,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                     <Gtk.Entry
                       cssClasses={["pass-entry"]}
                       hexpand
-                      placeholderText="Contraseña de red"
+                      placeholderText={tx("Contraseña de red")}
                       $={(self: Gtk.Entry) => {
                         passEntryRefs.set(connector, self)
                         self.set_visibility(showPass.get())
@@ -1052,7 +1053,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                   >
                     <label
                       label={wifiBusySsid((b) =>
-                        b ? "Conectando..." : "Conectar",
+                        b ? tx("Conectando...") : tx("Conectar"),
                       )}
                     />
                   </button>
@@ -1087,7 +1088,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                                 cssClasses={["dev-name"]}
                                 ellipsize={Pango.EllipsizeMode.END}
                                 maxWidthChars={22}
-                                label={net.hidden ? "Red oculta" : net.ssid}
+                                label={net.hidden ? tx("Red oculta") : net.ssid}
                               />
                             </box>
                             <box $type="end" spacing={8}>
@@ -1173,7 +1174,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                     )}
                     onClicked={() => toggleBtPower()}
                   >
-                    <label label={btEnabled((on) => (on ? "ON" : "OFF"))} />
+                    <label label={btEnabled((on) => (on ? tx("ON") : tx("OFF")))} />
                   </button>
                 </box>
               </centerbox>
@@ -1220,9 +1221,9 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                                 b === dev.mac
                                   ? "..."
                                   : dev.connected
-                                    ? "conectado"
+                                    ? tx("conectado")
                                     : dev.paired
-                                      ? "guardado"
+                                      ? tx("guardado")
                                       : "",
                               )}
                             />
@@ -1288,7 +1289,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                     pixelSize={14}
                     cssClasses={["stat-icon"]}
                   />
-                  <label label="Administrador de tareas" />
+                  <label label={tx("Administrador de tareas")} />
                 </box>
               </centerbox>
             </button>
@@ -1307,7 +1308,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                     pixelSize={14}
                     cssClasses={["stat-icon"]}
                   />
-                  <label label="Aplicaciones" />
+                  <label label={tx("Aplicaciones")} />
                 </box>
                 <label $type="end" cssClasses={["menu-kbd"]} label="Super+D" />
               </centerbox>
@@ -1327,7 +1328,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                     pixelSize={14}
                     cssClasses={["stat-icon"]}
                   />
-                  <label label="Ajustes" />
+                  <label label={tx("Ajustes")} />
                 </box>
                 <label $type="end" cssClasses={["menu-kbd"]} label="Super+," />
               </centerbox>
@@ -1347,7 +1348,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                     pixelSize={14}
                     cssClasses={["stat-icon"]}
                   />
-                  <label label="Fondos de pantalla" />
+                  <label label={tx("Fondos de pantalla")} />
                 </box>
                 <label $type="end" cssClasses={["menu-kbd"]} label="C+A+W" />
               </centerbox>
@@ -1369,7 +1370,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                     pixelSize={14}
                     cssClasses={["stat-icon"]}
                   />
-                  <label label="Ayuda y novedades" />
+                  <label label={tx("Ayuda y novedades")} />
                 </box>
                 <label
                   $type="end"
@@ -1377,7 +1378,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                     u.available ? ["menu-kbd", "upd"] : ["menu-kbd"],
                   )}
                   label={updateStatus((u) =>
-                    u.available ? "● nuevo" : "Super+H",
+                    u.available ? tx("● nuevo") : "Super+H",
                   )}
                 />
               </centerbox>
@@ -1397,7 +1398,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                     pixelSize={14}
                     cssClasses={["stat-icon"]}
                   />
-                  <label label="Acerca de MacDots" />
+                  <label label={tx("Acerca de MacDots")} />
                 </box>
                 <label $type="end" cssClasses={["menu-kbd"]} label="MAC" />
               </centerbox>
@@ -1413,7 +1414,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                   openLockScreen()
                 }}
               >
-                <label label="Bloquear" />
+                <label label={tx("Bloquear")} />
               </button>
               <button
                 cssClasses={["menu-item"]}
@@ -1422,7 +1423,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                   openSettingsModal("sistema")
                 }}
               >
-                <label label="Energía…" />
+                <label label={tx("Energía…")} />
               </button>
             </box>
           </box>
