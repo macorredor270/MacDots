@@ -9,39 +9,36 @@ import { Popovers } from "./src/popovers/Popovers"
 import { removeIoBoxRef } from "./src/services/state"
 import { LockScreen, openLockScreen } from "./src/lockscreen/LockScreen"
 import {
-  Fondos,
   applyRandomWallpaper,
   openFondosModal,
   setFondosMonitor,
   toggleFondosModal,
 } from "./src/fondos/Fondos"
 import {
-  Settings,
   setSettingsMonitor,
   toggleSettingsModal,
 } from "./src/settings/Settings"
 import {
-  TaskManager,
   setTaskManagerMonitor,
   toggleTaskManager,
 } from "./src/taskmanager/TaskManager"
 import {
-  Welcome,
   openWelcomeModal,
   setWelcomeMonitor,
   toggleWelcomeModal,
 } from "./src/welcome/Welcome"
 import {
-  UpdaterModal,
   openUpdaterModal,
   setUpdaterMonitor,
 } from "./src/updater/UpdaterModal"
 import { Osd } from "./src/osd/Osd"
 import {
+  applyWindowClasses,
   initSettingsRuntime,
   refreshBrightness,
   showOsd,
   toggleMicMute,
+  userSettings,
 } from "./src/services/settings"
 import {
   checkFirstRunOrUpdated,
@@ -49,11 +46,6 @@ import {
 } from "./src/services/updater"
 
 const monitorWindows = new Map<string, Astal.Window[]>()
-let fondosCreated = false
-let settingsCreated = false
-let taskManagerCreated = false
-let welcomeCreated = false
-let updaterCreated = false
 let blurDisabled = false
 
 function applyAccessibilityClasses(win: Gtk.Window) {
@@ -80,26 +72,6 @@ function addMonitorWindows(monitor: Gdk.Monitor, idx: number) {
   ]
   for (const w of wins) applyAccessibilityClasses(w)
   monitorWindows.set(key, wins)
-  if (!fondosCreated) {
-    fondosCreated = true
-    Fondos(monitor)
-  }
-  if (!settingsCreated) {
-    settingsCreated = true
-    Settings(monitor)
-  }
-  if (!taskManagerCreated) {
-    taskManagerCreated = true
-    TaskManager(monitor)
-  }
-  if (!welcomeCreated) {
-    welcomeCreated = true
-    Welcome(monitor)
-  }
-  if (!updaterCreated) {
-    updaterCreated = true
-    UpdaterModal(monitor)
-  }
 }
 
 function removeMonitorWindows(key: string) {
@@ -119,6 +91,11 @@ app.start({
   css: style,
   main() {
     syncThemeWithWallpaper()
+    // Las ventanas que se crean después heredan los ajustes de accesibilidad.
+    app.connect("window-added", (_app: unknown, win: Gtk.Window) => {
+      applyWindowClasses(userSettings.get())
+      applyAccessibilityClasses(win)
+    })
     app
       .get_monitors()
       .forEach((monitor, idx) => addMonitorWindows(monitor, idx))

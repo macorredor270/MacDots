@@ -1,7 +1,7 @@
 import Gio from "gi://Gio"
 import GLib from "gi://GLib"
 import Pango from "gi://Pango"
-import { createState, For } from "ags"
+import { createState, For, createRoot } from "ags"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
 import app from "ags/gtk4/app"
 import { execAsync } from "ags/process"
@@ -43,6 +43,13 @@ const [emptyHint, setEmptyHint] = createState("")
 
 let searchEntryRef: Gtk.Entry | null = null
 let fondosWin: Astal.Window | null = null
+
+// La ventana se construye al abrirla por primera vez: menos memoria y arranque.
+function ensureWindow() {
+  const monitor = app.get_monitors()[0]
+  if (!fondosWin && monitor) createRoot(() => Fondos(monitor))
+}
+
 let activeProc: Gio.Subprocess | null = null
 let flushTimer: number | null = null
 let scanGeneration = 0
@@ -272,6 +279,7 @@ function browseAndAddFolder() {
 }
 
 export function openFondosModal() {
+  ensureWindow()
   setSearchQuery("")
   setManageDirsOpen(false)
   setFondosVisible(true)

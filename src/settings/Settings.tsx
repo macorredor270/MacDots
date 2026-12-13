@@ -1,6 +1,6 @@
 import app from "ags/gtk4/app"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
-import { Accessor, For, createComputed, createState } from "ags"
+import { Accessor, For, createComputed, createState, createRoot } from "ags"
 import { execAsync } from "ags/process"
 import Pango from "gi://Pango"
 import {
@@ -149,6 +149,13 @@ const [pendingPower, setPendingPower] = createState<PowerConfirm>(null)
 const [wifiPassInput, setWifiPassInput] = createState("")
 let settingsWin: Astal.Window | null = null
 
+// La ventana se construye al abrirla por primera vez: menos memoria y arranque.
+function ensureWindow() {
+  const monitor = app.get_monitors()[0]
+  if (!settingsWin && monitor) createRoot(() => Settings(monitor))
+}
+
+
 const micLabel = createComputed([micVol, micMuted], (vol, muted) =>
   muted ? "Silenciado" : `${vol}%`,
 )
@@ -188,6 +195,7 @@ function knownTab(tab?: string): SettingsTab | undefined {
 
 export function openSettingsModal(requested?: SettingsTab) {
   const tab = knownTab(requested)
+  ensureWindow()
   if (activeModule.get()) closeAllModules()
   if (tab) setActiveTab(tab)
   setPendingPower(null)

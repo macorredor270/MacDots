@@ -19,7 +19,6 @@ struct MetricsState {
     components: Components,
     cpu_value: f32,
     temp_value: f32,
-    gpu_value: u32,
     mem_pct_value: f32,
     mem_used_value: f64,
     mem_total_value: f64,
@@ -171,33 +170,6 @@ fn read_volume() -> (u32, bool) {
     }
 }
 
-fn read_gpu() -> Option<u32> {
-    // NVIDIA vía nvidia-smi.
-    if let Ok(out) = std::process::Command::new("nvidia-smi")
-        .args([
-            "--query-gpu=utilization.gpu",
-            "--format=csv,noheader,nounits",
-        ])
-        .output()
-    {
-        if out.status.success() {
-            if let Ok(v) = String::from_utf8_lossy(&out.stdout).trim().parse::<u32>() {
-                return Some(v);
-            }
-        }
-    }
-    // AMD/Intel vía DRM.
-    for i in 0..4 {
-        let path = format!("/sys/class/drm/card{i}/device/gpu_busy_percent");
-        if let Ok(s) = std::fs::read_to_string(&path) {
-            if let Ok(v) = s.trim().parse::<u32>() {
-                return Some(v);
-            }
-        }
-    }
-    None
-}
-
 fn read_cpu_temp(components: &Components) -> f32 {
     let valid = |t: f32| (10.0..=120.0).contains(&t);
     // Prioridad: Tctl (AMD) > Package (Intel) > cualquier label cpu*-package.
@@ -333,11 +305,6 @@ fn emit_snapshot(
     } else {
         None
     };
-    let gpu_ext = if refresh_hw && tick % 2 == 1 {
-        read_gpu()
-    } else {
-        None
-    };
 
     let mut s = state.lock().unwrap();
 
@@ -357,9 +324,6 @@ fn emit_snapshot(
         }
 
         s.cpu_value = s.sys.global_cpu_usage();
-        if let Some(g) = gpu_ext {
-            s.gpu_value = g;
-        }
         let total = (s.sys.total_memory() / 1024 / 1024) as f64;
         let used = (s.sys.used_memory() / 1024 / 1024) as f64;
         s.mem_total_value = total / 1024.0;
@@ -426,7 +390,6 @@ fn emit_snapshot(
         "ws_apps": s.ws_apps,
         "cpu": s.cpu_value as u32,
         "temp": s.temp_value as u32,
-        "gpu": s.gpu_value,
         "mem_pct": s.mem_pct_value as u32,
         "mem_used_gb": (s.mem_used_value * 10.0).round() / 10.0,
         "mem_total_gb": s.mem_total_value.round(),
@@ -508,7 +471,6 @@ fn main() {
         components,
         cpu_value: 0.0,
         temp_value: 0.0,
-        gpu_value: 0,
         mem_pct_value: 0.0,
         mem_used_value: 0.0,
         mem_total_value: 0.0,

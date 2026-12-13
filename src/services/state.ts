@@ -18,7 +18,6 @@ export interface ShellState {
   ws_apps: Record<string, string[]>
   cpu: number
   temp: number
-  gpu: number
   mem_pct: number
   mem_used_gb: number
   mem_total_gb: number
@@ -37,7 +36,6 @@ const DEFAULT_SHELL_STATE: ShellState = {
   ws_apps: {},
   cpu: 0,
   temp: 0,
-  gpu: 0,
   mem_pct: 0,
   mem_used_gb: 0,
   mem_total_gb: 32,

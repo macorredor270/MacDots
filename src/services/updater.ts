@@ -121,7 +121,20 @@ export async function checkRemoteUpdate(silent = false): Promise<boolean> {
 
     const localSha = localFull.slice(0, 7)
     const remoteSha = remoteFull.slice(0, 7)
-    const available = remoteFull !== localFull
+    // Si ese commit ya está dentro de tu copia (vas por delante) no hay nada
+    // que actualizar. Un commit desconocido hace fallar la orden: sí lo hay.
+    const contained = await execAsync([
+      "git",
+      "-C",
+      PROJECT_DIR,
+      "merge-base",
+      "--is-ancestor",
+      remoteFull,
+      "HEAD",
+    ])
+      .then(() => true)
+      .catch(() => false)
+    const available = !contained
     const now = new Date()
     const checkedAt = `${String(now.getHours()).padStart(2, "0")}:${String(
       now.getMinutes(),

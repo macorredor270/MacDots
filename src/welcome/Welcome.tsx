@@ -2,7 +2,7 @@ import GLib from "gi://GLib"
 import Pango from "gi://Pango"
 import app from "ags/gtk4/app"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
-import { For, createComputed, createState } from "ags"
+import { For, createComputed, createState, createRoot } from "ags"
 import { execAsync } from "ags/process"
 import {
   ICONS_DIR,
@@ -94,6 +94,13 @@ const [checkingUpd, setCheckingUpd] = createState(false)
 
 let welcomeWin: Astal.Window | null = null
 
+// La ventana se construye al abrirla por primera vez: menos memoria y arranque.
+function ensureWindow() {
+  const monitor = app.get_monitors()[0]
+  if (!welcomeWin && monitor) createRoot(() => Welcome(monitor))
+}
+
+
 const NAV_ITEMS: { id: WelcomeTab; label: string; icon: string }[] = [
   { id: "bienvenida", label: "Bienvenida", icon: "arch.svg" },
   { id: "atajos", label: "Atajos de teclado", icon: "desktop.svg" },
@@ -139,6 +146,7 @@ export function setWelcomeMonitor(monitor: Gdk.Monitor) {
 }
 
 export function openWelcomeModal(initialTab: WelcomeTab = "bienvenida") {
+  ensureWindow()
   if (activeModule.get()) closeAllModules()
   setActiveTab(initialTab)
   setWelcomeVisible(true)

@@ -1,6 +1,6 @@
 import app from "ags/gtk4/app"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
-import { For, createState } from "ags"
+import { For, createState, createRoot } from "ags"
 import { execAsync, subprocess, Process } from "ags/process"
 import Pango from "gi://Pango"
 import { CORE_BIN } from "../services/state"
@@ -52,6 +52,13 @@ const [signalMsg, setSignalMsg] = createState("")
 
 const cpuHistory: number[] = Array(60).fill(0)
 let tmWin: Astal.Window | null = null
+
+// La ventana se construye al abrirla por primera vez: menos memoria y arranque.
+function ensureWindow() {
+  const monitor = app.get_monitors()[0]
+  if (!tmWin && monitor) createRoot(() => TaskManager(monitor))
+}
+
 let graphArea: Gtk.DrawingArea | null = null
 let procSub: Process | null = null
 
@@ -127,6 +134,7 @@ function stopProcsStream() {
 }
 
 export function openTaskManager() {
+  ensureWindow()
   setTmVisible(true)
   setSignalMsg("")
   startProcsStream()

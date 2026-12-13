@@ -1,6 +1,6 @@
 import GLib from "gi://GLib"
 import { createState } from "ags"
-import { execAsync } from "ags/process"
+import { execAsync, subprocess, type Process } from "ags/process"
 
 export type PlaybackStatus = "Playing" | "Paused" | "Stopped"
 export type LoopStatus = "None" | "Track" | "Playlist"
@@ -283,32 +283,67 @@ async function pollMedia() {
   }
 }
 
-// Polling adaptativo: 3 s sin reproductor, 2.5 s en pausa, 2 s reproduciendo
-// (el reloj de posición avanza localmente cada 1 s en memoria sin lanzar procesos).
-function scheduleNextPoll() {
-  const m = mediaState.get()
-  const delay = !m.hasPlayer ? 3000 : m.status === "Playing" ? 2000 : 2500
-  GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
-    void pollMedia().finally(() => scheduleNextPoll())
-    return GLib.SOURCE_REMOVE
-  })
-}
-void pollMedia().finally(() => scheduleNextPoll())
+// Sin sondeo: playerctl avisa cuando algo cambia y solo entonces se relee.
+const FOLLOW_FORMAT =
+  "{{playerInstance}}|{{status}}|{{title}}|{{artist}}|{{mpris:artUrl}}|{{volume}}|{{shuffle}}|{{loop}}"
+let follower: Process | null = null
+let followBackoffMs = 1000
 
-GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
+function followPlayers() {
+  const retry = () => {
+    follower = null
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, followBackoffMs, () => {
+      followPlayers()
+      return GLib.SOURCE_REMOVE
+    })
+    followBackoffMs = Math.min(60000, followBackoffMs * 2)
+  }
+  try {
+    follower = subprocess(
+      // setpriv: si la shell muere, el núcleo cierra también este proceso.
+      ["setpriv", "--pdeathsig", "TERM", "playerctl", "--all-players", "--follow", "metadata", "--format", FOLLOW_FORMAT],
+      () => {
+        followBackoffMs = 1000
+        void pollMedia()
+      },
+      () => {},
+    )
+    follower.connect("exit", retry)
+  } catch (e) {
+    console.error("[typetest] playerctl no disponible:", String(e))
+    retry()
+  }
+}
+followPlayers()
+void pollMedia()
+
+// El reloj de posición solo existe mientras algo suena. Cada 10 s se vuelve a
+// leer, porque un salto hecho desde el propio reproductor no genera aviso.
+let ticker = 0
+let ticks = 0
+
+function tickPosition() {
   const curr = mediaState.get()
-  if (
-    curr.hasPlayer &&
-    curr.status === "Playing" &&
-    curr.lengthSec > 0 &&
-    Date.now() >= seekLockUntil
-  ) {
+  if (curr.lengthSec > 0 && Date.now() >= seekLockUntil) {
     const nextPos = Math.min(curr.lengthSec, curr.positionSec + 1)
     if (nextPos !== curr.positionSec) {
       setMediaState((prev) => ({ ...prev, positionSec: nextPos }))
     }
   }
+  if (++ticks % 10 === 0) void pollMedia()
   return GLib.SOURCE_CONTINUE
+}
+
+mediaState.subscribe(() => {
+  const { hasPlayer, status } = mediaState.get()
+  const playing = hasPlayer && status === "Playing"
+  if (playing && !ticker) {
+    ticks = 0
+    ticker = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, tickPosition)
+  } else if (!playing && ticker) {
+    GLib.source_remove(ticker)
+    ticker = 0
+  }
 })
 
 function pumpSeek() {

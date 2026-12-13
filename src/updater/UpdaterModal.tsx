@@ -3,7 +3,7 @@ import Gio from "gi://Gio"
 import Pango from "gi://Pango"
 import app from "ags/gtk4/app"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
-import { For, createState } from "ags"
+import { For, createState, createRoot } from "ags"
 import { PROJECT_DIR, activeModule, closeAllModules } from "../services/state"
 import { checkRemoteUpdate, updateStatus } from "../services/updater"
 import { MacAscii3D } from "../components/MacAscii3D"
@@ -24,6 +24,13 @@ const [termLines, setTermLines] = createState<TermLine[]>([])
 const [elapsedSec, setElapsedSec] = createState(0)
 
 let updaterWin: Astal.Window | null = null
+
+// La ventana se construye al abrirla por primera vez: menos memoria y arranque.
+function ensureWindow() {
+  const monitor = app.get_monitors()[0]
+  if (!updaterWin && monitor) createRoot(() => UpdaterModal(monitor))
+}
+
 let scrollRef: Gtk.ScrolledWindow | null = null
 let activeProc: Gio.Subprocess | null = null
 let clockTimer: number | null = null
@@ -253,6 +260,7 @@ export function setUpdaterMonitor(monitor: Gdk.Monitor) {
 }
 
 export function openUpdaterModal(autoStart = false) {
+  ensureWindow()
   if (activeModule.get()) closeAllModules()
   if (termLines.get().length === 0) {
     appendLine(
