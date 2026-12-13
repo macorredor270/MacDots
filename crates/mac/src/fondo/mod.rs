@@ -188,10 +188,11 @@ fn poner_path(
 
 fn restaurar(state: &State) -> Result<(), String> {
     if !state.dir.join("bloqueo.png").is_file() {
-        if let Some(inicial) = images::scan(&state.folders(), state.subfolders())
-            .into_iter()
-            .next()
-        {
+        if let Some(inicial) = state.actual().filter(|p| p.is_file()).or_else(|| {
+            images::scan(&state.folders(), state.subfolders())
+                .into_iter()
+                .next()
+        }) {
             let _ = wallpaper::bloquear(state, &inicial);
         }
     }

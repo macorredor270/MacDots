@@ -438,6 +438,29 @@ pub fn fase_perfil(ctx: &mut Ctx) {
     }
 }
 
+/// La M de cristal con los rayos, solo si todavía no se ha elegido ningún fondo.
+fn fondo_inicial(ctx: &mut Ctx) {
+    let estado = ctx.home.join(".local/state/fondos/actual");
+    let elegido = fs::read_to_string(&estado)
+        .ok()
+        .and_then(|t| t.lines().next().map(str::to_string))
+        .is_some_and(|l| Path::new(&l).is_file());
+    let imagen = ctx.home.join("Pictures/wallpapers/samples/sample-01.jpg");
+    if elegido || !imagen.is_file() {
+        return;
+    }
+    let ruta = imagen.to_string_lossy().into_owned();
+    let cache = ctx.home.join(".cache");
+    let escrito = fs::create_dir_all(ctx.home.join(".local/state/fondos"))
+        .and_then(|()| fs::create_dir_all(&cache))
+        .and_then(|()| fs::write(&estado, format!("{ruta}\n")))
+        .and_then(|()| fs::write(cache.join("fondo_current"), &ruta));
+    match escrito {
+        Ok(()) => ctx.ok("fondo de pantalla inicial: la M de cristal"),
+        Err(e) => ctx.aviso(&format!("no pude poner el fondo inicial: {e}")),
+    }
+}
+
 pub fn fase_equipo(ctx: &mut Ctx) {
     if !ctx.quiere("equipo") {
         return;
@@ -561,6 +584,7 @@ pub fn fase_equipo(ctx: &mut Ctx) {
 
     // Fondos: pregenerar blur del lockscreen de TypeTest y restaurar escritorio si hay sesión.
     if !ctx.opts.simular {
+        fondo_inicial(ctx);
         let blur_script = ctx.repo.join("scripts/blur_lock_wall.py");
         if blur_script.is_file() && crate::ctx::which("python3").is_some() {
             let script_s = blur_script.to_string_lossy().to_string();

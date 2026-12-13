@@ -96,7 +96,7 @@ fn hay_kernel_lts() -> bool {
         .any(|p| p.trim().ends_with("-lts"))
 }
 
-fn mb_libres(ruta: &str) -> Option<u64> {
+pub fn mb_libres(ruta: &str) -> Option<u64> {
     let out = Command::new("df")
         .args(["-BM", "--output=avail", ruta])
         .output()
@@ -201,7 +201,13 @@ fn menu_mas_rapido(actual: &str) -> Option<String> {
     de_fabrica.then(|| {
         let mut out: Vec<&str> = actual
             .lines()
-            .map(|l| if l.trim() == "GRUB_TIMEOUT=5" { "GRUB_TIMEOUT=2" } else { l })
+            .map(|l| {
+                if l.trim() == "GRUB_TIMEOUT=5" {
+                    "GRUB_TIMEOUT=2"
+                } else {
+                    l
+                }
+            })
             .collect();
         out.push("");
         out.join("\n")

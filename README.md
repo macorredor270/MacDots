@@ -113,6 +113,13 @@ El instalador de `MacDots` detecta automáticamente el equipo y adapta drivers, 
 
 ---
 
+## Arranque y fondo
+
+El instalador pone la M-A-C en 3D al encender, reiniciar y apagar (Plymouth) y, si aún no has elegido fondo, la M de cristal.
+Para quitar la animación: `sudo rm /etc/mkinitcpio.conf.d/90-macdots-plymouth.conf && sudo mkinitcpio -P`.
+
+---
+
 ## Atajos principales
 
 | Atajo | Acción |

@@ -1,0 +1,83 @@
+# MacDots: la M-A-C en 3D mientras arranca, reinicia o apaga.
+# Fotogramas: scripts/gen_boot_theme.py (f0..f59).
+
+Window.SetBackgroundTopColor(0.031, 0.031, 0.039);
+Window.SetBackgroundBottomColor(0.031, 0.031, 0.039);
+
+FRAMES = 60;
+STILL = 46;   # logo quieto de frente; 47..59 son el destello
+
+# Se reduce solo si la pantalla es pequeña.
+ancho_original = Image("f46.png").GetWidth();
+escala = Window.GetWidth() * 0.4 / ancho_original;
+if (escala > 1) escala = 1;
+
+for (i = 0; i < FRAMES; i++) {
+  img = Image("f" + i + ".png");
+  if (escala < 1)
+    img = img.Scale(Math.Int(img.GetWidth() * escala), Math.Int(img.GetHeight() * escala));
+  frames[i] = img;
+}
+
+logo = Sprite();
+logo_y = Math.Int(Window.GetY() + (Window.GetHeight() - frames[STILL].GetHeight()) / 2);
+logo.SetPosition(Math.Int(Window.GetX() + (Window.GetWidth() - frames[STILL].GetWidth()) / 2), logo_y, 10);
+logo.SetImage(frames[0]);
+tick = 0;
+
+fun refresh_callback() {
+  n = global.tick;
+  global.tick = n + 1;
+  if (n < FRAMES) {
+    logo.SetImage(frames[n]);
+  } else {
+    # Si el arranque se alarga, el destello se repite cada 3 segundos.
+    p = (n - FRAMES) % 150;
+    if (p >= 137) logo.SetImage(frames[STILL + 1 + p - 137]);
+    else if (p == 0) logo.SetImage(frames[STILL]);
+  }
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+# Clave de disco cifrado, preguntas y avisos (fsck): tienen que verse.
+titulo = Sprite();
+entrada = Sprite();
+aviso = Sprite();
+
+fun escribir(sprite, texto, gris, debajo) {
+  img = Image.Text(texto, gris, gris, gris);
+  sprite.SetImage(img);
+  sprite.SetPosition(Math.Int(Window.GetX() + (Window.GetWidth() - img.GetWidth()) / 2), logo_y + frames[STILL].GetHeight() + debajo, 20);
+  sprite.SetOpacity(1);
+}
+
+fun password_callback(prompt, bullets) {
+  puntos = " ";
+  for (i = 0; i < bullets; i++) puntos += "*";
+  escribir(titulo, prompt, 0.62, 16);
+  escribir(entrada, puntos, 0.93, 44);
+}
+
+fun question_callback(prompt, texto) {
+  escribir(titulo, prompt, 0.62, 16);
+  escribir(entrada, texto + " ", 0.93, 44);
+}
+
+fun normal_callback() {
+  titulo.SetOpacity(0);
+  entrada.SetOpacity(0);
+}
+
+fun message_callback(texto) {
+  escribir(aviso, texto, 0.62, 76);
+}
+
+fun hide_message_callback(texto) {
+  aviso.SetOpacity(0);
+}
+
+Plymouth.SetDisplayPasswordFunction(password_callback);
+Plymouth.SetDisplayQuestionFunction(question_callback);
+Plymouth.SetDisplayNormalFunction(normal_callback);
+Plymouth.SetDisplayMessageFunction(message_callback);
+Plymouth.SetHideMessageFunction(hide_message_callback);

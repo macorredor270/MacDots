@@ -14,6 +14,15 @@ pub struct Diagnostico {
 // la más genérica (un disco lleno también produce errores de red o permisos).
 const TABLA: &[Diagnostico] = &[
     Diagnostico {
+        pistas: &["animación de arranque"],
+        causa: "El initramfs no se pudo reconstruir con Plymouth.",
+        arreglo: &[
+            "sudo mkinitcpio -P           # el error real sale aquí; arréglalo antes de reiniciar",
+            "./instalar.sh --solo=arranque",
+        ],
+        sistemico: false,
+    },
+    Diagnostico {
         pistas: &["no space left", "os error 28", "not enough free disk", "disk quota", "gb libres"],
         causa: "No queda espacio en el disco.",
         arreglo: &[

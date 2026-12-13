@@ -1,5 +1,6 @@
 //! Instalador MAC de macdots: reconocimiento, paquetes, configuración y verificación.
 
+mod arranque;
 mod backup;
 mod ctx;
 mod diagnostico;
@@ -612,7 +613,12 @@ fn preflight(ctx: &mut Ctx) -> Result<(), String> {
     }
 
     if !ctx.opts.simular {
-        for d in [".config", ".local/state", ".local/bin", ".local/share/applications"] {
+        for d in [
+            ".config",
+            ".local/state",
+            ".local/bin",
+            ".local/share/applications",
+        ] {
             let dir = ctx.home.join(d);
             fs::create_dir_all(&dir)
                 .map_err(|e| format!("no puedo escribir en tu HOME ({}): {e}", dir.display()))?;
@@ -636,6 +642,7 @@ fn instalar(ctx: &mut Ctx) -> Result<(), String> {
     system::fase_tema(ctx);
     system::fase_sistema(ctx);
     estabilidad::fase_estabilidad(ctx);
+    arranque::fase_arranque(ctx);
     verify::fase_verificar(ctx);
     recarga::fase_recarga(ctx);
     resumen(ctx);
