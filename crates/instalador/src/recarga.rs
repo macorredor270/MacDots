@@ -1,6 +1,7 @@
 //! Aplica lo instalado en la sesión en marcha, sin tener que cerrarla.
 
 use std::fs;
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::thread::sleep;
 use std::time::Duration;
@@ -48,6 +49,11 @@ pub fn fase_recarga(ctx: &mut Ctx) {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status();
+    // Con libastal-notifd la barra atiende las notificaciones: mako tiene que
+    // soltar el nombre antes de que ella arranque.
+    if Path::new("/usr/lib/girepository-1.0/AstalNotifd-0.1.typelib").exists() {
+        let _ = Command::new("pkill").args(["-x", "mako"]).status();
+    }
     sleep(Duration::from_millis(400));
     match relanzar_shell(ctx) {
         Ok(()) => ctx.ok("barra relanzada"),
