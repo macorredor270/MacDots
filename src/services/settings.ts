@@ -648,6 +648,59 @@ export async function refreshEqStatus() {
   }
 }
 
+// ── Perfiles del MAC EQ: el enlace de PipeWire apunta al perfil elegido ────
+export const EQ_PROFILES = [
+  { id: "musical", label: "Musical" },
+  { id: "plano", label: "Plano" },
+  { id: "graves", label: "Graves" },
+  { id: "voz", label: "Voz" },
+  { id: "juego", label: "Juego" },
+] as const
+export type EqProfile = (typeof EQ_PROFILES)[number]["id"]
+
+const EQ_CONF_DIR = `${GLib.get_home_dir()}/.config/pipewire/filter-chain.conf.d`
+const EQ_LINK = `${EQ_CONF_DIR}/mac-eq.conf`
+
+function readEqProfile(): EqProfile {
+  try {
+    const name = /perfiles\/(\w+)\.conf$/.exec(GLib.file_read_link(EQ_LINK))?.[1]
+    return EQ_PROFILES.find((p) => p.id === name)?.id ?? "musical"
+  } catch {
+    return "musical"
+  }
+}
+
+export const [eqProfile, setEqProfileState] = createState<EqProfile>(
+  readEqProfile(),
+)
+
+export async function setEqProfile(id: EqProfile) {
+  const source =
+    id === "musical"
+      ? `${PROJECT_DIR}/extras/pipewire/mac-eq.conf`
+      : `${PROJECT_DIR}/extras/pipewire/perfiles/${id}.conf`
+  try {
+    GLib.mkdir_with_parents(EQ_CONF_DIR, 0o755)
+    await execAsync(["ln", "-sfn", source, EQ_LINK])
+    setEqProfileState(id)
+    if (eqServiceActive.get()) {
+      await execAsync(["systemctl", "--user", "restart", "filter-chain.service"])
+      await new Promise<void>((done) =>
+        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 450, () => {
+          done()
+          return GLib.SOURCE_REMOVE
+        }),
+      )
+      await ensureEqBackendUnity()
+      await execAsync(["pactl", "set-default-sink", "mac_eq"]).catch(() => {})
+      await refreshAudioDetail()
+    }
+    flashSaved()
+  } catch (e) {
+    console.error("[typetest] perfil de ecualizador:", String(e))
+  }
+}
+
 export function toggleMacEq(enable: boolean) {
   setEqServiceActive(enable)
   const action = enable ? "enable" : "disable"

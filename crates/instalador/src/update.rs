@@ -274,12 +274,7 @@ pub fn ejecutar(ctx: &mut Ctx) -> Result<(), String> {
     }
 
     if plan.reload_audio {
-        crate::links::enlazar(
-            ctx,
-            &ctx.repo.join("extras/pipewire/mac-eq.conf"),
-            &ctx.home
-                .join(".config/pipewire/filter-chain.conf.d/mac-eq.conf"),
-        );
+        crate::equipo::enlazar_eq(ctx);
         if ctx.systemd_activo() {
             let _ = ctx.run(
                 "systemctl",

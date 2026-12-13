@@ -37,7 +37,10 @@ import {
   audioSources,
   brightnessPct,
   btScanning,
+  EQ_PROFILES,
+  eqProfile,
   eqServiceActive,
+  setEqProfile,
   forgetBtDevice,
   forgetSavedWifi,
   micMuted,
@@ -998,6 +1001,32 @@ export function Settings(monitor: Gdk.Monitor) {
                       active={eqServiceActive}
                       onToggle={(v) => toggleMacEq(v)}
                     />
+                    <box
+                      orientation={Gtk.Orientation.VERTICAL}
+                      cssClasses={["set-row"]}
+                      spacing={10}
+                      visible={eqServiceActive}
+                    >
+                      <label
+                        cssClasses={["set-row-title"]}
+                        xalign={0}
+                        label="Perfil de sonido"
+                      />
+                      <box cssClasses={["set-segmented"]} homogeneous>
+                        {EQ_PROFILES.map((profile) => (
+                          <button
+                            cssClasses={eqProfile((cur) =>
+                              cur === profile.id
+                                ? ["set-seg", "active"]
+                                : ["set-seg"],
+                            )}
+                            onClicked={() => void setEqProfile(profile.id)}
+                          >
+                            <label label={profile.label} />
+                          </button>
+                        ))}
+                      </box>
+                    </box>
                   </box>
                 </box>
 

@@ -590,17 +590,24 @@ pub fn fase_equipo(ctx: &mut Ctx) {
     );
 
     // EQ universal de PipeWire («MAC EQ»): se acopla automáticamente a la salida activa de cualquier PC.
-    crate::links::enlazar(
-        ctx,
-        &ctx.repo.join("extras/pipewire/mac-eq.conf"),
-        &ctx.home
-            .join(".config/pipewire/filter-chain.conf.d/mac-eq.conf"),
-    );
+    enlazar_eq(ctx);
     if ctx.run(
         "systemctl",
         &["--user", "enable", "--now", "filter-chain.service"],
         false,
     ) {
         ctx.ok("EQ universal «MAC EQ» activo (PipeWire filter-chain)");
+    }
+}
+
+/// Enlaza el EQ sin pisar el perfil que hayas elegido en Ajustes.
+pub fn enlazar_eq(ctx: &mut Ctx) {
+    let destino = ctx
+        .home
+        .join(".config/pipewire/filter-chain.conf.d/mac-eq.conf");
+    let elegido = fs::read_link(&destino)
+        .is_ok_and(|t| t.is_file() && t.to_string_lossy().contains("extras/pipewire/perfiles/"));
+    if !elegido {
+        crate::links::enlazar(ctx, &ctx.repo.join("extras/pipewire/mac-eq.conf"), &destino);
     }
 }
