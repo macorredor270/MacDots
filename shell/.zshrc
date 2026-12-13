@@ -18,22 +18,23 @@ _ff_logo_file() {
 }
 
 _ff_render() {
-  local l c h w f
+  local l c h w f top=1
   read -r l c <<< "$(stty size 2>/dev/null)"; l=${l:-24}; c=${c:-80}
   (( c < 50 || l < 9 )) && return 0                # ventana demasiado pequeña: no mostrar nada
   if [[ $TERM == xterm-kitty && -r $_ff_img ]]; then
-    h=$(( l - 5 )); (( h > 15 )) && h=15          # alto del logo en filas (máx. 15)
-    w=$(( h * 2 ))                                 # una celda es ~2x más alta que ancha
-    (( c - w - 4 < 48 )) && { w=$(( c - 52 )); h=$(( w / 2 )); }   # dejar sitio a los datos
-    (( w > 30 )) && { w=30; h=15; }
-    if (( h >= 4 )); then
+    # 12 filas de alto x 22 cols encajan 1:1 con las 13 líneas de datos (m1ke@cachyos .. Disk)
+    h=$(( l - 6 )); (( h > 12 )) && h=12
+    w=$(( (h * 11) / 6 ))                          # proporción 1:1 en celdas Kitty (~2x alto que ancho)
+    (( c - w - 5 < 46 )) && { w=$(( c - 51 )); h=$(( (w * 6) / 11 )); top=0; }
+    (( w > 22 )) && { w=22; h=12; }
+    if (( h >= 5 && w >= 8 )); then
       f=$(_ff_logo_file $h $w)
       printf '\e_Ga=d,d=I,i=%d,q=2\e\\' $_ff_id   # liberar la imagen anterior
       printf '\e_Ga=T,U=1,f=100,t=f,i=%d,c=%d,r=%d,q=2;%s\e\\' $_ff_id $w $h "$(print -rn -- ${_ff_img:A} | base64 -w0)"
-      local -a args=(--logo "$f" --logo-type file-raw --logo-width $w --logo-height $h --logo-padding-top 0 --logo-padding-right 3)
-      if   (( h >= 14 )); then fastfetch $args
-      elif (( h >= 8  )); then fastfetch $args -s title:separator:os:kernel:cpu:gpu:memory:disk
-      else                     fastfetch $args -s title:os:cpu:memory
+      local -a args=(--logo "$f" --logo-type file-raw --logo-width $w --logo-height $h --logo-padding-top $top --logo-padding-left 1 --logo-padding-right 3)
+      if   (( h >= 11 && c >= 82 )); then fastfetch $args
+      elif (( h >= 7  && c >= 64 )); then fastfetch $args -s title:separator:os:kernel:cpu:gpu:memory:disk
+      else                                fastfetch $args -s title:os:cpu:memory
       fi
       rm -f -- $f
       return
