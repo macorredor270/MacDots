@@ -38,8 +38,8 @@
   --sem-green: #46a758;
 
   /* Tipografía (máximo 2 familias) */
-  --font-sans: "Geist", "Inter", sans-serif;
-  --font-mono: "Geist Mono", "JetBrainsMono Nerd Font", monospace;
+  --font-sans: "Inter", sans-serif;
+  --font-mono: "JetBrainsMono Nerd Font", monospace;
 
   /* Escala tipográfica */
   --text-xs: 11px;
@@ -1542,7 +1542,7 @@ tooltip {
 .set-close-btn:hover {
   background-color: rgba(229, 72, 77, 0.22);
   border-color: rgba(229, 72, 77, 0.55);
-  color: #ff8a8f;
+  color: var(--sem-red);
 }
 .set-close-btn:active {
   background-color: rgba(229, 72, 77, 0.34);
@@ -1667,6 +1667,7 @@ tooltip {
 }
 .set-seg {
   min-height: 30px;
+  padding: 0 10px;
   border-radius: 6px;
   color: var(--fg-secondary);
   font-size: var(--text-sm);
@@ -2016,13 +2017,13 @@ tooltip {
   background-color: var(--fg-tertiary);
 }
 .upd-dot.ok {
-  background-color: #4ade80;
+  background-color: var(--sem-green);
 }
 .upd-dot.busy {
-  background-color: #fbbf24;
+  background-color: var(--sem-amber);
 }
 .upd-dot.err {
-  background-color: #f87171;
+  background-color: var(--sem-red);
 }
 
 .upd-hero {
@@ -2075,13 +2076,13 @@ tooltip {
   margin-top: 4px;
 }
 .upd-ok {
-  color: #4ade80;
+  color: var(--sem-green);
 }
 .upd-warn {
-  color: #fbbf24;
+  color: var(--sem-amber);
 }
 .upd-err {
-  color: #f87171;
+  color: var(--sem-red);
 }
 .upd-dim {
   color: var(--fg-tertiary);

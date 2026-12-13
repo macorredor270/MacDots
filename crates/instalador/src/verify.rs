@@ -153,7 +153,9 @@ pub fn fase_verificar(ctx: &mut Ctx) {
     }
 
     let zshrc = ctx.repo.join("shell/.zshrc");
-    if command_ok("zsh", &["-n", &zshrc.to_string_lossy()]) {
+    if which("zsh").is_none() {
+        ctx.aviso("sin zsh: no compruebo la sintaxis de .zshrc");
+    } else if command_ok("zsh", &["-n", &zshrc.to_string_lossy()]) {
         ctx.ok(".zshrc sin errores de sintaxis");
     } else {
         ctx.fallo(".zshrc tiene errores de sintaxis");

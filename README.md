@@ -91,6 +91,16 @@ Si solo cambiaste la barra o `style.css`, recarga únicamente `ags` sin reinstal
 
 ---
 
+### En qué carpeta clonarlo
+
+En la que quieras: se admiten espacios, acentos y comillas. El instalador deja en `~/.local/share/macdots` un acceso fijo al proyecto. **Si mueves la carpeta, ejecuta `./install.sh` desde su nuevo sitio** y los enlaces se rehacen.
+
+### Cuando algo falla
+
+El instalador termina con la sección **«Qué pasó y cómo arreglarlo»**: la causa de cada problema (sin conexión, disco lleno, pacman bloqueado, permisos, compilador…) y las órdenes para resolverlo. Los repetidos se agrupan y todo queda en `~/.dotfiles-install.log`. Repetir `./install.sh` es seguro.
+
+---
+
 ## Compatibilidad de hardware
 
 El instalador de `MacDots` detecta automáticamente el equipo y adapta drivers, servicios, escalado y variables de Hyprland sin intervención manual:

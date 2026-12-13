@@ -1,5 +1,5 @@
 # mako · notificaciones alineadas con los tokens de TypeTest (Vercel/Geist + Liquid Glass)
-font=Geist Sans 11
+font=Inter 11
 format=<b>%s</b>\n%b
 background-color=#0c0c0ef5
 text-color=#ededed
@@ -8,8 +8,8 @@ border-size=1
 border-radius=10
 progress-color=over #ffffff24
 padding=14,16
-margin=10
-outer-margin=8
+margin=8
+outer-margin=0
 width=360
 height=140
 anchor=top-right
@@ -25,7 +25,7 @@ group-by=app-name
 text-color=#a0a0a0
 
 [urgency=high]
-border-color=#e5484d
+border-color=#ff6166
 default-timeout=0
 
 [grouped]

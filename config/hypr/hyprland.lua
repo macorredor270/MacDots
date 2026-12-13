@@ -26,8 +26,9 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("mako")
     hl.exec_cmd("hypridle")
     hl.exec_cmd("fondo restaurar")   -- último fondo elegido (awww, o swaybg si no está)
-    -- Shell MacDots/TypeTest (resuelve la ruta del repo dinámicamente para cualquier usuario)
-    hl.exec_cmd("sh -c 'mkdir -p ~/.local/state/typetest; r=$(dirname \"$(dirname \"$(dirname \"$(readlink -f ~/.config/hypr/hyprland.lua 2>/dev/null)\")\")\" 2>/dev/null); [ ! -f \"$r/app.tsx\" ] && for d in \"$HOME/MacDots\" \"$HOME/TypeTest\" \"$HOME/dotfiles\"; do [ -f \"$d/app.tsx\" ] && r=\"$d\" && break; done; [ -f \"$r/app.tsx\" ] && exec ags run \"$r/app.tsx\" >> ~/.local/state/typetest/shell.log 2>&1'")
+    -- Shell MacDots: el proyecto puede estar en cualquier carpeta. Se deduce del
+    -- enlace de este archivo o del acceso fijo que crea el instalador.
+    hl.exec_cmd([[sh -c 'r=$(readlink -f "$HOME/.config/hypr/hyprland.lua"); r=${r%/config/hypr/hyprland.lua}; [ -f "$r/app.tsx" ] || r=$(readlink -f "$HOME/.local/share/macdots"); if [ -f "$r/app.tsx" ]; then mkdir -p "$HOME/.local/state/typetest"; exec ags run "$r/app.tsx" >> "$HOME/.local/state/typetest/shell.log" 2>&1; else notify-send -u critical "MacDots: la barra no arranca" "No encuentro la carpeta del proyecto (¿la moviste o borraste?). Entra en ella y ejecuta ./install.sh"; fi']])
     hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1")
     hl.exec_cmd("wl-paste --type text --watch cliphist store")
     hl.exec_cmd("wl-paste --type image --watch cliphist store")
@@ -52,16 +53,25 @@ hl.env("XCURSOR_THEME", "Bibata-Modern-Ice")
 ---------------------
 ---- LOOK AND FEEL ----
 ---------------------
+-- Borde activo: acento del fondo (lo escribe extract_palette.py) o blanco Geist.
+local activeBorder = { colors = { "rgba(ffffffee)", "rgba(8c8c8cee)" }, angle = 45 }
+local accentFile = io.open((os.getenv("HOME") or "") .. "/.cache/typetest_accent", "r")
+if accentFile then
+    local hex = (accentFile:read("l") or ""):match("^%x%x%x%x%x%x$")
+    accentFile:close()
+    if hex then activeBorder = "rgb(" .. hex .. ")" end
+end
+
 hl.config({
     general = {
         allow_tearing = true,
         gaps_in  = 4,
         gaps_out = 8,
-        border_size = 2,
+        border_size = 1,
         resize_on_border = true,
         extend_border_grab_area = 15,
         col = {
-            active_border   = { colors = { "rgba(ffffffee)", "rgba(8c8c8cee)" }, angle = 45 },
+            active_border   = activeBorder,
             inactive_border = "rgba(323232aa)",
         },
         layout = "dwindle",

@@ -180,7 +180,14 @@ function refreshTabData(tab: SettingsTab) {
   }
 }
 
-export function openSettingsModal(tab?: SettingsTab) {
+// La pestaña puede llegar de `ags request`: una desconocida dejaba el panel
+// en blanco, incluso al volver a abrirlo.
+function knownTab(tab?: string): SettingsTab | undefined {
+  return NAV_SECTIONS.flatMap((s) => s.items).find((i) => i.id === tab)?.id
+}
+
+export function openSettingsModal(requested?: SettingsTab) {
+  const tab = knownTab(requested)
   if (activeModule.get()) closeAllModules()
   if (tab) setActiveTab(tab)
   setPendingPower(null)
@@ -197,7 +204,8 @@ export function closeSettingsModal() {
   setSettingsVisible(false)
 }
 
-export function toggleSettingsModal(tab?: SettingsTab) {
+export function toggleSettingsModal(requested?: SettingsTab) {
+  const tab = knownTab(requested)
   if (settingsVisible.get() && (!tab || activeTab.get() === tab)) {
     closeSettingsModal()
   } else {
@@ -1828,7 +1836,7 @@ export function Settings(monitor: Gdk.Monitor) {
                       <label
                         cssClasses={["set-row-title"]}
                         xalign={0}
-                        label="Administrador de tareas (btop)"
+                        label="Administrador de tareas"
                       />
                       <label
                         cssClasses={["set-row-desc"]}

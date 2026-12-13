@@ -45,6 +45,30 @@ fn tars(home: &Path) -> Vec<PathBuf> {
     v
 }
 
+/// `tar -h` sigue los enlaces y falla con los rotos: se listan para excluirlos.
+fn enlaces_colgantes(dir: &Path, rel: String, depth: usize, out: &mut Vec<String>) {
+    let Ok(meta) = fs::symlink_metadata(dir) else {
+        return;
+    };
+    if meta.file_type().is_symlink() && !dir.exists() {
+        out.push(rel);
+    } else if dir.is_dir() && depth > 0 {
+        for e in fs::read_dir(dir).into_iter().flatten().flatten() {
+            let hijo = format!("{rel}/{}", e.file_name().to_string_lossy());
+            enlaces_colgantes(&e.path(), hijo, depth - 1, out);
+        }
+    }
+}
+
+fn escapar_glob(ruta: &str) -> String {
+    ruta.chars()
+        .flat_map(|c| {
+            let barra = matches!(c, '*' | '?' | '[' | '\\').then_some('\\');
+            barra.into_iter().chain([c])
+        })
+        .collect()
+}
+
 pub fn fase_copia(ctx: &mut Ctx) -> Result<(), String> {
     if !ctx.quiere("copia") {
         return Ok(());
@@ -86,6 +110,21 @@ pub fn fase_copia(ctx: &mut Ctx) -> Result<(), String> {
         "--exclude=*.bak*".into(),
         "--exclude=*/node_modules".into(),
     ];
+    let mut rotos = Vec::new();
+    for rel in &hay {
+        enlaces_colgantes(&ctx.home.join(rel), rel.clone(), 8, &mut rotos);
+    }
+    if !rotos.is_empty() {
+        ctx.nota(&format!(
+            "enlaces rotos fuera de la copia: {}",
+            rotos.join(" ")
+        ));
+    }
+    args.extend(
+        rotos
+            .iter()
+            .map(|r| format!("--exclude={}", escapar_glob(r))),
+    );
     args.extend(hay);
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
     if ctx.run("tar", &refs, false) {
@@ -93,6 +132,7 @@ pub fn fase_copia(ctx: &mut Ctx) -> Result<(), String> {
         ctx.nota("para restaurarla: tar -C ~ -xzf ~/.dotfiles-backup-FECHA.tar.gz");
         Ok(())
     } else {
+        let _ = fs::remove_file(&tar);
         ctx.fallo("no se pudo hacer la copia de seguridad: no sigo para no perder nada");
         Err("fallo en la copia de seguridad".to_string())
     }

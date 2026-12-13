@@ -107,6 +107,10 @@ fn instalar_pacman(ctx: &mut Ctx, nombres: &[String]) {
         .filter(|l| !l.is_empty())
         .map(str::to_string)
         .collect();
+    if disponibles_set.is_empty() && !ctx.opts.simular {
+        ctx.fallo("no pude leer la lista de paquetes de tus repos (pacman -Slq): no instalo nada");
+        return;
+    }
     let mut disponibles = Vec::new();
     let mut noexiste = Vec::new();
     for p in faltan {
@@ -138,6 +142,10 @@ fn instalar_pacman(ctx: &mut Ctx, nombres: &[String]) {
             disponibles.len()
         ));
     } else {
+        if ctx.fallo_sistemico() {
+            ctx.fallo(&format!("no se instalaron {} paquetes", disponibles.len()));
+            return;
+        }
         ctx.aviso("falló la instalación en bloque; pruebo uno a uno");
         for p in &disponibles {
             if !ctx.run(
@@ -402,23 +410,31 @@ pub fn fase_paquetes(ctx: &mut Ctx) {
         detectar_hardware(ctx);
     }
 
-    ctx.say("  sincronizando repositorios (pacman -Syy)");
-    if ctx.run("pacman", &["-Syy", "--noconfirm"], true) {
-        ctx.ok("repositorios sincronizados");
-    } else {
-        ctx.aviso("pacman -Syy falló; pruebo la actualización igualmente");
+    if !ctx.opts.simular && crate::ctx::which("pacman").is_none() {
+        ctx.fallo("no encuentro pacman: no puedo instalar paquetes");
+        return;
     }
-    ctx.say("  actualizando el sistema (pacman -Syu)");
-    if ctx.run("pacman", &["-Syu", "--noconfirm"], true) {
+    if crate::ctx::which("lspci").is_none() {
+        ctx.aviso("falta lspci: no detecto la GPU (instala pciutils y repite)");
+    }
+    // Sincronizar y actualizar en una sola orden: si falla, instalar después
+    // dejaría una actualización parcial, que Arch no soporta.
+    ctx.say("  actualizando el sistema (pacman -Syyu)");
+    if ctx.run("pacman", &["-Syyu", "--noconfirm"], true) {
         ctx.ok("sistema actualizado");
     } else {
-        ctx.aviso("pacman -Syu falló; sigo, pero pueden salir errores 404");
+        ctx.fallo("no pude actualizar el sistema (¿sin conexión o sin espacio?): no instalo paquetes");
+        return;
     }
 
     let lista_pacman = ctx.repo.join("packages/pacman.txt");
     let lista_aur = ctx.repo.join("packages/aur.txt");
 
     let mut lista: Vec<String> = leer_lista(&lista_pacman);
+    if lista.is_empty() {
+        ctx.fallo(&format!("lista de paquetes vacía o ilegible: {}", lista_pacman.display()));
+        return;
+    }
     let multilib = crate::ctx::multilib_activo();
     if !ctx.es_vm {
         if ctx.cpu_amd {
@@ -519,6 +535,10 @@ pub fn fase_paquetes(ctx: &mut Ctx) {
                 if ctx.run(helper.as_str(), &args, false) {
                     ctx.ok(&format!("AUR: {}", faltan.join(" ")));
                 } else {
+                    if ctx.fallo_sistemico() {
+                        ctx.fallo(&format!("AUR: no se instalaron {}", faltan.join(" ")));
+                        return;
+                    }
                     ctx.aviso("AUR en bloque falló; uno a uno");
                     for p in &faltan {
                         if !ctx.run(

@@ -44,12 +44,12 @@ diverged = "⇕"
 
 [character]
 success_symbol = "[ ](bold #ededed)"
-error_symbol = "[ ](bold #e5484d)"
+error_symbol = "[ ](bold #ff6166)"
 
 [status]
 disabled = false
 format = "[ $status ]($style)"
-style = "fg:#e5484d"
+style = "fg:#ff6166"
 
 [cmd_duration]
 min_time = 2000

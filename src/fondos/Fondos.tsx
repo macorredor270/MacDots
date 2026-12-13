@@ -5,6 +5,7 @@ import { createState, For } from "ags"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
 import app from "ags/gtk4/app"
 import { execAsync } from "ags/process"
+import { applyThemeFromWallpaper } from "../services/theme"
 import { FONDO_BIN, PROJECT_DIR } from "../services/state"
 import { refreshLockBackdrop } from "../lockscreen/LockScreen"
 
@@ -346,6 +347,7 @@ export async function applyWallpaper(item: WallpaperItem) {
       `${GLib.get_home_dir()}/.cache/fondo_current`,
       item.path,
     )
+    void applyThemeFromWallpaper(item.real_path || item.path)
   }
 
   GLib.timeout_add(GLib.PRIORITY_DEFAULT, 450, () => {

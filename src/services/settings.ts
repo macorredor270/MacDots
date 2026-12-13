@@ -62,13 +62,54 @@ export const DEFAULT_SETTINGS: UserSettings = {
 const SETTINGS_DIR = `${GLib.get_home_dir()}/.config/typetest`
 const SETTINGS_FILE = `${SETTINGS_DIR}/settings.json`
 
+// settings.json es editable a mano y sus valores acaban dentro de Lua
+// (hyprctl eval): se descarta lo que no tenga el tipo o rango esperado.
+const NUMBER_RANGES: Partial<Record<keyof UserSettings, [number, number]>> = {
+  blurSize: [1, 16],
+  blurPasses: [1, 5],
+  gapsIn: [0, 20],
+  gapsOut: [0, 28],
+  rounding: [0, 20],
+  borderSize: [0, 4],
+  mouseSens: [-1, 1],
+}
+
+function sanitizeSettings(raw: unknown): UserSettings {
+  const out: Record<string, unknown> = { ...DEFAULT_SETTINGS }
+  const src = (raw && typeof raw === "object" ? raw : {}) as Record<
+    string,
+    unknown
+  >
+  for (const [key, def] of Object.entries(DEFAULT_SETTINGS)) {
+    const value = src[key]
+    if (typeof value !== typeof def) continue
+    const range = NUMBER_RANGES[key as keyof UserSettings]
+    if (typeof value === "number") {
+      if (!Number.isFinite(value)) continue
+      out[key] = range
+        ? Math.max(range[0], Math.min(range[1], value))
+        : value
+    } else {
+      out[key] = value
+    }
+  }
+  out.kbLayout = String(out.kbLayout).replace(/[^a-zA-Z0-9,_-]/g, "")
+  if (
+    typeof src.powerProfile === "string" &&
+    /^(power-saver|balanced|performance)$/.test(src.powerProfile)
+  ) {
+    out.powerProfile = src.powerProfile
+  }
+  return out as unknown as UserSettings
+}
+
 function loadSettingsFromDisk(): UserSettings {
   try {
     const [ok, bytes] = GLib.file_get_contents(SETTINGS_FILE)
     if (ok && bytes) {
       const txt = new TextDecoder().decode(bytes)
       const parsed = JSON.parse(txt) as Partial<UserSettings>
-      return { ...DEFAULT_SETTINGS, ...parsed }
+      return sanitizeSettings(parsed)
     }
   } catch {}
   return { ...DEFAULT_SETTINGS }
@@ -91,6 +132,11 @@ function updateSettings(patch: Partial<UserSettings>): UserSettings {
   const next = { ...userSettings.get(), ...patch }
   setUserSettings(next)
   saveSettingsToDisk(next)
+  flashSaved()
+  return next
+}
+
+function flashSaved() {
   setSavedNotice(true)
   if (savedTimer !== null) GLib.source_remove(savedTimer)
   savedTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1400, () => {
@@ -98,7 +144,6 @@ function updateSettings(patch: Partial<UserSettings>): UserSettings {
     setSavedNotice(false)
     return GLib.SOURCE_REMOVE
   })
-  return next
 }
 
 export function applyWindowClasses(s: UserSettings) {
@@ -112,7 +157,9 @@ export function applyWindowClasses(s: UserSettings) {
 }
 
 function hyprEval(lua: string) {
-  execAsync(["hyprctl", "eval", lua]).catch(() => {})
+  execAsync(["hyprctl", "eval", lua]).catch((e) =>
+    console.error("[typetest] hyprctl eval:", String(e)),
+  )
 }
 
 function applyHyprlandSettings(s: UserSettings) {
@@ -619,7 +666,7 @@ export function toggleMacEq(enable: boolean) {
       }
       await refreshEqStatus()
       await refreshAudioDetail()
-      notifySaved(enable ? "MAC EQ activado" : "MAC EQ desactivado")
+      flashSaved()
     })
     .catch(() => {
       void refreshEqStatus()
@@ -762,9 +809,17 @@ export async function refreshAboutInfo() {
       "grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs",
     ]),
     safe(["sh", "-c", "lspci | grep -iE 'vga|3d' | head -n1 | sed 's/.*: //'"]),
-    safe(["sh", "-c", "free -h | awk '/Mem:/ {print $3 \" / \" $2}'"]),
+    safe([
+      "awk",
+      '/MemTotal/{t=$2} /MemAvailable/{a=$2} END{printf "%.1f / %.1f GiB", (t-a)/1048576, t/1048576}',
+      "/proc/meminfo",
+    ]),
     safe(["sh", "-c", "hyprctl version | head -n1 | awk '{print $2}'"]),
-    safe(["uptime", "-p"]),
+    safe([
+      "awk",
+      '{d=int($1/86400); h=int($1%86400/3600); m=int($1%3600/60); if (d) printf "%d d ", d; printf "%d h %d min", h, m}',
+      "/proc/uptime",
+    ]),
   ])
   setAboutInfo({
     os: os || "Arch Linux",
@@ -773,7 +828,7 @@ export async function refreshAboutInfo() {
     gpu,
     ram,
     hypr: hypr ? `Hyprland ${hypr}` : "Hyprland",
-    uptime: uptime.replace(/^up\s+/, ""),
+    uptime,
   })
 }
 
@@ -784,7 +839,10 @@ export function launchUpdaterInTerminal() {
     "MacDots · Actualizar",
     "sh",
     "-c",
-    `'${PROJECT_DIR}/actualizar.sh'; echo ''; read -r -p 'Pulsa Enter para cerrar...' _`,
+    // la ruta va como $1: no se interpola en el script
+    `"$1/actualizar.sh"; echo ''; printf 'Pulsa Enter para cerrar...'; read -r _`,
+    "sh",
+    PROJECT_DIR,
   ]).catch(() => {})
 }
 

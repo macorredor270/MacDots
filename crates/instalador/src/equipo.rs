@@ -355,21 +355,9 @@ fn escribir_equipo(ctx: &mut Ctx, elecciones: &[Eleccion]) {
         println!("  [sim] escribiría {} y {}", lua.display(), conf.display());
         return;
     }
-    let _ = fs::create_dir_all(&dir);
-    for p in [&lua, &conf] {
-        if p.exists() {
-            crate::links::respaldar(ctx, p);
-        }
-        let _ = fs::remove_file(p);
-    }
     let mut escrito = true;
-    if let Err(e) = fs::write(&lua, lua_txt) {
-        ctx.aviso(&format!("no pude escribir {}: {e}", lua.display()));
-        escrito = false;
-    }
-    if let Err(e) = fs::write(&conf, conf_txt) {
-        ctx.aviso(&format!("no pude escribir {}: {e}", conf.display()));
-        escrito = false;
+    for (destino, texto) in [(&lua, &lua_txt), (&conf, &conf_txt)] {
+        escrito &= crate::links::sustituir(ctx, destino, |tmp| fs::write(tmp, texto));
     }
     if escrito {
         ctx.apuntar(&lua);

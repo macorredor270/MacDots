@@ -3,6 +3,7 @@ import app from "ags/gtk4/app"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
 import { execAsync } from "ags/process"
 import style from "./style.css"
+import { syncThemeWithWallpaper } from "./src/services/theme"
 import { Bar } from "./src/bar/Bar"
 import { Popovers } from "./src/popovers/Popovers"
 import { removeIoBoxRef } from "./src/services/state"
@@ -117,6 +118,7 @@ app.start({
   instanceName: "typetest",
   css: style,
   main() {
+    syncThemeWithWallpaper()
     app
       .get_monitors()
       .forEach((monitor, idx) => addMonitorWindows(monitor, idx))

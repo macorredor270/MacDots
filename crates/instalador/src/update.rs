@@ -94,6 +94,32 @@ fn git_out(repo: &Path, args: &[&str]) -> Option<String> {
     Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
+/// Rutas de `git status --porcelain`. Las dos primeras columnas son el estado y
+/// pueden ser espacios, así que la salida no se puede recortar por delante.
+fn rutas_porcelain(salida: &str) -> Vec<String> {
+    salida
+        .lines()
+        .filter_map(|l| l.get(3..))
+        .map(|p| p.split(" -> ").last().unwrap_or(p).trim_matches('"'))
+        .filter(|p| !p.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+fn relanzar_shell(ctx: &Ctx) -> std::io::Result<()> {
+    let log_dir = ctx.home.join(".local/state/typetest");
+    std::fs::create_dir_all(&log_dir)?;
+    let log = std::fs::File::create(log_dir.join("shell.log"))?;
+    Command::new("setsid")
+        .args(["ags", "run"])
+        .arg(ctx.repo.join("app.tsx"))
+        .stdin(Stdio::null())
+        .stdout(log.try_clone()?)
+        .stderr(log)
+        .spawn()
+        .map(|_| ())
+}
+
 const REPO_OFICIAL_HTTPS: &str = "https://github.com/macorredor270/MacDots.git";
 
 pub fn ejecutar(ctx: &mut Ctx) -> Result<(), String> {
@@ -124,7 +150,7 @@ pub fn ejecutar(ctx: &mut Ctx) -> Result<(), String> {
     let mut archivos: Vec<String> = Vec::new();
 
     if let Some(ref up) = upstream {
-        let _ = ctx.run("git", &["-C", &repo_s, "fetch", "--quiet", "origin"], false);
+        let con_red = ctx.run("git", &["-C", &repo_s, "fetch", "--quiet", "origin"], false);
         let detras = git_out(&ctx.repo, &["rev-list", "--count", &format!("HEAD..{up}")])
             .and_then(|s| s.parse::<u32>().ok())
             .unwrap_or(0);
@@ -136,16 +162,12 @@ pub fn ejecutar(ctx: &mut Ctx) -> Result<(), String> {
             ctx.aviso(&format!(
                 "hay cambios locales sin commitear ({delante} commits locales, {detras} en {up}): omito git pull y sincronizo tus cambios locales"
             ));
-            if let Some(st) = git_out(&ctx.repo, &["status", "--porcelain"]) {
-                for line in st.lines() {
-                    if line.len() > 3 {
-                        let path = line[3..].trim().trim_matches('"');
-                        let final_path = path.split(" -> ").last().unwrap_or(path);
-                        if !final_path.is_empty() {
-                            archivos.push(final_path.to_string());
-                        }
-                    }
-                }
+            if let Ok(st) = Command::new("git")
+                .current_dir(&ctx.repo)
+                .args(["status", "--porcelain"])
+                .output()
+            {
+                archivos.extend(rutas_porcelain(&String::from_utf8_lossy(&st.stdout)));
             }
         } else if ctx.opts.simular {
             let rango = format!("HEAD..{up}");
@@ -156,6 +178,8 @@ pub fn ejecutar(ctx: &mut Ctx) -> Result<(), String> {
                         .map(str::to_string),
                 );
             }
+        } else if !con_red {
+            ctx.aviso("no pude contactar con origin (¿sin conexión?): sincronizo solo lo local");
         } else {
             let pull_ok = if git_out(&ctx.repo, &["rev-parse", "--abbrev-ref", "@{u}"]).is_some() {
                 ctx.run("git", &["-C", &repo_s, "pull", "--ff-only"], false)
@@ -214,37 +238,26 @@ pub fn ejecutar(ctx: &mut Ctx) -> Result<(), String> {
     if plan.rebuild_shell_core || plan.rebuild_mac {
         ctx.fase("Recompilando binarios Rust");
         let manifest = ctx.repo.join("Cargo.toml").to_string_lossy().to_string();
-        if plan.rebuild_shell_core
-            && ctx.run(
-                "cargo",
-                &[
-                    "build",
-                    "--release",
-                    "-p",
-                    "shell-core",
-                    "--manifest-path",
-                    &manifest,
-                ],
-                false,
-            )
-        {
-            ctx.ok("shell-core compilado");
-        }
-        if plan.rebuild_mac {
-            if ctx.run(
-                "cargo",
-                &[
-                    "build",
-                    "--release",
-                    "-p",
-                    "mac",
-                    "--manifest-path",
-                    &manifest,
-                ],
-                false,
-            ) {
-                ctx.ok("mac compilado");
+        let destino = ctx.repo.join("target").to_string_lossy().to_string();
+        for (pedido, paquete) in [
+            (plan.rebuild_shell_core, "shell-core"),
+            (plan.rebuild_mac, "mac"),
+        ] {
+            if !pedido {
+                continue;
             }
+            let args = [
+                "build", "--release", "-p", paquete,
+                "--manifest-path", &manifest, "--target-dir", &destino,
+            ];
+            if ctx.run("cargo", &args, false) {
+                ctx.ok(&format!("{paquete} compilado"));
+            } else {
+                ctx.compilacion_fallida = true;
+                ctx.fallo(&format!("no pude compilar {paquete}; revisa cargo"));
+            }
+        }
+        if plan.rebuild_mac && !ctx.compilacion_fallida {
             crate::links::instalar_binarios(ctx);
         }
     }
@@ -305,17 +318,12 @@ pub fn ejecutar(ctx: &mut Ctx) -> Result<(), String> {
                     .stdout(Stdio::null())
                     .stderr(Stdio::null())
                     .status();
-                let app = ctx.repo.join("app.tsx");
-                let log_dir = ctx.home.join(".local/state/typetest");
-                let _ = std::fs::create_dir_all(&log_dir);
-                let log_path = log_dir.join("shell.log");
-                let cmd = format!(
-                    "sleep 0.4; setsid ags run '{}' > '{}' 2>&1 < /dev/null &",
-                    app.display(),
-                    log_path.display()
-                );
-                if Command::new("sh").args(["-c", &cmd]).status().is_ok() {
-                    ctx.ok("shell TypeTest relanzada");
+                // Sin `sh -c`: una ruta con comillas rompía la orden y aun así
+                // se anunciaba la shell como relanzada.
+                std::thread::sleep(std::time::Duration::from_millis(400));
+                match relanzar_shell(ctx) {
+                    Ok(()) => ctx.ok("shell TypeTest relanzada"),
+                    Err(e) => ctx.aviso(&format!("no pude relanzar la shell: {e}")),
                 }
             }
         }
@@ -326,7 +334,13 @@ pub fn ejecutar(ctx: &mut Ctx) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::PlanActualizacion;
+    use super::{rutas_porcelain, PlanActualizacion};
+
+    #[test]
+    fn porcelain_conserva_la_primera_ruta() {
+        let r = rutas_porcelain(" M app.tsx\n?? src/services/\nR  a.ts -> b.ts\n");
+        assert_eq!(r, ["app.tsx", "src/services/", "b.ts"]);
+    }
 
     #[test]
     fn cambio_en_barra_solo_recarga_shell() {

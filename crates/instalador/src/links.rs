@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 use std::fs;
-use std::os::unix::fs::{symlink, PermissionsExt};
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
 use crate::ctx::{copiar_con_permisos, which, Ctx, BINARIOS};
@@ -37,9 +37,10 @@ fn contenido_ajustado(ctx: &Ctx, from: &Path) -> Option<String> {
     Some(original.replace("@HOME@", &ctx.home.to_string_lossy()))
 }
 
-pub fn respaldar(ctx: &mut Ctx, path: &Path) {
+/// Aparta lo que haya en `path`. Devuelve `false` si sigue ahí.
+pub fn respaldar(ctx: &mut Ctx, path: &Path) -> bool {
     if !path.exists() && !path.is_symlink() {
-        return;
+        return true;
     }
     if ctx.opts.simular {
         println!(
@@ -47,7 +48,7 @@ pub fn respaldar(ctx: &mut Ctx, path: &Path) {
             path.display(),
             ctx.backup_dir.display()
         );
-        return;
+        return true;
     }
     let rel = path.strip_prefix("/").unwrap_or(path);
     let dst = ctx.backup_dir.join(rel);
@@ -55,11 +56,67 @@ pub fn respaldar(ctx: &mut Ctx, path: &Path) {
         let _ = fs::create_dir_all(dir);
     }
     if let Err(e) = fs::rename(path, &dst) {
-        ctx.aviso(&format!("no pude apartar {}: {e}", path.display()));
+        ctx.fallo(&format!("no pude apartar {}: {e}", path.display()));
+        return false;
     }
+    true
+}
+
+/// Crea el sustituto junto a `to` y solo si sale bien aparta el original.
+/// Con el disco lleno o sin permisos, lo que había queda intacto.
+pub fn sustituir(
+    ctx: &mut Ctx,
+    to: &Path,
+    crear: impl FnOnce(&Path) -> std::io::Result<()>,
+) -> bool {
+    let (Some(dir), Some(nombre)) = (to.parent(), to.file_name()) else {
+        return false;
+    };
+    let tmp = dir.join(format!(".{}.mac-tmp", nombre.to_string_lossy()));
+    let _ = fs::remove_file(&tmp);
+    if let Err(e) = fs::create_dir_all(dir).and_then(|()| crear(&tmp)) {
+        let _ = fs::remove_file(&tmp);
+        ctx.fallo(&format!("no pude crear {}: {e}", to.display()));
+        return false;
+    }
+    if !respaldar(ctx, to) {
+        let _ = fs::remove_file(&tmp);
+        return false;
+    }
+    if let Err(e) = fs::rename(&tmp, to) {
+        let _ = fs::remove_file(&tmp);
+        ctx.fallo(&format!("no pude instalar {}: {e}", to.display()));
+        return false;
+    }
+    true
+}
+
+/// ¿`to` cae dentro del repo porque alguna carpeta intermedia es un enlace?
+/// Apartarlo o escribirlo modificaría los originales.
+fn dentro_del_repo(repo: &Path, to: &Path) -> bool {
+    let Ok(repo) = fs::canonicalize(repo) else {
+        return false;
+    };
+    to.parent()
+        .and_then(|d| fs::canonicalize(d).ok())
+        .is_some_and(|d| d.starts_with(repo))
 }
 
 pub fn enlazar(ctx: &mut Ctx, from: &Path, to: &Path) {
+    // El proyecto ya está en el propio destino (p. ej. clonado en esa carpeta).
+    if !to.is_symlink() && to.exists() && fs::canonicalize(to).ok() == fs::canonicalize(from).ok() {
+        return;
+    }
+    if dentro_del_repo(&ctx.repo, to) {
+        let mismo = fs::canonicalize(to).ok() == fs::canonicalize(from).ok();
+        if !mismo || contenido_ajustado(ctx, from).is_some() {
+            ctx.aviso(&format!(
+                "{} está dentro del repo por un enlace de carpeta: no lo toco",
+                to.display()
+            ));
+        }
+        return;
+    }
     if let Some(contenido) = contenido_ajustado(ctx, from) {
         let igual = fs::read_to_string(to)
             .map(|t| t == contenido)
@@ -71,19 +128,12 @@ pub fn enlazar(ctx: &mut Ctx, from: &Path, to: &Path) {
             println!("  [sim] copiar ajustado {}", to.display());
             return;
         }
-        respaldar(ctx, to);
-        if let Some(dir) = to.parent() {
-            if let Err(e) = fs::create_dir_all(dir) {
-                ctx.aviso(&format!("no pude crear {}: {e}", dir.display()));
-                return;
-            }
-        }
-        if let Err(e) = fs::write(to, contenido) {
-            ctx.aviso(&format!("no pude escribir {}: {e}", to.display()));
+        let escrito = sustituir(ctx, to, |tmp| {
+            fs::write(tmp, contenido)?;
+            fs::set_permissions(tmp, fs::metadata(from)?.permissions())
+        });
+        if !escrito {
             return;
-        }
-        if let Ok(md) = fs::metadata(from) {
-            let _ = fs::set_permissions(to, fs::Permissions::from_mode(md.permissions().mode()));
         }
         ctx.apuntar(to);
         ctx.nota(&format!(
@@ -105,15 +155,7 @@ pub fn enlazar(ctx: &mut Ctx, from: &Path, to: &Path) {
         println!("  [sim] enlazar {} → {}", to.display(), source.display());
         return;
     }
-    respaldar(ctx, to);
-    if let Some(dir) = to.parent() {
-        if let Err(e) = fs::create_dir_all(dir) {
-            ctx.aviso(&format!("no pude crear {}: {e}", dir.display()));
-            return;
-        }
-    }
-    if let Err(e) = symlink(&source, to) {
-        ctx.aviso(&format!("no pude enlazar {}: {e}", to.display()));
+    if !sustituir(ctx, to, |tmp| symlink(&source, tmp)) {
         return;
     }
     ctx.apuntar(to);
@@ -171,6 +213,11 @@ pub fn fase_enlaces(ctx: &mut Ctx) {
             }
         }
     }
+
+    // Ruta fija que apunta al proyecto esté donde esté: la usan el arranque de
+    // Hyprland y lo que no puede deducirla por sí mismo.
+    let fijo = ctx.home.join(".local/share/macdots");
+    enlazar(ctx, &ctx.repo.clone(), &fijo);
 
     instalar_binarios(ctx);
     enlazar_claude(ctx);
@@ -295,7 +342,11 @@ pub fn instalar_binarios(ctx: &mut Ctx) {
             ctx.nota("[sim] compilaría workspace Rust con cargo build --release --workspace");
             return;
         }
+        if ctx.compilacion_fallida {
+            return;
+        }
         let manifest = ctx.repo.join("Cargo.toml").to_string_lossy().to_string();
+        let destino = ctx.repo.join("target").to_string_lossy().to_string();
         if !ctx.run(
             "cargo",
             &[
@@ -304,15 +355,18 @@ pub fn instalar_binarios(ctx: &mut Ctx) {
                 "--workspace",
                 "--manifest-path",
                 manifest.as_str(),
+                "--target-dir",
+                destino.as_str(),
             ],
             false,
         ) {
-            ctx.aviso("no pude compilar el workspace Rust (mac + shell-core); revisa cargo");
+            ctx.compilacion_fallida = true;
+            ctx.fallo("no pude compilar el workspace Rust (mac + shell-core); revisa cargo");
             return;
         }
     }
     if !built_mac.is_file() {
-        ctx.aviso("falta target/release/mac");
+        ctx.fallo("falta target/release/mac");
         return;
     }
 
@@ -326,9 +380,10 @@ pub fn instalar_binarios(ctx: &mut Ctx) {
         if ctx.opts.simular {
             println!("  [sim] instalar {}", dst.display());
         } else {
-            respaldar(ctx, &dst);
-            if let Err(e) = copiar_con_permisos(&built_mac, &dst) {
-                ctx.aviso(&e);
+            let copiado = sustituir(ctx, &dst, |tmp| {
+                copiar_con_permisos(&built_mac, tmp).map_err(std::io::Error::other)
+            });
+            if !copiado {
                 return;
             }
             ctx.apuntar(&dst);
@@ -348,12 +403,7 @@ pub fn instalar_binarios(ctx: &mut Ctx) {
             println!("  [sim] enlazar {} → mac", enlace.display());
             continue;
         }
-        respaldar(ctx, &enlace);
-        if let Some(dir) = enlace.parent() {
-            let _ = fs::create_dir_all(dir);
-        }
-        if let Err(e) = symlink(&dst, &enlace) {
-            ctx.aviso(&format!("no pude enlazar {}: {e}", enlace.display()));
+        if !sustituir(ctx, &enlace, |tmp| symlink(&dst, tmp)) {
             continue;
         }
         ctx.apuntar(&enlace);
@@ -471,4 +521,24 @@ pub fn enlaces_rotos(ctx: &Ctx) -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = set.into_iter().collect();
     v.sort();
     v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::dentro_del_repo;
+    use std::fs;
+    use std::os::unix::fs::symlink;
+
+    #[test]
+    fn detecta_carpeta_enlazada_al_repo() {
+        let t = std::env::temp_dir().join(format!("mac-links-{}", std::process::id()));
+        let repo = t.join("repo");
+        let config = t.join("home/.config");
+        fs::create_dir_all(repo.join("config/kitty")).unwrap();
+        fs::create_dir_all(config.join("mako")).unwrap();
+        symlink(repo.join("config/kitty"), config.join("kitty")).unwrap();
+        assert!(dentro_del_repo(&repo, &config.join("kitty/kitty.conf")));
+        assert!(!dentro_del_repo(&repo, &config.join("mako/config")));
+        fs::remove_dir_all(t).unwrap();
+    }
 }

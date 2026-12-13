@@ -157,6 +157,7 @@ pub fn fase_tema(ctx: &mut Ctx) {
         return;
     }
     let s = "org.gnome.desktop.interface";
+    let mut completo = true;
     for (clave, valor) in [
         ("color-scheme", "prefer-dark"),
         ("gtk-theme", "adw-gtk3-dark"),
@@ -165,9 +166,9 @@ pub fn fase_tema(ctx: &mut Ctx) {
         ("font-name", "Adwaita Sans 11"),
         ("monospace-font-name", "JetBrainsMono Nerd Font 11"),
     ] {
-        let _ = ctx.run("gsettings", &["set", s, clave, valor], false);
+        completo &= ctx.run("gsettings", &["set", s, clave, valor], false);
     }
-    let _ = ctx.run(
+    completo &= ctx.run(
         "gsettings",
         &[
             "set",
@@ -177,7 +178,11 @@ pub fn fase_tema(ctx: &mut Ctx) {
         ],
         false,
     );
-    ctx.ok("tema oscuro estilo GNOME aplicado (gsettings)");
+    if completo {
+        ctx.ok("tema oscuro estilo GNOME aplicado (gsettings)");
+    } else {
+        ctx.aviso("el tema no quedó aplicado del todo (gsettings)");
+    }
 }
 
 fn instalar_etc(ctx: &mut Ctx, rel: &str) -> bool {

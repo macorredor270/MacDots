@@ -2,6 +2,7 @@
 
 mod backup;
 mod ctx;
+mod diagnostico;
 mod equipo;
 mod links;
 mod packages;
@@ -455,9 +456,22 @@ fn mostrar_banner(ctx: &mut Ctx) {
 }
 
 fn main() {
+    std::panic::set_hook(Box::new(|info| {
+        explicar(&format!("error interno del instalador: {info}"));
+    }));
     if let Err(e) = run() {
-        eprintln!("\n  FALLO  {e}");
+        explicar(&e);
         std::process::exit(1);
+    }
+}
+
+/// Error que impide seguir: se muestra con su causa y su arreglo.
+fn explicar(error: &str) {
+    let mut informe = diagnostico::Informe::default();
+    informe.anotar(error, "", true);
+    eprintln!("\n  El instalador se detuvo");
+    for linea in informe.lineas() {
+        eprintln!("  {linea}");
     }
 }
 
@@ -517,21 +531,23 @@ fn preflight(ctx: &mut Ctx) -> Result<(), String> {
         .args(["-BG", "--output=avail", "/"])
         .output()
         .ok()
-        .map(|o| {
+        .and_then(|o| {
             String::from_utf8_lossy(&o.stdout)
                 .lines()
-                .last()
-                .unwrap_or("")
+                .last()?
                 .trim()
                 .trim_end_matches('G')
                 .parse::<u64>()
-                .unwrap_or(0)
-        })
-        .unwrap_or(0);
-    if libre >= 10 {
-        ctx.ok(&format!("espacio libre en /: {libre} GB"));
-    } else {
-        ctx.aviso(&format!("poco espacio libre en /: {libre} GB"));
+                .ok()
+        });
+    match libre {
+        Some(gb) if gb >= 10 => ctx.ok(&format!("espacio libre en /: {gb} GB")),
+        Some(gb) if gb < 2 && ctx.do_paquetes && !ctx.opts.simular && ctx.quiere("paquetes") => {
+            ctx.fallo(&format!("solo {gb} GB libres en /: no instalo paquetes"));
+            ctx.do_paquetes = false;
+        }
+        Some(gb) => ctx.aviso(&format!("poco espacio libre en /: {gb} GB")),
+        None => ctx.aviso("no pude medir el espacio libre en /"),
     }
 
     if !ctx.repo.join("config").is_dir() {
@@ -588,9 +604,20 @@ fn preflight(ctx: &mut Ctx) -> Result<(), String> {
         ctx.nota("[sim] sin red ni sudo");
     }
 
-    for d in [".local/state", ".local/bin", ".local/share/applications"] {
-        if !ctx.opts.simular {
-            let _ = fs::create_dir_all(ctx.home.join(d));
+    if ctx.do_paquetes
+        && ctx.quiere("paquetes")
+        && !ctx.opts.simular
+        && std::path::Path::new("/var/lib/pacman/db.lck").exists()
+    {
+        ctx.fallo("pacman está bloqueado (/var/lib/pacman/db.lck): no instalo paquetes");
+        ctx.do_paquetes = false;
+    }
+
+    if !ctx.opts.simular {
+        for d in [".config", ".local/state", ".local/bin", ".local/share/applications"] {
+            let dir = ctx.home.join(d);
+            fs::create_dir_all(&dir)
+                .map_err(|e| format!("no puedo escribir en tu HOME ({}): {e}", dir.display()))?;
         }
     }
     Ok(())
@@ -613,7 +640,11 @@ fn instalar(ctx: &mut Ctx) -> Result<(), String> {
     verify::fase_verificar(ctx);
     resumen(ctx);
 
-    if ctx.counts.fallos == 0 && !ctx.pendiente_reinicio && !ctx.opts.simular {
+    if ctx.counts.fallos == 0
+        && !ctx.pendiente_reinicio
+        && !ctx.opts.simular
+        && ctx.opts.solo.is_none()
+    {
         ctx.marcar_aplicado();
     }
     if ctx.counts.fallos > 0 {
@@ -624,7 +655,7 @@ fn instalar(ctx: &mut Ctx) -> Result<(), String> {
 
 fn resumen(ctx: &mut Ctx) {
     let titulo = if ctx.counts.fallos > 0 {
-        "Terminó con fallos — revisa los errores arriba"
+        "Terminó con fallos — abajo tienes cómo arreglarlos"
     } else if ctx.counts.avisos > 0 {
         "Instalación lista con avisos"
     } else {
@@ -671,6 +702,7 @@ fn resumen(ctx: &mut Ctx) {
     ctx.log_line(&format!(
         "Resumen: {ok} ok, {avisos} avisos, {fallos} fallos ({secs:.1}s, {titulo})"
     ));
+    ctx.mostrar_informe();
     if fallos == 0 {
         ctx.nota("Cierra sesión y vuelve a entrar para aplicar tema, shell y servicios.");
     }

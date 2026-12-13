@@ -1,5 +1,6 @@
 //! Contexto del instalador: rutas, opciones, registro, comandos y huella.
 
+use std::collections::VecDeque;
 use std::env;
 use std::ffi::OsString;
 use std::fs::{self, OpenOptions};
@@ -9,12 +10,27 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
+use crate::diagnostico::{reconocer, Informe};
+
 pub const BINARIOS: [&str; 5] = [
     "fondo",
     "screenshot",
     "rofi-clipboard",
     "fmt-code",
     "claude-sessions",
+];
+
+pub const FASES: [&str; 10] = [
+    "perfil",
+    "copia",
+    "paquetes",
+    "enlaces",
+    "equipo",
+    "shell",
+    "servicios",
+    "tema",
+    "sistema",
+    "verificar",
 ];
 
 #[derive(Default)]
@@ -65,6 +81,14 @@ impl Options {
                 x => return Err(format!("orden desconocida: {x} (usa --help)")),
             }
         }
+        if let Some(fase) = o.solo.as_deref() {
+            if !FASES.contains(&fase) {
+                return Err(format!(
+                    "fase desconocida: {fase} (usa una de: {})",
+                    FASES.join(", ")
+                ));
+            }
+        }
         Ok(o)
     }
 }
@@ -97,6 +121,10 @@ pub struct Ctx {
     pub cpu_intel: bool,
     pub aur: bool,
     pub pendiente_reinicio: bool,
+    pub compilacion_fallida: bool,
+    pub informe: Informe,
+    /// Salida de la última orden que falló, para saber por qué.
+    ultima_salida: String,
     pub es_portatil: bool,
     pub es_surface: bool,
     pub es_vm: bool,
@@ -166,6 +194,9 @@ impl Ctx {
             cpu_intel: false,
             aur: true,
             pendiente_reinicio: false,
+            compilacion_fallida: false,
+            informe: Informe::default(),
+            ultima_salida: String::new(),
             es_portatil,
             es_surface,
             es_vm,
@@ -311,6 +342,10 @@ impl Ctx {
     }
 
     pub fn aviso(&mut self, msg: &str) {
+        self.pintar_aviso(msg);
+    }
+
+    fn pintar_aviso(&mut self, msg: &str) {
         self.counts.avisos += 1;
         if self.color() && self.utf8() {
             println!(
@@ -336,6 +371,10 @@ impl Ctx {
             println!("  FALLO  {msg}");
         }
         self.log_line(&format!("  FALLO  {msg}"));
+        let salida = std::mem::take(&mut self.ultima_salida);
+        if let Some(causa) = self.informe.anotar(msg, &salida, true) {
+            self.nota(&format!("por qué: {causa}"));
+        }
     }
 
     pub fn log_line(&self, msg: &str) {
@@ -387,11 +426,16 @@ impl Ctx {
             c.args(args);
             c
         };
+        // Mensajes en inglés: así el diagnóstico los reconoce en cualquier idioma.
+        cmd.env("LC_ALL", "C.UTF-8").env("LANGUAGE", "C");
         cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+        self.ultima_salida.clear();
+        let mut cola: VecDeque<String> = VecDeque::new();
         let mut child = match cmd.spawn() {
             Ok(c) => c,
             Err(e) => {
-                self.aviso(&format!("no pude ejecutar {texto}: {e}"));
+                self.ultima_salida = e.to_string();
+                self.fallo_de_orden(&format!("no pude ejecutar {texto}: {e}"));
                 return false;
             }
         };
@@ -407,6 +451,10 @@ impl Ctx {
         for linea in rx {
             println!("{linea}");
             self.log_line(&linea);
+            if cola.len() == 60 {
+                cola.pop_front();
+            }
+            cola.push_back(linea);
         }
         for h in hilos {
             let _ = h.join();
@@ -414,7 +462,8 @@ impl Ctx {
         match child.wait() {
             Ok(estado) if estado.success() => true,
             Ok(_) => {
-                self.aviso(&format!("falló: {texto}"));
+                self.ultima_salida = Vec::from(cola).join("\n");
+                self.fallo_de_orden(&format!("falló: {texto}"));
                 false
             }
             Err(e) => {
@@ -422,6 +471,35 @@ impl Ctx {
                 false
             }
         }
+    }
+
+    /// Una orden que falla es un aviso; quien la pidió decide si es un fallo.
+    fn fallo_de_orden(&mut self, msg: &str) {
+        self.pintar_aviso(msg);
+        let salida = self.ultima_salida.clone();
+        if let Some(causa) = self.informe.anotar(msg, &salida, false) {
+            self.nota(&format!("por qué: {causa}"));
+        }
+    }
+
+    /// El último error afecta a todo lo que venga detrás (red, disco, sudo...).
+    pub fn fallo_sistemico(&self) -> bool {
+        reconocer(&self.ultima_salida).is_some_and(|d| d.sistemico)
+    }
+
+    /// Lista final de problemas con su causa y su arreglo.
+    pub fn mostrar_informe(&mut self) {
+        let lineas = self.informe.lineas();
+        if lineas.is_empty() {
+            return;
+        }
+        println!("\n  Qué pasó y cómo arreglarlo");
+        self.log_line("\n== Qué pasó y cómo arreglarlo ==");
+        for l in lineas {
+            println!("  {l}");
+            self.log_line(&l);
+        }
+        println!("\n  Cuando lo arregles, vuelve a ejecutar ./install.sh (es seguro repetirlo).");
     }
 
     // ── enlaces y estado ──────────────────────────────────────────────────
@@ -662,7 +740,7 @@ pub fn print_help() {
   --simular, -n        enseña lo que haría sin tocar nada\n\
   --si, -y             modo no interactivo (ideal para TTY o scripts)\n\
   --solo=FASE          ejecuta solo una fase (copia, paquetes, enlaces, equipo,\n\
-                       shell, servicios, tema, sistema, verificar)\n\
+                       shell, servicios, tema, sistema, verificar, perfil)\n\
   --sin-paquetes       salta la instalación de paquetes pacman/AUR\n\
   --sin-sistema        salta servicios, systemd y ajustes de /etc\n\
   --sin-rendimiento    salta sysctl, modprobe y servicios de rendimiento\n\

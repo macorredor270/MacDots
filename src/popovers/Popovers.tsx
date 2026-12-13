@@ -1290,7 +1290,6 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                   />
                   <label label="Administrador de tareas" />
                 </box>
-                <label $type="end" cssClasses={["menu-kbd"]} label="btop" />
               </centerbox>
             </button>
 

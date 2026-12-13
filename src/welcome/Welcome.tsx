@@ -66,7 +66,7 @@ export async function loadAboutInfo(force = false) {
       `WM=$(hyprctl version 2>/dev/null | head -n 1 | awk '{print $1" "$2}')`,
       `CPU=$(awk -F': ' '/model name/{print $2; exit}' /proc/cpuinfo | sed 's/ (R)//g; s/ (TM)//g; s/ CPU @.*//')`,
       `GPU=$(lspci 2>/dev/null | grep -iE 'vga|3d|display' | head -n 1 | sed 's/.*: //; s/ (rev .*//')`,
-      `MEM=$(awk '/MemTotal/{printf "%.0f GiB", $2/1048576}' /proc/meminfo)`,
+      `MEM=$(awk '/MemTotal/{printf "%.1f GiB", $2/1048576}' /proc/meminfo)`,
       `printf '%s\\n%s\\n%s\\n%s\\n%s\\n%s\\n' "$OS" "$KERN" "$WM" "$CPU" "$GPU" "$MEM"`,
     ].join("; ")
     const [sysOut, sha] = await Promise.all([
@@ -143,7 +143,7 @@ export function openWelcomeModal(initialTab: WelcomeTab = "bienvenida") {
   setActiveTab(initialTab)
   setWelcomeVisible(true)
   welcomeWin?.present()
-  loadAboutInfo().catch(() => {})
+  loadAboutInfo(true).catch(() => {})
   getRecentChangelog(12)
     .then((c) => setChangelog(c))
     .catch(() => {})
@@ -375,7 +375,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                       <label
                         cssClasses={["set-row-desc"]}
                         xalign={0}
-                        label="Monitor nativo de CPU, RAM y procesos estilo btop"
+                        label="Monitor nativo de CPU, RAM y procesos"
                       />
                     </box>
                     <button
@@ -561,7 +561,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                 visible={activeTab((t) => t === "monitor")}
               >
                 <WlcPageHead
-                  title="Monitor de tareas (btop) y diagnóstico"
+                  title="Monitor de tareas y diagnóstico"
                   subtitle="Telemetría en vivo de shell-core y comprobación rápida del entorno"
                 />
 
@@ -595,7 +595,7 @@ export function Welcome(monitor: Gdk.Monitor) {
                         openTaskManager()
                       }}
                     >
-                      <label label="Abrir btop" />
+                      <label label="Abrir monitor" />
                     </button>
                   </centerbox>
 

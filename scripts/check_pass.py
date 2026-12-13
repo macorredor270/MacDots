@@ -20,13 +20,16 @@ PAM_CONV_ERR = 19  # PAM_CONV_ERR
 
 
 def _log(line: str) -> None:
-    """Diagnóstico sin contraseñas: servicio, códigos PAM y longitud."""
+    """Diagnóstico sin contraseñas ni datos derivados: servicio y códigos PAM."""
     try:
         from datetime import datetime
 
         d = os.path.join(os.path.expanduser("~"), ".local", "state", "typetest")
         os.makedirs(d, mode=0o700, exist_ok=True)
-        with open(os.path.join(d, "pass-check.log"), "a", encoding="utf-8") as f:
+        path = os.path.join(d, "pass-check.log")
+        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        os.fchmod(fd, 0o600)  # también si ya existía con 0644
+        with os.fdopen(fd, "a", encoding="utf-8") as f:
             f.write(f"{datetime.now().isoformat(timespec='seconds')} {line}\n")
     except Exception:
         pass
@@ -121,7 +124,7 @@ def verify_pam(username: str, password: str) -> bool:
             service, username.encode("utf-8"), ctypes.byref(pam_conv), ctypes.byref(pamh)
         )
         if ret != 0:
-            _log(f"svc={service.decode()} start_ret={ret} pwd_len={len(pw_bytes)}")
+            _log(f"svc={service.decode()} start_ret={ret}")
             continue
         auth_ret = libpam.pam_authenticate(pamh, 0)
         acct_ret = 0
@@ -129,8 +132,7 @@ def verify_pam(username: str, password: str) -> bool:
             acct_ret = libpam.pam_acct_mgmt(pamh, 0)
         libpam.pam_end(pamh, auth_ret if auth_ret != PAM_SUCCESS else acct_ret)
         _log(
-            f"svc={service.decode()} auth_ret={auth_ret} acct_ret={acct_ret} "
-            f"pwd_len={len(pw_bytes)} user={username}"
+            f"svc={service.decode()} auth_ret={auth_ret} acct_ret={acct_ret}"
         )
         if auth_ret == PAM_SUCCESS and acct_ret == PAM_SUCCESS:
             return True

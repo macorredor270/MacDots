@@ -18,6 +18,7 @@ _ff_logo_file() {
 }
 
 _ff_render() {
+  command -v fastfetch >/dev/null || return 0     # equipo sin fastfetch: nada que dibujar
   local l c h w f top=1
   read -r l c <<< "$(stty size 2>/dev/null)"; l=${l:-24}; c=${c:-80}
   (( c < 50 || l < 9 )) && return 0                # ventana demasiado pequeña: no mostrar nada
@@ -183,13 +184,15 @@ fv() { formatear "$@" && bat "$@"; }
 alias codex='command codex -c log_dir="$HOME/.codex/log"'
 
 # opencode
-export PATH=/home/m1ke/.opencode/bin:$PATH
+export PATH=$HOME/.opencode/bin:$PATH
 
 
 # Added by Antigravity CLI installer
-export PATH="/home/m1ke/.local/bin:$PATH"
+export PATH="$HOME/.local/bin:$PATH"
 export PATH="$HOME/.local/bin:$PATH"
 
 # kilo
-export PATH=/home/m1ke/.kilo/bin:$PATH
-alias agy="/home/m1ke/.local/bin/agy --dangerously-skip-permissions"
+export PATH=$HOME/.kilo/bin:$PATH
+
+# Ajustes y alias propios de cada equipo, fuera del repositorio.
+[[ -r "$HOME/.zshrc.local" ]] && source "$HOME/.zshrc.local"

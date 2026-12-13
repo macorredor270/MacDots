@@ -55,4 +55,8 @@ fi
 
 
 # Added by Antigravity CLI installer
-export PATH="/home/m1ke/.local/bin:$PATH"
+export PATH="$HOME/.local/bin:$PATH"
+
+# Dynamic TypeTest wallpaper prompt theme
+__typetest_load_theme() { [ -f ~/.cache/bash_theme.sh ] && source ~/.cache/bash_theme.sh; }
+PROMPT_COMMAND="__typetest_load_theme${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
