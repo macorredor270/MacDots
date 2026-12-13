@@ -45,6 +45,8 @@ Medidas en el repositorio y en un equipo en marcha. Además: 76 pruebas automát
 
 Al estilo Telegram: canal general, **mensajes directos cifrados de extremo a extremo**, archivos de hasta 10 MB arrastrándolos, avatares, quién está en línea y pantalla completa (`F11`). Viene apagado: hasta que lo activas no se envía nada.
 
+Cada mensaje nuevo llega como **notificación**, con botones para abrir el chat, silenciarlo una hora o silenciarlo. La campana de la cabecera lo vuelve a activar. El chat, el administrador de tareas y el selector de fondos aparecen **los primeros** en el lanzador (`Super + D`).
+
 ### Ajustes en vivo · `Super + ,`
 
 <img src="docs/assets/shot-ajustes.jpg" alt="Panel de Ajustes" width="100%" />
