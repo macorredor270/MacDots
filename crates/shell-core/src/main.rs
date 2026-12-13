@@ -89,7 +89,37 @@ fn parse_wpctl_output(output: &str) -> (u32, bool) {
     (0, muted)
 }
 
+fn parse_pactl_volume(output: &str) -> Option<u32> {
+    for token in output.split_whitespace() {
+        if let Some(num) = token.strip_suffix('%') {
+            if let Ok(v) = num.parse::<u32>() {
+                return Some(v.min(100));
+            }
+        }
+    }
+    None
+}
+
 fn read_volume() -> (u32, bool) {
+    // Usar pactl (misma API PulseAudio/PipeWire-Pulse que pavucontrol) con fallback a wpctl.
+    let vol_out = std::process::Command::new("pactl")
+        .env("LC_ALL", "C")
+        .args(["get-sink-volume", "@DEFAULT_SINK@"])
+        .output();
+    if let Ok(out) = vol_out {
+        if out.status.success() {
+            if let Some(vol) = parse_pactl_volume(&String::from_utf8_lossy(&out.stdout)) {
+                let muted = std::process::Command::new("pactl")
+                    .env("LC_ALL", "C")
+                    .args(["get-sink-mute", "@DEFAULT_SINK@"])
+                    .output()
+                    .ok()
+                    .map(|m| String::from_utf8_lossy(&m.stdout).contains("yes"))
+                    .unwrap_or(false);
+                return (vol, muted);
+            }
+        }
+    }
     match std::process::Command::new("wpctl")
         .args(["get-volume", "@DEFAULT_AUDIO_SINK@"])
         .output()
@@ -518,7 +548,10 @@ fn main() {
                             Ok(x) => x,
                             Err(_) => break,
                         };
-                        if l.contains("'sink'") || l.contains("'source'") {
+                        if l.contains(" on sink")
+                            || l.contains(" on server")
+                            || l.contains(" on source")
+                        {
                             notifier_clone.notify();
                         }
                     }
@@ -573,6 +606,18 @@ mod tests {
         assert_eq!(parse_wpctl_output("sin datos"), (0, false));
         assert_eq!(parse_wpctl_output(""), (0, false));
         assert_eq!(parse_wpctl_output("Volume: -0.20 [MUTED]"), (0, true));
+    }
+
+    #[test]
+    fn parseo_pactl() {
+        assert_eq!(
+            parse_pactl_volume(
+                "Volume: front-left: 41943 /  64% / -11.63 dB,   front-right: 41943 /  64% / -11.63 dB"
+            ),
+            Some(64)
+        );
+        assert_eq!(parse_pactl_volume("Volume: mono: 78643 / 120%"), Some(100));
+        assert_eq!(parse_pactl_volume(""), None);
     }
 
     #[test]

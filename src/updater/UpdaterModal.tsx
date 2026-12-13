@@ -341,10 +341,8 @@ export function UpdaterModal(monitor: Gdk.Monitor) {
           <box cssClasses={["upd-hero"]} orientation={Gtk.Orientation.VERTICAL}>
             <MacAscii3D
               active={updaterVisible}
-              height={116}
-              cols={54}
-              rows={20}
-              subtitle="MACDOTS · ACTUALIZACIÓN INTELIGENTE"
+              height={124}
+              subtitle="macdots · Actualización inteligente"
             />
           </box>
 

@@ -1749,10 +1749,8 @@ export function Settings(monitor: Gdk.Monitor) {
                       [settingsVisible, activeTab],
                       (vis, tab) => vis && tab === "acerca",
                     )}
-                    height={142}
-                    cols={56}
-                    rows={20}
-                    subtitle="MACDOTS · CLIC EN EL LOGO PARA GIRAR"
+                    height={146}
+                    subtitle="macdots · Arch / CachyOS + Hyprland"
                   />
                 </box>
 

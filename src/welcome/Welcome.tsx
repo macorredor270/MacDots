@@ -218,10 +218,8 @@ export function Welcome(monitor: Gdk.Monitor) {
           <box cssClasses={["upd-hero"]} orientation={Gtk.Orientation.VERTICAL}>
             <MacAscii3D
               active={welcomeVisible}
-              height={128}
-              cols={56}
-              rows={20}
-              subtitle="MACDOTS · ARCH / CACHYOS + HYPRLAND · CLIC PARA GIRAR"
+              height={136}
+              subtitle="macdots · Arch / CachyOS + Hyprland"
             />
           </box>
 

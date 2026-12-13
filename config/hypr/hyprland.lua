@@ -216,9 +216,10 @@ bind(mod .. " + SHIFT + W", run("ags request -i typetest toggle-fondos aleatorio
 bind(mod .. " + S",           run("screenshot region"))
 bind(mod .. " + SHIFT + S",   run("screenshot full"), { locked = true })
 
--- Volumen con Ctrl+Alt+flechas (±5%, máximo 100%)
-bind("CTRL + ALT + up",   run("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
-bind("CTRL + ALT + down", run("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),        { locked = true, repeating = true })
+-- Volumen con Ctrl+Alt+flechas (±5%, máximo 100%, vía pactl = misma API que pavucontrol)
+local vol_up = "sh -c 'v=$(LC_ALL=C pactl get-sink-volume @DEFAULT_SINK@ | grep -oE \"[0-9]+%\" | head -n1 | tr -d %); n=$(( ${v:-0} + 5 )); [ \"$n\" -gt 100 ] && n=100; pactl set-sink-volume @DEFAULT_SINK@ \"${n}%\"'"
+bind("CTRL + ALT + up",   run(vol_up),                                         { locked = true, repeating = true })
+bind("CTRL + ALT + down", run("pactl set-sink-volume @DEFAULT_SINK@ -5%"),     { locked = true, repeating = true })
 
 -- Sesión
 bind(mod .. " + SHIFT + E", hl.dsp.exit())
@@ -227,10 +228,10 @@ bind(mod .. " + SHIFT + E", hl.dsp.exit())
 bind(mod .. " + comma",       run("ags request -i typetest toggle-settings"))
 bind(mod .. " + H",           run("ags request -i typetest toggle-help"))
 
--- Multimedia y portátil (audio, brillo de pantalla/teclado y controles MPRIS)
-bind("XF86AudioRaiseVolume",  run("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
-bind("XF86AudioLowerVolume",  run("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),        { locked = true, repeating = true })
-bind("XF86AudioMute",         run("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),       { locked = true })
+-- Multimedia y portátil (audio vía pactl = misma API que pavucontrol, brillo y controles MPRIS)
+bind("XF86AudioRaiseVolume",  run(vol_up),                                         { locked = true, repeating = true })
+bind("XF86AudioLowerVolume",  run("pactl set-sink-volume @DEFAULT_SINK@ -5%"),     { locked = true, repeating = true })
+bind("XF86AudioMute",         run("pactl set-sink-mute @DEFAULT_SINK@ toggle"),    { locked = true })
 bind("XF86AudioMicMute",      run("ags request -i typetest osd-mic"),                  { locked = true })
 bind("XF86AudioPlay",         run("playerctl play-pause"),                             { locked = true })
 bind("XF86AudioNext",         run("playerctl next"),                                   { locked = true })

@@ -129,14 +129,7 @@ function pumpAudio() {
     const target = pendingVolTarget
     pendingVolTarget = null
     audioBusy = true
-    execAsync([
-      "wpctl",
-      "set-volume",
-      "-l",
-      "1.0",
-      "@DEFAULT_AUDIO_SINK@",
-      `${target}%`,
-    ])
+    execAsync(["pactl", "set-sink-volume", "@DEFAULT_SINK@", `${target}%`])
       .catch(() => {})
       .finally(() => {
         audioBusy = false
@@ -148,7 +141,7 @@ function pumpAudio() {
   if (pendingMuteToggle) {
     pendingMuteToggle = false
     audioBusy = true
-    execAsync(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"])
+    execAsync(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"])
       .catch(() => {})
       .finally(() => {
         audioBusy = false
