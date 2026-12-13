@@ -1,5 +1,5 @@
 [workspace]
-members = ["rust-backend", "crates/instalador", "crates/mac"]
+members = ["crates/shell-core", "crates/instalador", "crates/mac"]
 resolver = "2"
 
 [workspace.package]

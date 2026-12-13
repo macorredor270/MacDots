@@ -3,7 +3,7 @@ name = "mac"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Herramientas MAC del escritorio: fondos, capturas, rofi, waybar, batería y formateo"
+description = "Herramientas CLI de TypeTest: fondos, capturas, portapapeles, formateo y sesiones"
 
 [dependencies]
 serde_json.workspace = true

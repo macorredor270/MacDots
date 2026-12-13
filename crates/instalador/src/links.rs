@@ -31,27 +31,10 @@ fn archivos(dir: &Path) -> Vec<PathBuf> {
 
 fn contenido_ajustado(ctx: &Ctx, from: &Path) -> Option<String> {
     let original = fs::read_to_string(from).ok()?;
-    let mut texto = original.clone();
-    if texto.contains("@HOME@") {
-        texto = texto.replace("@HOME@", &ctx.home.to_string_lossy());
+    if !original.contains("@HOME@") {
+        return None;
     }
-    if let Some(dev) = &ctx.hwmon {
-        let aguja = "\"hwmon-path\": \"/sys/class/hwmon/hwmon1/temp1_input\"";
-        let nuevo = format!("\"hwmon-path-abs\": \"{dev}\", \"input-filename\": \"temp1_input\"");
-        texto = texto.replace(aguja, &nuevo);
-    }
-    if from
-        .to_string_lossy()
-        .ends_with("config/waybar/config.jsonc")
-        && !ctx.es_portatil
-    {
-        texto = texto.replace("    \"group/energia\", // @BATERIA@\n", "");
-    }
-    if texto != original {
-        Some(texto)
-    } else {
-        None
-    }
+    Some(original.replace("@HOME@", &ctx.home.to_string_lossy()))
 }
 
 pub fn respaldar(ctx: &mut Ctx, path: &Path) {
@@ -190,7 +173,6 @@ pub fn fase_enlaces(ctx: &mut Ctx) {
     }
 
     instalar_binarios(ctx);
-    enlazar_claude(ctx);
 
     for d in [
         "Pictures/wallpapers",
@@ -305,10 +287,11 @@ pub fn fase_enlaces(ctx: &mut Ctx) {
 }
 
 pub fn instalar_binarios(ctx: &mut Ctx) {
-    let built = ctx.repo.join("target/release/mac");
-    if !built.is_file() {
+    let built_mac = ctx.repo.join("target/release/mac");
+    let built_core = ctx.repo.join("target/release/shell-core");
+    if !built_mac.is_file() || !built_core.is_file() {
         if ctx.opts.simular {
-            ctx.nota("[sim] compilaría MAC con cargo build --release -p mac");
+            ctx.nota("[sim] compilaría workspace Rust con cargo build --release --workspace");
             return;
         }
         let manifest = ctx.repo.join("Cargo.toml").to_string_lossy().to_string();
@@ -317,24 +300,23 @@ pub fn instalar_binarios(ctx: &mut Ctx) {
             &[
                 "build",
                 "--release",
-                "-p",
-                "mac",
+                "--workspace",
                 "--manifest-path",
                 manifest.as_str(),
             ],
             false,
         ) {
-            ctx.aviso("no pude compilar MAC; revisa cargo");
+            ctx.aviso("no pude compilar el workspace Rust (mac + shell-core); revisa cargo");
             return;
         }
     }
-    if !built.is_file() {
+    if !built_mac.is_file() {
         ctx.aviso("falta target/release/mac");
         return;
     }
 
     let dst = ctx.home.join(".local/bin/mac");
-    let mismo = fs::read(&built)
+    let mismo = fs::read(&built_mac)
         .ok()
         .zip(fs::read(&dst).ok())
         .map(|(a, b)| a == b)
@@ -344,7 +326,7 @@ pub fn instalar_binarios(ctx: &mut Ctx) {
             println!("  [sim] instalar {}", dst.display());
         } else {
             respaldar(ctx, &dst);
-            if let Err(e) = copiar_con_permisos(&built, &dst) {
+            if let Err(e) = copiar_con_permisos(&built_mac, &dst) {
                 ctx.aviso(&e);
                 return;
             }
@@ -375,33 +357,15 @@ pub fn instalar_binarios(ctx: &mut Ctx) {
         }
         ctx.apuntar(&enlace);
     }
-}
 
-fn enlazar_claude(ctx: &mut Ctx) {
-    let src = ctx.repo.join("extras/claude");
-    if !src.is_dir() {
-        return;
-    }
-    let dst = ctx.home.join(".claude");
-    if !ctx.opts.simular {
-        let _ = fs::create_dir_all(&dst);
-    }
-    for rel in [
-        "settings.json",
-        "CLAUDE.md",
-        "agents",
-        "commands",
-        "skills",
-        "themes",
-        "hooks",
-        "scripts",
-    ] {
-        let from = src.join(rel);
-        if from.exists() {
-            enlazar(ctx, &from, &dst.join(rel));
+    if !ctx.repo.join("node_modules").is_dir() && ctx.repo.join("package.json").is_file() {
+        if which("npm").is_some() {
+            let repo_s = ctx.repo.to_string_lossy().to_string();
+            ctx.run("npm", &["install", "--prefix", repo_s.as_str()], false);
+        } else {
+            ctx.aviso("falta npm para instalar las dependencias TypeScript de TypeTest");
         }
     }
-    ctx.ok("Claude Code: configuración enlazada sin datos personales");
 }
 
 fn destino_en_repo(repo: &Path, target: &Path) -> Option<PathBuf> {

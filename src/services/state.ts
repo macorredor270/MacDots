@@ -246,6 +246,7 @@ let hoveredBar: ModuleId = null
 let hoveredCard: ModuleId = null
 let openTimer: number | null = null
 let closeTimer: number | null = null
+let openedAt = 0
 
 function sameModule(a: ModuleId, b: ModuleId): boolean {
   return (
@@ -284,6 +285,9 @@ export function toggleModule(id: ModuleKey, connector = "") {
   hoveredCard = null
   const curr = activeModule.get()
   if (curr !== null && curr.id === id && curr.connector === connector) {
+    // Si el popover se acaba de abrir por hover al acercar el cursor para hacer clic,
+    // no lo cierres en la cara del usuario.
+    if (Date.now() - openedAt < 400) return
     setActiveModule(null)
   } else {
     showModule(id, connector)
@@ -291,6 +295,7 @@ export function toggleModule(id: ModuleKey, connector = "") {
 }
 
 function showModule(id: ModuleKey, connector = "") {
+  openedAt = Date.now()
   if (id === "system") {
     const box = ioBoxes.get(connector) ?? ioBoxes.values().next().value
     const w = box?.get_width() ?? 0
@@ -315,7 +320,7 @@ export function onBarHover(id: ModuleKey, inside: boolean, connector = "") {
       }
       return
     }
-    openTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
+    openTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 60, () => {
       openTimer = null
       if (sameModule(hoveredBar, target)) showModule(id, connector)
       return GLib.SOURCE_REMOVE
@@ -339,7 +344,7 @@ export function onCardHover(id: ModuleKey, inside: boolean, connector = "") {
 
 function scheduleClose() {
   if (closeTimer !== null) GLib.source_remove(closeTimer)
-  closeTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
+  closeTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 110, () => {
     closeTimer = null
     if (
       hoveredBar === null &&

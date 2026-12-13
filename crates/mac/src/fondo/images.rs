@@ -113,7 +113,7 @@ pub fn scan(folders: &[String], recursive: bool) -> Vec<PathBuf> {
     found.into_iter().map(|(p, _)| p).collect()
 }
 
-/// Texto seguro para el protocolo de líneas que lee Quickshell.
+/// Texto seguro para el protocolo de líneas que lee TypeTest.
 pub fn to_line(path: &Path) -> Option<String> {
     path.to_str()
         .filter(|s| !s.contains('\n') && !s.contains('\r'))

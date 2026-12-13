@@ -125,8 +125,7 @@ fn read_cpu_temp(components: &Components) -> f32 {
         // Primero las que se autoidentifican como CPU; luego cualquiera válida.
         for want_cpu in [true, false] {
             for zone in &zones {
-                let ztype = std::fs::read_to_string(zone.join("type"))
-                    .unwrap_or_default();
+                let ztype = std::fs::read_to_string(zone.join("type")).unwrap_or_default();
                 let is_cpu = ztype.contains("x86_pkg_temp") || ztype.contains("cpu");
                 if is_cpu != want_cpu {
                     continue;
@@ -267,7 +266,11 @@ fn emit_snapshot(
             0.0
         };
 
-        if let Some(disk) = s.disks.iter().find(|d| d.mount_point() == std::path::Path::new("/")) {
+        if let Some(disk) = s
+            .disks
+            .iter()
+            .find(|d| d.mount_point() == std::path::Path::new("/"))
+        {
             let total_b = disk.total_space() as f64;
             let avail_b = disk.available_space() as f64;
             s.disk_pct_value = if total_b > 0.0 {
@@ -285,10 +288,7 @@ fn emit_snapshot(
             .networks
             .iter()
             .filter(|(iface, _)| {
-                *iface != "lo"
-                    && !VIRTUAL_PREFIXES
-                        .iter()
-                        .any(|p| iface.starts_with(p))
+                *iface != "lo" && !VIRTUAL_PREFIXES.iter().any(|p| iface.starts_with(p))
             })
             .map(|(_, data)| data.received())
             .sum();
@@ -534,7 +534,10 @@ mod tests {
 
     #[test]
     fn filtra_workspaces_especiales() {
-        assert_eq!(filter_occupied_workspaces([-99, -1, 0, 1, 3, 10]), vec![1, 3, 10]);
+        assert_eq!(
+            filter_occupied_workspaces([-99, -1, 0, 1, 3, 10]),
+            vec![1, 3, 10]
+        );
         assert_eq!(filter_occupied_workspaces([-98, 0]), Vec::<i32>::new());
     }
 }

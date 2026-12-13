@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::ctx::{Ctx, BINARIOS};
 
-const RUTAS: [&str; 21] = [
+const RUTAS: [&str; 13] = [
     ".config/hypr",
     ".config/rofi",
     ".config/kitty",
@@ -19,14 +19,6 @@ const RUTAS: [&str; 21] = [
     ".zshrc",
     ".bashrc",
     ".local/state/fondos",
-    ".claude/settings.json",
-    ".claude/CLAUDE.md",
-    ".claude/agents",
-    ".claude/commands",
-    ".claude/skills",
-    ".claude/themes",
-    ".claude/hooks",
-    ".claude/scripts",
 ];
 
 fn tars(home: &Path) -> Vec<PathBuf> {

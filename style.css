@@ -9,12 +9,12 @@
   --fg-secondary: #a0a0a0;
   --fg-tertiary: #666666;
 
-  /* Superficies Liquid Glass (carbón amigable #0E0E12 mezclado con vibrancy del fondo) */
-  --glass-bar: rgba(14, 14, 18, 0.78);
-  --glass-popover: rgba(14, 14, 18, 0.85);
-  --glass-lock: rgba(14, 14, 18, 0.78);
-  --glass-lock-auth: rgba(14, 14, 18, 0.86);
-  --glass-fondos: rgba(14, 14, 18, 0.86);
+  /* Superficies Liquid Glass (carbón amigable #121216 opaco y limpio, sin texto que se cuele) */
+  --glass-bar: rgba(16, 16, 20, 0.92);
+  --glass-popover: rgba(16, 16, 20, 0.97);
+  --glass-lock: rgba(16, 16, 20, 0.86);
+  --glass-lock-auth: rgba(16, 16, 20, 0.94);
+  --glass-fondos: rgba(16, 16, 20, 0.97);
   --surface-subtle: rgba(255, 255, 255, 0.04);
   --surface-input: rgba(0, 0, 0, 0.36);
 
@@ -1310,42 +1310,32 @@ tooltip {
 .chip-group.active .chip-del:hover {
   color: var(--sem-red);
 }
-.wall-carousel-card {
+.wall-item {
   background-color: var(--surface-subtle);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
-  padding: 6px;
+  padding: 5px;
   transition:
-    opacity var(--dur-in) var(--ease-out),
     border-color var(--dur-hover) ease-out,
+    background-color var(--dur-hover) ease-out,
     transform var(--dur-out) var(--ease-out);
 }
-.wall-carousel-card.center {
-  background-color: var(--state-selected);
-  border-color: var(--fg-primary);
-  box-shadow: var(--shadow-md);
-}
-.wall-carousel-card.near {
-  opacity: 0.78;
-}
-.wall-carousel-card.near:hover {
-  opacity: 0.95;
+.wall-item:hover {
+  background-color: var(--state-hover);
   border-color: var(--border-hover);
 }
-.wall-carousel-card.far {
-  opacity: 0.44;
-}
-.wall-carousel-card.far:hover {
-  opacity: 0.72;
-}
-.wall-carousel-card.active-wall {
+.wall-item.selected {
+  background-color: var(--state-selected);
   outline: 2px solid var(--fg-primary);
   outline-offset: 2px;
 }
-.wall-carousel-title {
-  color: var(--fg-primary);
-  font-size: var(--text-bar);
-  font-weight: 500;
+.wall-frame {
+  border-radius: var(--radius-md);
+  background-color: rgba(0, 0, 0, 0.35);
+}
+.wall-lbl {
+  color: var(--fg-secondary);
+  font-size: var(--text-sm);
   padding: 0 2px;
 }
 .wall-active-badge {
@@ -1355,12 +1345,4 @@ tooltip {
   padding: 1px 6px;
   font-size: var(--text-xs);
   font-weight: 600;
-}
-.wall-carousel-hint {
-  color: var(--fg-secondary);
-  font-size: var(--text-xs);
-}
-.wall-frame {
-  border-radius: var(--radius-md);
-  background-color: rgba(0, 0, 0, 0.35);
 }

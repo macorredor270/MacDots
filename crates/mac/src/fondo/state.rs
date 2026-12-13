@@ -59,7 +59,6 @@ impl Mode {
 pub struct State {
     pub home: PathBuf,
     pub dir: PathBuf,
-    pub ui: PathBuf,
 }
 
 impl State {
@@ -72,14 +71,9 @@ impl State {
             .filter(|v| !v.is_empty())
             .map(PathBuf::from)
             .unwrap_or_else(|| home.join(".local/state"));
-        let config_home = env::var_os("XDG_CONFIG_HOME")
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
-            .unwrap_or_else(|| home.join(".config"));
         Ok(Self {
             home,
             dir: state_home.join("fondos"),
-            ui: config_home.join("quickshell/fondos"),
         })
     }
 

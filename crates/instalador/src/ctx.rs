@@ -9,13 +9,12 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-pub const BINARIOS: [&str; 6] = [
+pub const BINARIOS: [&str; 5] = [
     "fondo",
     "screenshot",
     "rofi-clipboard",
     "fmt-code",
     "claude-sessions",
-    "bateria",
 ];
 
 #[derive(Default)]
@@ -72,7 +71,6 @@ pub struct Ctx {
     pub cpu_intel: bool,
     pub aur: bool,
     pub pendiente_reinicio: bool,
-    pub hwmon: Option<String>,
     pub es_portatil: bool,
     pub perfil: PathBuf,
     pub perfil_guardado: bool,
@@ -106,7 +104,6 @@ impl Ctx {
             });
         let es_portatil = guardado.unwrap_or_else(tiene_bateria);
         let perfil_guardado = guardado.is_some();
-        let hwmon = detect_hwmon();
         Ok(Self {
             opts,
             backup_dir: home.join(format!(".dotfiles-backup-{stamp}")),
@@ -132,7 +129,6 @@ impl Ctx {
             cpu_intel: false,
             aur: true,
             pendiente_reinicio: false,
-            hwmon,
             es_portatil,
             perfil,
             perfil_guardado,
@@ -394,7 +390,12 @@ fn walk_huella(base: &Path, dir: &Path, out: &mut Vec<String>) {
         let p = e.path();
         let name = e.file_name();
         let name = name.to_string_lossy();
-        if name == ".git" || name == "target" || name == ".ruff_cache" {
+        if name == ".git"
+            || name == "target"
+            || name == "node_modules"
+            || name == "@girs"
+            || name == ".ruff_cache"
+        {
             continue;
         }
         if p.is_dir() {
@@ -442,31 +443,6 @@ pub fn tiene_bateria() -> bool {
                 .any(|e| e.file_name().to_string_lossy().starts_with("BAT"))
         })
         .unwrap_or(false)
-}
-
-fn detect_hwmon() -> Option<String> {
-    let base = "/sys/class/hwmon";
-    let mut dirs: Vec<PathBuf> = fs::read_dir(base)
-        .ok()?
-        .flatten()
-        .map(|e| e.path())
-        .collect();
-    dirs.sort();
-    let cpu = ["k10temp", "coretemp", "zenpower", "cpu_thermal"];
-    for d in dirs {
-        let name = fs::read_to_string(d.join("name"))
-            .unwrap_or_default()
-            .trim()
-            .to_string();
-        if !cpu.contains(&name.as_str()) {
-            continue;
-        }
-        let dev = fs::canonicalize(d.join("device")).ok()?;
-        if dev.join("hwmon").is_dir() {
-            return Some(dev.join("hwmon").to_string_lossy().to_string());
-        }
-    }
-    None
 }
 
 pub fn which(program: &str) -> Option<PathBuf> {
@@ -526,7 +502,7 @@ pub fn copiar_con_permisos(from: &Path, to: &Path) -> Result<(), String> {
 
 pub fn print_help() {
     println!(
-        "MAC · instalador para Arch / CachyOS + Hyprland\n\
+        "TypeTest · instalador para Arch / CachyOS + Hyprland\n\
 \n\
   instalador          reconoce el equipo, actualiza e instala todo\n\
   --simular, -n       enseña lo que haría sin tocar nada\n\

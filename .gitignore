@@ -1,6 +1,5 @@
 node_modules/
 @girs/
 target/
-rust-backend/target/
 __pycache__/
 *.pyc

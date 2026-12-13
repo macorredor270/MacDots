@@ -5,7 +5,6 @@ mod images;
 mod pantallas;
 mod resize;
 mod state;
-mod ui;
 mod wallpaper;
 
 use std::path::Path;
@@ -24,7 +23,15 @@ pub fn run(args: &[String]) -> Result<(), String> {
         }
         "abrir" | "selector" => {
             state.ensure()?;
-            ui::open(&state.ui)
+            let status = Command::new("ags")
+                .args(["request", "-i", "typetest", "toggle-fondos"])
+                .status()
+                .map_err(|e| format!("no pude abrir el selector de TypeTest (ags): {e}"))?;
+            if status.success() {
+                Ok(())
+            } else {
+                Err("la shell typetest no respondió a toggle-fondos".to_string())
+            }
         }
         "__post" => {
             state.ensure()?;
@@ -284,6 +291,7 @@ fn carpetas(state: &State, rest: &[String]) -> Result<(), String> {
                 return Err("falta zenity para el diálogo de carpetas".to_string());
             }
             let out = Command::new("zenity")
+                .env("GTK_USE_PORTAL", "0")
                 .args([
                     "--file-selection",
                     "--directory",

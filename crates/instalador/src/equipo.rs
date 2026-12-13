@@ -393,7 +393,7 @@ pub fn fase_perfil(ctx: &mut Ctx) {
     if io::stdin().is_terminal() && !ctx.opts.simular {
         ctx.fase("Tipo de equipo");
         let recomendado = if auto { "s" } else { "n" };
-        println!("  Esto decide si Waybar muestra la batería y su icono.");
+        println!("  Esto ajusta el perfil energético (portátil o escritorio).");
         let resp = preguntar(&format!(
             "  ¿Es un portátil? [s/N] (Enter = {recomendado}): "
         ));
@@ -547,44 +547,20 @@ pub fn fase_equipo(ctx: &mut Ctx) {
         }
     }
 
-    // Fondos: bloqueo y escritorio si hay sesión.
+    // Fondos: pregenerar blur del lockscreen de TypeTest y restaurar escritorio si hay sesión.
     if !ctx.opts.simular {
+        let blur_script = ctx.repo.join("scripts/blur_lock_wall.py");
+        if blur_script.is_file() && crate::ctx::which("python3").is_some() {
+            let script_s = blur_script.to_string_lossy().to_string();
+            if ctx.run("python3", &[&script_s], false) {
+                ctx.ok("fondo desenfocado del lockscreen preparado");
+            }
+        }
         let fondo = ctx.home.join(".local/bin/fondo");
-        if fondo.exists() {
-            let lock_png = ctx.home.join(".local/state/fondos/bloqueo.png");
-            let mut intento = false;
-            if !lock_png.is_file() {
-                let inicial = fs::read_dir(ctx.home.join("Pictures/wallpapers"))
-                    .ok()
-                    .and_then(|rd| {
-                        rd.flatten().map(|e| e.path()).find(|p| {
-                            let ext = p
-                                .extension()
-                                .and_then(|e| e.to_str())
-                                .unwrap_or("")
-                                .to_lowercase();
-                            p.is_file() && ["png", "jpg", "jpeg", "webp"].contains(&ext.as_str())
-                        })
-                    });
-                if let Some(inicial) = inicial {
-                    intento = true;
-                    let fondo_s = fondo.to_string_lossy().to_string();
-                    let inicial_s = inicial.to_string_lossy().to_string();
-                    let _ = ctx.run(&fondo_s, &["bloqueo", &inicial_s], false);
-                } else {
-                    ctx.nota("sin wallpapers: añade uno y ejecuta `fondo` para el bloqueo");
-                }
-            }
-            if lock_png.is_file() {
-                ctx.ok("fondo del bloqueo listo (tecla b en el selector para cambiarlo)");
-            } else if intento {
-                ctx.aviso("no pude preparar el fondo del bloqueo");
-            }
-            if std::env::var_os("WAYLAND_DISPLAY").is_some() {
-                let fondo_s = fondo.to_string_lossy().to_string();
-                if ctx.run(&fondo_s, &["restaurar"], false) {
-                    ctx.ok("fondo de pantalla restaurado");
-                }
+        if fondo.exists() && std::env::var_os("WAYLAND_DISPLAY").is_some() {
+            let fondo_s = fondo.to_string_lossy().to_string();
+            if ctx.run(&fondo_s, &["restaurar"], false) {
+                ctx.ok("fondo de pantalla restaurado");
             }
         }
     }

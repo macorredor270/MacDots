@@ -1,4 +1,4 @@
-//! Utilidades compartidas: buscar programas, ejecutar, rofi y escapar JSON.
+//! Utilidades compartidas: buscar programas, ejecutar comandos y menús rofi.
 
 use std::env;
 use std::fs;
@@ -77,85 +77,5 @@ pub fn rofi_dmenu(prompt: &str, lines: &[String], extra: &[&str]) -> Option<Stri
         None
     } else {
         Some(sel)
-    }
-}
-
-/// Contraseña escrita en rofi (no se escribe en disco).
-pub fn rofi_password(prompt: &str) -> Option<String> {
-    if !has("rofi") {
-        return None;
-    }
-    let out = Command::new("rofi")
-        .args(["-dmenu", "-password", "-p", prompt])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .output()
-        .ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    let s = String::from_utf8_lossy(&out.stdout)
-        .trim_end_matches('\n')
-        .to_string();
-    if s.is_empty() {
-        None
-    } else {
-        Some(s)
-    }
-}
-
-/// Separa por `sep` respetando los escapes de nmcli (`\:` y `\\`).
-pub fn split_escaped(line: &str, sep: char) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut cur = String::new();
-    let mut escaped = false;
-    for ch in line.chars() {
-        if escaped {
-            cur.push(ch);
-            escaped = false;
-        } else if ch == '\\' {
-            escaped = true;
-        } else if ch == sep {
-            out.push(std::mem::take(&mut cur));
-        } else {
-            cur.push(ch);
-        }
-    }
-    out.push(cur);
-    out
-}
-
-pub fn json_escape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len() + 8);
-    for ch in s.chars() {
-        match ch {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-    out
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn escapa_json() {
-        assert_eq!(json_escape("a\"b\\c\nd"), "a\\\"b\\\\c\\nd");
-    }
-
-    #[test]
-    fn separa_escapes_de_nmcli() {
-        assert_eq!(
-            split_escaped("mi\\:red:80:WPA2", ':'),
-            vec!["mi:red", "80", "WPA2"]
-        );
     }
 }

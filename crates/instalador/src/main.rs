@@ -1,4 +1,4 @@
-//! Instalador de MAC: reconocimiento, paquetes, configuración y verificación.
+//! Instalador de TypeTest: reconocimiento, paquetes, configuración y verificación.
 
 mod backup;
 mod ctx;
@@ -151,7 +151,7 @@ fn preflight(ctx: &mut Ctx) -> Result<(), String> {
 fn instalar(ctx: &mut Ctx) -> Result<(), String> {
     preflight(ctx)?;
     ctx.say("");
-    ctx.say("▌ MAC · instalando");
+    ctx.say("▌ TypeTest · instalando");
     reconocimiento::fase_reconocimiento(ctx);
     equipo::fase_perfil(ctx);
 
@@ -184,7 +184,7 @@ fn resumen(ctx: &mut Ctx) {
         "Todo listo"
     };
     ctx.say("");
-    ctx.say(&format!("▌ MAC · {titulo}"));
+    ctx.say(&format!("▌ TypeTest · {titulo}"));
     ctx.say(&format!(
         "  {} correctos · {} avisos · {} fallos",
         ctx.counts.ok, ctx.counts.avisos, ctx.counts.fallos

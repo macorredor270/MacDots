@@ -24,17 +24,15 @@ export interface WallpaperItem {
   root: string
 }
 
-export interface CarouselSlot {
-  item: WallpaperItem
-  offset: -2 | -1 | 0 | 1 | 2
-  index: number
-}
+export type WallpaperRow = [
+  WallpaperItem | null,
+  WallpaperItem | null,
+  WallpaperItem | null,
+]
 
 export const [fondosVisible, setFondosVisible] = createState(false)
 const [allWalls, setAllWalls] = createState<WallpaperItem[]>([])
-const [filteredWalls, setFilteredWalls] = createState<WallpaperItem[]>([])
-const [carouselIndex, setCarouselIndex] = createState(0)
-const [carouselSlots, setCarouselSlots] = createState<CarouselSlot[]>([])
+const [wallRows, setWallRows] = createState<WallpaperRow[]>([])
 const [wallDirs, setWallDirs] = createState<WallDir[]>([])
 const [activeRoot, setActiveRoot] = createState("ALL")
 const [manageDirsOpen, setManageDirsOpen] = createState(false)
@@ -62,39 +60,12 @@ function isSelectedWall(
   return false
 }
 
-function rebuildCarouselSlots(list: WallpaperItem[], idx: number) {
-  if (!fondosVisible.get() || list.length === 0) {
-    setCarouselSlots([])
-    return
+function chunkRows(items: WallpaperItem[]): WallpaperRow[] {
+  const rows: WallpaperRow[] = []
+  for (let i = 0; i < items.length; i += 3) {
+    rows.push([items[i] ?? null, items[i + 1] ?? null, items[i + 2] ?? null])
   }
-  const n = list.length
-  const safeIdx = ((idx % n) + n) % n
-  const slots: CarouselSlot[] = []
-  const offsets: (-2 | -1 | 0 | 1 | 2)[] =
-    n >= 5 ? [-2, -1, 0, 1, 2] : n >= 3 ? [-1, 0, 1] : [0]
-
-  for (const offset of offsets) {
-    const targetIdx = (((safeIdx + offset) % n) + n) % n
-    slots.push({ item: list[targetIdx], offset, index: targetIdx })
-  }
-  setCarouselSlots(slots)
-}
-
-function stepCarousel(delta: number) {
-  const list = filteredWalls.get()
-  if (list.length <= 1) return
-  const next =
-    (((carouselIndex.get() + delta) % list.length) + list.length) % list.length
-  setCarouselIndex(next)
-  rebuildCarouselSlots(list, next)
-}
-
-function focusCarouselIndex(idx: number) {
-  const list = filteredWalls.get()
-  if (list.length === 0) return
-  const safe = ((idx % list.length) + list.length) % list.length
-  setCarouselIndex(safe)
-  rebuildCarouselSlots(list, safe)
+  return rows
 }
 
 function recomputeFiltered(scanning = false) {
@@ -105,18 +76,7 @@ function recomputeFiltered(scanning = false) {
     if (q && !w.name.toLowerCase().includes(q)) return false
     return true
   })
-  setFilteredWalls(list)
-
-  let nextIdx = carouselIndex.get()
-  if (list.length === 0) {
-    nextIdx = 0
-  } else if (nextIdx >= list.length) {
-    const cw = currentWall.get()
-    const activeIdx = list.findIndex((w) => isSelectedWall(w, cw))
-    nextIdx = activeIdx >= 0 ? activeIdx : 0
-  }
-  setCarouselIndex(nextIdx)
-  rebuildCarouselSlots(list, nextIdx)
+  setWallRows(chunkRows(list))
 
   if (list.length > 0 || scanning) {
     setEmptyHint("")
@@ -152,8 +112,7 @@ export function loadWallpapersProgressive() {
   let streamDone = false
 
   setAllWalls([])
-  setFilteredWalls([])
-  setCarouselSlots([])
+  setWallRows([])
   setEmptyHint("")
 
   const commitBatch = (final = false) => {
@@ -279,37 +238,31 @@ let addFolderBtn: Gtk.Button | null = null
 
 function browseAndAddFolder() {
   stopActiveScan()
-  // El overlay queda visible; el diálogo se abre con la ventana de
-  // Fondos como padre (select_folder(parent)), así aparece enfocado y
-  // modal sobre ella en Wayland en vez de perderse en otro workspace.
-
-  GLib.timeout_add(GLib.PRIORITY_DEFAULT, 80, () => {
-    try {
-      const dialog = new Gtk.FileDialog({
-        title: "Seleccionar carpeta de fondos",
-        modal: true,
-      })
-      const parent = addFolderBtn?.get_root() as Gtk.Window | null | undefined
-      dialog.select_folder(parent ?? null, null, (_, res) => {
-        let picked: string | null = null
-        try {
-          const folder = dialog.select_folder_finish(res)
-          picked = folder?.get_path() ?? null
-        } catch {}
-
-        setFondosVisible(true)
-        if (picked) {
-          addFolderPath(picked).then(() => loadWallpapersProgressive())
-        } else {
-          loadWallpapersProgressive()
-        }
-      })
-    } catch {
+  // Usar zenity en subproceso externo en lugar de Gtk.FileDialog(parent):
+  // en Wayland, pasar una ventana gtk4-layer-shell como padre modal provoca
+  // un error de protocolo que mata todo el proceso gjs/ags.
+  setFondosVisible(false)
+  execAsync([
+    "env",
+    "GTK_USE_PORTAL=0",
+    "zenity",
+    "--file-selection",
+    "--directory",
+    "--title=Seleccionar carpeta de fondos",
+  ])
+    .then((out) => {
+      const picked = out.trim()
+      setFondosVisible(true)
+      if (picked && GLib.file_test(picked, GLib.FileTest.IS_DIR)) {
+        void addFolderPath(picked).then(() => loadWallpapersProgressive())
+      } else {
+        loadWallpapersProgressive()
+      }
+    })
+    .catch(() => {
       setFondosVisible(true)
       loadWallpapersProgressive()
-    }
-    return GLib.SOURCE_REMOVE
-  })
+    })
 }
 
 export function openFondosModal() {
@@ -326,8 +279,7 @@ export function openFondosModal() {
 export function closeFondosModal() {
   stopActiveScan()
   setFondosVisible(false)
-  // Libera texturas GTK decodificadas al cerrar para RAM mínima.
-  setCarouselSlots([])
+  setWallRows([])
 }
 
 export function toggleFondosModal() {
@@ -416,59 +368,46 @@ export async function applyRandomWallpaper(): Promise<string> {
   }
 }
 
-function CarouselCard(slot: CarouselSlot) {
-  const { item, offset, index } = slot
+function WallpaperCell(item: WallpaperItem | null) {
+  if (!item) {
+    return <box hexpand />
+  }
   const gfile = Gio.File.new_for_path(item.thumb)
-  const isCenter = offset === 0
-  const isNear = Math.abs(offset) === 1
-  const w = isCenter ? 340 : isNear ? 210 : 140
-  const h = isCenter ? 212 : isNear ? 131 : 88
 
   return (
     <button
-      valign={Gtk.Align.CENTER}
-      cssClasses={currentWall((cw) => {
-        const cls = ["wall-carousel-card"]
-        if (isCenter) cls.push("center")
-        else if (isNear) cls.push("near")
-        else cls.push("far")
-        if (isSelectedWall(item, cw)) cls.push("active-wall")
-        return cls
-      })}
-      onClicked={() => {
-        if (isCenter) {
-          void applyWallpaper(item)
-        } else {
-          focusCarouselIndex(index)
-        }
-      }}
+      hexpand
+      cssClasses={currentWall((cw) =>
+        isSelectedWall(item, cw) ? ["wall-item", "selected"] : ["wall-item"],
+      )}
+      onClicked={() => applyWallpaper(item)}
     >
-      <box orientation={Gtk.Orientation.VERTICAL} spacing={isCenter ? 8 : 5}>
+      <box orientation={Gtk.Orientation.VERTICAL} spacing={8}>
         <box cssClasses={["wall-frame"]} overflow={Gtk.Overflow.HIDDEN}>
           <Gtk.Picture
             file={gfile}
             canShrink={true}
             contentFit={Gtk.ContentFit.COVER}
-            widthRequest={w}
-            heightRequest={h}
+            widthRequest={260}
+            heightRequest={162}
+            hexpand
           />
         </box>
-        <centerbox visible={isCenter}>
+        <box spacing={6}>
           <label
-            $type="start"
-            cssClasses={["wall-carousel-title"]}
+            cssClasses={["wall-lbl"]}
             ellipsize={Pango.EllipsizeMode.END}
-            maxWidthChars={30}
+            maxWidthChars={24}
             xalign={0}
+            hexpand
             label={item.name}
           />
           <label
-            $type="end"
             cssClasses={["wall-active-badge"]}
             visible={currentWall((cw) => isSelectedWall(item, cw))}
             label="Activo"
           />
-        </centerbox>
+        </box>
       </box>
     </button>
   )
@@ -503,23 +442,7 @@ export function Fondos(monitor: Gdk.Monitor) {
         onKeyPressed={(_, keyval) => {
           if (keyval === Gdk.KEY_Escape) {
             closeFondosModal()
-            return true
           }
-          if (keyval === Gdk.KEY_Left) {
-            stepCarousel(-1)
-            return true
-          }
-          if (keyval === Gdk.KEY_Right) {
-            stepCarousel(1)
-            return true
-          }
-          if (keyval === Gdk.KEY_Return || keyval === Gdk.KEY_KP_Enter) {
-            const list = filteredWalls.get()
-            const cur = list[carouselIndex.get()]
-            if (cur) void applyWallpaper(cur)
-            return true
-          }
-          return false
         }}
       />
       <Gtk.Overlay hexpand vexpand>
@@ -534,8 +457,8 @@ export function Fondos(monitor: Gdk.Monitor) {
           $type="overlay"
           orientation={Gtk.Orientation.VERTICAL}
           cssClasses={["fondos-card"]}
-          widthRequest={1080}
-          heightRequest={410}
+          widthRequest={868}
+          heightRequest={556}
           halign={Gtk.Align.CENTER}
           valign={Gtk.Align.CENTER}
           spacing={12}
@@ -563,9 +486,8 @@ export function Fondos(monitor: Gdk.Monitor) {
                   })
                 }}
                 onActivate={() => {
-                  const list = filteredWalls.get()
-                  const cur = list[carouselIndex.get()] ?? list[0]
-                  if (cur) void applyWallpaper(cur)
+                  const first = wallRows.get()[0]?.[0]
+                  if (first) applyWallpaper(first)
                 }}
               />
             </box>
@@ -683,57 +605,29 @@ export function Fondos(monitor: Gdk.Monitor) {
             <label cssClasses={["empty-hint"]} label={emptyHint} />
           </box>
 
-          {/* Carrusel horizontal estilo Caelestia (solo 5 miniaturas en RAM) */}
-          <box
-            orientation={Gtk.Orientation.VERTICAL}
+          {/* Rejilla de 3 columnas */}
+          <Gtk.ScrolledWindow
+            hscrollbarPolicy={Gtk.PolicyType.NEVER}
             vexpand
             hexpand
-            valign={Gtk.Align.CENTER}
-            spacing={12}
             visible={emptyHint((h) => h.length === 0)}
           >
-            <Gtk.EventControllerScroll
-              flags={Gtk.EventControllerScrollFlags.VERTICAL}
-              onScroll={(_, __, dy) => {
-                stepCarousel(dy > 0 ? 1 : -1)
-                return true
-              }}
-            />
             <box
-              halign={Gtk.Align.CENTER}
-              valign={Gtk.Align.CENTER}
-              spacing={14}
+              orientation={Gtk.Orientation.VERTICAL}
+              spacing={12}
+              valign={Gtk.Align.START}
             >
-              <For each={carouselSlots}>
-                {(slot: CarouselSlot) => CarouselCard(slot)}
+              <For each={wallRows}>
+                {(row) => (
+                  <box homogeneous spacing={12}>
+                    {WallpaperCell(row[0])}
+                    {WallpaperCell(row[1])}
+                    {WallpaperCell(row[2])}
+                  </box>
+                )}
               </For>
             </box>
-            <centerbox>
-              <label
-                $type="start"
-                cssClasses={["wall-carousel-hint", "mono"]}
-                label={carouselIndex((idx) => {
-                  const total = filteredWalls.get().length
-                  return total > 0
-                    ? `${Math.min(total, idx + 1)} / ${total}`
-                    : ""
-                })}
-              />
-              <label
-                $type="center"
-                cssClasses={["wall-carousel-hint", "mono"]}
-                label="← → navegar  ·  ↵ aplicar  ·  rueda desplazar  ·  Esc cerrar"
-              />
-              <button
-                $type="end"
-                focusable={false}
-                cssClasses={["toolbar-btn"]}
-                onClicked={() => void applyRandomWallpaper()}
-              >
-                <label label="Aleatorio" />
-              </button>
-            </centerbox>
-          </box>
+          </Gtk.ScrolledWindow>
         </box>
       </Gtk.Overlay>
     </window>

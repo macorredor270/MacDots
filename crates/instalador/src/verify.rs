@@ -99,7 +99,6 @@ pub fn fase_verificar(ctx: &mut Ctx) {
     for (nombre, etiqueta) in [
         ("JetBrainsMono Nerd", "JetBrainsMono Nerd Font"),
         ("Inter", "Inter"),
-        ("DM Serif Display", "DM Serif Display (hyprlock)"),
     ] {
         if fuentes.to_lowercase().contains(&nombre.to_lowercase()) {
             ctx.ok(&format!("fuente {etiqueta}"));
@@ -136,18 +135,10 @@ pub fn fase_verificar(ctx: &mut Ctx) {
         ctx.aviso("falta target/release/shell-core: ejecuta `cargo build --release --workspace`");
     }
 
-    let claude = ctx.home.join(".claude");
-    for rel in ["settings.json", "CLAUDE.md"] {
-        if claude.join(rel).is_file() {
-            ctx.ok(&format!("Claude Code: ~/.claude/{rel}"));
-        } else {
-            ctx.aviso(&format!("falta ~/.claude/{rel}"));
-        }
-    }
-    if claude.join("skills").is_dir() && claude.join("agents").is_dir() {
-        ctx.ok("Claude Code: agentes y skills enlazados");
+    if ctx.repo.join("app.tsx").is_file() && ctx.repo.join("node_modules").is_dir() {
+        ctx.ok("shell TypeScript de TypeTest (app.tsx + node_modules) lista");
     } else {
-        ctx.aviso("Claude Code: faltan agentes o skills");
+        ctx.aviso("faltan dependencias de TypeTest: ejecuta `npm install` en el repositorio");
     }
 
     let zshrc = ctx.repo.join("shell/.zshrc");

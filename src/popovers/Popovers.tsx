@@ -392,21 +392,32 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
               >
                 <centerbox>
                   <box $type="start" spacing={4} valign={Gtk.Align.CENTER}>
-                    <For each={mediaPlayers}>
-                      {(player: string) => (
-                        <button
-                          focusable={false}
-                          cssClasses={mediaState((m) =>
-                            m.selectedPlayer === player
-                              ? ["media-player-tab", "active"]
-                              : ["media-player-tab"],
-                          )}
-                          onClicked={() => mediaSelectPlayer(player)}
-                        >
-                          <label label={prettyPlayerName(player)} />
-                        </button>
-                      )}
-                    </For>
+                    <label
+                      cssClasses={["media-status-lbl"]}
+                      visible={mediaPlayers((list) => list.length <= 1)}
+                      label={mediaState((m) => m.playerName)}
+                    />
+                    <box
+                      spacing={4}
+                      valign={Gtk.Align.CENTER}
+                      visible={mediaPlayers((list) => list.length > 1)}
+                    >
+                      <For each={mediaPlayers}>
+                        {(player: string) => (
+                          <button
+                            focusable={false}
+                            cssClasses={mediaState((m) =>
+                              m.selectedPlayer === player
+                                ? ["media-player-tab", "active"]
+                                : ["media-player-tab"],
+                            )}
+                            onClicked={() => mediaSelectPlayer(player)}
+                          >
+                            <label label={prettyPlayerName(player)} />
+                          </button>
+                        )}
+                      </For>
+                    </box>
                   </box>
                   <box $type="end" spacing={5} valign={Gtk.Align.CENTER}>
                     <box
