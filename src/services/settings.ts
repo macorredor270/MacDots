@@ -5,22 +5,58 @@ import { execAsync } from "ags/process"
 import { PROJECT_DIR, volState } from "./state"
 
 export interface UserSettings {
+  // Apariencia / Hyprland en vivo
   blur: boolean
-  reducedMotion: boolean
+  blurSize: number
+  blurPasses: number
+  gapsIn: number
+  gapsOut: number
+  rounding: number
+  borderSize: number
+  animations: boolean
+  // Interfaz / Barra en vivo
   highOpacity: boolean
+  reducedMotion: boolean
+  osdEnabled: boolean
+  showMediaChip: boolean
+  showCpu: boolean
+  showTemp: boolean
+  showMem: boolean
+  showNet: boolean
+  clock24h: boolean
+  // Entrada
+  kbLayout: string
+  mouseSens: number
+  naturalScroll: boolean
+  // Modos
   gameMode: boolean
   dnd: boolean
-  osdEnabled: boolean
   powerProfile?: string
 }
 
-const DEFAULT_SETTINGS: UserSettings = {
+export const DEFAULT_SETTINGS: UserSettings = {
   blur: true,
-  reducedMotion: false,
+  blurSize: 6,
+  blurPasses: 2,
+  gapsIn: 4,
+  gapsOut: 8,
+  rounding: 10,
+  borderSize: 1,
+  animations: true,
   highOpacity: false,
+  reducedMotion: false,
+  osdEnabled: true,
+  showMediaChip: true,
+  showCpu: true,
+  showTemp: true,
+  showMem: true,
+  showNet: true,
+  clock24h: true,
+  kbLayout: "es",
+  mouseSens: 0,
+  naturalScroll: false,
   gameMode: false,
   dnd: false,
-  osdEnabled: true,
 }
 
 const SETTINGS_DIR = `${GLib.get_home_dir()}/.config/typetest`
@@ -49,6 +85,13 @@ export const [userSettings, setUserSettings] = createState<UserSettings>(
   loadSettingsFromDisk(),
 )
 
+function updateSettings(patch: Partial<UserSettings>): UserSettings {
+  const next = { ...userSettings.get(), ...patch }
+  setUserSettings(next)
+  saveSettingsToDisk(next)
+  return next
+}
+
 export function applyWindowClasses(s: UserSettings) {
   for (const w of app.get_windows()) {
     if (s.reducedMotion) w.add_css_class("reduced-motion")
@@ -59,20 +102,35 @@ export function applyWindowClasses(s: UserSettings) {
   }
 }
 
-export function initSettingsRuntime() {
-  const s = userSettings.get()
-  applyWindowClasses(s)
+function applyHyprlandSettings(s: UserSettings) {
   if (s.gameMode) {
     execAsync([
       "hyprctl",
       "--batch",
       "keyword animations:enabled 0; keyword decoration:blur:enabled 0; keyword decoration:shadow:enabled 0; keyword general:gaps_in 0; keyword general:gaps_out 0; keyword decoration:rounding 0",
     ]).catch(() => {})
-  } else if (!s.blur) {
-    execAsync(["hyprctl", "keyword", "decoration:blur:enabled", "0"]).catch(
-      () => {},
-    )
+    return
   }
+  const batch = [
+    `keyword decoration:blur:enabled ${s.blur ? 1 : 0}`,
+    `keyword decoration:blur:size ${s.blurSize}`,
+    `keyword decoration:blur:passes ${s.blurPasses}`,
+    `keyword general:gaps_in ${s.gapsIn}`,
+    `keyword general:gaps_out ${s.gapsOut}`,
+    `keyword decoration:rounding ${s.rounding}`,
+    `keyword general:border_size ${s.borderSize}`,
+    `keyword animations:enabled ${s.animations ? 1 : 0}`,
+    `keyword input:kb_layout ${s.kbLayout}`,
+    `keyword input:sensitivity ${s.mouseSens.toFixed(2)}`,
+    `keyword input:touchpad:natural_scroll ${s.naturalScroll ? "true" : "false"}`,
+  ].join("; ")
+  execAsync(["hyprctl", "--batch", batch]).catch(() => {})
+}
+
+export function initSettingsRuntime() {
+  const s = userSettings.get()
+  applyWindowClasses(s)
+  applyHyprlandSettings(s)
   if (s.dnd) {
     execAsync(["makoctl", "mode", "-a", "no-molestar"]).catch(() => {})
   }
@@ -81,20 +139,9 @@ export function initSettingsRuntime() {
   }
 }
 
-/** Sincroniza el estado real de Hyprland y Mako al abrir el panel de Ajustes. */
 export async function syncLiveSettings() {
   const cur = userSettings.get()
-  let blur = cur.blur
   let dnd = cur.dnd
-  try {
-    const out = await execAsync([
-      "hyprctl",
-      "getoption",
-      "decoration:blur:enabled",
-    ])
-    if (out.includes("int: 0")) blur = false
-    else if (out.includes("int: 1")) blur = true
-  } catch {}
   try {
     const modes = await execAsync(["makoctl", "mode"])
     dnd = modes
@@ -102,18 +149,32 @@ export async function syncLiveSettings() {
       .map((l) => l.trim())
       .includes("no-molestar")
   } catch {}
-  if (blur !== cur.blur || dnd !== cur.dnd) {
-    const next = { ...cur, blur, dnd }
-    setUserSettings(next)
-    saveSettingsToDisk(next)
-    applyWindowClasses(next)
+  if (dnd !== cur.dnd) {
+    updateSettings({ dnd })
   }
 }
 
+export function resetHyprlandDefaults() {
+  const next = updateSettings({
+    blur: DEFAULT_SETTINGS.blur,
+    blurSize: DEFAULT_SETTINGS.blurSize,
+    blurPasses: DEFAULT_SETTINGS.blurPasses,
+    gapsIn: DEFAULT_SETTINGS.gapsIn,
+    gapsOut: DEFAULT_SETTINGS.gapsOut,
+    rounding: DEFAULT_SETTINGS.rounding,
+    borderSize: DEFAULT_SETTINGS.borderSize,
+    animations: DEFAULT_SETTINGS.animations,
+    gameMode: false,
+  })
+  applyWindowClasses(next)
+  execAsync(["hyprctl", "reload"])
+    .then(() => applyHyprlandSettings(next))
+    .catch(() => {})
+}
+
+// ── Setters en tiempo real (aplican + guardan al instante) ───────────────
 export function setBlurEnabled(enabled: boolean) {
-  const next = { ...userSettings.get(), blur: enabled }
-  setUserSettings(next)
-  saveSettingsToDisk(next)
+  const next = updateSettings({ blur: enabled })
   applyWindowClasses(next)
   execAsync([
     "hyprctl",
@@ -123,65 +184,192 @@ export function setBlurEnabled(enabled: boolean) {
   ]).catch(() => {})
 }
 
+export function setBlurSize(v: number) {
+  const blurSize = Math.max(1, Math.min(16, Math.round(v)))
+  updateSettings({ blurSize })
+  execAsync([
+    "hyprctl",
+    "keyword",
+    "decoration:blur:size",
+    String(blurSize),
+  ]).catch(() => {})
+}
+
+export function setBlurPasses(v: number) {
+  const blurPasses = Math.max(1, Math.min(5, Math.round(v)))
+  updateSettings({ blurPasses })
+  execAsync([
+    "hyprctl",
+    "keyword",
+    "decoration:blur:passes",
+    String(blurPasses),
+  ]).catch(() => {})
+}
+
+export function setGapsIn(v: number) {
+  const gapsIn = Math.max(0, Math.min(20, Math.round(v)))
+  updateSettings({ gapsIn })
+  execAsync(["hyprctl", "keyword", "general:gaps_in", String(gapsIn)]).catch(
+    () => {},
+  )
+}
+
+export function setGapsOut(v: number) {
+  const gapsOut = Math.max(0, Math.min(28, Math.round(v)))
+  updateSettings({ gapsOut })
+  execAsync(["hyprctl", "keyword", "general:gaps_out", String(gapsOut)]).catch(
+    () => {},
+  )
+}
+
+export function setRounding(v: number) {
+  const rounding = Math.max(0, Math.min(20, Math.round(v)))
+  updateSettings({ rounding })
+  execAsync([
+    "hyprctl",
+    "keyword",
+    "decoration:rounding",
+    String(rounding),
+  ]).catch(() => {})
+}
+
+export function setBorderSize(v: number) {
+  const borderSize = Math.max(0, Math.min(4, Math.round(v)))
+  updateSettings({ borderSize })
+  execAsync([
+    "hyprctl",
+    "keyword",
+    "general:border_size",
+    String(borderSize),
+  ]).catch(() => {})
+}
+
+export function setAnimationsEnabled(enabled: boolean) {
+  updateSettings({ animations: enabled })
+  execAsync([
+    "hyprctl",
+    "keyword",
+    "animations:enabled",
+    enabled ? "1" : "0",
+  ]).catch(() => {})
+}
+
 export function setReducedMotion(enabled: boolean) {
-  const next = { ...userSettings.get(), reducedMotion: enabled }
-  setUserSettings(next)
-  saveSettingsToDisk(next)
+  const next = updateSettings({ reducedMotion: enabled })
   applyWindowClasses(next)
 }
 
 export function setHighOpacity(enabled: boolean) {
-  const next = { ...userSettings.get(), highOpacity: enabled }
-  setUserSettings(next)
-  saveSettingsToDisk(next)
+  const next = updateSettings({ highOpacity: enabled })
   applyWindowClasses(next)
 }
 
 export function setOsdEnabled(enabled: boolean) {
-  const next = { ...userSettings.get(), osdEnabled: enabled }
-  setUserSettings(next)
-  saveSettingsToDisk(next)
+  updateSettings({ osdEnabled: enabled })
+}
+
+export function setBarOption(
+  key:
+    | "showMediaChip"
+    | "showCpu"
+    | "showTemp"
+    | "showMem"
+    | "showNet"
+    | "clock24h",
+  enabled: boolean,
+) {
+  updateSettings({ [key]: enabled })
+}
+
+export function setKbLayout(layout: string) {
+  updateSettings({ kbLayout: layout })
+  execAsync(["hyprctl", "keyword", "input:kb_layout", layout]).catch(() => {})
+}
+
+export function setMouseSens(v: number) {
+  const mouseSens = Math.max(-1, Math.min(1, Math.round(v * 20) / 20))
+  updateSettings({ mouseSens })
+  execAsync([
+    "hyprctl",
+    "keyword",
+    "input:sensitivity",
+    mouseSens.toFixed(2),
+  ]).catch(() => {})
+}
+
+export function setNaturalScroll(enabled: boolean) {
+  updateSettings({ naturalScroll: enabled })
+  execAsync([
+    "hyprctl",
+    "keyword",
+    "input:touchpad:natural_scroll",
+    enabled ? "true" : "false",
+  ]).catch(() => {})
 }
 
 export function setGameMode(enabled: boolean) {
-  const next = { ...userSettings.get(), gameMode: enabled }
-  setUserSettings(next)
-  saveSettingsToDisk(next)
+  const next = updateSettings({ gameMode: enabled })
   if (enabled) {
-    execAsync([
-      "hyprctl",
-      "--batch",
-      "keyword animations:enabled 0; keyword decoration:blur:enabled 0; keyword decoration:shadow:enabled 0; keyword general:gaps_in 0; keyword general:gaps_out 0; keyword decoration:rounding 0",
-    ]).catch(() => {})
+    applyHyprlandSettings(next)
   } else {
     execAsync(["hyprctl", "reload"])
-      .then(() => {
-        if (!userSettings.get().blur) {
-          return execAsync([
-            "hyprctl",
-            "keyword",
-            "decoration:blur:enabled",
-            "0",
-          ])
-        }
-      })
+      .then(() => applyHyprlandSettings(userSettings.get()))
       .catch(() => {})
   }
 }
 
 export function setDndEnabled(enabled: boolean) {
-  const next = { ...userSettings.get(), dnd: enabled }
-  setUserSettings(next)
-  saveSettingsToDisk(next)
-  execAsync([
-    "makoctl",
-    "mode",
-    enabled ? "-a" : "-r",
-    "no-molestar",
-  ]).catch(() => {})
+  updateSettings({ dnd: enabled })
+  execAsync(["makoctl", "mode", enabled ? "-a" : "-r", "no-molestar"]).catch(
+    () => {},
+  )
 }
 
-// ── Brillo (solo en equipos con backlight) ───────────────────────────────
+// ── Monitores en vivo (hyprctl monitors -j) ──────────────────────────────
+export interface MonitorItem {
+  name: string
+  width: number
+  height: number
+  refreshRate: number
+  scale: number
+}
+
+export const [monitorsList, setMonitorsList] = createState<MonitorItem[]>([])
+
+export async function refreshMonitors() {
+  try {
+    const out = await execAsync(["hyprctl", "monitors", "-j"])
+    const raw = JSON.parse(out) as Array<{
+      name?: string
+      width?: number
+      height?: number
+      refreshRate?: number
+      scale?: number
+    }>
+    setMonitorsList(
+      raw
+        .filter((m) => typeof m.name === "string")
+        .map((m) => ({
+          name: m.name!,
+          width: m.width ?? 1920,
+          height: m.height ?? 1080,
+          refreshRate: Math.round(m.refreshRate ?? 60),
+          scale: Math.round((m.scale ?? 1) * 100) / 100,
+        })),
+    )
+  } catch {
+    setMonitorsList([])
+  }
+}
+
+export function setMonitorScale(mon: MonitorItem, scale: number) {
+  const rule = `${mon.name},${mon.width}x${mon.height}@${mon.refreshRate},auto,${scale}`
+  execAsync(["hyprctl", "keyword", "monitor", rule])
+    .then(() => refreshMonitors())
+    .catch(() => {})
+}
+
+// ── Brillo ───────────────────────────────────────────────────────────────
 export const [brightnessPct, setBrightnessPct] = createState<number | null>(
   null,
 )
@@ -210,7 +398,7 @@ export function setBrightness(pct: number) {
   execAsync(["brightnessctl", "set", `${clamped}%`]).catch(() => {})
 }
 
-// ── Perfil de energía (power-profiles-daemon en portátiles) ──────────────
+// ── Perfil de energía ────────────────────────────────────────────────────
 export const [powerProfile, setPowerProfileState] = createState<string | null>(
   null,
 )
@@ -226,21 +414,27 @@ export async function refreshPowerProfile() {
 
 export function applyPowerProfile(profile: string) {
   setPowerProfileState(profile)
-  const next = { ...userSettings.get(), powerProfile: profile }
-  setUserSettings(next)
-  saveSettingsToDisk(next)
+  updateSettings({ powerProfile: profile })
   execAsync(["powerprofilesctl", "set", profile]).catch(() => {})
 }
 
-// ── Audio avanzado (salidas + micrófono) ─────────────────────────────────
+// ── Audio avanzado (salidas, micrófono y mezclador por aplicación) ───────
 export interface AudioDevice {
   name: string
   desc: string
   active: boolean
 }
 
+export interface AudioAppStream {
+  id: number
+  name: string
+  vol: number
+  muted: boolean
+}
+
 export const [audioSinks, setAudioSinks] = createState<AudioDevice[]>([])
 export const [audioSources, setAudioSources] = createState<AudioDevice[]>([])
+export const [audioApps, setAudioApps] = createState<AudioAppStream[]>([])
 export const [micVol, setMicVolState] = createState(50)
 export const [micMuted, setMicMutedState] = createState(false)
 
@@ -286,10 +480,51 @@ async function parsePactlDevices(
   }
 }
 
+export async function refreshAudioApps() {
+  try {
+    const out = await execAsync(["pactl", "list", "sink-inputs"])
+    const blocks = out.split(/Sink Input #/).slice(1)
+    const apps: AudioAppStream[] = []
+    for (const b of blocks) {
+      const idMatch = b.match(/^(\d+)/)
+      if (!idMatch) continue
+      const id = parseInt(idMatch[1], 10)
+      const muted = /Mute:\s*yes/i.test(b)
+      const volMatch = b.match(/Volume:[^\n]*?(\d+)%/)
+      const vol = volMatch ? Math.min(150, parseInt(volMatch[1], 10)) : 100
+      const nameMatch =
+        b.match(/application\.name\s*=\s*"([^"]+)"/) ||
+        b.match(/media\.name\s*=\s*"([^"]+)"/)
+      const name = nameMatch ? nameMatch[1] : `Aplicación #${id}`
+      apps.push({ id, name, vol, muted })
+    }
+    setAudioApps(apps)
+  } catch {
+    setAudioApps([])
+  }
+}
+
+export function setAppVolume(id: number, pct: number) {
+  const clamped = Math.max(0, Math.min(150, Math.round(pct)))
+  setAudioApps(
+    audioApps.get().map((a) => (a.id === id ? { ...a, vol: clamped } : a)),
+  )
+  execAsync(["pactl", "set-sink-input-volume", String(id), `${clamped}%`]).catch(
+    () => {},
+  )
+}
+
+export function toggleAppMute(id: number) {
+  execAsync(["pactl", "set-sink-input-mute", String(id), "toggle"])
+    .then(() => refreshAudioApps())
+    .catch(() => {})
+}
+
 export async function refreshAudioDetail() {
   const [sinks, sources] = await Promise.all([
     parsePactlDevices("sinks", "get-default-sink"),
     parsePactlDevices("sources", "get-default-source"),
+    refreshAudioApps(),
   ])
   setAudioSinks(sinks)
   setAudioSources(sources)
@@ -337,7 +572,7 @@ export function toggleMicMute() {
     .catch(() => {})
 }
 
-// ── Red avanzada (IP, Ethernet, guardadas) ───────────────────────────────
+// ── Red avanzada ─────────────────────────────────────────────────────────
 export interface NetSummary {
   ip: string
   iface: string
@@ -405,7 +640,7 @@ export function forgetBtDevice(mac: string, onDone: () => void) {
     .finally(() => onDone())
 }
 
-// ── Acerca de (hardware & sistema) ───────────────────────────────────────
+// ── Acerca de ────────────────────────────────────────────────────────────
 export interface AboutInfo {
   os: string
   kernel: string
@@ -452,11 +687,7 @@ export async function refreshAboutInfo() {
       "lspci | grep -iE 'vga|3d' | head -n1 | sed 's/.*: //'",
     ]),
     safe(["sh", "-c", "free -h | awk '/Mem:/ {print $3 \" / \" $2}'"]),
-    safe([
-      "sh",
-      "-c",
-      "hyprctl version | head -n1 | awk '{print $2}'",
-    ]),
+    safe(["sh", "-c", "hyprctl version | head -n1 | awk '{print $2}'"]),
     safe(["uptime", "-p"]),
   ])
   setAboutInfo({
@@ -481,7 +712,7 @@ export function launchUpdaterInTerminal() {
   ]).catch(() => {})
 }
 
-// ── OSD flotante (volumen, brillo, micro) ────────────────────────────────
+// ── OSD flotante ─────────────────────────────────────────────────────────
 export type OsdKind = "vol" | "brightness" | "mic"
 
 export interface OsdData {
@@ -519,7 +750,6 @@ export function showOsd(kind: OsdKind, value: number, muted = false) {
   })
 }
 
-// Habilitar disparo automático de OSD por volumen tras 2 s del arranque
 GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2000, () => {
   osdReady = true
   return GLib.SOURCE_REMOVE

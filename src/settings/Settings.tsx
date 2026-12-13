@@ -29,6 +29,7 @@ import {
 import {
   aboutInfo,
   applyPowerProfile,
+  audioApps,
   audioSinks,
   audioSources,
   brightnessPct,
@@ -38,44 +39,71 @@ import {
   launchUpdaterInTerminal,
   micMuted,
   micVol,
+  monitorsList,
   netSummary,
   powerProfile,
   refreshAboutInfo,
   refreshAudioDetail,
   refreshBrightness,
+  refreshMonitors,
   refreshNetSummary,
   refreshPowerProfile,
+  resetHyprlandDefaults,
   selectAudioSink,
   selectAudioSource,
+  setAnimationsEnabled,
+  setAppVolume,
+  setBarOption,
   setBlurEnabled,
+  setBlurPasses,
+  setBlurSize,
+  setBorderSize,
   setBrightness,
   setDndEnabled,
   setGameMode,
+  setGapsIn,
+  setGapsOut,
   setHighOpacity,
+  setKbLayout,
   setMicVolume,
+  setMonitorScale,
+  setMouseSens,
+  setNaturalScroll,
   setOsdEnabled,
   setReducedMotion,
+  setRounding,
   startBtScan,
   syncLiveSettings,
+  toggleAppMute,
   toggleMicMute,
   userSettings,
 } from "../services/settings"
 import { openFondosModal } from "../fondos/Fondos"
 import { openLockScreen } from "../lockscreen/LockScreen"
 
-type SettingsTab = "general" | "audio" | "red" | "bluetooth" | "sistema"
+type SettingsTab =
+  | "escritorio"
+  | "barra"
+  | "pantallas"
+  | "audio"
+  | "red"
+  | "bluetooth"
+  | "sistema"
+
 type PowerConfirm = "reboot" | "poweroff" | "logout" | null
 
 const TABS: { id: SettingsTab; label: string }[] = [
-  { id: "general", label: "General" },
-  { id: "audio", label: "Audio" },
+  { id: "escritorio", label: "Escritorio y Hyprland" },
+  { id: "barra", label: "Barra e interfaz" },
+  { id: "pantallas", label: "Pantallas y entrada" },
+  { id: "audio", label: "Audio y mezclador" },
   { id: "red", label: "Red" },
   { id: "bluetooth", label: "Bluetooth" },
   { id: "sistema", label: "Sistema y energía" },
 ]
 
 export const [settingsVisible, setSettingsVisible] = createState(false)
-const [activeTab, setActiveTab] = createState<SettingsTab>("general")
+const [activeTab, setActiveTab] = createState<SettingsTab>("escritorio")
 const [pendingPower, setPendingPower] = createState<PowerConfirm>(null)
 const [wifiPassInput, setWifiPassInput] = createState("")
 let settingsWin: Astal.Window | null = null
@@ -89,10 +117,11 @@ export function setSettingsMonitor(monitor: Gdk.Monitor) {
 }
 
 function refreshTabData(tab: SettingsTab) {
-  if (tab === "general") {
+  if (tab === "escritorio" || tab === "barra") {
     void syncLiveSettings()
+  } else if (tab === "pantallas") {
+    void refreshMonitors()
     void refreshBrightness()
-    void refreshPowerProfile()
   } else if (tab === "audio") {
     void refreshAudioDetail()
   } else if (tab === "red") {
@@ -101,6 +130,8 @@ function refreshTabData(tab: SettingsTab) {
   } else if (tab === "bluetooth") {
     void refreshBluetooth()
   } else if (tab === "sistema") {
+    void syncLiveSettings()
+    void refreshPowerProfile()
     void refreshAboutInfo()
   }
 }
@@ -174,6 +205,31 @@ function SettingToggle(props: {
   )
 }
 
+function SettingSlider(props: {
+  title: string
+  valueLabel: Accessor<string>
+  min: number
+  max: number
+  value: Accessor<number>
+  onChange: (val: number) => void
+}) {
+  return (
+    <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-row"]} spacing={6}>
+      <centerbox>
+        <label $type="start" cssClasses={["set-row-title"]} label={props.title} />
+        <label $type="end" cssClasses={["set-mono-val"]} label={props.valueLabel} />
+      </centerbox>
+      <slider
+        cssClasses={["vol-slider"]}
+        min={props.min}
+        max={props.max}
+        value={props.value}
+        onChangeValue={({ value }: { value: number }) => props.onChange(value)}
+      />
+    </box>
+  )
+}
+
 function InfoRow(props: { label: string; value: Accessor<string> }) {
   return (
     <centerbox cssClasses={["set-info-row"]}>
@@ -182,7 +238,7 @@ function InfoRow(props: { label: string; value: Accessor<string> }) {
         $type="end"
         cssClasses={["set-info-val"]}
         ellipsize={Pango.EllipsizeMode.END}
-        maxWidthChars={38}
+        maxWidthChars={44}
         label={props.value}
       />
     </centerbox>
@@ -240,7 +296,7 @@ export function Settings(monitor: Gdk.Monitor) {
           halign={Gtk.Align.CENTER}
           valign={Gtk.Align.CENTER}
         >
-          {/* Sidebar izquierda minimalista */}
+          {/* Sidebar izquierda */}
           <box
             orientation={Gtk.Orientation.VERTICAL}
             cssClasses={["settings-sidebar"]}
@@ -270,7 +326,11 @@ export function Settings(monitor: Gdk.Monitor) {
 
             <box vexpand />
 
-            <box cssClasses={["set-sidebar-foot"]} orientation={Gtk.Orientation.VERTICAL} spacing={2}>
+            <box
+              cssClasses={["set-sidebar-foot"]}
+              orientation={Gtk.Orientation.VERTICAL}
+              spacing={2}
+            >
               <button
                 cssClasses={["set-nav-btn"]}
                 onClicked={() => {
@@ -292,7 +352,7 @@ export function Settings(monitor: Gdk.Monitor) {
             </box>
           </box>
 
-          {/* Panel de contenido derecho */}
+          {/* Contenido derecho */}
           <Gtk.ScrolledWindow
             hscrollbarPolicy={Gtk.PolicyType.NEVER}
             propagateNaturalWidth={false}
@@ -306,79 +366,261 @@ export function Settings(monitor: Gdk.Monitor) {
               spacing={16}
               hexpand
             >
-              {/* ── 1. GENERAL (APARIENCIA + MODOS) ── */}
+              {/* ── 1. ESCRITORIO Y HYPRLAND EN VIVO ── */}
               <box
                 orientation={Gtk.Orientation.VERTICAL}
                 spacing={12}
-                visible={activeTab((t) => t === "general")}
+                visible={activeTab((t) => t === "escritorio")}
+              >
+                <centerbox cssClasses={["set-page-head"]}>
+                  <label
+                    $type="start"
+                    cssClasses={["set-page-title-plain"]}
+                    label="Escritorio y Hyprland"
+                  />
+                  <button
+                    $type="end"
+                    cssClasses={["set-btn"]}
+                    onClicked={() => resetHyprlandDefaults()}
+                  >
+                    <label label="Restaurar valores" />
+                  </button>
+                </centerbox>
+
+                <label
+                  cssClasses={["set-sub-lbl"]}
+                  xalign={0}
+                  label="Geometría de ventanas (en vivo)"
+                />
+                <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
+                  <SettingSlider
+                    title="Separación entre ventanas (gaps_in)"
+                    valueLabel={userSettings((s) => `${s.gapsIn} px`)}
+                    min={0}
+                    max={20}
+                    value={userSettings((s) => s.gapsIn)}
+                    onChange={(v) => setGapsIn(v)}
+                  />
+                  <SettingSlider
+                    title="Margen exterior (gaps_out)"
+                    valueLabel={userSettings((s) => `${s.gapsOut} px`)}
+                    min={0}
+                    max={28}
+                    value={userSettings((s) => s.gapsOut)}
+                    onChange={(v) => setGapsOut(v)}
+                  />
+                  <SettingSlider
+                    title="Radio de esquinas (rounding)"
+                    valueLabel={userSettings((s) => `${s.rounding} px`)}
+                    min={0}
+                    max={20}
+                    value={userSettings((s) => s.rounding)}
+                    onChange={(v) => setRounding(v)}
+                  />
+                  <SettingSlider
+                    title="Grosor de borde (border_size)"
+                    valueLabel={userSettings((s) => `${s.borderSize} px`)}
+                    min={0}
+                    max={4}
+                    value={userSettings((s) => s.borderSize)}
+                    onChange={(v) => setBorderSize(v)}
+                  />
+                </box>
+
+                <label
+                  cssClasses={["set-sub-lbl"]}
+                  xalign={0}
+                  label="Cristal, desenfoque y rendimiento"
+                />
+                <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
+                  <SettingToggle
+                    title="Desenfoque de cristal (Blur)"
+                    desc="Blur por capa de Hyprland en ventanas y popovers"
+                    active={userSettings((s) => s.blur)}
+                    onToggle={(v) => setBlurEnabled(v)}
+                  />
+                  <SettingSlider
+                    title="Intensidad del blur (size)"
+                    valueLabel={userSettings((s) => `${s.blurSize}`)}
+                    min={1}
+                    max={16}
+                    value={userSettings((s) => s.blurSize)}
+                    onChange={(v) => setBlurSize(v)}
+                  />
+                  <SettingSlider
+                    title="Pasadas del blur (passes)"
+                    valueLabel={userSettings((s) => `${s.blurPasses}`)}
+                    min={1}
+                    max={5}
+                    value={userSettings((s) => s.blurPasses)}
+                    onChange={(v) => setBlurPasses(v)}
+                  />
+                  <SettingToggle
+                    title="Animaciones de Hyprland"
+                    desc="Transiciones al abrir, mover y cambiar escritorios"
+                    active={userSettings((s) => s.animations)}
+                    onToggle={(v) => setAnimationsEnabled(v)}
+                  />
+                  <SettingToggle
+                    title="Game Mode"
+                    desc="Desactiva blur, sombras, gaps y animaciones para máximos FPS"
+                    active={userSettings((s) => s.gameMode)}
+                    onToggle={(v) => setGameMode(v)}
+                  />
+                </box>
+              </box>
+
+              {/* ── 2. BARRA E INTERFAZ ── */}
+              <box
+                orientation={Gtk.Orientation.VERTICAL}
+                spacing={12}
+                visible={activeTab((t) => t === "barra")}
               >
                 <label
                   cssClasses={["set-page-title"]}
                   xalign={0}
-                  label="General"
+                  label="Barra e interfaz"
                 />
 
                 <label
                   cssClasses={["set-sub-lbl"]}
                   xalign={0}
-                  label="Superficie e interfaz"
+                  label="Módulos visibles en la barra"
                 />
                 <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
                   <SettingToggle
-                    title="Desenfoque de cristal"
-                    desc="Blur por capa en barra, popovers y ventanas"
-                    active={userSettings((s) => s.blur)}
-                    onToggle={(v) => setBlurEnabled(v)}
+                    title="Chip de música"
+                    desc="Muestra la canción actual en la isla izquierda"
+                    active={userSettings((s) => s.showMediaChip)}
+                    onToggle={(v) => setBarOption("showMediaChip", v)}
                   />
                   <SettingToggle
+                    title="Uso de CPU"
+                    desc="Porcentaje en tiempo real en la isla derecha"
+                    active={userSettings((s) => s.showCpu)}
+                    onToggle={(v) => setBarOption("showCpu", v)}
+                  />
+                  <SettingToggle
+                    title="Temperatura"
+                    desc="Temperatura del procesador en °C"
+                    active={userSettings((s) => s.showTemp)}
+                    onToggle={(v) => setBarOption("showTemp", v)}
+                  />
+                  <SettingToggle
+                    title="Memoria RAM"
+                    desc="Porcentaje de memoria utilizada"
+                    active={userSettings((s) => s.showMem)}
+                    onToggle={(v) => setBarOption("showMem", v)}
+                  />
+                  <SettingToggle
+                    title="Velocidad de red"
+                    desc="Tráfico de descarga en vivo"
+                    active={userSettings((s) => s.showNet)}
+                    onToggle={(v) => setBarOption("showNet", v)}
+                  />
+                  <SettingToggle
+                    title="Reloj en formato 24 horas"
+                    desc="Desactiva para mostrar formato 12h AM/PM"
+                    active={userSettings((s) => s.clock24h)}
+                    onToggle={(v) => setBarOption("clock24h", v)}
+                  />
+                </box>
+
+                <label
+                  cssClasses={["set-sub-lbl"]}
+                  xalign={0}
+                  label="Accesibilidad y feedback"
+                />
+                <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
+                  <SettingToggle
                     title="Opacidad alta"
-                    desc="Aumenta el contraste sobre fondos claros"
+                    desc="Superficies más sólidas para máxima legibilidad"
                     active={userSettings((s) => s.highOpacity)}
                     onToggle={(v) => setHighOpacity(v)}
                   />
                   <SettingToggle
                     title="Movimiento reducido"
-                    desc="Desactiva transiciones y desplazamientos"
+                    desc="Desactiva transiciones en toda la interfaz"
                     active={userSettings((s) => s.reducedMotion)}
                     onToggle={(v) => setReducedMotion(v)}
                   />
                   <SettingToggle
-                    title="Indicador OSD"
-                    desc="Muestra barra flotante al cambiar volumen o brillo"
+                    title="Indicador OSD flotante"
+                    desc="Barra discreta al ajustar volumen, micro o brillo"
                     active={userSettings((s) => s.osdEnabled)}
                     onToggle={(v) => setOsdEnabled(v)}
                   />
                 </box>
+              </box>
+
+              {/* ── 3. PANTALLAS Y ENTRADA ── */}
+              <box
+                orientation={Gtk.Orientation.VERTICAL}
+                spacing={12}
+                visible={activeTab((t) => t === "pantallas")}
+              >
+                <centerbox cssClasses={["set-page-head"]}>
+                  <label
+                    $type="start"
+                    cssClasses={["set-page-title-plain"]}
+                    label="Pantallas y entrada"
+                  />
+                  <button
+                    $type="end"
+                    cssClasses={["set-btn"]}
+                    onClicked={() => void refreshMonitors()}
+                  >
+                    <label label="Actualizar" />
+                  </button>
+                </centerbox>
 
                 <label
                   cssClasses={["set-sub-lbl"]}
                   xalign={0}
-                  label="Modos"
+                  label="Monitores activos (escala en vivo)"
                 />
                 <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
-                  <SettingToggle
-                    title="Game Mode"
-                    desc="Desactiva blur, sombras, gaps y animaciones en Hyprland"
-                    active={userSettings((s) => s.gameMode)}
-                    onToggle={(v) => setGameMode(v)}
-                  />
-                  <SettingToggle
-                    title="No molestar"
-                    desc="Silencia las notificaciones emergentes de Mako"
-                    active={userSettings((s) => s.dnd)}
-                    onToggle={(v) => setDndEnabled(v)}
-                  />
-                </box>
-
-                <box
-                  orientation={Gtk.Orientation.VERTICAL}
-                  cssClasses={["set-group"]}
-                  visible={brightnessPct((b) => b !== null)}
-                >
+                  <For each={monitorsList}>
+                    {(mon) => (
+                      <box
+                        orientation={Gtk.Orientation.VERTICAL}
+                        cssClasses={["set-row"]}
+                        spacing={8}
+                      >
+                        <centerbox>
+                          <label
+                            $type="start"
+                            cssClasses={["set-row-title"]}
+                            label={mon.name}
+                          />
+                          <label
+                            $type="end"
+                            cssClasses={["set-mono-val"]}
+                            label={`${mon.width}×${mon.height} @ ${mon.refreshRate} Hz · ${mon.scale}x`}
+                          />
+                        </centerbox>
+                        <box spacing={6} homogeneous>
+                          {[1, 1.25, 1.5, 2].map((sc) => (
+                            <button
+                              cssClasses={
+                                Math.abs(mon.scale - sc) < 0.05
+                                  ? ["set-btn", "primary"]
+                                  : ["set-btn"]
+                              }
+                              onClicked={() => setMonitorScale(mon, sc)}
+                            >
+                              <label label={`${sc}x`} />
+                            </button>
+                          ))}
+                        </box>
+                      </box>
+                    )}
+                  </For>
                   <box
                     orientation={Gtk.Orientation.VERTICAL}
                     cssClasses={["set-row"]}
                     spacing={8}
+                    visible={brightnessPct((b) => b !== null)}
                   >
                     <centerbox>
                       <label
@@ -404,11 +646,12 @@ export function Settings(monitor: Gdk.Monitor) {
                   </box>
                 </box>
 
-                <box
-                  orientation={Gtk.Orientation.VERTICAL}
-                  cssClasses={["set-group"]}
-                  visible={powerProfile((p) => p !== null)}
-                >
+                <label
+                  cssClasses={["set-sub-lbl"]}
+                  xalign={0}
+                  label="Teclado y ratón"
+                />
+                <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
                   <box
                     orientation={Gtk.Orientation.VERTICAL}
                     cssClasses={["set-row"]}
@@ -417,41 +660,126 @@ export function Settings(monitor: Gdk.Monitor) {
                     <label
                       cssClasses={["set-row-title"]}
                       xalign={0}
-                      label="Perfil de energía"
+                      label="Distribución de teclado"
                     />
                     <box spacing={6} homogeneous>
                       {[
-                        { id: "power-saver", lbl: "Ahorro" },
-                        { id: "balanced", lbl: "Equilibrado" },
-                        { id: "performance", lbl: "Rendimiento" },
-                      ].map((pf) => (
+                        { id: "es", lbl: "Español (ES)" },
+                        { id: "us", lbl: "Inglés (US)" },
+                        { id: "latam", lbl: "Latinoamérica" },
+                      ].map((kb) => (
                         <button
-                          cssClasses={powerProfile((cur) =>
-                            cur === pf.id
+                          cssClasses={userSettings((s) =>
+                            s.kbLayout === kb.id
                               ? ["set-btn", "primary"]
                               : ["set-btn"],
                           )}
-                          onClicked={() => applyPowerProfile(pf.id)}
+                          onClicked={() => setKbLayout(kb.id)}
                         >
-                          <label label={pf.lbl} />
+                          <label label={kb.lbl} />
                         </button>
                       ))}
                     </box>
                   </box>
+
+                  <SettingSlider
+                    title="Sensibilidad del ratón"
+                    valueLabel={userSettings((s) => s.mouseSens.toFixed(2))}
+                    min={-1}
+                    max={1}
+                    value={userSettings((s) => s.mouseSens)}
+                    onChange={(v) => setMouseSens(v)}
+                  />
+
+                  <SettingToggle
+                    title="Scroll natural en touchpad"
+                    desc="Invierte la dirección de desplazamiento en portátiles"
+                    active={userSettings((s) => s.naturalScroll)}
+                    onToggle={(v) => setNaturalScroll(v)}
+                  />
                 </box>
               </box>
 
-              {/* ── 2. AUDIO ── */}
+              {/* ── 4. AUDIO Y MEZCLADOR POR APLICACIÓN ── */}
               <box
                 orientation={Gtk.Orientation.VERTICAL}
                 spacing={12}
                 visible={activeTab((t) => t === "audio")}
               >
+                <centerbox cssClasses={["set-page-head"]}>
+                  <label
+                    $type="start"
+                    cssClasses={["set-page-title-plain"]}
+                    label="Audio y mezclador"
+                  />
+                  <button
+                    $type="end"
+                    cssClasses={["set-btn"]}
+                    onClicked={() => void refreshAudioDetail()}
+                  >
+                    <label label="Actualizar" />
+                  </button>
+                </centerbox>
+
                 <label
-                  cssClasses={["set-page-title"]}
+                  cssClasses={["set-sub-lbl"]}
                   xalign={0}
-                  label="Audio"
+                  label="Mezclador por aplicación"
                 />
+                <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
+                  <For each={audioApps}>
+                    {(stream) => (
+                      <box
+                        orientation={Gtk.Orientation.VERTICAL}
+                        cssClasses={["set-row"]}
+                        spacing={6}
+                      >
+                        <centerbox>
+                          <label
+                            $type="start"
+                            cssClasses={["set-row-title"]}
+                            ellipsize={Pango.EllipsizeMode.END}
+                            maxWidthChars={34}
+                            label={stream.name}
+                          />
+                          <box $type="end" spacing={8}>
+                            <label
+                              cssClasses={["set-mono-val"]}
+                              label={stream.muted ? "Silenciado" : `${stream.vol}%`}
+                            />
+                            <button
+                              cssClasses={["set-btn"]}
+                              onClicked={() => toggleAppMute(stream.id)}
+                            >
+                              <label
+                                label={stream.muted ? "Activar" : "Silenciar"}
+                              />
+                            </button>
+                          </box>
+                        </centerbox>
+                        <slider
+                          cssClasses={["vol-slider"]}
+                          min={0}
+                          max={150}
+                          value={stream.vol}
+                          onChangeValue={({ value }: { value: number }) =>
+                            setAppVolume(stream.id, value)
+                          }
+                        />
+                      </box>
+                    )}
+                  </For>
+                  <box
+                    cssClasses={["set-row"]}
+                    visible={audioApps((l) => l.length === 0)}
+                  >
+                    <label
+                      cssClasses={["set-empty"]}
+                      xalign={0}
+                      label="No hay aplicaciones reproduciendo audio en este momento."
+                    />
+                  </box>
+                </box>
 
                 <label
                   cssClasses={["set-sub-lbl"]}
@@ -468,7 +796,7 @@ export function Settings(monitor: Gdk.Monitor) {
                       <label
                         $type="start"
                         cssClasses={["set-row-title"]}
-                        label="Volumen"
+                        label="Volumen maestro"
                       />
                       <box $type="end" spacing={8}>
                         <label
@@ -519,7 +847,7 @@ export function Settings(monitor: Gdk.Monitor) {
                             <label
                               $type="start"
                               ellipsize={Pango.EllipsizeMode.END}
-                              maxWidthChars={40}
+                              maxWidthChars={48}
                               label={sink.desc}
                             />
                             <label
@@ -535,19 +863,13 @@ export function Settings(monitor: Gdk.Monitor) {
                         </button>
                       )}
                     </For>
-                    <label
-                      cssClasses={["set-empty"]}
-                      xalign={0}
-                      visible={audioSinks((l) => l.length === 0)}
-                      label="No se detectaron dispositivos de salida."
-                    />
                   </box>
                 </box>
 
                 <label
                   cssClasses={["set-sub-lbl"]}
                   xalign={0}
-                  label="Entrada"
+                  label="Entrada (Micrófono)"
                 />
                 <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
                   <box
@@ -559,7 +881,7 @@ export function Settings(monitor: Gdk.Monitor) {
                       <label
                         $type="start"
                         cssClasses={["set-row-title"]}
-                        label="Micrófono"
+                        label="Ganancia"
                       />
                       <box $type="end" spacing={8}>
                         <label cssClasses={["set-mono-val"]} label={micLabel} />
@@ -605,7 +927,7 @@ export function Settings(monitor: Gdk.Monitor) {
                             <label
                               $type="start"
                               ellipsize={Pango.EllipsizeMode.END}
-                              maxWidthChars={40}
+                              maxWidthChars={48}
                               label={src.desc}
                             />
                             <label
@@ -621,17 +943,11 @@ export function Settings(monitor: Gdk.Monitor) {
                         </button>
                       )}
                     </For>
-                    <label
-                      cssClasses={["set-empty"]}
-                      xalign={0}
-                      visible={audioSources((l) => l.length === 0)}
-                      label="No se detectaron micrófonos."
-                    />
                   </box>
                 </box>
               </box>
 
-              {/* ── 3. RED ── */}
+              {/* ── 5. RED ── */}
               <box
                 orientation={Gtk.Orientation.VERTICAL}
                 spacing={12}
@@ -683,7 +999,6 @@ export function Settings(monitor: Gdk.Monitor) {
                   </centerbox>
                 </box>
 
-                {/* Diálogo inline de contraseña Wi-Fi */}
                 <box
                   orientation={Gtk.Orientation.VERTICAL}
                   cssClasses={["set-group"]}
@@ -792,12 +1107,6 @@ export function Settings(monitor: Gdk.Monitor) {
                         </button>
                       )}
                     </For>
-                    <label
-                      cssClasses={["set-empty"]}
-                      xalign={0}
-                      visible={wifiNetworks((l) => l.length === 0)}
-                      label="Sin redes Wi-Fi a la vista."
-                    />
                   </box>
                 </box>
 
@@ -834,7 +1143,7 @@ export function Settings(monitor: Gdk.Monitor) {
                 </box>
               </box>
 
-              {/* ── 4. BLUETOOTH ── */}
+              {/* ── 6. BLUETOOTH ── */}
               <box
                 orientation={Gtk.Orientation.VERTICAL}
                 spacing={12}
@@ -873,10 +1182,7 @@ export function Settings(monitor: Gdk.Monitor) {
                   </box>
                 </centerbox>
 
-                <box
-                  orientation={Gtk.Orientation.VERTICAL}
-                  cssClasses={["set-group"]}
-                >
+                <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
                   <box
                     orientation={Gtk.Orientation.VERTICAL}
                     cssClasses={["set-row"]}
@@ -942,7 +1248,7 @@ export function Settings(monitor: Gdk.Monitor) {
                 </box>
               </box>
 
-              {/* ── 5. SISTEMA Y ENERGÍA ── */}
+              {/* ── 7. SISTEMA Y ENERGÍA ── */}
               <box
                 orientation={Gtk.Orientation.VERTICAL}
                 spacing={12}
@@ -1070,6 +1376,45 @@ export function Settings(monitor: Gdk.Monitor) {
                         <label label="Cerrar sesión" />
                       </button>
                     </centerbox>
+                  </box>
+                </box>
+
+                <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["set-group"]}>
+                  <SettingToggle
+                    title="No molestar"
+                    desc="Silencia las notificaciones emergentes de Mako"
+                    active={userSettings((s) => s.dnd)}
+                    onToggle={(v) => setDndEnabled(v)}
+                  />
+                  <box
+                    orientation={Gtk.Orientation.VERTICAL}
+                    cssClasses={["set-row"]}
+                    spacing={8}
+                    visible={powerProfile((p) => p !== null)}
+                  >
+                    <label
+                      cssClasses={["set-row-title"]}
+                      xalign={0}
+                      label="Perfil de energía"
+                    />
+                    <box spacing={6} homogeneous>
+                      {[
+                        { id: "power-saver", lbl: "Ahorro" },
+                        { id: "balanced", lbl: "Equilibrado" },
+                        { id: "performance", lbl: "Rendimiento" },
+                      ].map((pf) => (
+                        <button
+                          cssClasses={powerProfile((cur) =>
+                            cur === pf.id
+                              ? ["set-btn", "primary"]
+                              : ["set-btn"],
+                          )}
+                          onClicked={() => applyPowerProfile(pf.id)}
+                        >
+                          <label label={pf.lbl} />
+                        </button>
+                      ))}
+                    </box>
                   </box>
                 </box>
 

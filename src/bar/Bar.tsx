@@ -1,7 +1,7 @@
 import Pango from "gi://Pango"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
 import app from "ags/gtk4/app"
-import { Accessor, For } from "ags"
+import { Accessor, For, createComputed } from "ags"
 import { execAsync } from "ags/process"
 import {
   CORE_BIN,
@@ -23,6 +23,7 @@ import {
 import { wifiEnabled } from "../services/network"
 import { barHiddenForLock } from "../lockscreen/LockScreen"
 import { settingsVisible, toggleSettingsModal } from "../settings/Settings"
+import { userSettings } from "../services/settings"
 import {
   mediaState,
   mediaPlayPause,
@@ -35,14 +36,21 @@ function BarMetric({
   label,
   tooltip,
   cssClasses,
+  visible,
 }: {
   icon: string
   label: Accessor<string>
   tooltip: Accessor<string>
   cssClasses: Accessor<string[]>
+  visible?: Accessor<boolean>
 }) {
   return (
-    <box spacing={4} valign={Gtk.Align.CENTER} tooltipText={tooltip}>
+    <box
+      spacing={4}
+      valign={Gtk.Align.CENTER}
+      visible={visible ?? true}
+      tooltipText={tooltip}
+    >
       <image
         file={`${ICONS_DIR}/${icon}`}
         pixelSize={14}
@@ -156,7 +164,10 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
         </box>
 
         <Gtk.Revealer
-          revealChild={mediaState((m) => m.hasPlayer)}
+          revealChild={createComputed(
+            [mediaState, userSettings],
+            (m, s) => m.hasPlayer && s.showMediaChip,
+          )}
           transitionType={Gtk.RevealerTransitionType.SLIDE_RIGHT}
           transitionDuration={180}
         >
@@ -201,7 +212,6 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
                 )}
               />
               <label
-                hexpand
                 xalign={0}
                 cssClasses={mediaState((m) =>
                   m.status === "Playing"
@@ -244,7 +254,13 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
           />
           <label
             cssClasses={["clock-time"]}
-            label={clockState((c) => c.time)}
+            label={createComputed([clockState, userSettings], (c, s) => {
+              if (s.clock24h) return c.time
+              const [hh, mm] = c.time.split(":")
+              const h = parseInt(hh ?? "0", 10)
+              const h12 = h % 12 || 12
+              return `${h12}:${mm ?? "00"} ${h >= 12 ? "PM" : "AM"}`
+            })}
           />
           <label
             cssClasses={["clock-date"]}
@@ -280,6 +296,7 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
           />
           <BarMetric
             icon="cpu.svg"
+            visible={userSettings((s) => s.showCpu)}
             tooltip={state((s) => `CPU: ${s.cpu}%`)}
             cssClasses={state((s) => [
               "stat-val",
@@ -289,6 +306,7 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
           />
           <BarMetric
             icon="temp.svg"
+            visible={userSettings((s) => s.showTemp)}
             tooltip={state((s) => `Temperatura CPU: ${s.temp}°C`)}
             cssClasses={state((s) => [
               "stat-val",
@@ -298,6 +316,7 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
           />
           <BarMetric
             icon="mem.svg"
+            visible={userSettings((s) => s.showMem)}
             tooltip={state(
               (s) =>
                 `Memoria: ${s.mem_used_gb.toFixed(1)} / ${s.mem_total_gb.toFixed(0)} GB (${s.mem_pct}%)`,
@@ -407,6 +426,7 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
           <box
             spacing={4}
             valign={Gtk.Align.CENTER}
+            visible={userSettings((s) => s.showNet)}
             tooltipText={state((s) => `Red: ${s.net_text}`)}
           >
             <image
