@@ -1358,3 +1358,188 @@ tooltip {
   font-size: var(--text-xs);
   font-weight: 500;
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   OSD FLOTANTE (VOLUMEN / BRILLO / MICRO)
+   ═══════════════════════════════════════════════════════════════ */
+
+.osd-pill {
+  background-color: var(--glass-popover);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  padding: 10px 14px;
+  min-width: 210px;
+  box-shadow:
+    var(--shadow-md),
+    inset 0 1px 0 var(--border-highlight);
+}
+.osd-bar trough {
+  min-height: 4px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.1);
+}
+.osd-bar progress {
+  min-height: 4px;
+  border-radius: 999px;
+  background-color: var(--fg-primary);
+}
+.osd-bar.muted progress {
+  background-color: var(--fg-tertiary);
+}
+.osd-val {
+  color: var(--fg-primary);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  min-width: 44px;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   PANEL DE AJUSTES (SUPER + ,)
+   ═══════════════════════════════════════════════════════════════ */
+
+.settings-card {
+  background-color: var(--glass-fondos);
+  color: var(--fg-primary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    var(--shadow-lg),
+    inset 0 1px 0 var(--border-highlight);
+  animation: popover-materialize var(--dur-in) var(--ease-out);
+}
+.settings-sidebar {
+  padding: 16px 10px;
+  border-right: 1px solid var(--border-default);
+  background-color: rgba(255, 255, 255, 0.015);
+}
+.settings-brand {
+  padding: 2px 10px 12px 10px;
+}
+.settings-brand-title {
+  color: var(--fg-primary);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.settings-brand-tag {
+  color: var(--fg-secondary);
+  background-color: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  padding: 1px 6px;
+  font-size: var(--text-xs);
+  font-family: var(--font-mono);
+}
+.set-nav-btn {
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  color: var(--fg-secondary);
+  font-size: var(--text-bar);
+  font-weight: 500;
+  transition:
+    background-color var(--dur-hover) ease-out,
+    color var(--dur-hover) ease-out;
+}
+.set-nav-btn:hover {
+  background-color: var(--state-hover);
+  color: var(--fg-primary);
+}
+.set-nav-btn.active {
+  background-color: var(--state-selected);
+  color: var(--fg-primary);
+}
+.set-nav-icon {
+  min-width: 16px;
+  font-size: var(--text-sm);
+}
+.settings-body {
+  padding: 18px 20px;
+}
+.set-page-title {
+  color: var(--fg-primary);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+.set-group {
+  background-color: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+}
+.set-row {
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+.set-row:last-child {
+  border-bottom: none;
+}
+.set-row-title {
+  color: var(--fg-primary);
+  font-size: var(--text-bar);
+  font-weight: 500;
+}
+.set-row-desc {
+  color: var(--fg-secondary);
+  font-size: var(--text-sm);
+}
+.set-switch {
+  min-width: 36px;
+  min-height: 20px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.14);
+  padding: 2px;
+  transition: background-color var(--dur-hover) ease-out;
+}
+.set-switch.on {
+  background-color: var(--fg-primary);
+}
+.set-switch-knob {
+  min-width: 16px;
+  min-height: 16px;
+  border-radius: 999px;
+  background-color: var(--fg-primary);
+  margin-right: 16px;
+  transition: margin var(--dur-hover) ease-out;
+}
+.set-switch.on .set-switch-knob {
+  background-color: var(--action-fg);
+  margin-right: 0;
+  margin-left: 16px;
+}
+.set-device-btn {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--fg-secondary);
+  background-color: rgba(255, 255, 255, 0.02);
+  border: 1px solid transparent;
+  font-size: var(--text-sm);
+}
+.set-device-btn:hover {
+  background-color: var(--state-hover);
+  color: var(--fg-primary);
+}
+.set-device-btn.active {
+  background-color: var(--state-selected);
+  border-color: var(--border-hover);
+  color: var(--fg-primary);
+}
+.set-saved-row {
+  padding: 4px 2px;
+}
+.set-info-row {
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+.set-info-row:last-child {
+  border-bottom: none;
+}
+.set-info-lbl {
+  color: var(--fg-secondary);
+  font-size: var(--text-sm);
+}
+.set-info-val,
+.set-mono-val {
+  color: var(--fg-primary);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}

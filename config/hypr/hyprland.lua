@@ -150,6 +150,8 @@ hl.layer_rule({ name = "blur-tt-pop-audio",         match = { namespace = "^type
 hl.layer_rule({ name = "blur-tt-pop-media",         match = { namespace = "^typetest-popover-media$" },    blur = true, ignore_alpha = 0.2, xray = false })
 hl.layer_rule({ name = "blur-tt-pop-workspaces",    match = { namespace = "^typetest-popover-workspaces$" }, blur = true, ignore_alpha = 0.2, xray = false })
 hl.layer_rule({ name = "blur-tt-fondos",            match = { namespace = "^typetest-fondos$" },           blur = true, ignore_alpha = 0.2, xray = false })
+hl.layer_rule({ name = "blur-tt-settings",          match = { namespace = "^typetest-settings$" },         blur = true, ignore_alpha = 0.2, xray = false })
+hl.layer_rule({ name = "blur-tt-osd",               match = { namespace = "^typetest-osd$" },              blur = true, ignore_alpha = 0.2, xray = false })
 hl.layer_rule({ name = "blur-waybar",               match = { namespace = "waybar" },                      blur = false })
 hl.layer_rule({ name = "blur-rofi",                 match = { namespace = "^rofi$" },                      blur = true, ignore_alpha = 0.2, dim_around = true })
 -------------------
@@ -217,16 +219,19 @@ bind("CTRL + ALT + down", run("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),     
 -- Sesión
 bind(mod .. " + SHIFT + E", hl.dsp.exit())
 
+-- Ajustes de TypeTest (Super + ,)
+bind(mod .. " + comma",       run("ags request -i typetest toggle-settings"))
+
 -- Multimedia y portátil (audio, brillo de pantalla/teclado y controles MPRIS)
 bind("XF86AudioRaiseVolume",  run("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
 bind("XF86AudioLowerVolume",  run("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),        { locked = true, repeating = true })
 bind("XF86AudioMute",         run("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),       { locked = true })
-bind("XF86AudioMicMute",      run("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),     { locked = true })
+bind("XF86AudioMicMute",      run("ags request -i typetest osd-mic"),                  { locked = true })
 bind("XF86AudioPlay",         run("playerctl play-pause"),                             { locked = true })
 bind("XF86AudioNext",         run("playerctl next"),                                   { locked = true })
 bind("XF86AudioPrev",         run("playerctl previous"),                               { locked = true })
-bind("XF86MonBrightnessUp",   run("brightnessctl set 5%+"),                            { locked = true, repeating = true })
-bind("XF86MonBrightnessDown", run("brightnessctl set 5%-"),                            { locked = true, repeating = true })
+bind("XF86MonBrightnessUp",   run("brightnessctl set 5%+ && ags request -i typetest osd-brightness"), { locked = true, repeating = true })
+bind("XF86MonBrightnessDown", run("brightnessctl set 5%- && ags request -i typetest osd-brightness"), { locked = true, repeating = true })
 bind("XF86KbdBrightnessUp",   run("brightnessctl -d '*::kbd_backlight' set 10%+"),     { locked = true, repeating = true })
 bind("XF86KbdBrightnessDown", run("brightnessctl -d '*::kbd_backlight' set 10%-"),     { locked = true, repeating = true })
 

@@ -14,9 +14,22 @@ import {
   setFondosMonitor,
   toggleFondosModal,
 } from "./src/fondos/Fondos"
+import {
+  Settings,
+  setSettingsMonitor,
+  toggleSettingsModal,
+} from "./src/settings/Settings"
+import { Osd } from "./src/osd/Osd"
+import {
+  initSettingsRuntime,
+  refreshBrightness,
+  showOsd,
+  toggleMicMute,
+} from "./src/services/settings"
 
 const monitorWindows = new Map<string, Astal.Window[]>()
 let fondosCreated = false
+let settingsCreated = false
 let blurDisabled = false
 
 function applyAccessibilityClasses(win: Gtk.Window) {
@@ -36,12 +49,16 @@ function monitorKey(monitor: Gdk.Monitor, idx: number): string {
 function addMonitorWindows(monitor: Gdk.Monitor, idx: number) {
   const key = monitorKey(monitor, idx)
   if (monitorWindows.has(key)) return
-  const wins: Astal.Window[] = [Bar(monitor), ...Popovers(monitor)]
+  const wins: Astal.Window[] = [Bar(monitor), ...Popovers(monitor), Osd(monitor)]
   for (const w of wins) applyAccessibilityClasses(w)
   monitorWindows.set(key, wins)
   if (!fondosCreated) {
     fondosCreated = true
     Fondos(monitor)
+  }
+  if (!settingsCreated) {
+    settingsCreated = true
+    Settings(monitor)
   }
 }
 
@@ -65,6 +82,7 @@ app.start({
       .get_monitors()
       .forEach((monitor, idx) => addMonitorWindows(monitor, idx))
     LockScreen()
+    initSettingsRuntime()
 
     // Plan B de legibilidad: si el blur de Hyprland está desactivado,
     // subir automáticamente la opacidad de las superficies de cristal.
@@ -95,6 +113,7 @@ app.start({
       }
       if (monitors.length > 0) {
         setFondosMonitor(monitors[0])
+        setSettingsMonitor(monitors[0])
       }
     }
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, 5000, () => {
@@ -122,6 +141,20 @@ app.start({
     if (cmd === "toggle-fondos") {
       toggleFondosModal()
       return res("fondos-toggled")
+    }
+    if (verb === "toggle-settings" || verb === "settings") {
+      toggleSettingsModal()
+      return res("settings-toggled")
+    }
+    if (cmd === "osd-brightness") {
+      void refreshBrightness().then((pct) => {
+        if (pct !== null) showOsd("brightness", pct, false)
+      })
+      return res("osd-brightness")
+    }
+    if (cmd === "osd-mic") {
+      toggleMicMute()
+      return res("osd-mic")
     }
     return res("unknown")
   },
