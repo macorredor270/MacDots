@@ -6,7 +6,7 @@ import style from "./style.css"
 import { syncThemeWithWallpaper } from "./src/services/theme"
 import { Bar } from "./src/bar/Bar"
 import { Popovers } from "./src/popovers/Popovers"
-import { removeIoBoxRef } from "./src/services/state"
+import { removeIoBoxRef, toggleModule } from "./src/services/state"
 import { LockScreen, openLockScreen } from "./src/lockscreen/LockScreen"
 import {
   applyRandomWallpaper,
@@ -32,6 +32,12 @@ import {
   setUpdaterMonitor,
 } from "./src/updater/UpdaterModal"
 import { Osd } from "./src/osd/Osd"
+import { initDesktopServices } from "./src/services/desktop"
+import {
+  initNotifications,
+  toggleNotifications,
+} from "./src/notifications/Notifications"
+import { initTray } from "./src/tray/Tray"
 import {
   applyWindowClasses,
   initSettingsRuntime,
@@ -101,6 +107,9 @@ app.start({
       .forEach((monitor, idx) => addMonitorWindows(monitor, idx))
     LockScreen()
     initSettingsRuntime()
+    initDesktopServices()
+    void initNotifications()
+    void initTray()
     startUpdateChecker()
 
     // Abrir Bienvenida en primera instalación o Novedades tras actualizar
@@ -204,6 +213,14 @@ app.start({
     if (verb === "updater" || verb === "toggle-updater") {
       openUpdaterModal(arg === "run")
       return res("updater-opened")
+    }
+    if (verb === "module" && arg) {
+      toggleModule(arg as never, app.get_monitors()[0]?.get_connector() ?? "")
+      return res("module-toggled")
+    }
+    if (cmd === "notifications") {
+      toggleNotifications()
+      return res("notifications-toggled")
     }
     if (cmd === "osd-brightness") {
       void refreshBrightness().then((pct) => {

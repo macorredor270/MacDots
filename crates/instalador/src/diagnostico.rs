@@ -117,7 +117,7 @@ const TABLA: &[Diagnostico] = &[
     Diagnostico {
         pistas: &["como root"],
         causa: "El instalador se ejecutó como root y escribiría en la carpeta equivocada.",
-        arreglo: &["./install.sh                 # con tu usuario normal, sin sudo"],
+        arreglo: &["./instalar.sh                 # con tu usuario normal, sin sudo"],
         sistemico: true,
     },
     Diagnostico {
@@ -156,7 +156,7 @@ const TABLA: &[Diagnostico] = &[
     Diagnostico {
         pistas: &["failed to connect to bus", "cannot autolaunch d-bus", "gsettings"],
         causa: "No hay sesión gráfica o D-Bus desde la que aplicar el ajuste.",
-        arreglo: &["./install.sh --solo=tema     # repetir ya dentro de Hyprland"],
+        arreglo: &["./instalar.sh --solo=tema     # repetir ya dentro de Hyprland"],
         sistemico: false,
     },
     Diagnostico {
@@ -164,7 +164,7 @@ const TABLA: &[Diagnostico] = &[
         causa: "El sistema se identifica como Arch pero no tiene pacman en el PATH.",
         arreglo: &[
             "echo $PATH                   # debe incluir /usr/bin",
-            "./install.sh --sin-paquetes  # enlazar solo las configuraciones",
+            "./instalar.sh --sin-paquetes  # enlazar solo las configuraciones",
         ],
         sistemico: true,
     },
@@ -200,7 +200,7 @@ const TABLA: &[Diagnostico] = &[
         causa: "La compilación de las herramientas en Rust no terminó.",
         arreglo: &[
             "cargo build --release --workspace   # dentro del proyecto, para ver el error completo",
-            "cargo clean && ./install.sh         # si quedó una compilación a medias",
+            "cargo clean && ./instalar.sh         # si quedó una compilación a medias",
         ],
         sistemico: false,
     },
@@ -208,7 +208,7 @@ const TABLA: &[Diagnostico] = &[
         pistas: &["repositorio git"],
         causa: "La carpeta del proyecto no es un clon de git, así que no se puede actualizar.",
         arreglo: &[
-            "git clone https://github.com/macorredor270/MacDots.git && cd MacDots && ./install.sh",
+            "git clone https://github.com/macorredor270/MacDots.git && cd MacDots && ./instalar.sh",
         ],
         sistemico: true,
     },
@@ -221,7 +221,7 @@ const TABLA: &[Diagnostico] = &[
     Diagnostico {
         pistas: &["orden desconocida", "fase desconocida", "nombre de fase"],
         causa: "La orden está mal escrita.",
-        arreglo: &["./install.sh --help"],
+        arreglo: &["./instalar.sh --help"],
         sistemico: true,
     },
     Diagnostico {
@@ -233,13 +233,13 @@ const TABLA: &[Diagnostico] = &[
     Diagnostico {
         pistas: &["no encuentro el repositorio", "/config"],
         causa: "No se encuentran los archivos del proyecto (clon incompleto o carpeta equivocada).",
-        arreglo: &["cd /carpeta/del/proyecto && git status && ./install.sh"],
+        arreglo: &["cd /carpeta/del/proyecto && git status && ./instalar.sh"],
         sistemico: true,
     },
     Diagnostico {
         pistas: &["falta /"],
         causa: "Una configuración no llegó a copiarse (mira el fallo anterior a este).",
-        arreglo: &["./install.sh --solo=enlaces"],
+        arreglo: &["./instalar.sh --solo=enlaces"],
         sistemico: false,
     },
 ];
@@ -249,7 +249,7 @@ const DESCONOCIDO: Diagnostico = Diagnostico {
     causa: "No reconozco este error.",
     arreglo: &[
         "tail -n 40 \"$HOME\"/.dotfiles-install.log   # las últimas líneas lo explican",
-        "./install.sh                 # es seguro repetirlo",
+        "./instalar.sh                 # es seguro repetirlo",
     ],
     sistemico: false,
 };

@@ -51,53 +51,32 @@
 | **Administrador de tareas (`btop`)** | Monitor nativo de CPU, barras por núcleo, RAM/Caché/Swap y tabla de procesos (`/proc`) con búsqueda, ordenación y señales POSIX (`STOP`/`CONT`/`TERM`/`KILL`), accesible en el menú rápido del logo Arch (0 % CPU/RAM al cerrarse). |
 | **Bienvenida (`Super + H`) y Actualizador nativo** | Modal de bienvenida, atajos, novedades y **Acerca de** con logo 3D `MAC` sincronizado al VSync nativo del monitor, comprobador discreto en segundo plano (cada 4 h + jitter) y actualizador nativo con consola terminal integrada. |
 | **Diseño coherente** | Barra de 3 islas flotantes, popovers (menú rápido, calendario, sistema, audio/red, reproductor MPRIS, mapa de escritorios), OSD flotante, lockscreen nativo con PAM, selector de fondos 16:10, Rofi, Mako y Kitty compartiendo los mismos tokens. |
-| **Instalador `MAC` ultrarrobusto** | `install.sh` en **POSIX `sh` puro** (compatible con `sh`, `bash`, `zsh`, `fish`, TTY pura `tty1–tty6`, chroot y shell de emergencia) con el mismo logo 3D raycast unificado en Rust puro. |
-| **Actualización inteligente** | `./actualizar.sh` (o `./install.sh --actualizar`) lee qué archivos cambiaron en `origin/main` y solo recompila, re-enlaza o recarga en vivo (`ags`, `hyprctl`, `makoctl`) los módulos afectados. |
+| **Instalador `MAC` ultrarrobusto** | `instalar.sh` en **POSIX `sh` puro** (compatible con `sh`, `bash`, `zsh`, `fish`, TTY pura `tty1–tty6`, chroot y shell de emergencia) con el mismo logo 3D raycast unificado en Rust puro. |
+| **Actualización inteligente** | `./actualizar.sh` baja la última versión, compila solo lo que cambió y recarga la sesión en vivo. |
 | **Claude Code integrado** | Configuración custom nativa en `extras/claude/` (`settings.json`, `CLAUDE.md`, agentes, comandos, skills, hooks y tema) enlazada automáticamente a `~/.claude/`. |
 
 ---
 
-## Instalación y actualización en un comando
-
-### Instalar desde cero (Arch Linux / CachyOS)
+## Instalar y actualizar
 
 ```sh
 git clone https://github.com/macorredor270/MacDots.git ~/MacDots
-cd ~/MacDots
-./install.sh
+cd ~/MacDots && ./instalar.sh
 ```
 
-> Funciona desde **bash, zsh, fish, dash, TTY pura o shell de emergencia**. Si aún no tienes Rust instalado, `install.sh` instala `rust base-devel git` con `pacman` y compila el instalador automáticamente.
+Para actualizar, escribe `actualizar` en cualquier terminal (o `./actualizar.sh`).
 
-### Actualizar tras cambios en el repositorio
-
-```sh
-./actualizar.sh
-# equivalente a:
-./install.sh --actualizar
-```
-
-Si solo cambiaste la barra o `style.css`, recarga únicamente `ags` sin reinstalar paquetes. Si cambió `config/hypr/`, re-enlaza y ejecuta `hyprctl reload`. Si cambió `shell-core`, recompila solo ese binario y relanza la shell.
-
-### Opciones útiles
-
-```sh
-./install.sh --simular          # Simula todo sin tocar archivos ni ejecutar comandos
-./install.sh --si               # Modo no interactivo (ideal para TTY o scripts)
-./install.sh --solo=enlaces     # Ejecuta únicamente una fase concreta
-./install.sh --sin-paquetes     # Enlaza configuraciones y compila sin tocar pacman/AUR
-./install.sh --pantallas        # Reconfigura ~/.config/hypr/equipo.lua
-```
+Eso es todo: paquetes, configuración, fondos, instantáneas, kernel de respaldo y ajustes de arranque van incluidos. Pide la contraseña una vez y repetirlo es seguro.
 
 ---
 
 ### En qué carpeta clonarlo
 
-En la que quieras: se admiten espacios, acentos y comillas. El instalador deja en `~/.local/share/macdots` un acceso fijo al proyecto. **Si mueves la carpeta, ejecuta `./install.sh` desde su nuevo sitio** y los enlaces se rehacen.
+En la que quieras: se admiten espacios, acentos y comillas. El instalador deja en `~/.local/share/macdots` un acceso fijo al proyecto. **Si mueves la carpeta, ejecuta `./instalar.sh` desde su nuevo sitio** y los enlaces se rehacen.
 
 ### Cuando algo falla
 
-El instalador termina con la sección **«Qué pasó y cómo arreglarlo»**: la causa de cada problema (sin conexión, disco lleno, pacman bloqueado, permisos, compilador…) y las órdenes para resolverlo. Los repetidos se agrupan y todo queda en `~/.dotfiles-install.log`. Repetir `./install.sh` es seguro.
+El instalador termina con la sección **«Qué pasó y cómo arreglarlo»**: la causa de cada problema (sin conexión, disco lleno, pacman bloqueado, permisos, compilador…) y las órdenes para resolverlo. Los repetidos se agrupan y todo queda en `~/.dotfiles-install.log`. Repetir `./instalar.sh` es seguro.
 
 ---
 
@@ -148,6 +127,8 @@ El instalador de `MacDots` detecta automáticamente el equipo y adapta drivers, 
 | `Ctrl + Alt + W` | Selector de fondos de pantalla (`Super + Shift + W` aleatorio) |
 | `Super + S` / `Super + Shift + S` | Captura de región / pantalla completa al portapapeles |
 | `Super + V` | Historial del portapapeles (`rofi-clipboard`) |
+| `Super + Shift + A` / `R` / `C` | Anotar captura / grabar pantalla / cuentagotas |
+| `Super + N` | Centro de notificaciones |
 | `Super + L` | Pantalla de bloqueo nativa (con fallback a `hyprlock`) |
 | `Ctrl + Alt + ↑ / ↓` | Volumen ±5 % (también teclas `XF86Audio*` y `XF86MonBrightness*`) |
 
@@ -157,7 +138,7 @@ El instalador de `MacDots` detecta automáticamente el equipo y adapta drivers, 
 
 ```text
 MacDots/
-├── install.sh                # Bootstrapper POSIX (sh / bash / zsh / fish / TTY)
+├── instalar.sh                # Bootstrapper POSIX (sh / bash / zsh / fish / TTY)
 ├── actualizar.sh             # Actualizador incremental inteligente
 ├── Cargo.toml                # Workspace Rust unificado
 ├── app.tsx · style.css       # Shell AGS v3 + GTK4 y tokens Vercel/Geist + Liquid Glass

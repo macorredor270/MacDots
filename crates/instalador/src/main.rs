@@ -7,9 +7,9 @@ mod equipo;
 mod estabilidad;
 mod links;
 mod packages;
+mod recarga;
 mod reconocimiento;
 mod system;
-mod update;
 mod verify;
 mod wifi;
 
@@ -479,19 +479,16 @@ fn explicar(error: &str) {
 fn run() -> Result<(), String> {
     let opts = Options::parse(std::env::args().skip(1))?;
     let mut ctx = Ctx::new(opts)?;
-    if ctx.opts.actualizar {
-        mostrar_banner(&mut ctx);
-        update::ejecutar(&mut ctx)?;
-        resumen(&mut ctx);
-        if ctx.counts.fallos > 0 {
-            std::process::exit(1);
-        }
-        return Ok(());
-    }
     instalar(&mut ctx)
 }
 
 fn preflight(ctx: &mut Ctx) -> Result<(), String> {
+    if std::env::var_os("MACDOTS_GUI").is_some() {
+        ctx.do_paquetes = false;
+        ctx.do_sistema = false;
+        ctx.do_rendimiento = false;
+        ctx.nota("paquetes y sistema: escribe «actualizar» en una terminal (piden contraseña)");
+    }
     ctx.fase("Comprobaciones previas");
     let uid = Command::new("id")
         .arg("-u")
@@ -640,6 +637,7 @@ fn instalar(ctx: &mut Ctx) -> Result<(), String> {
     system::fase_sistema(ctx);
     estabilidad::fase_estabilidad(ctx);
     verify::fase_verificar(ctx);
+    recarga::fase_recarga(ctx);
     resumen(ctx);
 
     if ctx.counts.fallos == 0

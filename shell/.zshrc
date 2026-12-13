@@ -159,7 +159,6 @@ claude() {
 }
 
 # ── atajos del sistema ──
-alias actualizar='sudo pacman -Syu && (command -v yay &>/dev/null && yay -Sua --noconfirm || true)'
 
 # Modo bestia (solo si los scripts están en este equipo)
 if command -v bestia-on >/dev/null; then

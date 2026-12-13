@@ -219,6 +219,7 @@ pub fn fase_enlaces(ctx: &mut Ctx) {
     let fijo = ctx.home.join(".local/share/macdots");
     enlazar(ctx, &ctx.repo.clone(), &fijo);
 
+    retirar_huerfanos(ctx);
     instalar_binarios(ctx);
     enlazar_claude(ctx);
 
@@ -337,7 +338,7 @@ pub fn fase_enlaces(ctx: &mut Ctx) {
 pub fn instalar_binarios(ctx: &mut Ctx) {
     let built_mac = ctx.repo.join("target/release/mac");
     let built_core = ctx.repo.join("target/release/shell-core");
-    if !built_mac.is_file() || !built_core.is_file() {
+    if which("cargo").is_some() || !built_mac.is_file() || !built_core.is_file() {
         if ctx.opts.simular {
             ctx.nota("[sim] compilaría workspace Rust con cargo build --release --workspace");
             return;
@@ -494,6 +495,32 @@ fn walk_links(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// Enlaces que creamos a archivos que ya no existen en el proyecto. Solo los
+/// que apuntan dentro de él: un enlace roto tuyo no se toca.
+fn huerfanos_del_repo(repo: &Path, bases: &[PathBuf]) -> Vec<PathBuf> {
+    let mut links = Vec::new();
+    for base in bases {
+        walk_links(base, 6, &mut links);
+    }
+    links.retain(|l| !l.exists() && fs::read_link(l).is_ok_and(|t| t.starts_with(repo)));
+    links
+}
+
+fn retirar_huerfanos(ctx: &mut Ctx) {
+    let repo = fs::canonicalize(&ctx.repo).unwrap_or_else(|_| ctx.repo.clone());
+    let bases = [ctx.home.join(".config"), ctx.home.join(".local/bin")];
+    let rotos = huerfanos_del_repo(&repo, &bases);
+    if rotos.is_empty() {
+        return;
+    }
+    if ctx.opts.simular {
+        ctx.nota(&format!("[sim] retiraría {} enlaces que ya no apuntan a nada", rotos.len()));
+        return;
+    }
+    let n = rotos.iter().filter(|l| fs::remove_file(l).is_ok()).count();
+    ctx.ok(&format!("{n} enlaces antiguos retirados"));
+}
+
 pub fn enlaces_rotos(ctx: &Ctx) -> Vec<PathBuf> {
     let mut links = Vec::new();
     for base in [
@@ -536,7 +563,7 @@ pub fn enlaces_rotos(ctx: &Ctx) -> Vec<PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use super::dentro_del_repo;
+    use super::{dentro_del_repo, huerfanos_del_repo};
     use std::fs;
     use std::os::unix::fs::symlink;
 
@@ -550,6 +577,23 @@ mod tests {
         symlink(repo.join("config/kitty"), config.join("kitty")).unwrap();
         assert!(dentro_del_repo(&repo, &config.join("kitty/kitty.conf")));
         assert!(!dentro_del_repo(&repo, &config.join("mako/config")));
+        fs::remove_dir_all(t).unwrap();
+    }
+
+    #[test]
+    fn solo_retira_enlaces_rotos_propios() {
+        let t = std::env::temp_dir().join(format!("mac-huerfanos-{}", std::process::id()));
+        let (repo, config) = (t.join("repo"), t.join("config"));
+        fs::create_dir_all(&repo).unwrap();
+        fs::create_dir_all(&config).unwrap();
+        fs::write(repo.join("vivo"), "x").unwrap();
+        symlink(repo.join("vivo"), config.join("vivo")).unwrap();
+        symlink(repo.join("borrado"), config.join("borrado")).unwrap();
+        symlink(t.join("ajeno"), config.join("ajeno")).unwrap();
+        assert_eq!(
+            huerfanos_del_repo(&repo, std::slice::from_ref(&config)),
+            [config.join("borrado")]
+        );
         fs::remove_dir_all(t).unwrap();
     }
 }

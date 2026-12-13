@@ -3,6 +3,7 @@
 //! Se puede llamar como `mac ORDEN` o mediante un enlace con el nombre de la
 //! orden (`fondo`, `screenshot`, `rofi-clipboard`, `fmt-code`, `claude-sessions`).
 
+mod captura;
 mod claude;
 mod fmt;
 mod fondo;
@@ -43,6 +44,9 @@ fn main() {
         "claude-sessions" => claude::run(rest),
         "vol" => vol::run(rest),
         "limpiar" => limpiar::run(rest),
+        "grabar" => captura::grabar(rest),
+        "color" => captura::color(rest),
+        "anotar" => captura::anotar(rest),
         "ayuda" | "--help" | "-h" | "help" => {
             print_help();
             Ok(())
@@ -65,6 +69,7 @@ fn print_help() {
   mac rofi-clipboard                historial del portapapeles\n\
   mac fmt-code [--lang X] ARCHIVO   formatea un archivo\n\
   mac limpiar [--aplicar]           libera espacio (pregunta antes de borrar)\n\
+  mac grabar | color | anotar       grabar pantalla, cuentagotas, captura anotada\n\
   mac claude-sessions [--here|--pick]   sesiones de Claude Code\n\
 \n\
 Los enlaces con estos nombres se crean al ejecutar el instalador de macdots."

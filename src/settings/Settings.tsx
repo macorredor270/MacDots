@@ -30,6 +30,12 @@ import {
   wifiPassSsid,
 } from "../services/network"
 import {
+  applyIdle,
+  applyNightLight,
+  HAS_NIGHT_LIGHT,
+} from "../services/desktop"
+import {
+  updateSettings,
   aboutInfo,
   applyPowerProfile,
   audioApps,
@@ -268,6 +274,35 @@ function PageHeader(props: {
         <box $type="end" />
       )}
     </centerbox>
+  )
+}
+
+const IDLE_CHOICES = [0, 5, 10, 30]
+
+function IdleRow(props: { title: string; key_: "idleOffMin" | "idleLockMin" }) {
+  return (
+    <box
+      orientation={Gtk.Orientation.VERTICAL}
+      cssClasses={["set-row"]}
+      spacing={10}
+    >
+      <label cssClasses={["set-row-title"]} xalign={0} label={props.title} />
+      <box cssClasses={["set-segmented"]} homogeneous>
+        {IDLE_CHOICES.map((min) => (
+          <button
+            cssClasses={userSettings((s) =>
+              s[props.key_] === min ? ["set-seg", "active"] : ["set-seg"],
+            )}
+            onClicked={() => {
+              updateSettings({ [props.key_]: min })
+              applyIdle()
+            }}
+          >
+            <label label={min === 0 ? "Nunca" : `${min} min`} />
+          </button>
+        ))}
+      </box>
+    </box>
   )
 }
 
@@ -807,6 +842,19 @@ export function Settings(monitor: Gdk.Monitor) {
                         value={brightnessPct((b) => b ?? 50)}
                         onChange={(v) => setBrightness(v)}
                       />
+                    </box>
+                    <box visible={HAS_NIGHT_LIGHT}>
+                      <box hexpand orientation={Gtk.Orientation.VERTICAL}>
+                        <SettingToggle
+                          title="Luz nocturna"
+                          desc="Colores cálidos para descansar la vista"
+                          active={userSettings((s) => s.nightLight)}
+                          onToggle={(v) => {
+                            updateSettings({ nightLight: v })
+                            applyNightLight(v)
+                          }}
+                        />
+                      </box>
                     </box>
                   </box>
                 </box>
@@ -1746,7 +1794,7 @@ export function Settings(monitor: Gdk.Monitor) {
                 >
                   <SettingToggle
                     title="No molestar"
-                    desc="Silencia las notificaciones emergentes de Mako"
+                    desc="Silencia las notificaciones emergentes"
                     active={userSettings((s) => s.dnd)}
                     onToggle={(v) => setDndEnabled(v)}
                   />
@@ -1778,6 +1826,14 @@ export function Settings(monitor: Gdk.Monitor) {
                       ))}
                     </box>
                   </box>
+                </box>
+
+                <box
+                  orientation={Gtk.Orientation.VERTICAL}
+                  cssClasses={["set-group"]}
+                >
+                  <IdleRow title="Apagar la pantalla" key_="idleOffMin" />
+                  <IdleRow title="Bloquear la sesión" key_="idleLockMin" />
                 </box>
 
                 <box orientation={Gtk.Orientation.VERTICAL} spacing={6}>

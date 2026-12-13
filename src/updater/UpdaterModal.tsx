@@ -167,11 +167,7 @@ export function runNativeUpdate() {
     now.getMinutes(),
   ).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`
   const user = GLib.get_user_name()
-  const binPath = `${PROJECT_DIR}/target/release/instalador`
-  const hasBin = GLib.file_test(binPath, GLib.FileTest.IS_EXECUTABLE)
-  const cmdDisplay = hasBin
-    ? `./target/release/instalador --actualizar --si`
-    : `./actualizar.sh`
+  const cmdDisplay = `./actualizar.sh`
 
   appendLine(`$ [${hhmmss}] ${user}@macdots · ${cmdDisplay}`, "cmd")
 
@@ -186,11 +182,7 @@ export function runNativeUpdate() {
     launcher.setenv("MACDOTS_NONINTERACTIVE", "1", true)
     launcher.setenv("MACDOTS_GUI", "1", true)
 
-    const argv = hasBin
-      ? [binPath, "--actualizar", "--si"]
-      : ["sh", `${PROJECT_DIR}/actualizar.sh`]
-
-    const proc = launcher.spawnv(argv)
+    const proc = launcher.spawnv(["sh", `${PROJECT_DIR}/actualizar.sh`])
     activeProc = proc
 
     let streamDone = false

@@ -86,6 +86,7 @@ pub fn fase_servicios(ctx: &mut Ctx) {
         ctx.nota("sin SSD físico detectado: no habilito fstrim");
     }
     habilitar(ctx, "paccache.timer");
+    indice_de_ordenes(ctx);
     if ctx.es_portatil || ctx.es_surface {
         habilitar(ctx, "power-profiles-daemon.service");
     }
@@ -142,6 +143,17 @@ pub fn fase_servicios(ctx: &mut Ctx) {
     } else {
         ctx.aviso("no hay sesión de systemd de usuario: PipeWire se activa al entrar");
     }
+}
+
+/// Índice para sugerir qué paquete trae una orden que falta.
+fn indice_de_ordenes(ctx: &mut Ctx) {
+    if which("pkgfile").is_none() {
+        return;
+    }
+    if ctx.run("pkgfile", &["--update"], true) {
+        ctx.ok("índice de órdenes actualizado (pkgfile)");
+    }
+    let _ = ctx.run("systemctl", &["enable", "--now", "pkgfile-update.timer"], true);
 }
 
 pub fn fase_tema(ctx: &mut Ctx) {

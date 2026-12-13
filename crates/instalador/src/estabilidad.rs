@@ -8,6 +8,9 @@ use std::process::Command;
 use crate::ctx::{command_ok, which, Ctx};
 use crate::packages::{escribir_root, instalar_pacman};
 
+const GRUB_DEFAULT: &str = "/etc/default/grub";
+const RESCATADOS: &str = "/var/lib/macdots/rescatado";
+
 /// Espacio que pide un kernel más su initramfs con módulos NVIDIA.
 const BOOT_MINIMO_MB: u64 = 400;
 
@@ -168,15 +171,64 @@ fn kernel_de_respaldo(ctx: &mut Ctx) {
     instalar_pacman(ctx, &paquetes);
 }
 
+/// Fragmentos que deja `fsck` tras una reparación: ocupan sitio que hace falta
+/// para el kernel de respaldo. Se apartan, no se borran.
+fn es_resto_de_fsck(nombre: &str) -> bool {
+    nombre.starts_with("FSCK") && nombre.ends_with(".REC")
+}
+
+fn apartar_restos(ctx: &mut Ctx) {
+    let restos: Vec<String> = fs::read_dir("/boot")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| es_resto_de_fsck(n))
+        .collect();
+    if restos.is_empty() || !ctx.run("install", &["-d", RESCATADOS], true) {
+        return;
+    }
+    for nombre in restos {
+        if ctx.run("mv", &["-n", &format!("/boot/{nombre}"), RESCATADOS], true) {
+            ctx.ok(&format!("/boot/{nombre} apartado en {RESCATADOS}"));
+        }
+    }
+}
+
+/// Baja la espera del menú solo si sigue en el valor de fábrica (5 s).
+fn menu_mas_rapido(actual: &str) -> Option<String> {
+    let de_fabrica = actual.lines().any(|l| l.trim() == "GRUB_TIMEOUT=5");
+    de_fabrica.then(|| {
+        let mut out: Vec<&str> = actual
+            .lines()
+            .map(|l| if l.trim() == "GRUB_TIMEOUT=5" { "GRUB_TIMEOUT=2" } else { l })
+            .collect();
+        out.push("");
+        out.join("\n")
+    })
+}
+
+fn acortar_menu(ctx: &mut Ctx) {
+    let actual = fs::read_to_string(GRUB_DEFAULT).unwrap_or_default();
+    if let Some(nuevo) = menu_mas_rapido(&actual) {
+        let copia = format!("{GRUB_DEFAULT}.antes-de-macdots");
+        if ctx.run("cp", &["-n", GRUB_DEFAULT, &copia], true) {
+            escribir_root(ctx, GRUB_DEFAULT, &nuevo);
+        }
+    }
+}
+
 pub fn fase_estabilidad(ctx: &mut Ctx) {
     if !ctx.quiere("estabilidad") || !ctx.do_sistema || !ctx.do_paquetes || ctx.es_vm {
         return;
     }
     ctx.fase("Estabilidad");
     let grub = Path::new("/boot/grub").is_dir() && which("grub-mkconfig").is_some();
+    apartar_restos(ctx);
     kernel_de_respaldo(ctx);
     instantaneas(ctx, grub);
     if grub {
+        acortar_menu(ctx);
         if ctx.run("grub-mkconfig", &["-o", "/boot/grub/grub.cfg"], true) {
             ctx.ok("menú de arranque actualizado (kernel LTS e instantáneas)");
         } else {
@@ -211,6 +263,15 @@ mod tests {
             registrar_config("SNAPPER_CONFIGS=\"root\""),
             "SNAPPER_CONFIGS=\"root\"\n"
         );
+    }
+
+    #[test]
+    fn solo_toca_la_espera_de_fabrica_y_los_restos_de_fsck() {
+        let n = menu_mas_rapido("A=1\nGRUB_TIMEOUT=5\nB=2\n").unwrap();
+        assert_eq!(n, "A=1\nGRUB_TIMEOUT=2\nB=2\n");
+        assert!(menu_mas_rapido("GRUB_TIMEOUT=10\n").is_none());
+        assert!(es_resto_de_fsck("FSCK0000.REC"));
+        assert!(!es_resto_de_fsck("vmlinuz-linux"));
     }
 
     #[test]

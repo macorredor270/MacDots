@@ -38,7 +38,6 @@ pub const FASES: [&str; 11] = [
 pub struct Options {
     pub simular: bool,
     pub si: bool,
-    pub actualizar: bool,
     pub sin_paquetes: bool,
     pub sin_sistema: bool,
     pub sin_rendimiento: bool,
@@ -55,8 +54,8 @@ impl Options {
         let mut iter = args.peekable();
         while let Some(a) = iter.next() {
             match a.as_str() {
-                "instalar" | "--instalar" => {}
-                "actualizar" | "--actualizar" | "-u" => o.actualizar = true,
+                // Instalar y actualizar aplican lo mismo: todo es repetible.
+                "instalar" | "--instalar" | "actualizar" | "--actualizar" | "-u" => {}
                 "--simular" | "-n" => o.simular = true,
                 "--si" | "-y" | "--yes" => o.si = true,
                 "--sin-paquetes" => o.sin_paquetes = true,
@@ -502,7 +501,7 @@ impl Ctx {
             println!("  {l}");
             self.log_line(&l);
         }
-        println!("\n  Cuando lo arregles, vuelve a ejecutar ./install.sh (es seguro repetirlo).");
+        println!("\n  Cuando lo arregles, vuelve a ejecutar ./instalar.sh (es seguro repetirlo).");
     }
 
     // ── enlaces y estado ──────────────────────────────────────────────────
@@ -734,22 +733,12 @@ pub fn copiar_con_permisos(from: &Path, to: &Path) -> Result<(), String> {
 
 pub fn print_help() {
     println!(
-        "MAC · MacDots — instalador para Arch / CachyOS + Hyprland\n\
+        "MacDots\n\
 \n\
-  ./install.sh [OPCIONES]\n\
-  ./actualizar.sh [OPCIONES]\n\
+  ./instalar.sh      instala todo (repetirlo repara lo que falte)\n\
+  ./actualizar.sh    baja la última versión y la aplica\n\
 \n\
-  --actualizar, -u     trae cambios del repo y aplica/recarga solo lo modificado\n\
-  --simular, -n        enseña lo que haría sin tocar nada\n\
-  --si, -y             modo no interactivo (ideal para TTY o scripts)\n\
-  --solo=FASE          ejecuta solo una fase (copia, paquetes, enlaces, equipo,\n\
-                       shell, servicios, tema, sistema, estabilidad, verificar, perfil)\n\
-  --sin-paquetes       salta la instalación de paquetes pacman/AUR\n\
-  --sin-sistema        salta servicios, systemd y ajustes de /etc\n\
-  --sin-rendimiento    salta sysctl, modprobe y servicios de rendimiento\n\
-  --pantallas          vuelve a preguntar la configuración de monitores\n\
-\n\
-Registro: ~/.dotfiles-install.log"
+Después de instalar puedes escribir «instalar» o «actualizar» en cualquier carpeta."
     );
 }
 

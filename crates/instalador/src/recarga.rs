@@ -1,0 +1,56 @@
+//! Aplica lo instalado en la sesión en marcha, sin tener que cerrarla.
+
+use std::fs;
+use std::process::{Command, Stdio};
+use std::thread::sleep;
+use std::time::Duration;
+
+use crate::ctx::{which, Ctx};
+
+fn relanzar_shell(ctx: &Ctx) -> std::io::Result<()> {
+    let log_dir = ctx.home.join(".local/state/typetest");
+    fs::create_dir_all(&log_dir)?;
+    let log = fs::File::create(log_dir.join("shell.log"))?;
+    Command::new("setsid")
+        .arg(ctx.repo.join("scripts/macdots-shell"))
+        .stdin(Stdio::null())
+        .stdout(log.try_clone()?)
+        .stderr(log)
+        .spawn()
+        .map(|_| ())
+}
+
+pub fn fase_recarga(ctx: &mut Ctx) {
+    if ctx.opts.solo.is_some() || std::env::var_os("WAYLAND_DISPLAY").is_none() {
+        return;
+    }
+    ctx.fase("Recarga en vivo");
+    // Lanzado desde la ventana del actualizador: relanzar la cerraría.
+    if std::env::var_os("MACDOTS_GUI").is_some() {
+        ctx.nota("reinicia la sesión para aplicar los cambios de la barra");
+        return;
+    }
+    if which("hyprctl").is_some() && ctx.run("hyprctl", &["reload"], false) {
+        ctx.ok("Hyprland recargado");
+    }
+    if which("makoctl").is_some() {
+        let _ = ctx.run("makoctl", &["reload"], false);
+    }
+    if which("ags").is_none() {
+        return;
+    }
+    if ctx.opts.simular {
+        ctx.nota("[sim] relanzaría la barra");
+        return;
+    }
+    let _ = Command::new("ags")
+        .args(["quit", "-i", "typetest"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    sleep(Duration::from_millis(400));
+    match relanzar_shell(ctx) {
+        Ok(()) => ctx.ok("barra relanzada"),
+        Err(e) => ctx.aviso(&format!("no pude relanzar la barra: {e}")),
+    }
+}

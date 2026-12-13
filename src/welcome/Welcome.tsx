@@ -135,6 +135,8 @@ const SHORTCUT_GROUPS: {
       { keys: "Ctrl + Alt + ↑ / ↓", desc: "Volumen progresivo (±5%)" },
       { keys: "Super + S / Shift + S", desc: "Captura de región / pantalla" },
       { keys: "Ctrl + Alt + P", desc: "Copiar ruta de última captura" },
+      { keys: "Super + Shift + A / R / C", desc: "Anotar / Grabar / Color" },
+      { keys: "Super + N", desc: "Notificaciones" },
       { keys: "Super + Q / F / V", desc: "Cerrar / Pantalla completa / Flotante" },
       { keys: "Super + 1–0 / Shift + 1–0", desc: "Cambiar / Mover de escritorio" },
     ],

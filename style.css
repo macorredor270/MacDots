@@ -2169,3 +2169,67 @@ tooltip {
 .set-btn-primary:hover {
   background-color: #ffffff;
 }
+
+/* ── Notificaciones y bandeja ───────────────────────────────────── */
+.notif-stack {
+  margin: 8px 8px 0 0;
+}
+.notif-center {
+  margin: 8px 8px 0 0;
+  padding: var(--space-4);
+  min-width: 340px;
+  background-color: #0d0d10;
+  color: var(--fg-primary);
+  border: 1px solid var(--border-hover);
+  border-radius: var(--radius-lg);
+}
+.notif {
+  min-width: 320px;
+  padding: 10px 12px;
+  background-color: var(--glass-popover);
+  color: var(--fg-primary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 1px 0 var(--border-highlight);
+}
+.notif.critical {
+  border-color: var(--sem-red);
+}
+.notif-app {
+  color: var(--fg-tertiary);
+  font-size: var(--text-xs);
+}
+.notif-title {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.notif-summary {
+  font-size: var(--text-bar);
+  font-weight: 600;
+}
+.notif-body,
+.notif-empty {
+  color: var(--fg-secondary);
+  font-size: var(--text-sm);
+}
+.notif-close {
+  min-width: 18px;
+  min-height: 18px;
+  padding: 0;
+  color: var(--fg-secondary);
+  font-size: var(--text-xs);
+  border-radius: var(--radius-sm);
+}
+.notif-close:hover {
+  background-color: var(--state-hover);
+  color: var(--fg-primary);
+}
+.tray-btn > button {
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0 2px;
+  border-radius: var(--radius-sm);
+}
+.tray-btn > button:hover {
+  background-color: var(--state-hover);
+}

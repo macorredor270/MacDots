@@ -12,3 +12,5 @@ limpiar=mac limpiar --aplicar
 espejos=sudo cachyos-rate-mirrors
 puertos=sudo ss -tulpn
 mi-ip=curl -s ifconfig.me && echo
+instalar=~/.local/share/macdots/instalar.sh
+actualizar=~/.local/share/macdots/actualizar.sh

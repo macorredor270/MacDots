@@ -23,12 +23,13 @@ hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" 
 hl.on("hyprland.start", function()
     hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
 --     hl.exec_cmd("waybar")
-    hl.exec_cmd("mako")
-    hl.exec_cmd("hypridle")
+    -- Con libastal-notifd la barra atiende las notificaciones; si no, mako.
+    hl.exec_cmd("sh -c '[ -f /usr/lib/girepository-1.0/AstalNotifd-0.1.typelib ] || exec mako'")
+    hl.exec_cmd([[sh -c 'c="$HOME/.config/macdots/hypridle.conf"; [ -f "$c" ] && exec hypridle -c "$c"; exec hypridle']])
     hl.exec_cmd("fondo restaurar")   -- último fondo elegido (awww, o swaybg si no está)
     -- Shell MacDots: el proyecto puede estar en cualquier carpeta. Se deduce del
     -- enlace de este archivo o del acceso fijo que crea el instalador.
-    hl.exec_cmd([[sh -c 'r=$(readlink -f "$HOME/.config/hypr/hyprland.lua"); r=${r%/config/hypr/hyprland.lua}; [ -f "$r/app.tsx" ] || r=$(readlink -f "$HOME/.local/share/macdots"); if [ -f "$r/app.tsx" ]; then mkdir -p "$HOME/.local/state/typetest"; exec "$r/scripts/macdots-shell" >> "$HOME/.local/state/typetest/shell.log" 2>&1; else notify-send -u critical "MacDots: la barra no arranca" "No encuentro la carpeta del proyecto (¿la moviste o borraste?). Entra en ella y ejecuta ./install.sh"; fi']])
+    hl.exec_cmd([[sh -c 'r=$(readlink -f "$HOME/.config/hypr/hyprland.lua"); r=${r%/config/hypr/hyprland.lua}; [ -f "$r/app.tsx" ] || r=$(readlink -f "$HOME/.local/share/macdots"); if [ -f "$r/app.tsx" ]; then mkdir -p "$HOME/.local/state/typetest"; exec "$r/scripts/macdots-shell" >> "$HOME/.local/state/typetest/shell.log" 2>&1; else notify-send -u critical "MacDots: la barra no arranca" "No encuentro la carpeta del proyecto (¿la moviste o borraste?). Entra en ella y ejecuta ./instalar.sh"; fi']])
     hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1")
     hl.exec_cmd("wl-paste --type text --watch cliphist store")
     hl.exec_cmd("wl-paste --type image --watch cliphist store")
@@ -196,6 +197,7 @@ bind(mod .. " + period",       run("rofi -modi emoji -show emoji"))
 bind(mod .. " + W",            run("ags request -i typetest open-wifi"))
 bind(mod .. " + B",            run("ags request -i typetest open-bluetooth"))
 bind(mod .. " + A",            run("ags request -i typetest open-audio"))
+bind(mod .. " + N",            run("ags request -i typetest notifications"))
 bind(mod .. " + Escape",       run("ags request -i typetest open-power"))
 bind("CTRL + SHIFT + Escape",  run("ags request -i typetest toggle-taskmanager"))
 
@@ -231,6 +233,9 @@ bind("CTRL + ALT + W",  run("ags request -i typetest toggle-fondos"))
 bind(mod .. " + SHIFT + W", run("ags request -i typetest toggle-fondos aleatorio"))
 bind(mod .. " + S",           run("screenshot region"))
 bind(mod .. " + SHIFT + S",   run("screenshot full"), { locked = true })
+bind(mod .. " + SHIFT + R",   run("mac grabar"))   -- empezar / terminar grabación
+bind(mod .. " + SHIFT + C",   run("mac color"))    -- cuentagotas
+bind(mod .. " + SHIFT + A",   run("mac anotar"))   -- captura con anotaciones
 
 -- Volumen progresivo de 5 en 5 (curva perceptual -36 dB..0 dB, tope 100% limpio)
 bind("CTRL + ALT + up",   run("mac vol up"),    { locked = true, repeating = true })

@@ -31,6 +31,9 @@ export interface UserSettings {
   // Modos
   gameMode: boolean
   dnd: boolean
+  nightLight: boolean
+  idleOffMin: number
+  idleLockMin: number
   powerProfile?: string
 }
 
@@ -57,6 +60,9 @@ export const DEFAULT_SETTINGS: UserSettings = {
   naturalScroll: false,
   gameMode: false,
   dnd: false,
+  nightLight: false,
+  idleOffMin: 0,
+  idleLockMin: 0,
 }
 
 const SETTINGS_DIR = `${GLib.get_home_dir()}/.config/typetest`
@@ -72,6 +78,8 @@ const NUMBER_RANGES: Partial<Record<keyof UserSettings, [number, number]>> = {
   rounding: [0, 20],
   borderSize: [0, 4],
   mouseSens: [-1, 1],
+  idleOffMin: [0, 240],
+  idleLockMin: [0, 240],
 }
 
 function sanitizeSettings(raw: unknown): UserSettings {
@@ -128,7 +136,7 @@ export const [userSettings, setUserSettings] = createState<UserSettings>(
 export const [savedNotice, setSavedNotice] = createState(false)
 let savedTimer: number | null = null
 
-function updateSettings(patch: Partial<UserSettings>): UserSettings {
+export function updateSettings(patch: Partial<UserSettings>): UserSettings {
   const next = { ...userSettings.get(), ...patch }
   setUserSettings(next)
   saveSettingsToDisk(next)
@@ -885,8 +893,8 @@ export async function refreshAboutInfo() {
   })
 }
 
-export function launchUpdaterInTerminal() {
-  execAsync([
+export function launchUpdaterInTerminal(): Promise<unknown> {
+  return execAsync([
     "kitty",
     "--title",
     "MacDots · Actualizar",

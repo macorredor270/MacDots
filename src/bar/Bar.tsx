@@ -23,7 +23,17 @@ import {
 import { wifiEnabled } from "../services/network"
 import { barHiddenForLock } from "../lockscreen/LockScreen"
 import { settingsVisible, toggleSettingsModal } from "../settings/Settings"
-import { userSettings } from "../services/settings"
+import {
+  launchUpdaterInTerminal,
+  userSettings,
+} from "../services/settings"
+import { pendingUpdates, refreshPendingUpdates } from "../services/desktop"
+import {
+  history,
+  notifActive,
+  toggleNotifications,
+} from "../notifications/Notifications"
+import { TrayIsland } from "../tray/Tray"
 import {
   mediaState,
   mediaPlayPause,
@@ -281,6 +291,23 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
 
       {/* 3. ISLA DERECHA: Métricas + mini-isla independiente de Ajustes */}
       <box $type="end" spacing={8} valign={Gtk.Align.CENTER}>
+        <button
+          valign={Gtk.Align.CENTER}
+          cssClasses={["bar-island", "bar-settings-island"]}
+          visible={pendingUpdates((n) => n > 0)}
+          tooltipText={pendingUpdates(
+            (n) => `${n} actualizaciones pendientes (clic: actualizar)`,
+          )}
+          onClicked={() => {
+            void launchUpdaterInTerminal().then(refreshPendingUpdates)
+          }}
+        >
+          <label
+            cssClasses={["stat-val"]}
+            label={pendingUpdates((n) => `↑ ${n}`)}
+          />
+        </button>
+        <TrayIsland />
         <box cssClasses={["bar-island"]} spacing={14} valign={Gtk.Align.CENTER}>
           <box
             spacing={14}
@@ -455,6 +482,28 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
             </box>
           </box>
         </box>
+
+        <button
+          valign={Gtk.Align.CENTER}
+          cssClasses={["bar-island", "bar-settings-island"]}
+          visible={notifActive}
+          tooltipText="Notificaciones (Super + N)"
+          onClicked={() => toggleNotifications()}
+        >
+          <box spacing={4}>
+            <image
+              file={`${ICONS_DIR}/bell.svg`}
+              pixelSize={14}
+              valign={Gtk.Align.CENTER}
+              cssClasses={["stat-icon"]}
+            />
+            <label
+              cssClasses={["stat-val"]}
+              visible={history((h) => h.length > 0)}
+              label={history((h) => `${h.length}`)}
+            />
+          </box>
+        </button>
 
         <button
           valign={Gtk.Align.CENTER}
