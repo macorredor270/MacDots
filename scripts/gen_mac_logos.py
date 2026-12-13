@@ -16,9 +16,55 @@ from typing import Callable
 
 W = 24
 H = 26  # 13 filas de terminal exactas (compacta para splits estrechos)
-CX = (W - 1) / 2.0
-HALF_W = 10.0  # ancho total 20 cols centradas con simetría espejo exacta
-MY0, MY1 = 1.0, 22.8
+
+# Polígonos vectoriales EXACTOS de la «M» isométrica oficial del portfolio
+# (BrandMark · portfolio/apps/web/src/app/icon.svg)
+ISO_M_POLYS: list[list[tuple[float, float]]] = [
+    # Cinta isométrica principal (techo + pata derecha)
+    [
+        (-422.4, 340.1),
+        (-423.4, 339.3),
+        (-433.6, 346.2),
+        (-438.6, 328.7),
+        (-456.8, 316.0),
+        (-472.7, 326.7),
+        (-454.6, 339.4),
+        (-447.0, 365.5),
+        (-439.4, 350.1),
+        (-421.3, 362.8),
+        (-421.3, 406.0),
+        (-405.3, 395.3),
+        (-405.3, 352.0),
+    ],
+    # Cuña izquierda de espacio negativo
+    [
+        (-459.6, 379.2),
+        (-453.2, 374.9),
+        (-459.6, 353.2),
+    ],
+    # Cuña central de espacio negativo
+    [
+        (-444.0, 390.0),
+        (-434.4, 383.6),
+        (-434.4, 370.8),
+    ],
+]
+
+_ALL_X = [p[0] for poly in ISO_M_POLYS for p in poly]
+_ALL_Y = [p[1] for poly in ISO_M_POLYS for p in poly]
+_MIN_X, _MAX_X = min(_ALL_X), max(_ALL_X)
+_MIN_Y, _MAX_Y = min(_ALL_Y), max(_ALL_Y)
+_SPAN_X = _MAX_X - _MIN_X
+_SPAN_Y = _MAX_Y - _MIN_Y
+_SCALE = max(_SPAN_X, _SPAN_Y)
+_PAD_X = (_SCALE - _SPAN_X) * 0.5
+_PAD_Y = (_SCALE - _SPAN_Y) * 0.5
+
+# Normalizar preservando proporción exacta 1:1 dentro de [0, 1] x [0, 1]
+NORM_POLYS: list[list[tuple[float, float]]] = [
+    [((x - _MIN_X + _PAD_X) / _SCALE, (y - _MIN_Y + _PAD_Y) / _SCALE) for x, y in poly]
+    for poly in ISO_M_POLYS
+]
 
 RGB = tuple[int, int, int]
 
@@ -55,45 +101,17 @@ def hsv_rgb(h: float, s: float, v: float) -> RGB:
     return (clamp8(r * 255), clamp8(g * 255), clamp8(b * 255))
 
 
-def shade_front(base: RGB, fx: float, fy: float, bevel: bool = False) -> RGB:
-    """Iluminación frontal simétrica 2.5D: bisel superior brillante + relieve central."""
-    ax_c = abs(fx - 0.5) * 2.0
-    light = 0.96 - 0.20 * fy - 0.06 * (ax_c ** 2)
+def shade_front(base: RGB, fx: float, fy: float, wedge: bool = False) -> RGB:
+    """Iluminación limpia para la M isométrica (cuñas inferiores ligeramente más suaves)."""
+    light = (0.86 if wedge else 1.02) - 0.16 * fy - 0.05 * fx
     r = base[0] * light
     g = base[1] * light
     b = base[2] * light
-    if bevel:
-        r = lerp(r, 255.0, 0.22)
-        g = lerp(g, 255.0, 0.22)
-        b = lerp(b, 255.0, 0.22)
+    if not wedge and fy < 0.16:
+        r = lerp(r, 255.0, 0.12)
+        g = lerp(g, 255.0, 0.12)
+        b = lerp(b, 255.0, 0.12)
     return (clamp8(r), clamp8(g), clamp8(b))
-
-
-def shade_extrude(base: RGB, depth_t: float, fy: float) -> RGB:
-    """Extrusión 2.5D recta hacia abajo (grosor esculpido sin sensación de giro)."""
-    factor = 0.38 - 0.16 * depth_t
-    return (
-        clamp8(max(18, base[0] * factor)),
-        clamp8(max(18, base[1] * factor)),
-        clamp8(max(22, base[2] * factor)),
-    )
-
-
-# Mitad derecha de la M moderna 2.5D (espejada con simetría exacta en X -> 0 giro):
-# - Patas exteriores 100% verticales y rectas
-# - Hombros superiores con bisel moderno hacia el pico
-# - V central profunda y afilada
-# - Relieve 2.5D recto hacia abajo + bisel especular superior
-HALF_M = [
-    (0.00, 0.50),   # vértice interior superior de la V (en el centro)
-    (0.56, 0.00),   # cumbre afilada moderna
-    (0.84, 0.05),   # hombro exterior con bisel elegante
-    (1.00, 0.16),   # inicio de la pata exterior vertical
-    (1.00, 1.00),   # base exterior de la pata
-    (0.64, 1.00),   # base interior de la pata
-    (0.64, 0.38),   # cara interior vertical de la pata
-    (0.00, 0.86),   # punta afilada inferior de la V central
-]
 
 
 def point_in_poly(x: float, y: float, poly: list[tuple[float, float]]) -> bool:
@@ -111,45 +129,45 @@ def point_in_poly(x: float, y: float, poly: list[tuple[float, float]]) -> bool:
     return inside
 
 
-def in_m_front(ax: float, y: float) -> bool:
-    if ax < 0.0 or ax > 1.0 or y < 0.0 or y > 1.0:
-        return False
-    return point_in_poly(ax, y, HALF_M)
+def hit_iso_m(x: float, y: float) -> int:
+    """Devuelve 1 si toca la cinta principal, 2 si toca las cuñas, 0 si es fondo."""
+    if x < 0.0 or x > 1.0 or y < 0.0 or y > 1.0:
+        return 0
+    if point_in_poly(x, y, NORM_POLYS[0]):
+        return 1
+    if point_in_poly(x, y, NORM_POLYS[1]) or point_in_poly(x, y, NORM_POLYS[2]):
+        return 2
+    return 0
 
 
-# Precalcular máscara geométrica 2.5D simétrica una sola vez
+# Precalcular máscara geométrica exacta con supersampling 4x4 (proporción 1:1)
 MASK: list[list[tuple[str, float, float, float] | None]] = [
     [None for _ in range(W)] for _ in range(H)
 ]
 
+_DRAW = 24.0
+_OX = (W - _DRAW) * 0.5
+_OY = (H - _DRAW) * 0.5
+
 for _py in range(H):
     for _px in range(W):
-        front_hits = 0
-        bevel_hits = 0
-        under_hits = 0
-        depth_acc = 0.0
+        main_hits = 0
+        wedge_hits = 0
         for sy in range(4):
             for sx in range(4):
-                ax = abs((_px + (sx + 0.5) / 4.0 - 0.5) - CX) / HALF_W
-                fy = (_py + (sy + 0.5) / 4.0 - MY0) / (MY1 - MY0)
-                if in_m_front(ax, fy):
-                    front_hits += 1
-                    if not in_m_front(ax, fy - 0.065):
-                        bevel_hits += 1
-                else:
-                    for k in range(1, 11):
-                        t = k / 10.0
-                        if in_m_front(ax, fy - t * 0.115):
-                            under_hits += 1
-                            depth_acc += t
-                            break
-        fx_c = max(0.0, min(1.0, ((_px - CX) / HALF_W + 1.0) * 0.5))
-        fy_c = max(0.0, min(1.0, (_py + 0.5 - MY0) / (MY1 - MY0)))
-        if front_hits >= 7:
-            kind = "B" if bevel_hits >= 5 else "F"
+                fx = (_px + (sx + 0.5) / 4.0 - _OX) / _DRAW
+                fy = (_py + (sy + 0.5) / 4.0 - _OY) / _DRAW
+                h = hit_iso_m(fx, fy)
+                if h == 1:
+                    main_hits += 1
+                elif h == 2:
+                    wedge_hits += 1
+        fx_c = max(0.0, min(1.0, (_px + 0.5 - _OX) / _DRAW))
+        fy_c = max(0.0, min(1.0, (_py + 0.5 - _OY) / _DRAW))
+        total = main_hits + wedge_hits
+        if total >= 6:
+            kind = "M" if main_hits >= wedge_hits else "W"
             MASK[_py][_px] = (kind, fx_c, fy_c, 0.0)
-        elif front_hits + under_hits >= 7:
-            MASK[_py][_px] = ("U", fx_c, fy_c, depth_acc / max(1, under_hits))
 
 
 ColorFn = Callable[[float, float], RGB]
@@ -276,10 +294,7 @@ def render_grid(color_fn: ColorFn) -> list[list[RGB | None]]:
                 continue
             kind, fx, fy, depth_t = cell
             base = color_fn(fx, fy)
-            if kind in ("F", "B"):
-                grid[py][px] = shade_front(base, fx, fy, bevel=(kind == "B"))
-            else:
-                grid[py][px] = shade_extrude(base, depth_t, fy)
+            grid[py][px] = shade_front(base, fx, fy, wedge=(kind == "W"))
     return grid
 
 
