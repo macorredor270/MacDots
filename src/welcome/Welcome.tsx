@@ -2,9 +2,14 @@ import GLib from "gi://GLib"
 import Pango from "gi://Pango"
 import app from "ags/gtk4/app"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
-import { For, createState } from "ags"
+import { For, createComputed, createState } from "ags"
 import { execAsync } from "ags/process"
-import { PROJECT_DIR, activeModule, closeAllModules } from "../services/state"
+import {
+  ICONS_DIR,
+  PROJECT_DIR,
+  activeModule,
+  closeAllModules,
+} from "../services/state"
 import {
   checkRemoteUpdate,
   getLocalHeadSha,
@@ -82,6 +87,13 @@ const [checkingUpd, setCheckingUpd] = createState(false)
 
 let welcomeWin: Astal.Window | null = null
 
+const NAV_ITEMS: { id: WelcomeTab; label: string; icon: string }[] = [
+  { id: "bienvenida", label: "Bienvenida", icon: "arch.svg" },
+  { id: "atajos", label: "Atajos de teclado", icon: "desktop.svg" },
+  { id: "novedades", label: "Novedades", icon: "bar.svg" },
+  { id: "acerca", label: "Acerca de", icon: "display.svg" },
+]
+
 const SHORTCUT_GROUPS: {
   group: string
   items: { keys: string; desc: string }[]
@@ -89,23 +101,23 @@ const SHORTCUT_GROUPS: {
   {
     group: "Escritorio y lanzadores",
     items: [
-      { keys: "Super + Space", desc: "Lanzador de aplicaciones (Rofi)" },
+      { keys: "Super + D", desc: "Lanzador de aplicaciones (Rofi)" },
       { keys: "Super + Return", desc: "Abrir terminal (Kitty)" },
       { keys: "Super + ,", desc: "Ajustes del sistema" },
-      { keys: "Super + W", desc: "Selector de fondos" },
+      { keys: "Ctrl + Alt + W", desc: "Selector de fondos" },
       { keys: "Super + H", desc: "Bienvenida, atajos y novedades" },
       { keys: "Super + L", desc: "Bloquear sesión" },
     ],
   },
   {
-    group: "Ventanas y espacios",
+    group: "Ventanas, audio y capturas",
     items: [
       { keys: "Super + Q", desc: "Cerrar ventana activa" },
-      { keys: "Super + F", desc: "Pantalla completa" },
-      { keys: "Super + V", desc: "Alternar ventana flotante" },
-      { keys: "Super + 1–0", desc: "Cambiar al escritorio 1–10" },
+      { keys: "Super + F / V", desc: "Pantalla completa / Flotante" },
+      { keys: "Super + 1–0", desc: "Cambiar de escritorio (1–10)" },
       { keys: "Super + Shift + 1–0", desc: "Mover ventana al escritorio" },
-      { keys: "Print / Super + Shift + S", desc: "Captura de pantalla" },
+      { keys: "Ctrl + Alt + ↑ / ↓", desc: "Subir o bajar volumen" },
+      { keys: "Super + S / Shift + S", desc: "Captura de región / pantalla" },
     ],
   },
 ]
@@ -138,12 +150,38 @@ export function toggleWelcomeModal() {
   else openWelcomeModal("bienvenida")
 }
 
+function WlcPageHead(props: { title: string; subtitle: string }) {
+  return (
+    <box
+      orientation={Gtk.Orientation.VERTICAL}
+      cssClasses={["set-page-head"]}
+      spacing={3}
+    >
+      <label
+        cssClasses={["set-page-title-plain"]}
+        xalign={0}
+        label={props.title}
+      />
+      <label cssClasses={["set-page-sub"]} xalign={0} label={props.subtitle} />
+    </box>
+  )
+}
+
 export function Welcome(monitor: Gdk.Monitor) {
+  const showSideLogo = createComputed(
+    [welcomeVisible, activeTab],
+    (vis, tab) => vis && tab !== "acerca",
+  )
+  const showAboutLogo = createComputed(
+    [welcomeVisible, activeTab],
+    (vis, tab) => vis && tab === "acerca",
+  )
+
   return (
     <window
       name="welcome-modal"
       namespace="typetest-welcome"
-      cssClasses={["modal-backdrop"]}
+      cssClasses={["TransparentWindow"]}
       gdkmonitor={monitor}
       application={app}
       visible={welcomeVisible}
@@ -173,6 +211,7 @@ export function Welcome(monitor: Gdk.Monitor) {
         <box
           hexpand
           vexpand
+          cssClasses={["modal-backdrop"]}
           $={(bg: Gtk.Box) => {
             const click = new Gtk.GestureClick()
             click.connect("released", () => closeWelcomeModal())
@@ -180,73 +219,105 @@ export function Welcome(monitor: Gdk.Monitor) {
           }}
         />
 
+        {/* Misma arquitectura de 2 columnas que Ajustes: sidebar fija + contenido opaco */}
         <box
           $type="overlay"
           halign={Gtk.Align.CENTER}
           valign={Gtk.Align.CENTER}
-          orientation={Gtk.Orientation.VERTICAL}
-          cssClasses={["welcome-window"]}
-          widthRequest={900}
-          heightRequest={640}
+          cssClasses={["set-window", "wlc-window"]}
+          widthRequest={980}
+          heightRequest={620}
           overflow={Gtk.Overflow.HIDDEN}
         >
-          {/* Barra superior tipo terminal/sistema */}
-          <centerbox cssClasses={["upd-topbar"]}>
-            <box $type="start" spacing={10} valign={Gtk.Align.CENTER}>
-              <label cssClasses={["upd-title"]} label="MacDots" />
-              <label
-                cssClasses={["upd-branch-pill"]}
-                label={aboutInfo((a) => `main · ${a.commit}`)}
-              />
+          {/* Barra lateral izquierda */}
+          <box
+            orientation={Gtk.Orientation.VERTICAL}
+            cssClasses={["set-sidebar"]}
+            widthRequest={242}
+          >
+            <box
+              orientation={Gtk.Orientation.VERTICAL}
+              cssClasses={["wlc-side-brand"]}
+              spacing={6}
+            >
+              <MacAscii3D active={showSideLogo} height={66} />
+              <centerbox>
+                <label
+                  $type="start"
+                  cssClasses={["set-brand-title"]}
+                  label="MacDots"
+                />
+                <label
+                  $type="end"
+                  cssClasses={["upd-branch-pill"]}
+                  label={aboutInfo((a) => a.commit)}
+                />
+              </centerbox>
             </box>
-            <box $type="end" spacing={8} valign={Gtk.Align.CENTER}>
-              <label
-                cssClasses={["upd-status-txt"]}
-                label={aboutInfo((a) => a.wm)}
-              />
-              <button
-                cssClasses={["set-close-btn"]}
-                tooltipText="Cerrar (Esc)"
-                onClicked={() => closeWelcomeModal()}
-              >
-                <label label="×" />
-              </button>
-            </box>
-          </centerbox>
 
-          {/* Hero con logo 3D ASCII real (raycaster analítico) */}
-          <box cssClasses={["upd-hero"]} orientation={Gtk.Orientation.VERTICAL}>
-            <MacAscii3D
-              active={welcomeVisible}
-              height={136}
-              subtitle="macdots · Arch / CachyOS + Hyprland"
-            />
-          </box>
-
-          {/* Navegación por pestañas */}
-          <box cssClasses={["welcome-tabs-bar"]}>
-            <box cssClasses={["set-segmented"]} homogeneous hexpand>
-              {(
-                [
-                  { id: "bienvenida", lbl: "Bienvenida" },
-                  { id: "atajos", lbl: "Atajos" },
-                  { id: "novedades", lbl: "Novedades" },
-                  { id: "acerca", lbl: "Acerca de" },
-                ] as { id: WelcomeTab; lbl: string }[]
-              ).map((t) => (
+            <box
+              orientation={Gtk.Orientation.VERTICAL}
+              cssClasses={["set-nav-scroll"]}
+              spacing={4}
+              vexpand
+            >
+              {NAV_ITEMS.map((item) => (
                 <button
                   cssClasses={activeTab((cur) =>
-                    cur === t.id ? ["set-seg-btn", "active"] : ["set-seg-btn"],
+                    cur === item.id
+                      ? ["set-nav-item", "active"]
+                      : ["set-nav-item"],
                   )}
-                  onClicked={() => setActiveTab(t.id)}
+                  onClicked={() => setActiveTab(item.id)}
                 >
-                  <label label={t.lbl} />
+                  <centerbox hexpand>
+                    <box $type="start" spacing={10} valign={Gtk.Align.CENTER}>
+                      <image
+                        file={`${ICONS_DIR}/${item.icon}`}
+                        pixelSize={16}
+                        cssClasses={["set-nav-icon"]}
+                      />
+                      <label label={item.label} />
+                    </box>
+                    {item.id === "novedades" ? (
+                      <box
+                        $type="end"
+                        valign={Gtk.Align.CENTER}
+                        cssClasses={["upd-dot", "ok"]}
+                        visible={updateStatus((u) => u.available)}
+                      />
+                    ) : (
+                      <box $type="end" />
+                    )}
+                  </centerbox>
                 </button>
               ))}
             </box>
+
+            <box
+              orientation={Gtk.Orientation.VERTICAL}
+              cssClasses={["set-side-foot"]}
+              spacing={6}
+            >
+              <button
+                cssClasses={["set-btn"]}
+                onClicked={() => {
+                  closeWelcomeModal()
+                  openUpdaterModal(false)
+                }}
+              >
+                <label label="Abrir actualizador" />
+              </button>
+              <button
+                cssClasses={["set-btn"]}
+                onClicked={() => closeWelcomeModal()}
+              >
+                <label label="Cerrar (Esc)" />
+              </button>
+            </box>
           </box>
 
-          {/* Cuerpo scrollable */}
+          {/* Panel de contenido derecho */}
           <Gtk.ScrolledWindow
             hscrollbarPolicy={Gtk.PolicyType.NEVER}
             propagateNaturalWidth={false}
@@ -256,234 +327,203 @@ export function Welcome(monitor: Gdk.Monitor) {
           >
             <box
               orientation={Gtk.Orientation.VERTICAL}
-              cssClasses={["welcome-body"]}
-              spacing={14}
+              cssClasses={["set-content"]}
+              spacing={18}
             >
-              {/* ── TAB: BIENVENIDA ── */}
+              {/* ── 1. BIENVENIDA ── */}
               <box
                 orientation={Gtk.Orientation.VERTICAL}
-                spacing={14}
+                spacing={16}
                 visible={activeTab((t) => t === "bienvenida")}
               >
-                <box spacing={14} homogeneous>
-                  {/* Tarjeta estilo fastfetch / terminal */}
-                  <box
-                    orientation={Gtk.Orientation.VERTICAL}
-                    cssClasses={["wlc-term-card"]}
-                    spacing={8}
-                  >
-                    <label
-                      cssClasses={["wlc-term-hdr"]}
-                      xalign={0}
-                      label={`${GLib.get_user_name()}@macdots — resumen`}
-                    />
-                    <box
-                      orientation={Gtk.Orientation.VERTICAL}
-                      spacing={5}
-                      cssClasses={["wlc-kv-list"]}
-                    >
-                      <box spacing={10}>
-                        <label
-                          cssClasses={["wlc-k"]}
-                          widthRequest={74}
-                          xalign={0}
-                          label="SO"
-                        />
-                        <label
-                          cssClasses={["wlc-v"]}
-                          xalign={0}
-                          ellipsize={Pango.EllipsizeMode.END}
-                          label={aboutInfo((a) => a.os)}
-                        />
-                      </box>
-                      <box spacing={10}>
-                        <label
-                          cssClasses={["wlc-k"]}
-                          widthRequest={74}
-                          xalign={0}
-                          label="Kernel"
-                        />
-                        <label
-                          cssClasses={["wlc-v"]}
-                          xalign={0}
-                          ellipsize={Pango.EllipsizeMode.END}
-                          label={aboutInfo((a) => a.kernel)}
-                        />
-                      </box>
-                      <box spacing={10}>
-                        <label
-                          cssClasses={["wlc-k"]}
-                          widthRequest={74}
-                          xalign={0}
-                          label="Compositor"
-                        />
-                        <label
-                          cssClasses={["wlc-v"]}
-                          xalign={0}
-                          ellipsize={Pango.EllipsizeMode.END}
-                          label={aboutInfo((a) => a.wm)}
-                        />
-                      </box>
-                      <box spacing={10}>
-                        <label
-                          cssClasses={["wlc-k"]}
-                          widthRequest={74}
-                          xalign={0}
-                          label="Shell"
-                        />
-                        <label
-                          cssClasses={["wlc-v"]}
-                          xalign={0}
-                          label="AGS v3 · GTK4 · Rust shell-core"
-                        />
-                      </box>
-                      <box spacing={10}>
-                        <label
-                          cssClasses={["wlc-k"]}
-                          widthRequest={74}
-                          xalign={0}
-                          label="Memoria"
-                        />
-                        <label
-                          cssClasses={["wlc-v"]}
-                          xalign={0}
-                          label={aboutInfo((a) => a.mem)}
-                        />
-                      </box>
-                    </box>
-                  </box>
+                <WlcPageHead
+                  title="Bienvenido a MacDots"
+                  subtitle="Entorno Arch / CachyOS + Hyprland · Geist & Liquid Glass"
+                />
 
-                  {/* Acciones rápidas */}
-                  <box
-                    orientation={Gtk.Orientation.VERTICAL}
-                    cssClasses={["wlc-term-card"]}
-                    spacing={8}
-                  >
-                    <label
-                      cssClasses={["wlc-term-hdr"]}
-                      xalign={0}
-                      label="Accesos directos"
-                    />
-                    <box orientation={Gtk.Orientation.VERTICAL} spacing={6}>
-                      <button
-                        cssClasses={["wlc-action-row"]}
-                        onClicked={() => {
-                          closeWelcomeModal()
-                          openTaskManager()
-                        }}
-                      >
-                        <centerbox hexpand>
-                          <label
-                            $type="start"
-                            cssClasses={["set-row-title"]}
-                            label="Administrador de tareas"
-                          />
-                          <label
-                            $type="end"
-                            cssClasses={["menu-kbd"]}
-                            label="Logo Arch"
-                          />
-                        </centerbox>
-                      </button>
-                      <button
-                        cssClasses={["wlc-action-row"]}
-                        onClicked={() => {
-                          closeWelcomeModal()
-                          openSettingsModal("escritorio")
-                        }}
-                      >
-                        <centerbox hexpand>
-                          <label
-                            $type="start"
-                            cssClasses={["set-row-title"]}
-                            label="Ajustes del sistema"
-                          />
-                          <label
-                            $type="end"
-                            cssClasses={["menu-kbd"]}
-                            label="Super + ,"
-                          />
-                        </centerbox>
-                      </button>
-                      <button
-                        cssClasses={["wlc-action-row"]}
-                        onClicked={() => {
-                          closeWelcomeModal()
-                          openFondosModal()
-                        }}
-                      >
-                        <centerbox hexpand>
-                          <label
-                            $type="start"
-                            cssClasses={["set-row-title"]}
-                            label="Selector de fondos"
-                          />
-                          <label
-                            $type="end"
-                            cssClasses={["menu-kbd"]}
-                            label="Super + W"
-                          />
-                        </centerbox>
-                      </button>
-                      <button
-                        cssClasses={["wlc-action-row"]}
-                        onClicked={() => {
-                          closeWelcomeModal()
-                          openUpdaterModal(false)
-                        }}
-                      >
-                        <centerbox hexpand>
-                          <label
-                            $type="start"
-                            cssClasses={["set-row-title"]}
-                            label="Actualizador nativo"
-                          />
-                          <label
-                            $type="end"
-                            cssClasses={["menu-kbd"]}
-                            label="origin/main"
-                          />
-                        </centerbox>
-                      </button>
+                <box
+                  orientation={Gtk.Orientation.VERTICAL}
+                  cssClasses={["set-group"]}
+                >
+                  <centerbox cssClasses={["set-row"]}>
+                    <box
+                      $type="start"
+                      orientation={Gtk.Orientation.VERTICAL}
+                      spacing={2}
+                    >
+                      <label
+                        cssClasses={["set-row-title"]}
+                        xalign={0}
+                        label="Administrador de tareas"
+                      />
+                      <label
+                        cssClasses={["set-row-desc"]}
+                        xalign={0}
+                        label="Monitor nativo de CPU, RAM y procesos estilo btop"
+                      />
                     </box>
-                  </box>
+                    <button
+                      $type="end"
+                      cssClasses={["set-btn"]}
+                      valign={Gtk.Align.CENTER}
+                      onClicked={() => {
+                        closeWelcomeModal()
+                        openTaskManager()
+                      }}
+                    >
+                      <label label="Abrir" />
+                    </button>
+                  </centerbox>
+
+                  <centerbox cssClasses={["set-row"]}>
+                    <box
+                      $type="start"
+                      orientation={Gtk.Orientation.VERTICAL}
+                      spacing={2}
+                    >
+                      <label
+                        cssClasses={["set-row-title"]}
+                        xalign={0}
+                        label="Ajustes del sistema"
+                      />
+                      <label
+                        cssClasses={["set-row-desc"]}
+                        xalign={0}
+                        label="Hyprland, barra, pantallas, audio, Wi-Fi y Bluetooth en tiempo real"
+                      />
+                    </box>
+                    <button
+                      $type="end"
+                      cssClasses={["set-btn"]}
+                      valign={Gtk.Align.CENTER}
+                      onClicked={() => {
+                        closeWelcomeModal()
+                        openSettingsModal("escritorio")
+                      }}
+                    >
+                      <label label="Super + ," />
+                    </button>
+                  </centerbox>
+
+                  <centerbox cssClasses={["set-row"]}>
+                    <box
+                      $type="start"
+                      orientation={Gtk.Orientation.VERTICAL}
+                      spacing={2}
+                    >
+                      <label
+                        cssClasses={["set-row-title"]}
+                        xalign={0}
+                        label="Selector de fondos"
+                      />
+                      <label
+                        cssClasses={["set-row-desc"]}
+                        xalign={0}
+                        label="Galería rápida con transición suave y desenfoque automático"
+                      />
+                    </box>
+                    <button
+                      $type="end"
+                      cssClasses={["set-btn"]}
+                      valign={Gtk.Align.CENTER}
+                      onClicked={() => {
+                        closeWelcomeModal()
+                        openFondosModal()
+                      }}
+                    >
+                      <label label="Ctrl + Alt + W" />
+                    </button>
+                  </centerbox>
                 </box>
 
-                <box cssClasses={["wlc-tip-bar"]} spacing={10}>
-                  <label cssClasses={["wlc-k"]} label="TIP" />
+                <box orientation={Gtk.Orientation.VERTICAL} spacing={6}>
                   <label
-                    cssClasses={["set-row-sub"]}
+                    cssClasses={["set-sub-lbl"]}
                     xalign={0}
-                    wrap
-                    label="Clic izquierdo en el logo de Arch abre el menú rápido; clic derecho lanza Rofi directamente. Pulsa Super + H en cualquier momento para volver aquí."
+                    label="Resumen del sistema"
                   />
+                  <box
+                    orientation={Gtk.Orientation.VERTICAL}
+                    cssClasses={["set-group"]}
+                  >
+                    <centerbox cssClasses={["set-info-row"]}>
+                      <label
+                        $type="start"
+                        cssClasses={["set-info-lbl"]}
+                        label="Sistema"
+                      />
+                      <label
+                        $type="end"
+                        cssClasses={["set-info-val"]}
+                        label={aboutInfo((a) => a.os)}
+                      />
+                    </centerbox>
+                    <centerbox cssClasses={["set-info-row"]}>
+                      <label
+                        $type="start"
+                        cssClasses={["set-info-lbl"]}
+                        label="Compositor"
+                      />
+                      <label
+                        $type="end"
+                        cssClasses={["set-info-val"]}
+                        label={aboutInfo((a) => a.wm)}
+                      />
+                    </centerbox>
+                    <centerbox cssClasses={["set-info-row"]}>
+                      <label
+                        $type="start"
+                        cssClasses={["set-info-lbl"]}
+                        label="Kernel"
+                      />
+                      <label
+                        $type="end"
+                        cssClasses={["set-info-val"]}
+                        label={aboutInfo((a) => a.kernel)}
+                      />
+                    </centerbox>
+                    <centerbox cssClasses={["set-info-row"]}>
+                      <label
+                        $type="start"
+                        cssClasses={["set-info-lbl"]}
+                        label="Memoria"
+                      />
+                      <label
+                        $type="end"
+                        cssClasses={["set-info-val"]}
+                        label={aboutInfo((a) => a.mem)}
+                      />
+                    </centerbox>
+                  </box>
                 </box>
               </box>
 
-              {/* ── TAB: ATAJOS ── */}
+              {/* ── 2. ATAJOS ── */}
               <box
-                spacing={14}
-                homogeneous
+                orientation={Gtk.Orientation.VERTICAL}
+                spacing={16}
                 visible={activeTab((t) => t === "atajos")}
               >
+                <WlcPageHead
+                  title="Atajos de teclado"
+                  subtitle="Definidos en config/hypr/hyprland.lua"
+                />
                 {SHORTCUT_GROUPS.map((grp) => (
-                  <box
-                    orientation={Gtk.Orientation.VERTICAL}
-                    cssClasses={["wlc-term-card"]}
-                    spacing={8}
-                  >
+                  <box orientation={Gtk.Orientation.VERTICAL} spacing={6}>
                     <label
-                      cssClasses={["wlc-term-hdr"]}
+                      cssClasses={["set-sub-lbl"]}
                       xalign={0}
                       label={grp.group}
                     />
-                    <box orientation={Gtk.Orientation.VERTICAL} spacing={4}>
+                    <box
+                      orientation={Gtk.Orientation.VERTICAL}
+                      cssClasses={["set-group"]}
+                    >
                       {grp.items.map((sc) => (
-                        <centerbox cssClasses={["wlc-kbd-row"]}>
+                        <centerbox cssClasses={["set-info-row"]}>
                           <label
                             $type="start"
-                            cssClasses={["set-row-sub"]}
-                            xalign={0}
+                            cssClasses={["set-row-title"]}
                             label={sc.desc}
                           />
                           <label
@@ -498,14 +538,22 @@ export function Welcome(monitor: Gdk.Monitor) {
                 ))}
               </box>
 
-              {/* ── TAB: NOVEDADES ── */}
+              {/* ── 3. NOVEDADES ── */}
               <box
                 orientation={Gtk.Orientation.VERTICAL}
-                spacing={12}
+                spacing={16}
                 visible={activeTab((t) => t === "novedades")}
               >
-                <box cssClasses={["wlc-term-card"]}>
-                  <centerbox hexpand>
+                <WlcPageHead
+                  title="Novedades y actualizaciones"
+                  subtitle="Comprobación discreta automática contra origin/main"
+                />
+
+                <box
+                  orientation={Gtk.Orientation.VERTICAL}
+                  cssClasses={["set-group"]}
+                >
+                  <centerbox cssClasses={["set-row"]}>
                     <box
                       $type="start"
                       orientation={Gtk.Orientation.VERTICAL}
@@ -516,17 +564,17 @@ export function Welcome(monitor: Gdk.Monitor) {
                         xalign={0}
                         label={updateStatus((u) =>
                           u.available
-                            ? `Nueva versión disponible en origin/main (${u.remoteSha})`
-                            : "MacDots está actualizado",
+                            ? `Actualización disponible (${u.remoteSha})`
+                            : "MacDots está al día",
                         )}
                       />
                       <label
-                        cssClasses={["wlc-k"]}
+                        cssClasses={["set-row-desc"]}
                         xalign={0}
                         label={updateStatus((u) =>
                           u.checkedAt
-                            ? `local ${u.localSha || "—"} · remoto ${u.remoteSha || "—"} · comprobado ${u.checkedAt}`
-                            : "Comprobación automática discreta cada 4 h (con jitter)",
+                            ? `Local ${u.localSha || "—"} · Remoto ${u.remoteSha || "—"} · Comprobado ${u.checkedAt}`
+                            : "Pulsa Comprobar o abre el actualizador nativo",
                         )}
                       />
                     </box>
@@ -548,217 +596,173 @@ export function Welcome(monitor: Gdk.Monitor) {
                         />
                       </button>
                       <button
-                        cssClasses={["set-btn-primary"]}
+                        cssClasses={["set-btn", "primary"]}
                         onClicked={() => {
                           closeWelcomeModal()
                           openUpdaterModal(true)
                         }}
                       >
-                        <label label="Abrir actualizador" />
+                        <label label="Actualizar ahora" />
                       </button>
                     </box>
                   </centerbox>
                 </box>
 
-                <box
-                  orientation={Gtk.Orientation.VERTICAL}
-                  cssClasses={["wlc-term-card"]}
-                  spacing={6}
-                >
+                <box orientation={Gtk.Orientation.VERTICAL} spacing={6}>
                   <label
-                    cssClasses={["wlc-term-hdr"]}
+                    cssClasses={["set-sub-lbl"]}
                     xalign={0}
-                    label="git log --oneline -12"
+                    label="Últimos cambios"
                   />
-                  <box orientation={Gtk.Orientation.VERTICAL} spacing={3}>
+                  <box
+                    orientation={Gtk.Orientation.VERTICAL}
+                    cssClasses={["set-group"]}
+                  >
                     <For each={changelog} id={(l) => l}>
                       {(line: string) => (
-                        <label
-                          cssClasses={["upd-line", "upd-plain"]}
-                          xalign={0}
-                          ellipsize={Pango.EllipsizeMode.END}
-                          maxWidthChars={96}
-                          label={line}
-                        />
+                        <box cssClasses={["set-info-row"]}>
+                          <label
+                            cssClasses={["upd-line"]}
+                            xalign={0}
+                            ellipsize={Pango.EllipsizeMode.END}
+                            maxWidthChars={76}
+                            label={line}
+                          />
+                        </box>
                       )}
                     </For>
                   </box>
                 </box>
               </box>
 
-              {/* ── TAB: ACERCA DE ── */}
+              {/* ── 4. ACERCA DE ── */}
               <box
                 orientation={Gtk.Orientation.VERTICAL}
-                spacing={12}
+                spacing={16}
                 visible={activeTab((t) => t === "acerca")}
               >
-                <box spacing={14} homogeneous>
-                  <box
-                    orientation={Gtk.Orientation.VERTICAL}
-                    cssClasses={["wlc-term-card"]}
-                    spacing={8}
-                  >
-                    <label
-                      cssClasses={["wlc-term-hdr"]}
-                      xalign={0}
-                      label="Proyecto MacDots"
-                    />
-                    <box orientation={Gtk.Orientation.VERTICAL} spacing={5}>
-                      <box spacing={10}>
-                        <label
-                          cssClasses={["wlc-k"]}
-                          widthRequest={82}
-                          xalign={0}
-                          label="Autor"
-                        />
-                        <label
-                          cssClasses={["wlc-v"]}
-                          xalign={0}
-                          label="macorredor270"
-                        />
-                      </box>
-                      <box spacing={10}>
-                        <label
-                          cssClasses={["wlc-k"]}
-                          widthRequest={82}
-                          xalign={0}
-                          label="Commit"
-                        />
-                        <label
-                          cssClasses={["wlc-v"]}
-                          xalign={0}
-                          label={aboutInfo((a) => a.commit)}
-                        />
-                      </box>
-                      <box spacing={10}>
-                        <label
-                          cssClasses={["wlc-k"]}
-                          widthRequest={82}
-                          xalign={0}
-                          label="Repositorio"
-                        />
-                        <label
-                          cssClasses={["wlc-v"]}
-                          xalign={0}
-                          label={aboutInfo((a) => a.repo)}
-                        />
-                      </box>
-                      <box spacing={10}>
-                        <label
-                          cssClasses={["wlc-k"]}
-                          widthRequest={82}
-                          xalign={0}
-                          label="Ruta local"
-                        />
-                        <label
-                          cssClasses={["wlc-v"]}
-                          xalign={0}
-                          ellipsize={Pango.EllipsizeMode.END}
-                          label={PROJECT_DIR}
-                        />
-                      </box>
-                    </box>
-                  </box>
+                <WlcPageHead
+                  title="Acerca de MacDots"
+                  subtitle="Diseño sobrio de escritorio para Arch Linux / CachyOS + Hyprland"
+                />
 
-                  <box
-                    orientation={Gtk.Orientation.VERTICAL}
-                    cssClasses={["wlc-term-card"]}
-                    spacing={8}
-                  >
-                    <label
-                      cssClasses={["wlc-term-hdr"]}
-                      xalign={0}
-                      label="Hardware detectado"
-                    />
-                    <box orientation={Gtk.Orientation.VERTICAL} spacing={5}>
-                      <box spacing={10}>
-                        <label
-                          cssClasses={["wlc-k"]}
-                          widthRequest={64}
-                          xalign={0}
-                          label="CPU"
-                        />
-                        <label
-                          cssClasses={["wlc-v"]}
-                          xalign={0}
-                          ellipsize={Pango.EllipsizeMode.END}
-                          label={aboutInfo((a) => a.cpu)}
-                        />
-                      </box>
-                      <box spacing={10}>
-                        <label
-                          cssClasses={["wlc-k"]}
-                          widthRequest={64}
-                          xalign={0}
-                          label="GPU"
-                        />
-                        <label
-                          cssClasses={["wlc-v"]}
-                          xalign={0}
-                          ellipsize={Pango.EllipsizeMode.END}
-                          label={aboutInfo((a) => a.gpu)}
-                        />
-                      </box>
-                      <box spacing={10}>
-                        <label
-                          cssClasses={["wlc-k"]}
-                          widthRequest={64}
-                          xalign={0}
-                          label="RAM"
-                        />
-                        <label
-                          cssClasses={["wlc-v"]}
-                          xalign={0}
-                          label={aboutInfo((a) => a.mem)}
-                        />
-                      </box>
-                      <box spacing={10}>
-                        <label
-                          cssClasses={["wlc-k"]}
-                          widthRequest={64}
-                          xalign={0}
-                          label="Kernel"
-                        />
-                        <label
-                          cssClasses={["wlc-v"]}
-                          xalign={0}
-                          ellipsize={Pango.EllipsizeMode.END}
-                          label={aboutInfo((a) => a.kernel)}
-                        />
-                      </box>
-                    </box>
-                  </box>
+                <box
+                  cssClasses={["upd-hero", "set-about-hero"]}
+                  orientation={Gtk.Orientation.VERTICAL}
+                >
+                  <MacAscii3D
+                    active={showAboutLogo}
+                    height={146}
+                    subtitle="macdots · Arch / CachyOS + Hyprland"
+                  />
                 </box>
 
-                <centerbox cssClasses={["wlc-tip-bar"]}>
-                  <label
-                    $type="start"
-                    cssClasses={["set-row-sub"]}
-                    label="Stack: AGS v3 + GTK4 + TypeScript · Rust (shell-core, instalador, mac) · Hyprland Lua"
-                  />
-                  <box $type="end" spacing={8}>
-                    <button
-                      cssClasses={["set-btn"]}
-                      onClicked={() => {
-                        execAsync([
-                          "xdg-open",
-                          "https://github.com/macorredor270/MacDots",
-                        ]).catch(() => {})
-                      }}
-                    >
-                      <label label="Abrir GitHub" />
-                    </button>
-                    <button
-                      cssClasses={["set-btn-primary"]}
-                      onClicked={() => {
-                        closeWelcomeModal()
-                        openUpdaterModal(false)
-                      }}
-                    >
-                      <label label="Actualizador" />
-                    </button>
-                  </box>
-                </centerbox>
+                <box
+                  orientation={Gtk.Orientation.VERTICAL}
+                  cssClasses={["set-group"]}
+                >
+                  <centerbox cssClasses={["set-info-row"]}>
+                    <label
+                      $type="start"
+                      cssClasses={["set-info-lbl"]}
+                      label="Autor"
+                    />
+                    <label
+                      $type="end"
+                      cssClasses={["set-info-val"]}
+                      label="macorredor270"
+                    />
+                  </centerbox>
+                  <centerbox cssClasses={["set-info-row"]}>
+                    <label
+                      $type="start"
+                      cssClasses={["set-info-lbl"]}
+                      label="Repositorio"
+                    />
+                    <label
+                      $type="end"
+                      cssClasses={["set-info-val"]}
+                      label={aboutInfo((a) => a.repo)}
+                    />
+                  </centerbox>
+                  <centerbox cssClasses={["set-info-row"]}>
+                    <label
+                      $type="start"
+                      cssClasses={["set-info-lbl"]}
+                      label="Commit local"
+                    />
+                    <label
+                      $type="end"
+                      cssClasses={["set-info-val"]}
+                      label={aboutInfo((a) => a.commit)}
+                    />
+                  </centerbox>
+                  <centerbox cssClasses={["set-info-row"]}>
+                    <label
+                      $type="start"
+                      cssClasses={["set-info-lbl"]}
+                      label="CPU"
+                    />
+                    <label
+                      $type="end"
+                      cssClasses={["set-info-val"]}
+                      ellipsize={Pango.EllipsizeMode.END}
+                      maxWidthChars={48}
+                      label={aboutInfo((a) => a.cpu)}
+                    />
+                  </centerbox>
+                  <centerbox cssClasses={["set-info-row"]}>
+                    <label
+                      $type="start"
+                      cssClasses={["set-info-lbl"]}
+                      label="GPU"
+                    />
+                    <label
+                      $type="end"
+                      cssClasses={["set-info-val"]}
+                      ellipsize={Pango.EllipsizeMode.END}
+                      maxWidthChars={48}
+                      label={aboutInfo((a) => a.gpu)}
+                    />
+                  </centerbox>
+                  <centerbox cssClasses={["set-info-row"]}>
+                    <label
+                      $type="start"
+                      cssClasses={["set-info-lbl"]}
+                      label="Ruta local"
+                    />
+                    <label
+                      $type="end"
+                      cssClasses={["set-info-val"]}
+                      ellipsize={Pango.EllipsizeMode.END}
+                      maxWidthChars={48}
+                      label={PROJECT_DIR}
+                    />
+                  </centerbox>
+                </box>
+
+                <box spacing={10} halign={Gtk.Align.END}>
+                  <button
+                    cssClasses={["set-btn"]}
+                    onClicked={() => {
+                      execAsync([
+                        "xdg-open",
+                        "https://github.com/macorredor270/MacDots",
+                      ]).catch(() => {})
+                    }}
+                  >
+                    <label label="Abrir GitHub" />
+                  </button>
+                  <button
+                    cssClasses={["set-btn", "primary"]}
+                    onClicked={() => {
+                      closeWelcomeModal()
+                      openUpdaterModal(false)
+                    }}
+                  >
+                    <label label="Actualizador" />
+                  </button>
+                </box>
               </box>
             </box>
           </Gtk.ScrolledWindow>

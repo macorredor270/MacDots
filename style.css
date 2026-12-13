@@ -1872,13 +1872,17 @@ tooltip {
 
 .welcome-window,
 .upd-window {
-  background-color: var(--glass-fondos);
+  background-color: rgba(13, 13, 16, 0.96);
   color: var(--fg-primary);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
   box-shadow:
     var(--shadow-lg),
     inset 0 1px 0 var(--border-highlight);
+}
+.wlc-side-brand {
+  padding: 14px 16px 12px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 .upd-topbar {
@@ -1922,7 +1926,7 @@ tooltip {
 }
 
 .upd-hero {
-  background-color: rgba(6, 6, 8, 0.78);
+  background-color: rgba(9, 9, 11, 0.96);
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   padding: 6px 12px;
 }

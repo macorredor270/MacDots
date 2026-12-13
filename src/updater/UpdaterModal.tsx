@@ -426,7 +426,7 @@ export function UpdaterModal(monitor: Gdk.Monitor) {
                 <label label="Cerrar" />
               </button>
               <button
-                cssClasses={["set-btn-primary"]}
+                cssClasses={["set-btn", "primary"]}
                 sensitive={runPhase((p) => p !== "running")}
                 onClicked={() => runNativeUpdate()}
               >
