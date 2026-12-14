@@ -8,7 +8,7 @@
 **Un escritorio completo para Arch y CachyOS con Hyprland: se instala con una orden y se actualiza con un botón.**
 
 <p>
-  <img src="https://img.shields.io/badge/MacDots-v1.0-EDEDED?style=flat-square&labelColor=111114" alt="MacDots v1.0" />
+  <img src="https://img.shields.io/badge/MacDots-v1.1-EDEDED?style=flat-square&labelColor=111114" alt="MacDots v1.1" />
   <img src="https://img.shields.io/badge/OS-Arch%20%7C%20CachyOS-0C0C0E?style=flat-square&logo=archlinux&logoColor=EDEDED" alt="Arch / CachyOS" />
   <img src="https://img.shields.io/badge/WM-Hyprland-0C0C0E?style=flat-square&logo=wayland&logoColor=EDEDED" alt="Hyprland" />
   <img src="https://img.shields.io/badge/Shell-AGS%20v3%20%2B%20GTK4-0C0C0E?style=flat-square&logo=typescript&logoColor=EDEDED" alt="AGS v3 + GTK4" />
@@ -24,6 +24,10 @@
 <img src="docs/assets/shot-desktop.jpg" alt="Escritorio MacDots con la barra y una terminal" width="100%" />
 
 </div>
+
+---
+
+**[La guía completa, con todas las capturas →](docs/GUIA.md)**
 
 ---
 
@@ -172,12 +176,12 @@ Para quitar la animación: `sudo rm /etc/mkinitcpio.conf.d/90-macdots-plymouth.c
 | `Super + D` | Lanzador de aplicaciones (`rofi` con búsqueda difusa `fzf`) |
 | `Super + ,` | Panel de Ajustes de `MacDots` (Hyprland, Barra, Audio, Red, BT, Energía, Acerca de) |
 | `Super + H` | Bienvenida, atajos, novedades, actualizador nativo y Acerca de |
-| `Clic izq. logo Arch` | Menú rápido (Administrador de tareas `btop`, Apps, Ajustes, Fondos, Ayuda, Acerca de) |
+| `Clic izq. logo Arch` | Menú rápido (Administrador de tareas, Apps, Ajustes, Fondos, Ayuda, Acerca de) |
 | `Super + Q` | Cerrar ventana activa |
 | `Super + 1–0` | Cambiar de escritorio (`Shift` mueve la ventana) |
 | `Ctrl + Alt + W` | Selector de fondos de pantalla (`Super + Shift + W` aleatorio) |
 | `Super + S` / `Super + Shift + S` | Captura de región / pantalla completa al portapapeles |
-| `Super + V` | Historial del portapapeles (`rofi-clipboard`) |
+| `Super + Shift + V` | Historial del portapapeles (`rofi-clipboard`) |
 | `Super + Shift + A` / `R` / `C` | Anotar captura / grabar pantalla / cuentagotas |
 | `Super + N` | Centro de notificaciones |
 | `Super + M` | Chat de la comunidad (`F11` pantalla completa) |
@@ -232,7 +236,8 @@ cargo build --release --workspace
 
 # TypeScript y Python
 npx -y -p typescript tsc --noEmit --skipLibCheck -p tsconfig.json
-python3 -m unittest discover -s tests
+sh tests/actualizador.sh
+python3 -m unittest discover -s server
 
 # Verificar configuración de Hyprland y Rofi
 Hyprland --verify-config -c config/hypr/hyprland.lua

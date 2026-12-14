@@ -95,7 +95,7 @@ printf '{"community": true, "nick": "neo", "frase": "sigo al conejo blanco"}\n' 
 
 # ── La barra ─────────────────────────────────────────────────────────
 cp -r "$repo/app.tsx" "$repo/style.css" "$repo/src" "$repo/assets" "$repo/i18n" "$repo/config" "$repo/scripts" \
-  "$repo/env.d.ts" "$repo/tsconfig.json" "$repo/package.json" "$repo/@girs" "$t/app/"
+  "$repo/env.d.ts" "$repo/tsconfig.json" "$repo/package.json" "$repo/@girs" "$repo/actualizar.sh" "$t/app/"
 git -C "$repo" rev-parse HEAD >/dev/null && cp -r "$repo/.git" "$t/app/"
 # Con la Bienvenida ya vista, no se abre sola encima de las capturas.
 mkdir -p "$h/.local/state/macdots" "$t/app/target/release"
@@ -186,6 +186,123 @@ pedir toggle-fondos
 pausa 3
 foto shot-fondos
 pedir toggle-fondos
+
+# ── Galería completa (docs/CAPTURAS.md) ──────────────────────────────
+# CAPTURAS_BIN: carpeta con shell-core e instalador ya compilados.
+bin=${CAPTURAS_BIN:-}
+if [ -n "$bin" ] && [ -x "$bin/shell-core" ] && [ -x "$bin/instalador" ]; then
+salida=$repo/docs/assets/galeria
+mkdir -p "$salida"
+echo "galería en $salida:"
+tec() { dentro wtype "$@"; }
+decir() { "$py" - "$1" <<'PY'
+import hashlib, json, sys, urllib.request
+clave = hashlib.sha256(b"trinity").hexdigest()
+r = urllib.request.Request("http://127.0.0.1:8798/mensajes", json.dumps({"texto": sys.argv[1]}).encode(),
+    {"Authorization": "Bearer " + clave, "Content-Type": "application/json"}, method="POST")
+urllib.request.urlopen(r, timeout=20)
+PY
+}
+apagar() { kill -- -"$(ps -o pgid= "$(cat "$t/barra.pid")" | tr -d ' ')" 2>/dev/null; rm -f "$t/barra.pid"; pausa 1; }
+encender() {
+  dentro setsid -f dbus-run-session --config-file="$t/bus.conf" -- sh -c \
+    "echo \$\$ >'$t/barra.pid'; echo \$DBUS_SESSION_BUS_ADDRESS >'$t/bus'; exec '$t/shell' >>'$t/barra.log' 2>&1"
+  pausa 9
+}
+for p in escritorio barra pantallas audio comunidad acerca; do
+  pedir toggle-settings "$p"; foto "ajustes-$p"; pedir toggle-settings
+done
+# El de sonido y red no: enseña el nombre de la Wi-Fi de casa.
+for m in menu clock system workspaces; do
+  pedir module "$m"; foto "desplegable-$m"; pedir module "$m"
+done
+decir "¿Habéis visto el aviso con botones para silenciar?"; foto aviso-chat
+pausa 7
+
+# Solo los procesos del escritorio: nada de lo que haya abierto en este equipo.
+rm -f "$t/app/target/release/shell-core"
+cat >"$t/app/target/release/shell-core" <<EOF2
+#!/bin/sh
+[ "\$1" = --procs ] || exec "$bin/shell-core" "\$@"
+"$bin/shell-core" --procs | python3 -u -c '
+import json, sys
+vistos = ("Hyprland", "gjs", "kitty", "shell-core", "awww-daemon", "pipewire", "pipewire-pulse", "wireplumber", "Xwayland", "rofi", "systemd")
+for linea in sys.stdin:
+    d = json.loads(linea)
+    d["procs"] = [dict(p, user="neo", cmd=p["name"]) for p in d["procs"] if p["name"] in vistos]
+    d["proc_count"] = len(d["procs"])
+    print(json.dumps(d), flush=True)
+'
+EOF2
+chmod +x "$t/app/target/release/shell-core"
+pedir taskmanager open; pausa 6; foto administrador; pedir taskmanager
+
+printf "PS1='neo@macdots %%~ %%%% '\\n" >"$h/.zshrc"
+# Una actualización de mentira (instalador en modo simulación) que pide clave.
+cat >"$t/app/actualizar.sh" <<EOF2
+#!/bin/sh
+echo "> Ya tienes la última versión."
+cd "$repo" && "$bin/instalador" --simular
+cd "$t/app"
+sleep 6
+printf '[sudo] contraseña para neo: ' >/dev/tty
+read clave </dev/tty
+echo "> Listo."
+EOF2
+pedir updater run; pausa 2; foto actualizador-pasos
+pausa 6; foto actualizador-terminal
+tec -k Return; pausa 2; foto actualizador-terminado
+tec -k Escape; pedir updater; pausa 1
+
+# Lanzador: solo las entradas de MacDots. La barra se reinicia para quitar
+# de en medio la ventana del actualizador.
+apagar; encender
+mkdir -p "$h/.config/rofi" "$h/.local/share/applications" "$h/.local/share/icons/hicolor/scalable/apps"
+cp "$repo/config/rofi/config.rasi" "$repo/config/rofi/typetest.rasi" "$h/.config/rofi/"
+cp "$repo"/local-share/*.desktop "$h/.local/share/applications/"
+cp "$repo"/local-share/icons/*.svg "$h/.local/share/icons/hicolor/scalable/apps/"
+dentro env XDG_CACHE_HOME="$h/.cache" python3 -I "$repo/scripts/rofi_fijar.py"
+dentro setsid -f sh -c "echo \$\$ >'$t/rofi.pid'; exec rofi -no-lazy-grab -show drun >'$t/rofi.log' 2>&1"
+# Filtrando por «macdots» solo salen las de aquí, no lo instalado en el equipo.
+pausa 2; tec macdots; foto lanzador
+kill "$(cat "$t/rofi.pid")" 2>/dev/null; rm -f "$t/rofi.pid"
+
+# Los doce idiomas, en una sola imagen.
+for l in es en pt fr de it ru pl tr zh ja ko; do
+  apagar; printf '%s\n' "$l" >"$h/.config/macdots/idioma"; encender
+  pedir welcome; pausa 2
+  mon=$(hyprctl -i "$sig" monitors | awk '/^Monitor HEADLESS/{print $2; exit}')
+  env XDG_RUNTIME_DIR="$rt" WAYLAND_DISPLAY="$wl" grim -o "$mon" "$t/idioma-$l.png"
+done
+(cd "$t" && magick montage -label '%t' -pointsize 34 idioma-{es,en,pt,fr,de,it}.png idioma-{ru,pl,tr,zh,ja,ko}.png \
+  -tile 3x -geometry 640x+6+6 -background '#0b0d12' -fill white -quality 86 "$salida/idiomas.jpg" 2>/dev/null) ||
+  (cd "$t" && magick montage -label '%t' -pointsize 34 idioma-es.png idioma-en.png idioma-pt.png idioma-fr.png idioma-de.png idioma-it.png \
+    idioma-ru.png idioma-pl.png idioma-tr.png idioma-zh.png idioma-ja.png idioma-ko.png \
+    -tile 3x -geometry 640x+6+6 -background '#0b0d12' -fill white -quality 86 "$salida/idiomas.jpg")
+echo "  idiomas.jpg"
+apagar
+
+# Inicio de sesión (modo de prueba de SDDM) y animación de arranque.
+if command -v sddm-greeter-qt6 >/dev/null; then
+  # El tema tal como lo deja el instalador: con su fondo y su logo al lado.
+  mkdir -p "$t/sddm"
+  cp "$repo/extras/sddm/macdots/Main.qml" "$repo/extras/sddm/macdots/metadata.desktop" "$t/sddm/"
+  cp "$repo/samples/sample-01.jpg" "$t/sddm/background.jpg"
+  cp "$repo/assets/mac-logo.png" "$t/sddm/logo.png"
+  dentro env QT_QPA_PLATFORM=wayland setsid -f sh -c "echo \$\$ >'$t/sddm.pid'; exec sddm-greeter-qt6 --test-mode --theme '$t/sddm' >'$t/sddm.log' 2>&1"
+  pausa 4; foto inicio-de-sesion
+  kill "$(cat "$t/sddm.pid")" 2>/dev/null; rm -f "$t/sddm.pid"
+fi
+(cd "$repo/extras/plymouth/macdots" && magick montage f10.png f35.png f60.png f85.png f107.png -tile 5x -geometry 320x+4+4 \
+  -background black -quality 86 "$salida/arranque-animacion.jpg") && echo "  arranque-animacion.jpg"
+
+# Para volver al bloqueo, la barra otra vez en español.
+printf 'es\n' >"$h/.config/macdots/idioma"
+encender
+salida=$repo/docs/assets
+fi
+
+# El bloqueo, lo último: con la pantalla bloqueada ya no se puede hacer otra foto.
 pedir lock
 pausa 2
 foto shot-bloqueo
