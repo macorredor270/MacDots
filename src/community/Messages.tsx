@@ -14,6 +14,7 @@ import {
   isProgram,
   me,
   messages,
+  newWait,
   notice,
   report,
   sendFile,
@@ -217,6 +218,13 @@ export function Composer() {
   }
   return (
     <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["tg-composer"]} spacing={6}>
+      <label
+        cssClasses={["chat-problem"]}
+        xalign={0}
+        wrap
+        visible={newWait((s) => s > 0)}
+        label={newWait((s) => tx("Cuenta nueva: archivos y directos en {0} s", s))}
+      />
       <label cssClasses={["chat-problem"]} xalign={0} wrap visible={notice((n) => n !== "")} label={notice} />
       <box spacing={4} cssClasses={["tg-inputbar"]} sensitive={status((s) => s === "conectado")}>
         <button

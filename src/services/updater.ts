@@ -92,6 +92,12 @@ export async function markWelcomeSeen() {
   if (head) writeTextFile(WELCOMED_FILE, head)
 }
 
+// El instalador borra este archivo cuando termina bien.
+export function updateUnfinished(): boolean {
+  const file = `${GLib.get_home_dir()}/.local/state/macdots/progreso`
+  return GLib.file_test(file, GLib.FileTest.EXISTS)
+}
+
 // Se avisa una vez por versión y sesión: al volver a entrar se recuerda.
 let announced = ""
 
@@ -180,6 +186,15 @@ let updaterStarted = false
 export function startUpdateChecker() {
   if (updaterStarted) return
   updaterStarted = true
+
+  // Si la vez anterior se cortó, se recuerda al entrar.
+  if (updateUnfinished() && !userSettings.get().dnd) {
+    execAsync([
+      "notify-send", "-a", "MacDots",
+      tx("La actualización quedó a medias"),
+      tx("Al actualizar sigue por donde se quedó"),
+    ]).catch(() => {})
+  }
 
   GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 30, () => {
     void checkRemoteUpdate()

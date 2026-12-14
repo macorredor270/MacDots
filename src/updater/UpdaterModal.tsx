@@ -7,7 +7,7 @@ import app from "ags/gtk4/app"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
 import { For, createComputed, createState, createRoot } from "ags"
 import { PROJECT_DIR, activeModule, closeAllModules } from "../services/state"
-import { checkRemoteUpdate, getLocalHeadSha, updateStatus } from "../services/updater"
+import { checkRemoteUpdate, getLocalHeadSha, updateStatus, updateUnfinished } from "../services/updater"
 import { feed, finish, fraction, start } from "./progress"
 import { createTerminal, hasTerminal, runInTerminal } from "./terminal"
 import type { Progress, Step, StepState } from "./progress"
@@ -367,6 +367,7 @@ const headline = createComputed([runPhase, progress, updateStatus], (phase, p, u
   if (phase === "running") return p.steps.at(-1)?.title ?? tx("Actualizando...")
   if (phase === "error") return tx("La actualización falló")
   if (phase === "done") return p.totals?.fail ? tx("Terminada con fallos") : tx("Actualización terminada")
+  if (updateUnfinished()) return tx("La actualización quedó a medias")
   if (u.available) return tx("Actualización disponible ({0})", u.remoteSha)
   return u.checkedAt ? tx("Estás al día") : tx("Listo para actualizar")
 })
@@ -374,12 +375,14 @@ const headline = createComputed([runPhase, progress, updateStatus], (phase, p, u
 const detail = createComputed([runPhase, progress], (phase, p) => {
   if (phase === "running") return p.activity
   if (p.totals) return tx("{0} correctos · {1} avisos · {2} fallos", p.totals.ok, p.totals.warn, p.totals.fail)
+  if (updateUnfinished()) return tx("Al actualizar sigue por donde se quedó")
   return tx("Descarga lo último e instala lo que falte.")
 })
 
 const badge = createComputed([runPhase, progress, updateStatus], (phase, p, u) => {
   if (phase === "error" || (phase === "done" && p.totals?.fail)) return "dialog-error-symbolic"
   if (phase === "done") return "object-select-symbolic"
+  if (updateUnfinished()) return "dialog-warning-symbolic"
   if (u.available) return "software-update-available-symbolic"
   return "view-refresh-symbolic"
 })

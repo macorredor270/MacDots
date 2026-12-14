@@ -15,6 +15,7 @@ import hashlib
 import hmac
 import io
 import json
+import math
 import os
 import re
 import secrets
@@ -38,7 +39,7 @@ class Limites:
     diario_direccion: int = 150 * MIB
     total: int = 10 * 1024 * MIB  # solo archivos: los mensajes no cuentan
     caducidad: int = 30 * 86400
-    novato: int = 600  # una cuenta nueva no sube archivos ni escribe directos
+    novato: int = 60  # una cuenta nueva no sube archivos ni escribe directos
     rafaga: int = 3  # mensajes seguidos…
     cada: float = 5.0  # …y después uno cada tantos segundos
     bits: int = 20  # dificultad de la prueba al registrarse
@@ -205,6 +206,10 @@ class Comunidad:
     def es_novato(self, u: sqlite3.Row) -> bool:
         return self.reloj() - u["creado"] < self.lim.novato
 
+    def le_falta(self, u: sqlite3.Row) -> int:
+        """Segundos que le quedan a una cuenta nueva; 0 si ya puede todo."""
+        return max(0, math.ceil(self.lim.novato - (self.reloj() - u["creado"])))
+
     # ── ritmo ──────────────────────────────────────────────────────
     def frenar(self, clave: str, rafaga: float, cada: float) -> None:
         """Cubo de fichas: `rafaga` seguidas y después una cada `cada` segundos."""
@@ -226,7 +231,7 @@ class Comunidad:
         if para in (None, ""):
             return None
         if self.es_novato(u):
-            raise Rechazo(403, "cuenta nueva: los directos se activan en unos minutos")
+            raise Rechazo(403, "cuenta nueva: los directos se activan enseguida", self.le_falta(u))
         otro = self.usuario(para) if isinstance(para, str) else None
         if not otro or otro["uid"] == u["uid"]:
             raise Rechazo(404, "no existe esa persona")
@@ -286,7 +291,7 @@ class Comunidad:
     def admitir(self, u: sqlite3.Row, para: object, largo: int, origen: str) -> str | None:
         """Comprobaciones antes de leer el archivo, para no recibirlo en balde."""
         if self.es_novato(u):
-            raise Rechazo(403, "cuenta nueva: los archivos se activan en unos minutos")
+            raise Rechazo(403, "cuenta nueva: los archivos se activan enseguida", self.le_falta(u))
         destino = self._destino(u, para)
         maximo = self.lim.archivo + (EXTRA_CIFRADO if destino else 0)
         if largo > maximo:
@@ -444,7 +449,7 @@ class Comunidad:
         mensajes = [self.mensaje(f) for f in filas if f["de"] not in ocultos]
         conocidos = {m["de"] for m in mensajes} | {m["para"] for m in mensajes if m["para"]}
         conocidos |= set(self.flujos) | ocultos
-        return {"yo": self.perfil(uid), "usuarios": [self.perfil(u) for u in conocidos],
+        return {"espera": self.le_falta(self.usuario(uid)), "yo": self.perfil(uid), "usuarios": [self.perfil(u) for u in conocidos],
                 "conectados": list(self.flujos), "mensajes": mensajes, "bloqueados": sorted(ocultos)}
 
 

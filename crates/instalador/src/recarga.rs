@@ -34,13 +34,15 @@ pub fn fase_recarga(ctx: &mut Ctx) {
         return;
     }
     ctx.fase("Recarga en vivo");
+    // Siempre: quita el error que Hyprland enseña si leyó la configuración
+    // mientras se estaba reescribiendo.
+    if which("hyprctl").is_some() && ctx.run("hyprctl", &["reload"], false) {
+        ctx.ok("Hyprland recargado");
+    }
     // Lanzado desde la ventana del actualizador: relanzar la cerraría.
     if std::env::var_os("MACDOTS_GUI").is_some() {
         ctx.nota("la barra se reinicia sola al terminar");
         return;
-    }
-    if which("hyprctl").is_some() && ctx.run("hyprctl", &["reload"], false) {
-        ctx.ok("Hyprland recargado");
     }
     // Solo si mako está en marcha: con libastal-notifd avisa la barra y
     // `makoctl reload` fallaría siempre.

@@ -126,6 +126,24 @@ class Ritmo(Base):
         self.assertEqual((await self.decir("ana", "compra ya"))[0], 200)
 
 
+class CuentaNueva(Base):
+    limites = dict(bits=8)
+
+    async def test_un_minuto_y_dice_cuanto_falta(self):
+        await self.alta("ana", veterano=False)
+        codigo, datos, _ = await self.subir("ana", b"x")
+        self.assertEqual((codigo, datos["espera"]), (403, 60))
+        self.avanzar(45)
+        codigo, datos, _ = await self.subir("ana", b"x")
+        self.assertEqual((codigo, datos["espera"]), (403, 15))
+        self.assertEqual(self.c.saludo(self.c.uid_de(K["ana"]))["espera"], 15)
+        # El canal general no espera.
+        self.assertEqual((await self.decir("ana", "hola"))[0], 200)
+        self.avanzar(15)
+        self.assertEqual((await self.subir("ana", b"x"))[0], 200)
+        self.assertEqual(self.c.saludo(self.c.uid_de(K["ana"]))["espera"], 0)
+
+
 class Archivos(Base):
     limites = dict(bits=8, archivo=1000, diario=2500, total=3000, novato=600)
 

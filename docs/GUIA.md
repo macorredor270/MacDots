@@ -42,6 +42,8 @@ Pide la contraseña una vez y se puede repetir sin miedo. Si un paso falla, sigu
 
 Para actualizar: el botón de la campana, o `actualizar` en cualquier terminal. No se pierde nada tuyo: tus cambios se apartan y tus commits quedan en una rama de respaldo.
 
+Si una actualización se corta (se va la luz, la red o se cierra la sesión), **al repetirla sigue por donde iba**: lo terminado no se rehace, y el actualizador te recuerda que quedó a medias.
+
 Se puede clonar en cualquier carpeta. Si la mueves, ejecuta `./instalar.sh` desde su sitio nuevo.
 
 ## El arranque
@@ -105,7 +107,7 @@ Además: red, Bluetooth, sistema y energía, y diagnóstico.
 | Espacio total de archivos | 10 GB (los mensajes no cuentan) |
 | Caducidad | 30 días |
 | Ritmo | 3 mensajes seguidos y después uno cada 5 s |
-| Cuenta nueva | los primeros minutos, sin archivos ni directos |
+| Cuenta nueva | el primer minuto sin archivos ni directos, con cuenta atrás |
 
 ## Avisos
 

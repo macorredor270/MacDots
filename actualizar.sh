@@ -7,6 +7,21 @@ OFICIAL=https://github.com/macorredor270/MacDots.git
 # Sin usuario de git (equipo recién instalado) y con los acentos sin escapar.
 g() { git -C "$dir" -c core.quotePath=false -c user.name=macdots -c user.email=macdots@localhost "$@"; }
 
+recarga_pausada() {
+  [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v hyprctl >/dev/null 2>&1 || return 0
+  hyprctl eval 'hl.config({ misc = { disable_autoreload = true } })' >/dev/null 2>&1
+  pausada=1
+  trap 'recarga_reanudada; exit 130' INT TERM
+}
+
+# Recargar vuelve a leer la configuración, que además reactiva la recarga sola.
+recarga_reanudada() {
+  [ -n "${pausada:-}" ] || return 0
+  pausada=
+  trap - INT TERM
+  hyprctl reload >/dev/null 2>&1
+}
+
 # Lleva la copia a la última versión sin perder nada tuyo.
 descargar() {
   apartados=$HOME/.macdots-apartados/$(date +%Y%m%d-%H%M%S)
@@ -48,6 +63,10 @@ descargar() {
     fi
   done
 
+  # git borra y vuelve a escribir los archivos: si Hyprland recarga justo en
+  # medio, deja un error en pantalla. Se pausa y se recarga al final.
+  recarga_pausada
+
   guardado=
   if [ -n "$(g status --porcelain --untracked-files=no)" ]; then
     if g stash push -q 2>/dev/null; then
@@ -88,6 +107,8 @@ main() {
 
   if [ -e "$dir/.git" ] && command -v git >/dev/null 2>&1; then
     descargar
+    # También si la descarga se quedó a medias: exec no dispara ningún trap.
+    recarga_reanudada
   fi
   exec "$dir/instalar.sh" "$@"
 }

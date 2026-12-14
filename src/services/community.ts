@@ -43,6 +43,8 @@ export const [messages, setMessages] = createState<Message[]>([])
 export const [blocked, setBlocked] = createState<string[]>([])
 export const [notice, setNotice] = createState("")
 export const [unread, setUnread] = createState<Record<string, number>>({})
+/** Segundos hasta que una cuenta nueva puede mandar archivos y directos. */
+export const [newWait, setNewWait] = createState(0)
 /** Sube cuando llega un avatar o una miniatura, para redibujar. */
 export const [imagesTick, setImagesTick] = createState(0)
 
@@ -160,7 +162,11 @@ const json = (body: object) => ["-H", "Content-Type: application/json", "--data-
 function explain(e: unknown): string {
   if (!(e instanceof ServerError)) return tx("No hay conexión con el servidor")
   const r = e.reason
-  if (r.includes("cuenta nueva")) return tx("Cuenta nueva: los archivos y los directos se activan en unos minutos")
+  if (r.includes("cuenta nueva")) {
+    // La cuenta atrás ya lo dice; no hace falta otro aviso.
+    countDown(e.wait || 60)
+    return ""
+  }
   if (r.includes("límite de hoy")) return tx("Has llegado a tu límite de archivos de hoy")
   if (r.includes("lleno")) return tx("El espacio de archivos está lleno; los mensajes siguen funcionando")
   if (r.includes("ya lo has enviado")) return tx("Ese mensaje ya lo has enviado")
@@ -168,6 +174,23 @@ function explain(e: unknown): string {
   if (e.code === 429) return tx("Espera {0} s", e.wait || 5)
   if (e.code === 403) return tx("No puedes escribir en este chat")
   return tx("No hay conexión con el servidor")
+}
+
+let waitTimer = 0
+function countDown(seconds: number) {
+  setNewWait(seconds)
+  if (waitTimer) GLib.source_remove(waitTimer)
+  waitTimer = 0
+  if (seconds <= 0) return
+  // Contra el reloj y no sumando ticks: así no se retrasa si el equipo duerme.
+  const end = GLib.get_monotonic_time() + seconds * 1_000_000
+  waitTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
+    const left = Math.max(0, Math.ceil((end - GLib.get_monotonic_time()) / 1_000_000))
+    setNewWait(left)
+    if (left > 0) return GLib.SOURCE_CONTINUE
+    waitTimer = 0
+    return GLib.SOURCE_REMOVE
+  })
 }
 
 let noticeTimer = 0
@@ -275,6 +298,7 @@ function handle(event: string, data: any) {
         const list = await Promise.all((data.mensajes ?? []).map(incoming))
         setMessages(list.filter((m): m is Message => !!m))
         setStatus("conectado")
+        countDown(Number(data.espera) || 0)
         countUnread()
         void syncProfile()
       } else if (event === "mensaje") {

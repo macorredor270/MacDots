@@ -14,6 +14,7 @@ mod links;
 mod login;
 mod packages;
 mod plataforma;
+mod progreso;
 #[cfg(test)]
 mod prueba_actualizar;
 mod recarga;
@@ -673,26 +674,54 @@ fn instalar(ctx: &mut Ctx) -> Result<(), String> {
         ctx.stamp,
         std::env::args().collect::<Vec<_>>().join(" ")
     ));
-    paso(ctx, "reconocimiento", reconocimiento::fase_reconocimiento);
-    paso(ctx, "perfil", equipo::fase_perfil);
-    paso(ctx, "copia", |ctx| {
+    // Lo que distingue esta ejecución: si algo cambia, no se da nada por hecho.
+    let avance = (!ctx.opts.simular && ctx.opts.solo.is_none()).then(|| {
+        let archivo = progreso::ruta(&ctx.home);
+        let clave = format!(
+            "{} {} G{}",
+            ctx.huella(),
+            ctx.firma(),
+            u8::from(ctx::solo_barra())
+        );
+        progreso::empezar(&archivo, &clave);
+        let hechas = progreso::hechas(&archivo, &clave);
+        (archivo, hechas)
+    });
+    paso(
+        ctx,
+        avance.as_ref(),
+        "reconocimiento",
+        reconocimiento::fase_reconocimiento,
+    );
+    paso(ctx, avance.as_ref(), "perfil", equipo::fase_perfil);
+    paso(ctx, avance.as_ref(), "copia", |ctx| {
         if backup::fase_copia(ctx).is_err() {
             ctx.nota("sigo: cada archivo que sustituya se guarda aparte antes");
         }
     });
-    paso(ctx, "paquetes", packages::fase_paquetes);
-    paso(ctx, "plataforma", plataforma::fase_plataforma);
-    paso(ctx, "enlaces", links::fase_enlaces);
-    paso(ctx, "equipo", equipo::fase_equipo);
-    paso(ctx, "shell", system::fase_shell);
-    paso(ctx, "servicios", system::fase_servicios);
-    paso(ctx, "tema", system::fase_tema);
-    paso(ctx, "sistema", system::fase_sistema);
-    paso(ctx, "estabilidad", estabilidad::fase_estabilidad);
-    paso(ctx, "arranque", arranque::fase_arranque);
-    paso(ctx, "login", login::fase_login);
-    paso(ctx, "verificar", verify::fase_verificar);
-    paso(ctx, "recarga", recarga::fase_recarga);
+    paso(ctx, avance.as_ref(), "paquetes", packages::fase_paquetes);
+    paso(
+        ctx,
+        avance.as_ref(),
+        "plataforma",
+        plataforma::fase_plataforma,
+    );
+    paso(ctx, avance.as_ref(), "enlaces", links::fase_enlaces);
+    paso(ctx, avance.as_ref(), "equipo", equipo::fase_equipo);
+    paso(ctx, avance.as_ref(), "shell", system::fase_shell);
+    paso(ctx, avance.as_ref(), "servicios", system::fase_servicios);
+    paso(ctx, avance.as_ref(), "tema", system::fase_tema);
+    paso(ctx, avance.as_ref(), "sistema", system::fase_sistema);
+    paso(
+        ctx,
+        avance.as_ref(),
+        "estabilidad",
+        estabilidad::fase_estabilidad,
+    );
+    paso(ctx, avance.as_ref(), "arranque", arranque::fase_arranque);
+    paso(ctx, avance.as_ref(), "login", login::fase_login);
+    paso(ctx, avance.as_ref(), "verificar", verify::fase_verificar);
+    paso(ctx, avance.as_ref(), "recarga", recarga::fase_recarga);
     resumen(ctx);
 
     if ctx.counts.fallos == 0
@@ -702,6 +731,12 @@ fn instalar(ctx: &mut Ctx) -> Result<(), String> {
     {
         ctx.marcar_aplicado();
     }
+    // Con fallos o interrumpida, se recuerda lo hecho para seguir por ahí.
+    if let Some((archivo, _)) = &avance {
+        if ctx.counts.fallos == 0 {
+            progreso::olvidar(archivo);
+        }
+    }
     if ctx.counts.fallos > 0 {
         std::process::exit(1);
     }
@@ -709,9 +744,28 @@ fn instalar(ctx: &mut Ctx) -> Result<(), String> {
 }
 
 /// Un error interno en una sección no deja sin hacer las demás.
-fn paso(ctx: &mut Ctx, nombre: &str, f: impl FnOnce(&mut Ctx)) {
+fn paso(
+    ctx: &mut Ctx,
+    avance: Option<&(std::path::PathBuf, Vec<String>)>,
+    nombre: &str,
+    f: impl FnOnce(&mut Ctx),
+) {
+    let avance = avance.filter(|_| progreso::REANUDABLES.contains(&nombre));
+    if avance.is_some_and(|(_, hechas)| hechas.iter().any(|h| h == nombre)) {
+        ctx.nota(&format!(
+            "«{nombre}» ya quedó hecho antes de cortarse: sigo"
+        ));
+        return;
+    }
+    let antes = ctx.counts.fallos;
     if std::panic::catch_unwind(AssertUnwindSafe(|| f(ctx))).is_err() {
         ctx.fallo(&format!("error interno en «{nombre}»: sigo con lo demás"));
+    }
+    // Lo que pide reiniciar se repite: así el aviso no se pierde.
+    if let Some((archivo, _)) = avance {
+        if ctx.counts.fallos == antes && !ctx.pendiente_reinicio {
+            progreso::apuntar(archivo, nombre);
+        }
     }
 }
 
