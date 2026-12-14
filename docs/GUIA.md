@@ -255,6 +255,9 @@ docker exec macdots-comunidad python3 moderar.py vetar 12
 docker exec macdots-comunidad python3 moderar.py estado
 ```
 
+**Cuidado con `vetar`:** bloquea la cuenta y también la dirección IP desde la que se registró, así que deja fuera a
+cualquiera que comparta esa conexión (tu propia casa incluida, si la cuenta era tuya). Para un mensaje suelto usa `borrar`.
+
 ## Cómo está hecho
 
 | Parte | Con qué |
