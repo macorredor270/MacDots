@@ -2767,3 +2767,10 @@ button.tm-head:hover,
 .upd-term-frame {
   margin: 0 18px;
 }
+
+/* Terminal real del actualizador */
+.upd-vte {
+  padding: 8px 10px;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}

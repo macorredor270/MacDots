@@ -56,7 +56,8 @@ listview {
     cycle: true;
     dynamic: true;
     scrollbar: false;
-    fixed-height: false;
+    // Fija: si se ajusta sola, rofi deja sin dibujar una fila (con un resultado, ninguna).
+    fixed-height: true;
 }
 
 element {

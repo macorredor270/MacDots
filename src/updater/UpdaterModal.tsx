@@ -9,6 +9,7 @@ import { For, createComputed, createState, createRoot } from "ags"
 import { PROJECT_DIR, activeModule, closeAllModules } from "../services/state"
 import { checkRemoteUpdate, getLocalHeadSha, updateStatus } from "../services/updater"
 import { feed, finish, fraction, start } from "./progress"
+import { createTerminal, hasTerminal, runInTerminal } from "./terminal"
 import type { Progress, Step, StepState } from "./progress"
 
 type LineKind = "cmd" | "phase" | "ok" | "warn" | "err" | "dim" | "plain"
@@ -27,6 +28,7 @@ const [termLines, setTermLines] = createState<TermLine[]>([])
 const [elapsedSec, setElapsedSec] = createState(0)
 
 let updaterWin: Astal.Window | null = null
+let terminal: any = null
 
 // Lo que se ve: pasos con su estado. El registro crudo queda en otra pestaña.
 const [progress, setProgress] = createState<Progress>({ steps: [], activity: "", totals: null, blank: false })
@@ -222,7 +224,43 @@ export function runNativeUpdate() {
 
   appendLine(tx("$ [{0}] {1}@macdots · {2}", hhmmss, user, cmdDisplay), "cmd")
 
+  const before = getLocalHeadSha()
+  const conclude = (procOk: boolean, procErr: string) => {
+    stopClock()
+    activeProc = null
+    forgetPassword()
+    setProgress(finish(progress.get(), !procOk))
+    if (procOk) {
+      appendLine(tx("✓ Sincronización completada correctamente."), "ok")
+      setRunPhase("done")
+      checkRemoteUpdate().catch(() => {})
+      // La barra en marcha es la de antes: sin reiniciarla parece que no cambió nada.
+      void Promise.all([before, getLocalHeadSha()]).then(([old, now]) => {
+        if (old === now) return
+        appendLine(tx("La barra se reinicia para mostrar la versión nueva"), "ok")
+        GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 3, () => {
+          restartShell()
+          return GLib.SOURCE_REMOVE
+        })
+      })
+    } else {
+      appendLine(tx("✗ Proceso finalizado con error: {0}", procErr), "err")
+      setRunPhase("error")
+    }
+  }
+  const receive = (line: string) => {
+    appendLine(line)
+    setProgress(feed(progress.get(), stripAnsi(line)))
+  }
+
   try {
+    if (terminal) {
+      runInTerminal(terminal, PROJECT_DIR, (line) => myRun === runSeq && receive(line), (code) => {
+        if (myRun === runSeq) conclude(code === 0, `exit ${code}`)
+      })
+      return
+    }
+
     const launcher = new Gio.SubprocessLauncher({
       flags: Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_MERGE,
     })
@@ -236,8 +274,6 @@ export function runNativeUpdate() {
     launcher.setenv("GIT_TERMINAL_PROMPT", "0", true)
     launcher.setenv("GIT_SSH_COMMAND", "ssh -o BatchMode=yes", true)
 
-    const before = getLocalHeadSha()
-
     const proc = launcher.spawnv(["sh", `${PROJECT_DIR}/actualizar.sh`])
     activeProc = proc
 
@@ -247,28 +283,7 @@ export function runNativeUpdate() {
     let procErr = ""
 
     const maybeFinish = () => {
-      if (!streamDone || !procDone || myRun !== runSeq) return
-      stopClock()
-      activeProc = null
-      forgetPassword()
-      setProgress(finish(progress.get(), !procOk))
-      if (procOk) {
-        appendLine(tx("✓ Sincronización completada correctamente."), "ok")
-        setRunPhase("done")
-        checkRemoteUpdate().catch(() => {})
-        // La barra en marcha es la de antes: sin reiniciarla parece que no cambió nada.
-        void Promise.all([before, getLocalHeadSha()]).then(([old, now]) => {
-          if (old === now) return
-          appendLine(tx("La barra se reinicia para mostrar la versión nueva"), "ok")
-          GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 3, () => {
-            restartShell()
-            return GLib.SOURCE_REMOVE
-          })
-        })
-      } else {
-        appendLine(tx("✗ Proceso finalizado con error: {0}", procErr), "err")
-        setRunPhase("error")
-      }
+      if (streamDone && procDone && myRun === runSeq) conclude(procOk, procErr)
     }
 
     const stdout = proc.get_stdout_pipe()
@@ -280,9 +295,7 @@ export function runNativeUpdate() {
           try {
             const [lineBytes] = stream.read_line_finish(res)
             if (lineBytes !== null) {
-              const decoded = new TextDecoder().decode(lineBytes)
-              appendLine(decoded)
-              setProgress(feed(progress.get(), stripAnsi(decoded)))
+              receive(new TextDecoder().decode(lineBytes))
               readNext()
               return
             }
@@ -524,7 +537,7 @@ export function UpdaterModal(monitor: Gdk.Monitor) {
               <label label={tx("Pasos")} />
             </button>
             <button cssClasses={showLog((l) => (l ? ["upd-tab", "active"] : ["upd-tab"]))} onClicked={() => setShowLog(true)}>
-              <label label={tx("Registro")} />
+              <label label={hasTerminal() ? "Terminal" : tx("Registro")} />
             </button>
             <box hexpand />
             <button
@@ -540,21 +553,24 @@ export function UpdaterModal(monitor: Gdk.Monitor) {
             </button>
           </box>
 
-          <Gtk.ScrolledWindow
-            cssClasses={["upd-steps"]}
-            vexpand
-            visible={showLog((l) => !l)}
-            hscrollbarPolicy={Gtk.PolicyType.NEVER}
-            $={follow}
-          >
-            <box orientation={Gtk.Orientation.VERTICAL} spacing={4} valign={Gtk.Align.START}>
-              <For each={progress((p) => p.steps)} id={(x: Step) => `${x.id}:${x.state}:${x.done}:${x.notes.length}`}>
-                {(step: Step) => <StepRow step={step} />}
-              </For>
-            </box>
-          </Gtk.ScrolledWindow>
-
-          <box cssClasses={["upd-term-frame"]} orientation={Gtk.Orientation.VERTICAL} vexpand visible={showLog}>
+          {/* La terminal queda debajo, invisible: oculta del todo GTK no la
+              actualiza y no se vería que está pidiendo la contraseña. */}
+          <Gtk.Overlay vexpand>
+          <box cssClasses={["upd-term-frame"]} orientation={Gtk.Orientation.VERTICAL} opacity={showLog((l) => (l ? 1 : 0))} canTarget={showLog}>
+            {hasTerminal() ? (
+              <Gtk.ScrolledWindow
+                vexpand
+                hexpand
+                cssClasses={["upd-vte"]}
+                $={(sw: Gtk.ScrolledWindow) => {
+                  terminal = createTerminal(() => {
+                    setShowLog(true)
+                    terminal.grab_focus()
+                  })
+                  sw.set_child(terminal)
+                }}
+              />
+            ) : (
             <Gtk.ScrolledWindow
               vexpand
               hexpand
@@ -575,7 +591,23 @@ export function UpdaterModal(monitor: Gdk.Monitor) {
                 </For>
               </box>
             </Gtk.ScrolledWindow>
+            )}
           </box>
+
+          <Gtk.ScrolledWindow
+            $type="overlay"
+            cssClasses={["upd-steps"]}
+            visible={showLog((l) => !l)}
+            hscrollbarPolicy={Gtk.PolicyType.NEVER}
+            $={follow}
+          >
+            <box orientation={Gtk.Orientation.VERTICAL} spacing={4} valign={Gtk.Align.START}>
+              <For each={progress((p) => p.steps)} id={(x: Step) => `${x.id}:${x.state}:${x.done}:${x.notes.length}`}>
+                {(step: Step) => <StepRow step={step} />}
+              </For>
+            </box>
+          </Gtk.ScrolledWindow>
+          </Gtk.Overlay>
 
           <box
             cssClasses={["upd-pass"]}
