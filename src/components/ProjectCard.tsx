@@ -5,7 +5,7 @@ import { For, createState } from "ags"
 import { execAsync } from "ags/process"
 import { tx } from "../i18n"
 
-export const VERSION = "v1.2"
+export const VERSION = "v1.3"
 export const REPO_URL = "https://github.com/macorredor270/MacDots"
 
 const STATE_FILE = `${GLib.get_home_dir()}/.local/state/macdots/instalacion.tsv`
@@ -88,7 +88,7 @@ export function ProjectCard() {
           />
           <box spacing={8} homogeneous>
             <button cssClasses={["set-btn"]} onClicked={() => openUrl(REPO_URL)}>
-              <label label={tx("Dar una estrella ★")} />
+              <label label={tx("Dar una estrella")} />
             </button>
             <button cssClasses={["set-btn"]} onClicked={reportIssue}>
               <label label={tx("Reportar un problema")} />

@@ -54,6 +54,7 @@ import {
 } from "./src/services/settings"
 import {
   checkFirstRunOrUpdated,
+  isNewBoot,
   startUpdateChecker,
 } from "./src/services/updater"
 
@@ -130,8 +131,11 @@ app.start({
     // Abrir Bienvenida en primera instalación o Novedades tras actualizar
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1200, () => {
       void checkFirstRunOrUpdated().then((kind) => {
+        // Siempre se apunta el arranque, para no abrirla al reiniciar la shell.
+        const boot = isNewBoot()
         if (kind === "first") openWelcomeModal("bienvenida")
         else if (kind === "updated") openWelcomeModal("novedades")
+        else if (boot && userSettings.get().welcomeOnBoot) openWelcomeModal("bienvenida")
       })
       return GLib.SOURCE_REMOVE
     })

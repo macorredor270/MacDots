@@ -40,6 +40,8 @@ export interface UserSettings {
   community: boolean
   nick: string
   frase: string
+  // Abrir la ayuda (Super+H) al encender el equipo
+  welcomeOnBoot: boolean
   powerProfile?: string
 }
 
@@ -70,6 +72,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   idleOffMin: 0,
   idleLockMin: 0,
   community: false,
+  welcomeOnBoot: true,
   nick: "",
   frase: "",
 }

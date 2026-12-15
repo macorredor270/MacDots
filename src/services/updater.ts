@@ -87,6 +87,18 @@ export async function checkFirstRunOrUpdated(): Promise<
   return "none"
 }
 
+const BOOT_FILE = `${STATE_DIR}/welcome_boot`
+
+/** `true` solo la primera vez que se pregunta en cada arranque del equipo
+ * (reiniciar la shell o cerrar sesión no cuenta como arranque). */
+export function isNewBoot(): boolean {
+  const id = readTextFile("/proc/sys/kernel/random/boot_id")
+  if (!id) return false
+  if (readTextFile(BOOT_FILE) === id) return false
+  writeTextFile(BOOT_FILE, id)
+  return true
+}
+
 export async function markWelcomeSeen() {
   const head = await getLocalHeadSha()
   if (head) writeTextFile(WELCOMED_FILE, head)

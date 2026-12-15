@@ -605,6 +605,22 @@ export function UpdaterModal(monitor: Gdk.Monitor) {
             $={follow}
           >
             <box orientation={Gtk.Orientation.VERTICAL} spacing={4} valign={Gtk.Align.START}>
+              <box
+                orientation={Gtk.Orientation.VERTICAL}
+                spacing={6}
+                cssClasses={["upd-empty"]}
+                halign={Gtk.Align.CENTER}
+                visible={progress((p) => p.steps.length === 0)}
+              >
+                <label cssClasses={["upd-empty-title"]} label={tx("Aquí verás cada paso de la actualización")} />
+                <label
+                  cssClasses={["upd-empty-sub"]}
+                  wrap
+                  justify={Gtk.Justification.CENTER}
+                  maxWidthChars={52}
+                  label={tx("Pulsa «Actualizar ahora» para descargar la última versión. Tu configuración y tus archivos se conservan.")}
+                />
+              </box>
               <For each={progress((p) => p.steps)} id={(x: Step) => `${x.id}:${x.state}:${x.done}:${x.notes.length}`}>
                 {(step: Step) => <StepRow step={step} />}
               </For>

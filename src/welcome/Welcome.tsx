@@ -26,6 +26,7 @@ import {
   updateStatus,
 } from "../services/updater"
 import { openSettingsModal } from "../settings/Settings"
+import { updateSettings, userSettings } from "../services/settings"
 import { openChat } from "../community/ChatWindow"
 import { openFondosModal } from "../fondos/Fondos"
 import { openTaskManager } from "../taskmanager/TaskManager"
@@ -261,7 +262,8 @@ export function Welcome(monitor: Gdk.Monitor) {
           <box
             orientation={Gtk.Orientation.VERTICAL}
             cssClasses={["settings-sidebar"]}
-            widthRequest={242}
+            widthRequest={240}
+            hexpand={false}
             spacing={12}
           >
             <box
@@ -332,6 +334,18 @@ export function Welcome(monitor: Gdk.Monitor) {
               cssClasses={["set-sidebar-foot"]}
               spacing={6}
             >
+              <Gtk.CheckButton
+                cssClasses={["wlc-boot-check"]}
+                label={tx("Mostrar al iniciar el equipo")}
+                active={userSettings((s) => s.welcomeOnBoot)}
+                $={(cb: Gtk.CheckButton) => {
+                  cb.connect("toggled", () => {
+                    if (cb.active !== userSettings.get().welcomeOnBoot) {
+                      updateSettings({ welcomeOnBoot: cb.active })
+                    }
+                  })
+                }}
+              />
               <button
                 cssClasses={["set-btn"]}
                 onClicked={() => {
@@ -414,17 +428,19 @@ export function Welcome(monitor: Gdk.Monitor) {
                         label={tx("Monitor nativo de CPU, RAM y procesos")}
                       />
                     </box>
-                    <button
-                      $type="end"
-                      cssClasses={["set-btn"]}
-                      valign={Gtk.Align.CENTER}
-                      onClicked={() => {
-                        closeWelcomeModal()
-                        openTaskManager()
-                      }}
-                    >
-                      <label label={tx("Abrir")} />
-                    </button>
+                    <box $type="end" spacing={8} valign={Gtk.Align.CENTER}>
+                      <label cssClasses={["welcome-kbd"]} valign={Gtk.Align.CENTER} label="Ctrl + Shift + Esc" />
+                      <button
+                        cssClasses={["set-btn"]}
+                        valign={Gtk.Align.CENTER}
+                        onClicked={() => {
+                          closeWelcomeModal()
+                          openTaskManager()
+                        }}
+                      >
+                        <label label={tx("Abrir")} />
+                      </button>
+                    </box>
                   </centerbox>
 
                   <centerbox cssClasses={["set-row"]}>
@@ -444,17 +460,19 @@ export function Welcome(monitor: Gdk.Monitor) {
                         label={tx("Hyprland, barra, pantallas, audio, Wi-Fi y Bluetooth en tiempo real")}
                       />
                     </box>
-                    <button
-                      $type="end"
-                      cssClasses={["set-btn"]}
-                      valign={Gtk.Align.CENTER}
-                      onClicked={() => {
-                        closeWelcomeModal()
-                        openSettingsModal("escritorio")
-                      }}
-                    >
-                      <label label="Super + ," />
-                    </button>
+                    <box $type="end" spacing={8} valign={Gtk.Align.CENTER}>
+                      <label cssClasses={["welcome-kbd"]} valign={Gtk.Align.CENTER} label="Super + ," />
+                      <button
+                        cssClasses={["set-btn"]}
+                        valign={Gtk.Align.CENTER}
+                        onClicked={() => {
+                          closeWelcomeModal()
+                          openSettingsModal("escritorio")
+                        }}
+                      >
+                        <label label={tx("Abrir")} />
+                      </button>
+                    </box>
                   </centerbox>
 
                   <centerbox cssClasses={["set-row"]}>
@@ -474,17 +492,19 @@ export function Welcome(monitor: Gdk.Monitor) {
                         label={tx("Cambia el fondo y los colores del escritorio")}
                       />
                     </box>
-                    <button
-                      $type="end"
-                      cssClasses={["set-btn"]}
-                      valign={Gtk.Align.CENTER}
-                      onClicked={() => {
-                        closeWelcomeModal()
-                        openFondosModal()
-                      }}
-                    >
-                      <label label="Ctrl + Alt + W" />
-                    </button>
+                    <box $type="end" spacing={8} valign={Gtk.Align.CENTER}>
+                      <label cssClasses={["welcome-kbd"]} valign={Gtk.Align.CENTER} label="Ctrl + Alt + W" />
+                      <button
+                        cssClasses={["set-btn"]}
+                        valign={Gtk.Align.CENTER}
+                        onClicked={() => {
+                          closeWelcomeModal()
+                          openFondosModal()
+                        }}
+                      >
+                        <label label={tx("Abrir")} />
+                      </button>
+                    </box>
                   </centerbox>
                 </box>
 

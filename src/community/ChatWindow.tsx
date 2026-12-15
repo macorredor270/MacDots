@@ -9,7 +9,7 @@ import { With, createComputed, createRoot, createState } from "ags"
 import { tx } from "../i18n"
 import { ICONS_DIR } from "../services/state"
 import { online, openConversation, people, sendFile, status, typing, whoTypes, me } from "../services/community"
-import { Avatar, GeneralBadge, chatWindow, conversation, editing, nameOf, panel, setChatWindow, setEditing, setPanel, statusText } from "./common"
+import { Avatar, GeneralBadge, chatWindow, conversation, editing, nameOf, panel, setChatWindow, setEditing, setPanel, ServiceBanner, statusText } from "./common"
 import { Composer, MessageList, focusComposer } from "./Messages"
 import { Sidebar } from "./Sidebar"
 import { isMuted, mutes, setMuted } from "./notify"
@@ -137,6 +137,7 @@ function ChatWindow() {
           <Sidebar />
           <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["tg-main"]} hexpand>
             <Header toggleFull={toggleFull} />
+            <ServiceBanner />
             <MessageList />
             <Composer />
           </box>

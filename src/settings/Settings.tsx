@@ -591,6 +591,7 @@ export function Settings(monitor: Gdk.Monitor) {
             orientation={Gtk.Orientation.VERTICAL}
             cssClasses={["settings-sidebar"]}
             widthRequest={240}
+            hexpand={false}
             spacing={14}
           >
             <centerbox cssClasses={["settings-top-bar"]}>
@@ -618,7 +619,7 @@ export function Settings(monitor: Gdk.Monitor) {
             </centerbox>
 
             <Gtk.ScrolledWindow vexpand hscrollbarPolicy={Gtk.PolicyType.NEVER}>
-            <box orientation={Gtk.Orientation.VERTICAL} spacing={2} valign={Gtk.Align.START}>
+            <box orientation={Gtk.Orientation.VERTICAL} spacing={14} valign={Gtk.Align.START}>
               {NAV_SECTIONS.map((sec) => (
                 <box orientation={Gtk.Orientation.VERTICAL} spacing={3}>
                   <label
@@ -725,7 +726,7 @@ export function Settings(monitor: Gdk.Monitor) {
                   >
                     <SettingSlider
                       title={tx("Separación entre ventanas")}
-                      desc={tx("Espacio interior entre mosaicos (general:gaps_in)")}
+                      desc={tx("Espacio interior entre mosaicos")}
                       valueLabel={userSettings((s) => `${s.gapsIn} px`)}
                       min={0}
                       max={20}
@@ -734,7 +735,7 @@ export function Settings(monitor: Gdk.Monitor) {
                     />
                     <SettingSlider
                       title={tx("Margen exterior")}
-                      desc={tx("Separación respecto a los bordes de la pantalla (general:gaps_out)")}
+                      desc={tx("Separación respecto a los bordes de la pantalla")}
                       valueLabel={userSettings((s) => `${s.gapsOut} px`)}
                       min={0}
                       max={28}
@@ -743,7 +744,7 @@ export function Settings(monitor: Gdk.Monitor) {
                     />
                     <SettingSlider
                       title={tx("Radio de esquinas")}
-                      desc={tx("Curvatura de las ventanas en Hyprland (decoration:rounding)")}
+                      desc={tx("Curvatura de las ventanas en Hyprland")}
                       valueLabel={userSettings((s) => `${s.rounding} px`)}
                       min={0}
                       max={20}
@@ -897,6 +898,12 @@ export function Settings(monitor: Gdk.Monitor) {
                       desc={tx("Muestra barra discreta al ajustar volumen, micro o brillo")}
                       active={userSettings((s) => s.osdEnabled)}
                       onToggle={(v) => setOsdEnabled(v)}
+                    />
+                    <SettingToggle
+                      title={tx("Ayuda al iniciar el equipo")}
+                      desc={tx("Abre la ventana de Super + H cada vez que enciendes el equipo")}
+                      active={userSettings((s) => s.welcomeOnBoot)}
+                      onToggle={(v) => updateSettings({ welcomeOnBoot: v })}
                     />
                   </box>
                 </box>

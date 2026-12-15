@@ -7,6 +7,7 @@ import { execAsync } from "ags/process"
 import { tx } from "../i18n"
 import { PROJECT_DIR } from "./state"
 import { userSettings } from "./settings"
+import { VERSION } from "../components/ProjectCard"
 
 export interface Profile {
   uid: string
@@ -35,9 +36,22 @@ export interface Message {
   edited: number
 }
 
-export type Status = "apagado" | "sin-servidor" | "conectando" | "conectado" | "sin-conexion" | "vetado"
+export type Status = "apagado" | "sin-servidor" | "conectando" | "conectado" | "sin-conexion" | "caido" | "vetado"
 
 export const [status, setStatus] = createState<Status>("apagado")
+
+/** Canales oficiales de soporte: se enseñan cuando el servidor no responde. */
+export const SUPPORT = {
+  instagram: "https://www.instagram.com/macorredor.dev",
+  tiktok: "https://www.tiktok.com/@macorredor.dev",
+  issues: "https://github.com/macorredor270/MacDots/issues",
+}
+/** Aviso que se puede cambiar desde GitHub aunque el servidor esté apagado. */
+const STATUS_FILE_URL = "https://raw.githubusercontent.com/macorredor270/MacDots/main/estado.json"
+export type Announcement = { text: string; level: "info" | "aviso" | "caida" }
+export const [announcement, setAnnouncement] = createState<Announcement>({ text: "", level: "info" })
+/** El servidor pide una versión más nueva del cliente. */
+export const [outdated, setOutdated] = createState(false)
 export const [me, setMe] = createState<Profile | null>(null)
 export const [people, setPeople] = createState<Record<string, Profile>>({})
 export const [online, setOnline] = createState<string[]>([])
@@ -339,9 +353,20 @@ function handle(event: string, data: any) {
         const list = await Promise.all((data.mensajes ?? []).map(incoming))
         setMessages(list.filter((m): m is Message => !!m))
         setStatus("conectado")
+        const aviso = typeof data.aviso === "string" ? data.aviso.trim().slice(0, 300) : ""
+        if (aviso) setAnnouncement({ text: aviso, level: "aviso" })
+        else if (serverNotice) setAnnouncement({ text: "", level: "info" })
+        serverNotice = !!aviso
+        if (!aviso && announcement.get().level === "caida") setAnnouncement({ text: "", level: "info" })
+        setOutdated(typeof data.cliente_minimo === "string" && olderThan(VERSION, data.cliente_minimo))
         countDown(Number(data.espera) || 0)
         countUnread()
         void syncProfile()
+      } else if (event === "aviso") {
+        const aviso = typeof data.aviso === "string" ? data.aviso.trim().slice(0, 300) : ""
+        serverNotice = !!aviso
+        setAnnouncement({ text: aviso, level: "aviso" })
+        if (!aviso) void readStatusFile()
       } else if (event === "mensaje") {
         remember([data.autor])
         const m = await incoming(data.mensaje)
@@ -415,13 +440,56 @@ async function register() {
   await call("POST", "/registro", json({ reto, solucion, apodo: s.nick, frase: s.frase, publica: await publicKey() }))
 }
 
+/** Lee `estado.json` del repositorio. Devuelve si hay internet. */
+async function readStatusFile(): Promise<boolean> {
+  let out = ""
+  try {
+    out = await execAsync([
+      "curl", "-sS", "--max-time", "8", "-w", "\n%{http_code}",
+      `${STATUS_FILE_URL}?t=${Math.floor(Date.now() / 60000)}`,
+    ])
+  } catch {
+    return false
+  }
+  // Cualquier respuesta de GitHub (aunque sea 404) demuestra que hay internet.
+  const cut = out.lastIndexOf("\n")
+  const code = Number(out.slice(cut + 1))
+  if (!code) return false
+  let data: any = {}
+  if (code === 200) {
+    try {
+      data = JSON.parse(out.slice(0, cut))
+    } catch {}
+  }
+  const text = typeof data.aviso === "string" ? data.aviso.trim().slice(0, 300) : ""
+  const level = ["info", "aviso", "caida"].includes(data.nivel) ? data.nivel : "info"
+  if (!serverNotice) setAnnouncement({ text, level })
+  return true
+}
+
+/** Aviso puesto en el propio servidor: manda sobre el de GitHub mientras haya conexión. */
+let serverNotice = false
+
+/** "v1.2" < "1.10": compara números, no texto. */
+export function olderThan(version: string, minimum: string): boolean {
+  const a = version.replace(/^v/, "").split(".").map(Number)
+  const b = minimum.replace(/^v/, "").split(".").map(Number)
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const x = a[i] || 0
+    const y = b[i] || 0
+    if (x !== y) return x < y
+  }
+  return false
+}
+
 export function connect() {
   disconnect()
   if (!userSettings.get().community) return setStatus("apagado")
   const url = serverUrl()
   if (!url) return setStatus("sin-servidor")
   ensureSecret()
-  if (status.get() !== "conectado") setStatus("conectando")
+  // Al reintentar se mantiene el aviso de caída o de sin conexión: así no parpadea.
+  if (!["conectado", "caido", "sin-conexion"].includes(status.get())) setStatus("conectando")
   const mine = generation
   const proc = Gio.Subprocess.new(
     [
@@ -468,6 +536,11 @@ export function connect() {
       setOnline([])
       setTyping({})
       setStatus("sin-conexion")
+      // ¿Es tu conexión o es el servidor? Si GitHub responde, el que falla es el servidor.
+      const originDown = [502, 503, 504, 520, 521, 522, 523, 530].includes(code)
+      void readStatusFile().then((internet) => {
+        if (mine === generation && status.get() === "sin-conexion" && (internet || originDown)) setStatus("caido")
+      })
     }
     later(wasUp && retry === 1 ? 1 : [2, 5, 10, 30, 60][retry - 1])
   }
@@ -787,4 +860,14 @@ export function startCommunity() {
     connect()
     return GLib.SOURCE_REMOVE
   })
+  // Avisos planificados (mantenimiento…): una vez al empezar y luego cada hora.
+  const refreshNotice = () => {
+    if (userSettings.get().community) void readStatusFile()
+    return GLib.SOURCE_CONTINUE
+  }
+  GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 20, () => {
+    refreshNotice()
+    return GLib.SOURCE_REMOVE
+  })
+  GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 3600, refreshNotice)
 }

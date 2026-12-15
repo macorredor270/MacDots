@@ -3,7 +3,8 @@ import GLib from "gi://GLib"
 import { Gdk, Gtk } from "ags/gtk4"
 import { createComputed, createState } from "ags"
 import { tx } from "../i18n"
-import { avatarFile, imagesTick, people, viewing } from "../services/community"
+import Gio from "gi://Gio"
+import { SUPPORT, announcement, avatarFile, imagesTick, outdated, people, status, viewing } from "../services/community"
 import type { Message } from "../services/community"
 
 let win: Gtk.Window | null = null
@@ -71,6 +72,7 @@ export function statusText(s: string) {
   if (s === "apagado") return tx("Activa la comunidad en Ajustes para usar el chat")
   if (s === "sin-servidor") return tx("Todavía no hay servidor de comunidad configurado")
   if (s === "vetado") return tx("No puedes escribir en este chat")
+  if (s === "caido") return tx("Servicio no disponible por un fallo técnico")
   return tx("No hay conexión con el servidor")
 }
 
@@ -128,4 +130,57 @@ export function contextMenu(w: Gtk.Widget, items: () => MenuItem[]) {
     pop.popup()
   })
   w.add_controller(click)
+}
+
+function openUri(uri: string) {
+  try {
+    Gio.AppInfo.launch_default_for_uri(uri, null)
+  } catch {}
+}
+
+/** Aviso de servicio: caída del servidor, avisos publicados y versión antigua. */
+export function ServiceBanner() {
+  const state = createComputed([status, announcement, outdated], (s, a, old) => {
+    if (s === "caido")
+      return {
+        kind: "down",
+        title: tx("El servicio de comunidad no está disponible"),
+        body:
+          a.text ||
+          tx("Estamos teniendo un fallo técnico en el servidor. Tus mensajes no se han perdido: el chat volverá solo en cuanto el servicio se recupere."),
+      }
+    if (old)
+      return { kind: "old", title: tx("Hay una versión nueva de MacDots"), body: tx("Actualiza para seguir usando el chat sin problemas.") }
+    if (a.text) return { kind: a.level === "info" ? "info" : "down", title: tx("Aviso del equipo de MacDots"), body: a.text }
+    return null
+  })
+  return (
+    <box
+      cssClasses={state((v) => ["tg-service", v?.kind ?? "info"])}
+      visible={state((v) => v !== null)}
+      spacing={12}
+    >
+      <image
+        valign={Gtk.Align.START}
+        iconName={state((v) => (v?.kind === "down" ? "dialog-warning-symbolic" : "dialog-information-symbolic"))}
+        pixelSize={18}
+      />
+      <box orientation={Gtk.Orientation.VERTICAL} spacing={4} hexpand>
+        <label cssClasses={["tg-service-title"]} xalign={0} wrap label={state((v) => v?.title ?? "")} />
+        <label cssClasses={["tg-service-body"]} xalign={0} wrap label={state((v) => v?.body ?? "")} />
+        <box spacing={6} visible={state((v) => v?.kind === "down")} cssClasses={["tg-service-links"]}>
+          <label cssClasses={["tg-service-hint"]} label={tx("Soporte:")} />
+          <button cssClasses={["tg-service-link"]} onClicked={() => openUri(SUPPORT.instagram)}>
+            <label label="Instagram" />
+          </button>
+          <button cssClasses={["tg-service-link"]} onClicked={() => openUri(SUPPORT.tiktok)}>
+            <label label="TikTok" />
+          </button>
+          <button cssClasses={["tg-service-link"]} onClicked={() => openUri(SUPPORT.issues)}>
+            <label label={tx("Abrir un issue en GitHub")} />
+          </button>
+        </box>
+      </box>
+    </box>
+  )
 }

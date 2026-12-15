@@ -159,7 +159,7 @@ Al acabar, la terminal sigue abierta para lo que necesites:
 
 ## Bienvenida
 
-`Super + H`. Atajos, novedades, diagnóstico y acceso a todo lo demás.
+`Super + H`. Atajos, novedades, diagnóstico y acceso a todo lo demás. Se abre sola cada vez que enciendes el equipo; para que no salga, desmarca «Mostrar al iniciar el equipo» (abajo a la izquierda) o desactívalo en Ajustes → Barra e interfaz.
 
 ![Bienvenida](assets/shot-bienvenida.jpg)
 
