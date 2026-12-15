@@ -82,6 +82,16 @@ import {
   setKbLayout,
   setMicVolume,
   setMonitorScale,
+  setMonitorResolution,
+  parseResolution,
+  pendingRes,
+  resError,
+  setResError,
+  keepResolution,
+  revertResolution,
+  RES_MIN,
+  RES_MAX,
+  REVERT_SECONDS,
   setMouseSens,
   setNaturalScroll,
   setOsdEnabled,
@@ -166,6 +176,9 @@ export const [settingsVisible, setSettingsVisible] = createState(false)
 const [activeTab, setActiveTab] = createState<SettingsTab>("escritorio")
 const [pendingPower, setPendingPower] = createState<PowerConfirm>(null)
 const [wifiPassInput, setWifiPassInput] = createState("")
+const [resW, setResW] = createState("")
+const [resH, setResH] = createState("")
+const [resHz, setResHz] = createState("")
 let settingsWin: Astal.Window | null = null
 
 // La ventana se construye al abrirla por primera vez: menos memoria y arranque.
@@ -513,6 +526,12 @@ function InfoRow(props: { label: string; value: string | Accessor<string> }) {
       />
     </centerbox>
   )
+}
+
+function applyCustomRes(mon: { name: string; width: number; height: number; refreshRate: number; scale: number; modes: string[] }) {
+  const r = parseResolution(resW.get() || String(mon.width), resH.get() || String(mon.height), resHz.get())
+  if ("error" in r) return setResError(r.error)
+  setMonitorResolution(mon, r.mode)
 }
 
 export function Settings(monitor: Gdk.Monitor) {
@@ -939,9 +958,109 @@ export function Settings(monitor: Gdk.Monitor) {
                               </button>
                             ))}
                           </box>
+                          <label
+                            cssClasses={["set-sub-lbl"]}
+                            xalign={0}
+                            label="Resolución"
+                          />
+                          <box cssClasses={["set-segmented"]} homogeneous>
+                            {mon.modes.slice(0, 5).map((m) => (
+                              <button
+                                cssClasses={
+                                  m === `${mon.width}x${mon.height}`
+                                    ? ["set-seg", "active"]
+                                    : ["set-seg"]
+                                }
+                                onClicked={() => setMonitorResolution(mon, m)}
+                              >
+                                <label label={m.replace("x", "×")} />
+                              </button>
+                            ))}
+                          </box>
+                          <label
+                            cssClasses={["set-row-sub"]}
+                            xalign={0}
+                            wrap
+                            label={`O escribe una exacta (${RES_MIN}–${RES_MAX} px). Hz vacío = el máximo.`}
+                          />
+                          <box spacing={6}>
+                            <entry
+                              cssClasses={["set-entry"]}
+                              widthChars={6}
+                              placeholderText={String(mon.width)}
+                              $={(e: Gtk.Entry) => {
+                                e.connect("notify::text", () => setResW(e.text))
+                              }}
+                              onActivate={() => applyCustomRes(mon)}
+                            />
+                            <label label="×" />
+                            <entry
+                              cssClasses={["set-entry"]}
+                              widthChars={6}
+                              placeholderText={String(mon.height)}
+                              $={(e: Gtk.Entry) => {
+                                e.connect("notify::text", () => setResH(e.text))
+                              }}
+                              onActivate={() => applyCustomRes(mon)}
+                            />
+                            <label label="@" />
+                            <entry
+                              cssClasses={["set-entry"]}
+                              widthChars={5}
+                              placeholderText={String(mon.refreshRate)}
+                              $={(e: Gtk.Entry) => {
+                                e.connect("notify::text", () => setResHz(e.text))
+                              }}
+                              onActivate={() => applyCustomRes(mon)}
+                            />
+                            <label label="Hz" />
+                            <button
+                              cssClasses={["set-btn", "primary"]}
+                              onClicked={() => applyCustomRes(mon)}
+                            >
+                              <label label="Aplicar" />
+                            </button>
+                          </box>
+                          <label
+                            cssClasses={["set-row-sub"]}
+                            xalign={0}
+                            wrap
+                            visible={resError((e) => e !== "")}
+                            label={resError((e) => e)}
+                          />
                         </box>
                       )}
                     </For>
+                    <box
+                      orientation={Gtk.Orientation.VERTICAL}
+                      cssClasses={["set-row"]}
+                      spacing={8}
+                      visible={pendingRes((p) => p !== null)}
+                    >
+                      <label
+                        cssClasses={["set-row-title"]}
+                        xalign={0}
+                        wrap
+                        label={pendingRes(
+                          (p) =>
+                            `¿Mantener ${p?.next.replace("x", "×").replace("@", " @ ")}? Se deshace solo en ${p?.left ?? REVERT_SECONDS} s`,
+                        )}
+                      />
+                      <box spacing={6}>
+                        <button
+                          cssClasses={["set-btn", "primary"]}
+                          onClicked={() => keepResolution()}
+                        >
+                          <label label="Mantener" />
+                        </button>
+                        <button
+                          cssClasses={["set-btn"]}
+                          onClicked={() => revertResolution()}
+                        >
+                          <label label="Volver a la anterior" />
+                        </button>
+                      </box>
+                    </box>
                     <box visible={brightnessPct((b) => b !== null)}>
                       <SettingSlider
                         title={tx("Brillo de pantalla")}

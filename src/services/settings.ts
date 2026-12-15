@@ -370,9 +370,24 @@ export interface MonitorItem {
   height: number
   refreshRate: number
   scale: number
+  /** Resoluciones distintas que anuncia el monitor ("1920x1080"), de mayor a menor. */
+  modes: string[]
 }
 
 export const [monitorsList, setMonitorsList] = createState<MonitorItem[]>([])
+
+function uniqueModes(available: string[]): string[] {
+  const seen = new Set<string>()
+  for (const m of available) {
+    const res = /^(\d+)x(\d+)/.exec(m)
+    if (res) seen.add(`${res[1]}x${res[2]}`)
+  }
+  return [...seen].sort((a, b) => {
+    const [aw, ah] = a.split("x").map(Number)
+    const [bw, bh] = b.split("x").map(Number)
+    return bw * bh - aw * ah
+  })
+}
 
 export async function refreshMonitors() {
   try {
@@ -383,6 +398,7 @@ export async function refreshMonitors() {
       height?: number
       refreshRate?: number
       scale?: number
+      availableModes?: string[]
     }>
     setMonitorsList(
       raw
@@ -393,6 +409,7 @@ export async function refreshMonitors() {
           height: m.height ?? 1080,
           refreshRate: Math.round(m.refreshRate ?? 60),
           scale: Math.round((m.scale ?? 1) * 100) / 100,
+          modes: uniqueModes(m.availableModes ?? []),
         })),
     )
   } catch {
@@ -405,7 +422,7 @@ export function setMonitorScale(mon: MonitorItem, scale: number) {
   execAsync([
     "hyprctl",
     "eval",
-    `hl.monitor({ output = "${safeName}", mode = "preferred", position = "auto", scale = ${scale} })`,
+    `hl.monitor({ output = "${safeName}", mode = "${mon.width}x${mon.height}@${mon.refreshRate}", position = "auto", scale = ${scale} })`,
   ])
     .then(() => {
       GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
@@ -414,6 +431,97 @@ export function setMonitorScale(mon: MonitorItem, scale: number) {
       })
     })
     .catch(() => {})
+}
+
+// ── Resolución exacta (con vuelta atrás automática) ─────────────────────
+export const RES_MIN = 320
+export const RES_MAX = 16384
+export const REVERT_SECONDS = 15
+
+export interface PendingRes {
+  name: string
+  previous: string
+  next: string
+  left: number
+}
+
+/** Cambio de resolución a la espera de que lo confirmes; si no, se deshace solo. */
+export const [pendingRes, setPendingRes] = createState<PendingRes | null>(null)
+export const [resError, setResError] = createState("")
+let revertTimer = 0
+
+/** Valida "ancho × alto @ Hz" escritos a mano. Devuelve el modo de Hyprland o un error legible. */
+export function parseResolution(w: string, h: string, hz: string): { mode: string } | { error: string } {
+  const W = Number(w.trim())
+  const H = Number(h.trim())
+  const R = hz.trim() === "" ? 0 : Number(hz.trim().replace(",", "."))
+  if (!Number.isInteger(W) || !Number.isInteger(H)) return { error: "Ancho y alto deben ser números enteros de píxeles." }
+  if (W < RES_MIN || H < RES_MIN || W > RES_MAX || H > RES_MAX) return { error: `Entre ${RES_MIN} y ${RES_MAX} px.` }
+  if (!Number.isFinite(R) || R < 0 || (R !== 0 && (R < 24 || R > 540))) return { error: "Los Hz deben estar entre 24 y 540 (o vacío para el máximo)." }
+  return { mode: R ? `${W}x${H}@${R}` : `${W}x${H}` }
+}
+
+function applyMode(name: string, mode: string, scale: number) {
+  return execAsync([
+    "hyprctl",
+    "eval",
+    `hl.monitor({ output = "${name}", mode = "${mode}", position = "auto", scale = ${scale} })`,
+  ])
+}
+
+function cancelRevert() {
+  if (revertTimer) GLib.source_remove(revertTimer)
+  revertTimer = 0
+}
+
+export function keepResolution() {
+  cancelRevert()
+  setPendingRes(null)
+}
+
+export function revertResolution() {
+  const p = pendingRes.get()
+  cancelRevert()
+  setPendingRes(null)
+  if (!p) return
+  applyMode(p.name, p.previous, monitorsList.get().find((m) => m.name === p.name)?.scale ?? 1)
+    .catch(() => {})
+    .finally(() => void refreshMonitors())
+}
+
+/** Cambia la resolución de un monitor. Pide confirmar y vuelve sola a la anterior a los 15 s. */
+export function setMonitorResolution(mon: MonitorItem, mode: string) {
+  const name = mon.name.replace(/[^a-zA-Z0-9._-]/g, "")
+  setResError("")
+  const previous = pendingRes.get()?.previous ?? `${mon.width}x${mon.height}@${mon.refreshRate}`
+  cancelRevert()
+  applyMode(name, mode, mon.scale)
+    .then(() => {
+      setPendingRes({ name, previous, next: mode, left: REVERT_SECONDS })
+      revertTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
+        const p = pendingRes.get()
+        if (!p) return GLib.SOURCE_REMOVE
+        if (p.left <= 1) {
+          revertTimer = 0
+          revertResolution()
+          return GLib.SOURCE_REMOVE
+        }
+        setPendingRes({ ...p, left: p.left - 1 })
+        return GLib.SOURCE_CONTINUE
+      })
+      GLib.timeout_add(GLib.PRIORITY_DEFAULT, 700, () => {
+        void refreshMonitors().then(() => {
+          const [rw, rh] = mode.split("@")[0].split("x").map(Number)
+          const now = monitorsList.get().find((m) => m.name === name)
+          if (now && (now.width !== rw || now.height !== rh)) {
+            keepResolution()
+            setResError(`El monitor no admite ${rw}×${rh}; se queda en ${now.width}×${now.height}.`)
+          }
+        })
+        return GLib.SOURCE_REMOVE
+      })
+    })
+    .catch(() => setResError("Hyprland rechazó esa resolución. Prueba con una de la lista."))
 }
 
 // ── Brillo (solo dispositivos de clase backlight reales) ─────────────────
