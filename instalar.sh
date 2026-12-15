@@ -139,7 +139,8 @@ ensure_cargo() {
   fi
 }
 
-if needs_build; then
+# En una versión publicada se usan sus binarios (SHA-256 comprobado): sin compilar.
+if needs_build && ! sh "$REPO_DIR/scripts/binarios.sh" "$REPO_DIR"; then
   ensure_cargo
   say "Compilando instalador de macdots (release)..."
   step "no se pudo compilar el instalador" \

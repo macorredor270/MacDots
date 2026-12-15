@@ -115,6 +115,17 @@ pub fn fase_verificar(ctx: &mut Ctx) {
         ctx.aviso("falta ~/.config/hypr/equipo.lua: vuelve a ejecutar el instalador");
     }
 
+    // Nada de otro escritorio debe seguir cruzándose con MacDots.
+    let cruces = crate::conflictos::pendientes();
+    if cruces.is_empty() {
+        ctx.ok("ningún programa de otro escritorio se cruza con MacDots");
+    } else {
+        ctx.aviso(&format!(
+            "de otro escritorio: {} (se arregla al reiniciar; si no: mac restaurar o vuelve a instalar)",
+            cruces.join(", ")
+        ));
+    }
+
     let bin = ctx.home.join(".local/bin/mac");
     if bin.is_file()
         && Command::new(&bin)

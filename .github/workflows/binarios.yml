@@ -1,0 +1,42 @@
+# Binarios ya compilados en cada versión: el instalador los descarga, comprueba
+# su SHA-256 y se ahorra compilar Rust en cada equipo. Si algo falla, compila.
+name: binarios
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Versión a la que añadir los binarios (p. ej. v1.3)"
+        required: true
+permissions:
+  contents: write
+jobs:
+  compilar:
+    # Ubuntu 22.04: glibc 2.35, así los binarios sirven en cualquier Arch al día.
+    runs-on: ubuntu-22.04
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: Rust estable
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Compilar
+        run: cargo build --release --locked --workspace
+      - name: Probar que arrancan
+        run: |
+          ./target/release/mac ayuda >/dev/null
+          ./target/release/instalador --help >/dev/null
+      - name: Empaquetar
+        run: |
+          mkdir -p dist
+          tar -C target/release -czf dist/macdots-x86_64.tar.gz instalador mac shell-core
+          cd dist && sha256sum macdots-x86_64.tar.gz > SHA256SUMS && cat SHA256SUMS
+      - name: Subir a la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "MacDots ${TAG#v}" --notes ""
+          gh release upload "$TAG" dist/macdots-x86_64.tar.gz dist/SHA256SUMS --clobber

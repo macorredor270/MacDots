@@ -41,10 +41,44 @@ El instalador está dividido en dos piezas:
 
 ## Copias de seguridad y recuperación
 
-Antes de tocar cualquier archivo existente, el instalador crea un único respaldo inicial en `~/.dotfiles-backup-FECHA.tar.gz` y registra toda la salida en `~/.dotfiles-install.log`.
+Antes de la primera instalación se guarda todo lo que define tu escritorio, venga de Omarchy, de otra distro o de tus propios dotfiles:
 
-Para restaurar tu configuración anterior:
+- `~/.dotfiles-backup-FECHA.tar.gz`: toda `~/.config` (sin cachés), los dotfiles de la carpeta personal (`.bashrc`, `.zshrc`, `.profile`, `.gitconfig`…), `~/.local/bin`, `~/.local/share/{applications,fonts,icons,themes,omarchy}` y `~/.claude`. Incluye una ficha con los paquetes instalados, los servicios activos, la shell y la distro. Las carpetas ajenas de más de 300 MB que MacDots no toca (perfiles de navegador, por ejemplo) se dejan fuera y se avisa.
+- `~/.dotfiles-sistema-FECHA.tar.gz`: los archivos de `/etc` y `/boot` que el instalador puede cambiar (gestor de sesión, GRUB/Limine, mkinitcpio, pacman.conf, servicios). Necesita sudo.
+- Además, cada archivo que se sustituye se aparta antes en `~/.dotfiles-backup-FECHA/`, y en btrfs hay instantáneas de snapper antes de cada actualización.
+
+Toda la salida queda en `~/.dotfiles-install.log`.
+
+Para volver a tu escritorio de antes:
 
 ```sh
-tar -C ~ -xzf ~/.dotfiles-backup-FECHA.tar.gz
+mac restaurar                      # lista las copias
+mac restaurar original             # tu configuración de antes de MacDots
+mac restaurar original --sistema   # también /etc, /boot, la shell y el initramfs
+mac restaurar original --sistema --paquetes   # y los paquetes: idéntico a como estaba
 ```
+
+No borra nada: lo que hay en ese momento se aparta en `~/.dotfiles-antes-de-restaurar-FECHA/`. Lo que MacDots no toca (navegador, editor…) se queda como esté, con tus cambios posteriores; `--todo` lo revierte también. Los servicios de usuario que paró el instalador vuelven a activarse. `--paquetes` enseña qué quitará y qué reinstalará antes de hacerlo.
+
+---
+
+## Encima de Omarchy u otra distro muy modificada
+
+El instalador reconoce Omarchy, HyDE, ML4W, end-4 (illogical-impulse), JaKooLit, Caelestia y HyprPanel, y también barras o notificadores sueltos. En la fase «Otros escritorios», después de la copia:
+
+- Aparta su configuración de barras, lanzadores y demonios (walker, elephant, swaync, dunst, uwsm, wofi, fuzzel…) y sus entradas de inicio automático. Todo queda en la copia.
+- Desactiva sus servicios de usuario (waybar, mako, swaync, hypridle, hyprpaper…). Si están activados para todos los usuarios, los tapa (`mask`).
+- Impide que otro notificador se active solo por D-Bus: las notificaciones siempre las muestra la barra de MacDots.
+- Cierra lo que siga abierto de la sesión anterior y, al final, la verificación avisa si algo se sigue cruzando.
+
+No se desinstala nada. `mac restaurar original --sistema` lo deja como estaba.
+
+## Al terminar
+
+Siempre se recomienda reiniciar. En una terminal, el instalador pregunta «¿Reiniciar ahora? [s/N]»; con `--si`, desde el botón Actualizar o sin terminal, solo lo aconseja.
+
+## Más rápido
+
+- En una versión publicada (`v1.3`, `v1.4`…) el instalador descarga los binarios ya compilados de la release, comprueba su SHA-256 y que arrancan en tu equipo; así no hace falta instalar ni ejecutar Rust. Si algo no cuadra (otra versión, cambios locales, sin red), compila como siempre. `MACDOTS_COMPILAR=1 ./instalar.sh` obliga a compilar.
+- pacman descarga varios paquetes a la vez (`ParallelDownloads = 5`) si no lo tenías activado; la copia del `pacman.conf` original queda en `/etc/pacman.conf.antes-de-macdots`.
+- Antes de actualizar se renuevan las firmas (`archlinux-keyring`, `cachyos-keyring`), se activa la hora por red si estaba desincronizada y se avisa si un portátil está sin cargador.

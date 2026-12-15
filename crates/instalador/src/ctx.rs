@@ -20,10 +20,11 @@ pub const BINARIOS: [&str; 5] = [
     "claude-sessions",
 ];
 
-pub const FASES: [&str; 14] = [
+pub const FASES: [&str; 15] = [
     "perfil",
     "plataforma",
     "copia",
+    "conflictos",
     "paquetes",
     "enlaces",
     "equipo",

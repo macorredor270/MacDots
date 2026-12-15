@@ -421,8 +421,26 @@ pub fn fase_paquetes(ctx: &mut Ctx) {
     }
     // Sincronizar y actualizar en una sola orden: si falla, instalar después
     // dejaría una actualización parcial, que Arch no soporta.
-    ctx.say("  actualizando el sistema (pacman -Syyu)");
-    if ctx.run("pacman", &["-Syyu", "--noconfirm"], true) {
+    descargas_en_paralelo(ctx);
+    // Primero las firmas: con un keyring viejo falla todo lo demás («unknown trust»).
+    ctx.say("  sincronizando repositorios y firmas");
+    if !ctx.run("pacman", &["-Syy", "--noconfirm"], true) {
+        ctx.fallo("no pude sincronizar los repositorios (¿sin conexión?): no instalo paquetes");
+        return;
+    }
+    let llaveros: Vec<&str> = ["archlinux-keyring", "cachyos-keyring"]
+        .into_iter()
+        .filter(|k| crate::ctx::command_ok("pacman", &["-Si", k]))
+        .collect();
+    if !llaveros.is_empty() {
+        let mut a = vec!["-S", "--needed", "--noconfirm"];
+        a.extend(&llaveros);
+        if !ctx.run("pacman", &a, true) {
+            ctx.aviso("no pude actualizar las firmas: sigo, pero si falla prueba «sudo pacman -S archlinux-keyring»");
+        }
+    }
+    ctx.say("  actualizando el sistema (pacman -Su)");
+    if ctx.run("pacman", &["-Su", "--noconfirm"], true) {
         ctx.ok("sistema actualizado");
     } else {
         ctx.fallo(
@@ -574,6 +592,57 @@ pub fn regenerar_initramfs(ctx: &mut Ctx) -> bool {
     }
 }
 
+/// pacman.conf con descargas en paralelo, si no las tenía. `None` si ya están.
+fn con_paralelo(conf: &str) -> Option<String> {
+    if conf
+        .lines()
+        .any(|l| l.trim_start().starts_with("ParallelDownloads"))
+    {
+        return None;
+    }
+    let mut out = String::new();
+    let mut hecho = false;
+    for l in conf.lines() {
+        if !hecho
+            && l.trim_start()
+                .trim_start_matches('#')
+                .trim_start()
+                .starts_with("ParallelDownloads")
+        {
+            out.push_str("ParallelDownloads = 5\n");
+            hecho = true;
+            continue;
+        }
+        out.push_str(l);
+        out.push('\n');
+        if !hecho && l.trim() == "[options]" && !conf.contains("ParallelDownloads") {
+            out.push_str("ParallelDownloads = 5\n");
+            hecho = true;
+        }
+    }
+    hecho.then_some(out)
+}
+
+/// Bajar varios paquetes a la vez: la instalación tarda bastante menos.
+fn descargas_en_paralelo(ctx: &mut Ctx) {
+    let Ok(conf) = fs::read_to_string("/etc/pacman.conf") else {
+        return;
+    };
+    if let Some(nuevo) = con_paralelo(&conf) {
+        let _ = ctx.run(
+            "cp",
+            &[
+                "-n",
+                "/etc/pacman.conf",
+                "/etc/pacman.conf.antes-de-macdots",
+            ],
+            true,
+        );
+        escribir_root(ctx, "/etc/pacman.conf", &nuevo);
+        ctx.ok("pacman descarga ahora 5 paquetes a la vez");
+    }
+}
+
 pub fn escribir_root(ctx: &mut Ctx, path: &str, contenido: &str) {
     escribir_root_modo(ctx, path, contenido, "644");
 }
@@ -609,6 +678,22 @@ pub fn escribir_root_modo(ctx: &mut Ctx, path: &str, contenido: &str, modo: &str
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn activa_descargas_en_paralelo() {
+        let c = "[options]\n#ParallelDownloads = 5\nColor\n";
+        assert_eq!(
+            super::con_paralelo(c).unwrap(),
+            "[options]\nParallelDownloads = 5\nColor\n"
+        );
+        let sin = "[options]\nColor\n[core]\n";
+        assert_eq!(
+            super::con_paralelo(sin).unwrap(),
+            "[options]\nParallelDownloads = 5\nColor\n[core]\n"
+        );
+        assert!(super::con_paralelo("[options]\nParallelDownloads = 10\n").is_none());
+    }
+
     use super::{nvidia_dropin, nvidia_modprobe};
 
     #[test]

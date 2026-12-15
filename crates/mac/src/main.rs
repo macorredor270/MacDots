@@ -8,6 +8,7 @@ mod claude;
 mod fmt;
 mod fondo;
 mod limpiar;
+mod restaurar;
 mod rofi;
 mod screenshot;
 mod util;
@@ -44,6 +45,7 @@ fn main() {
         "claude-sessions" => claude::run(rest),
         "vol" => vol::run(rest),
         "limpiar" => limpiar::run(rest),
+        "restaurar" => restaurar::run(rest),
         "grabar" => captura::grabar(rest),
         "color" => captura::color(rest),
         "anotar" => captura::anotar(rest),
@@ -69,6 +71,7 @@ fn print_help() {
   mac rofi-clipboard                historial del portapapeles\n\
   mac fmt-code [--lang X] ARCHIVO   formatea un archivo\n\
   mac limpiar [--aplicar]           libera espacio (pregunta antes de borrar)\n\
+  mac restaurar [original] [--sistema]  vuelve a tu escritorio de antes de MacDots\n\
   mac grabar | color | anotar       grabar pantalla, cuentagotas, captura anotada\n\
   mac claude-sessions [--here|--pick]   sesiones de Claude Code\n\
 \n\

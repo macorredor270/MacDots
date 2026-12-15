@@ -303,7 +303,30 @@ pub fn fase_enlaces(ctx: &mut Ctx) {
 pub fn instalar_binarios(ctx: &mut Ctx) {
     let built_mac = ctx.repo.join("target/release/mac");
     let built_core = ctx.repo.join("target/release/shell-core");
-    if which("cargo").is_some() || !built_mac.is_file() || !built_core.is_file() {
+    // Binarios de la release ya verificados para este mismo commit: no se compila.
+    let head = std::process::Command::new("git")
+        .arg("-C")
+        .arg(&ctx.repo)
+        .args(["rev-parse", "HEAD"])
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    let precompilado = !head.is_empty()
+        && built_mac.is_file()
+        && built_core.is_file()
+        && fs::read_to_string(ctx.repo.join("target/release/.precompilado"))
+            .is_ok_and(|m| m.trim() == head)
+        // Con cambios locales en el código Rust hay que compilar.
+        && std::process::Command::new("git")
+            .arg("-C")
+            .arg(&ctx.repo)
+            .args(["diff", "--quiet", "HEAD", "--", "crates", "Cargo.toml", "Cargo.lock"])
+            .status()
+            .is_ok_and(|s| s.success());
+    if precompilado {
+        ctx.ok("binarios de la versión publicada (verificados): sin compilar");
+    } else if which("cargo").is_some() || !built_mac.is_file() || !built_core.is_file() {
         if ctx.opts.simular {
             ctx.nota("[sim] compilaría workspace Rust con cargo build --release --workspace");
             return;

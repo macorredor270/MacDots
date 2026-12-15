@@ -2,6 +2,7 @@
 
 mod arranque;
 mod backup;
+mod conflictos;
 mod ctx;
 mod diagnostico;
 mod equipo;
@@ -573,6 +574,25 @@ fn preflight(ctx: &mut Ctx) -> Result<(), String> {
         None => ctx.aviso("no pude medir el espacio libre en /"),
     }
 
+    // Un portátil que se apaga a mitad de actualizar puede no volver a arrancar.
+    if ctx.es_portatil && !ctx.opts.simular && !con_cargador() {
+        ctx.aviso("estás con batería: conecta el cargador antes de seguir (una actualización cortada puede dejar el equipo sin arrancar)");
+    }
+    // Con la hora mal, las descargas fallan por certificados «aún no válidos».
+    if !ctx.opts.simular
+        && ctx::command_ok("timedatectl", &["show", "-p", "NTPSynchronized", "--value"])
+        && std::process::Command::new("timedatectl")
+            .args(["show", "-p", "NTPSynchronized", "--value"])
+            .output()
+            .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).trim() == "no")
+    {
+        if ctx.do_sistema && ctx.run("timedatectl", &["set-ntp", "true"], true) {
+            ctx.ok("hora sincronizada por red activada");
+        } else {
+            ctx.aviso("la hora no está sincronizada: si fallan las descargas, ejecuta «sudo timedatectl set-ntp true»");
+        }
+    }
+
     // Actualizar el kernel con /boot sin montar lo escribe en el disco raíz y el
     // equipo deja de arrancar: mejor no empezar.
     if ctx.do_paquetes {
@@ -699,6 +719,12 @@ fn instalar(ctx: &mut Ctx) -> Result<(), String> {
             ctx.nota("sigo: cada archivo que sustituya se guarda aparte antes");
         }
     });
+    paso(
+        ctx,
+        avance.as_ref(),
+        "conflictos",
+        conflictos::fase_conflictos,
+    );
     paso(ctx, avance.as_ref(), "paquetes", packages::fase_paquetes);
     paso(
         ctx,
@@ -820,7 +846,58 @@ fn resumen(ctx: &mut Ctx) {
     ));
     ctx.mostrar_informe();
     if fallos == 0 {
-        ctx.nota("Cierra sesión y vuelve a entrar para aplicar tema, shell y servicios.");
+        ctx.nota("Reinicia el equipo para que todo quede aplicado (barra, sesión, servicios y arranque).");
+        ofrecer_reinicio(ctx);
+    }
+}
+
+/// ¿Hay algún cargador enchufado? Sin datos se supone que sí.
+fn con_cargador() -> bool {
+    let mut hay_red = false;
+    for e in std::fs::read_dir("/sys/class/power_supply")
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
+        let p = e.path();
+        let tipo = std::fs::read_to_string(p.join("type")).unwrap_or_default();
+        if matches!(tipo.trim(), "Mains" | "USB") {
+            hay_red = true;
+            if std::fs::read_to_string(p.join("online")).is_ok_and(|v| v.trim() == "1") {
+                return true;
+            }
+        }
+    }
+    !hay_red
+}
+
+/// En una terminal de verdad se ofrece reiniciar al terminar; nunca por sí solo.
+fn ofrecer_reinicio(ctx: &mut Ctx) {
+    use std::io::{IsTerminal, Write};
+    if ctx.opts.simular
+        || ctx.opts.si
+        || ctx.opts.solo.is_some()
+        || std::env::var_os("MACDOTS_GUI").is_some()
+        || std::env::var_os("MACDOTS_NONINTERACTIVE").is_some()
+        || !std::io::stdin().is_terminal()
+    {
+        return;
+    }
+    print!("\n  ¿Reiniciar ahora? [s/N] ");
+    let _ = std::io::stdout().flush();
+    let mut r = String::new();
+    if std::io::stdin().read_line(&mut r).is_ok()
+        && matches!(
+            r.trim().to_lowercase().as_str(),
+            "s" | "si" | "sí" | "y" | "yes"
+        )
+    {
+        ctx.log_line("reinicio pedido al terminar");
+        let _ = std::process::Command::new("systemctl")
+            .arg("reboot")
+            .status();
+    } else {
+        ctx.nota("cuando quieras: systemctl reboot");
     }
 }
 
