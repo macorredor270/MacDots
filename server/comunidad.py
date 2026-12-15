@@ -61,6 +61,10 @@ def configurar_log(carpeta: Path) -> None:
     log.propagate = False
 
 
+# Clientes más viejos ven «actualiza MacDots» (el chat sigue funcionando).
+CLIENTE_MINIMO = os.environ.get("CLIENTE_MINIMO", "1.2")
+
+
 @dataclass
 class Limites:
     archivo: int = 90 * MIB  # Cloudflare corta las peticiones de más de 100 MB
@@ -131,6 +135,8 @@ class Comunidad:
         self.db = sqlite3.connect(self.carpeta / "comunidad.db", isolation_level=None)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA journal_mode=WAL")
+        # Un corte de luz no debe dejar la base a medias.
+        self.db.execute("PRAGMA synchronous=FULL")
         self.db.executescript(ESQUEMA)
         # Bases creadas antes de poder editar: se añade la columna una vez.
         if "editado" not in {c["name"] for c in self.db.execute("PRAGMA table_info(mensajes)")}:
@@ -469,6 +475,48 @@ class Comunidad:
             raise Rechazo(404, "no existe esa persona")
         self.difundir("escribiendo", {"uid": u["uid"], "para": destino}, {"de": u["uid"], "para": destino})
 
+    # ── avisos y copias ─────────────────────────────────────────────
+    def aviso(self) -> str:
+        """Aviso para todos (mantenimiento, cortes…), en /datos/aviso.txt."""
+        try:
+            return (self.carpeta / "aviso.txt").read_text(encoding="utf-8").strip()[:300]
+        except OSError:
+            return ""
+
+    def poner_aviso(self, texto: object) -> str:
+        texto = limpiar(texto, 300) if isinstance(texto, str) else ""
+        ruta = self.carpeta / "aviso.txt"
+        if texto:
+            ruta.write_text(texto + "\n", encoding="utf-8")
+        else:
+            ruta.unlink(missing_ok=True)
+        anotar("aviso", texto=texto)
+        self.difundir("aviso", {"aviso": texto})
+        return texto
+
+    def estado_publico(self) -> dict:
+        return {"ok": True, "aviso": self.aviso(), "cliente_minimo": CLIENTE_MINIMO}
+
+    def copia_diaria(self, conservar: int = 7) -> Path | None:
+        """Copia coherente de la base una vez al día; se guardan las últimas `conservar`."""
+        carpeta = self.carpeta / "copias"
+        carpeta.mkdir(exist_ok=True)
+        hoy = time.strftime("%Y%m%d", time.gmtime(self.reloj()))
+        destino = carpeta / f"comunidad-{hoy}.db"
+        if destino.exists():
+            return None
+        parcial = destino.with_suffix(".parcial")
+        copia = sqlite3.connect(parcial)
+        try:
+            self.db.backup(copia)
+        finally:
+            copia.close()
+        parcial.replace(destino)
+        for vieja in sorted(carpeta.glob("comunidad-*.db"))[:-conservar]:
+            vieja.unlink(missing_ok=True)
+        anotar("copia", archivo=destino.name, bytes=destino.stat().st_size)
+        return destino
+
     def estadisticas(self) -> None:
         """Una línea con el estado general (cada hora y al arrancar)."""
         uno = lambda sql: self.db.execute(sql).fetchone()[0]  # noqa: E731
@@ -478,7 +526,9 @@ class Comunidad:
                bytes_archivos=self.ocupado(), bytes_db=db.stat().st_size if db.exists() else 0,
                vetos=uno("SELECT COUNT(*) FROM vetos"))
 
-    def moderar(self, accion: str, n: object) -> dict:
+    def moderar(self, accion: str, n: object, texto: object = None) -> dict:
+        if accion == "aviso":
+            return {"aviso": self.poner_aviso(texto)}
         if accion == "estado":
             return {"archivos": self.ocupado(), "tope": self.lim.total,
                     "usuarios": self.db.execute("SELECT COUNT(*) c FROM usuarios").fetchone()["c"],
@@ -560,7 +610,8 @@ class Comunidad:
         conocidos = {m["de"] for m in mensajes} | {m["para"] for m in mensajes if m["para"]}
         conocidos |= set(self.flujos) | ocultos
         return {"espera": self.le_falta(self.usuario(uid)), "yo": self.perfil(uid), "usuarios": [self.perfil(u) for u in conocidos],
-                "conectados": list(self.flujos), "mensajes": mensajes, "bloqueados": sorted(ocultos)}
+                "conectados": list(self.flujos), "mensajes": mensajes, "bloqueados": sorted(ocultos),
+                "aviso": self.aviso(), "cliente_minimo": CLIENTE_MINIMO}
 
 
 # ── imágenes ───────────────────────────────────────────────────────
@@ -681,6 +732,9 @@ def crear_app(comunidad: Comunidad, admin: str = "", tras_cloudflare: bool = Fal
 
     async def salud(_r):
         return web.json_response({"ok": True})
+
+    async def estado(_r):
+        return web.json_response(comunidad.estado_publico())
 
     async def reto(r):
         comunidad.frenar("r" + comunidad.huella("ip" + origen(r)), 10, 6)
@@ -825,13 +879,17 @@ def crear_app(comunidad: Comunidad, admin: str = "", tras_cloudflare: bool = Fal
         if not admin or not hmac.compare_digest(clave(r).encode(), admin.encode()):
             raise Rechazo(401, "sin permiso")
         datos = await cuerpo_json(r)
-        return web.json_response(comunidad.moderar(str(datos.get("accion")), datos.get("n")))
+        return web.json_response(comunidad.moderar(str(datos.get("accion")), datos.get("n"), datos.get("texto")))
 
     async def limpieza(app):
         async def bucle():
             while True:
                 comunidad.caducar()
                 comunidad.estadisticas()
+                try:
+                    comunidad.copia_diaria()
+                except (OSError, sqlite3.Error) as e:
+                    anotar("copia", nivel=logging.ERROR, error=str(e))
                 await asyncio.sleep(3600)
 
         tarea = asyncio.create_task(bucle())
@@ -851,7 +909,7 @@ def crear_app(comunidad: Comunidad, admin: str = "", tras_cloudflare: bool = Fal
     app.cleanup_ctx.append(limpieza)
     app.on_shutdown.append(cerrar_flujos)
     app.add_routes([
-        web.get("/salud", salud), web.get("/reto", reto), web.post("/registro", registro),
+        web.get("/salud", salud), web.get("/estado", estado), web.get("/reto", reto), web.post("/registro", registro),
         web.put("/perfil", perfil), web.put("/avatar", subir_avatar), web.get("/avatar/{uid}", ver_avatar),
         web.get("/eventos", eventos), web.post("/mensajes", mensajes),
         web.put("/mensajes/{n}", editar_mensaje), web.post("/escribiendo", escribiendo), web.post("/archivos", subir),

@@ -399,6 +399,41 @@ class Moderacion(Base):
         self.assertEqual((await self.decir("ana", "otra"))[0], 403)
 
 
+class AvisosYCopias(Base):
+    async def test_estado_publico_y_aviso(self):
+        codigo, datos, _ = await self.pedir("GET", "/estado")
+        self.assertEqual(codigo, 200)
+        self.assertEqual(datos["aviso"], "")
+        self.assertIn("cliente_minimo", datos)
+        orden = {"accion": "aviso", "texto": "Mantenimiento\na las 18:00"}
+        self.assertEqual((await self.pedir("POST", "/admin", "mala", json=orden))[0], 401)
+        codigo, datos, _ = await self.pedir("POST", "/admin", "secreto", json=orden)
+        self.assertEqual(datos["aviso"], "Mantenimiento a las 18:00")
+        self.assertEqual((await self.pedir("GET", "/estado"))[1]["aviso"], "Mantenimiento a las 18:00")
+        uid = await self.alta("ana")
+        self.assertEqual(self.c.saludo(uid)["aviso"], "Mantenimiento a las 18:00")
+        await self.pedir("POST", "/admin", "secreto", json={"accion": "aviso"})
+        self.assertEqual((await self.pedir("GET", "/estado"))[1]["aviso"], "")
+
+    async def test_copia_diaria_una_vez_y_rota(self):
+        await self.alta("ana")
+        await self.decir("ana", "hola")
+        # La tarea de cada hora ya hace la de hoy al arrancar: se rehace con el mensaje dentro.
+        copias = Path(self.dir.name) / "copias"
+        for vieja in copias.glob("*.db"):
+            vieja.unlink()
+        primera = self.c.copia_diaria()
+        self.assertIsNotNone(primera)
+        self.assertIsNone(self.c.copia_diaria(), "solo una al día")
+        import sqlite3
+        with sqlite3.connect(primera) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM mensajes").fetchone()[0], 1)
+        for _ in range(9):
+            self.avanzar(86400)
+            self.c.copia_diaria(conservar=7)
+        self.assertEqual(len(list((Path(self.dir.name) / "copias").glob("comunidad-*.db"))), 7)
+
+
 class TiempoReal(Base):
     async def leer(self, resp, evento):
         nombre = ""

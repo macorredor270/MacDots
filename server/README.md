@@ -58,6 +58,41 @@ Los fallos inesperados llevan el traceback completo (nivel `ERROR`).
 ./ver-log.sh descargar       # copia el log a ./comunidad-log/
 ```
 
+## Avisos y caídas
+
+Si el servidor deja de responder (corte de luz, sin internet en casa), los clientes lo detectan y muestran
+«El servicio de comunidad no está disponible» con los canales de soporte (Instagram y TikTok @macorredor.dev,
+issues de GitHub). Para dar más detalle aunque el servidor esté apagado, edita `estado.json` en la raíz del
+repositorio (se puede hacer desde la web de GitHub en el móvil):
+
+```json
+{ "aviso": "Corte de luz en el servidor. Vuelve en cuanto se restablezca.", "nivel": "caida" }
+```
+
+`nivel`: `info` (aviso normal), `aviso` o `caida`. Vacío, no se muestra nada. Los clientes lo leen al perder la
+conexión y cada hora.
+
+Con el servidor encendido, el aviso se pone al momento para todos:
+
+```sh
+docker exec macdots-comunidad python3 moderar.py aviso "Mantenimiento a las 18:00"
+docker exec macdots-comunidad python3 moderar.py aviso        # lo quita
+```
+
+`GET /estado` devuelve el aviso y la versión mínima del cliente (`CLIENTE_MINIMO`, por defecto 1.2): los clientes
+más viejos ven «Hay una versión nueva de MacDots».
+
+## Copias de la base
+
+Cada día se hace una copia coherente de `comunidad.db` en `/datos/copias/comunidad-AAAAMMDD.db` y se guardan las
+siete últimas. La base usa `synchronous=FULL` para aguantar cortes de luz. Para recuperar una:
+
+```sh
+docker compose stop comunidad
+docker run --rm -v macdots-comunidad_datos:/datos alpine cp /datos/copias/comunidad-AAAAMMDD.db /datos/comunidad.db
+docker compose start comunidad
+```
+
 ## Moderar
 
 ```sh
