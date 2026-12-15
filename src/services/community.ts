@@ -31,6 +31,8 @@ export interface Message {
   to: string // "" = canal general
   text: string
   file: Attachment | null
+  /** Momento de la última edición (segundos); 0 si nunca se editó. */
+  edited: number
 }
 
 export type Status = "apagado" | "sin-servidor" | "conectando" | "conectado" | "sin-conexion" | "vetado"
@@ -42,6 +44,8 @@ export const [online, setOnline] = createState<string[]>([])
 export const [messages, setMessages] = createState<Message[]>([])
 export const [blocked, setBlocked] = createState<string[]>([])
 export const [notice, setNotice] = createState("")
+/** Quién está escribiendo ahora: uid → a quién ("" = canal general) y hasta cuándo se da por válido. */
+export const [typing, setTyping] = createState<Record<string, { to: string; until: number }>>({})
 export const [unread, setUnread] = createState<Record<string, number>>({})
 /** Segundos hasta que una cuenta nueva puede mandar archivos y directos. */
 export const [newWait, setNewWait] = createState(0)
@@ -55,7 +59,9 @@ const SECRET = `${STATE}/clave`
 const HEADER = `${STATE}/cabecera`
 const AGE_KEY = `${STATE}/age.txt`
 const READ = `${STATE}/leido.json`
-const MAX_FILE = 10 * 1024 * 1024
+const MAX_FILE = 90 * 1024 * 1024 // el servidor corta aquí: Cloudflare no deja pasar más de 100 MB
+const MAX_AVATAR = 2 * 1024 * 1024
+export const MAX_TEXT = 2000
 const ID = /^[0-9a-f]{32}$/
 const UID = /^[0-9a-f]{16}$/
 
@@ -169,8 +175,10 @@ function explain(e: unknown): string {
   }
   if (r.includes("límite de hoy")) return tx("Has llegado a tu límite de archivos de hoy")
   if (r.includes("lleno")) return tx("El espacio de archivos está lleno; los mensajes siguen funcionando")
+  if (r.includes("ya no se puede editar")) return tx("Ya no se puede editar: pasaron más de 2 horas")
+  if (r.includes("no existe ese mensaje")) return tx("Ese mensaje ya no existe")
   if (r.includes("ya lo has enviado")) return tx("Ese mensaje ya lo has enviado")
-  if (e.code === 413) return tx("El archivo supera los 10 MB")
+  if (e.code === 413) return tx("El archivo supera los {0} MB", MAX_FILE / 1048576)
   if (e.code === 429) return tx("Espera {0} s", e.wait || 5)
   if (e.code === 403) return tx("No puedes escribir en este chat")
   return tx("No hay conexión con el servidor")
@@ -266,13 +274,13 @@ function remember(list: unknown) {
 
 async function incoming(raw: any): Promise<Message | null> {
   if (typeof raw?.n !== "number" || !UID.test(raw.de)) return null
-  let body = text(raw.texto, 500)
+  let body = text(raw.texto, MAX_TEXT)
   let name = raw.archivo ? text(raw.archivo.nombre, 120) : ""
   if (raw.para && raw.cifrado) {
     try {
       const plain = await run(["age", "-d", "-i", AGE_KEY], String(raw.cifrado))
       if (raw.archivo) name = text(plain, 120)
-      else body = text(plain, 500)
+      else body = text(plain, MAX_TEXT)
     } catch {
       body = tx("No se pudo descifrar")
     }
@@ -281,7 +289,40 @@ async function incoming(raw: any): Promise<Message | null> {
     raw.archivo && ID.test(raw.archivo.id)
       ? { id: raw.archivo.id, name: name || "archivo", size: Number(raw.archivo.bytes) || 0, image: !!raw.archivo.imagen }
       : null
-  return { n: raw.n, t: Number(raw.t) || 0, from: raw.de, to: UID.test(raw.para) ? raw.para : "", text: body, file }
+  return { n: raw.n, t: Number(raw.t) || 0, from: raw.de, to: UID.test(raw.para) ? raw.para : "", text: body, file, edited: Number(raw.editado) || 0 }
+}
+
+const TYPING_MS = 5000
+let typingTimer = 0
+
+function expireTyping() {
+  if (typingTimer) return
+  typingTimer = GLib.timeout_add(GLib.PRIORITY_LOW, 1000, () => {
+    const now = GLib.get_monotonic_time() / 1000
+    const left = Object.fromEntries(Object.entries(typing.get()).filter(([, t]) => t.until > now))
+    if (Object.keys(left).length !== Object.keys(typing.get()).length) setTyping(left)
+    if (Object.keys(left).length) return GLib.SOURCE_CONTINUE
+    typingTimer = 0
+    return GLib.SOURCE_REMOVE
+  })
+}
+
+/** Quiénes escriben en esta conversación (sin contarme a mí). */
+export function whoTypes(all: Record<string, { to: string; until: number }>, conv: string, self: string): string[] {
+  return Object.entries(all)
+    .filter(([uid, t]) => uid !== self && (conv === "" ? t.to === "" : uid === conv && t.to === self))
+    .map(([uid]) => uid)
+}
+
+let lastTyping = 0
+
+/** Avisa a los demás de que estás escribiendo (como mucho cada 3 s). */
+export function pingTyping(to: string) {
+  if (status.get() !== "conectado") return
+  const now = GLib.get_monotonic_time() / 1000
+  if (now - lastTyping < 3000) return
+  lastTyping = now
+  call("POST", "/escribiendo", json(to ? { para: to } : {})).catch(() => {})
 }
 
 // Los eventos se procesan en orden aunque descifrar tarde.
@@ -305,11 +346,29 @@ function handle(event: string, data: any) {
         remember([data.autor])
         const m = await incoming(data.mensaje)
         if (!m || messages.get().some((o) => o.n === m.n)) return
+        if (typing.get()[m.from]) {
+          const { [m.from]: _gone, ...rest } = typing.get()
+          setTyping(rest)
+        }
         setMessages([...messages.get(), m].slice(-400))
         const self = me.get()?.uid ?? ""
         if (viewing.get() === conversationOf(m, self)) openConversation(viewing.get())
         else countUnread()
         arrived(m)
+      } else if (event === "escribiendo") {
+        const uid = String(data.uid ?? "")
+        if (!UID.test(uid) || uid === me.get()?.uid) return
+        const to = UID.test(String(data.para ?? "")) ? String(data.para) : ""
+        setTyping({ ...typing.get(), [uid]: { to, until: GLib.get_monotonic_time() / 1000 + TYPING_MS } })
+        expireTyping()
+      } else if (event === "editado") {
+        const m = await incoming(data.mensaje)
+        if (!m) return
+        const all = messages.get()
+        if (!all.some((o) => o.n === m.n)) return
+        setMessages(all.map((o) => (o.n === m.n ? m : o)))
+        const self = me.get()?.uid ?? ""
+        if (viewing.get() === conversationOf(m, self)) openConversation(viewing.get())
       } else if (event === "borrado") {
         const gone = new Set<number>(data.n ?? [])
         setMessages(messages.get().filter((m) => !gone.has(m.n)))
@@ -366,7 +425,9 @@ export function connect() {
   const mine = generation
   const proc = Gio.Subprocess.new(
     [
-      "curl", "-sSN", "--connect-timeout", "8", "--speed-limit", "1", "--speed-time", "45",
+      // Sin --speed-limit: el latido del servidor son 3 bytes cada 10 s y curl lo tomaba por una
+      // conexión muerta, así que cortaba y reconectaba cada ~45 s. Ahora vigila la propia app.
+      "curl", "-sSN", "--connect-timeout", "8", "--keepalive-time", "15",
       "-H", `@${HEADER}`, "-w", "\nHTTP %{http_code}\n", `${url}/eventos`,
     ],
     Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE,
@@ -376,9 +437,20 @@ export function connect() {
   let event = ""
   let code = 0
 
+  // El servidor manda un latido cada 10 s: si en 35 s no llega nada, la conexión está muerta.
+  let lastSeen = GLib.get_monotonic_time()
+  const watchdog = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 10, () => {
+    if (mine !== generation) return GLib.SOURCE_REMOVE
+    if ((GLib.get_monotonic_time() - lastSeen) / 1e6 > 35) {
+      proc.force_exit()
+      return GLib.SOURCE_REMOVE
+    }
+    return GLib.SOURCE_CONTINUE
+  })
+
   const finished = async () => {
     if (mine !== generation) return
-    setOnline([])
+    GLib.source_remove(watchdog)
     if (code === 401) {
       try {
         await register()
@@ -389,9 +461,15 @@ export function connect() {
       }
     }
     if (code === 403) return setStatus("vetado")
-    setStatus("sin-conexion")
+    const wasUp = status.get() === "conectado"
     retry = Math.min(retry + 1, 5)
-    later([2, 5, 10, 30, 60][retry - 1])
+    // Un corte suelto se arregla en silencio: solo se avisa si la reconexión falla otra vez.
+    if (!wasUp || retry >= 2) {
+      setOnline([])
+      setTyping({})
+      setStatus("sin-conexion")
+    }
+    later(wasUp && retry === 1 ? 1 : [2, 5, 10, 30, 60][retry - 1])
   }
 
   const next = () => {
@@ -403,6 +481,7 @@ export function connect() {
         if (bytes !== null) line = new TextDecoder().decode(bytes)
       } catch {}
       if (line === null) return void finished()
+      lastSeen = GLib.get_monotonic_time()
       if (line.startsWith("event: ")) event = line.slice(7)
       else if (line.startsWith("data: ")) {
         retry = 0
@@ -452,7 +531,7 @@ async function recipientsFor(to: string): Promise<string[] | null> {
 }
 
 export async function sendText(to: string, body: string): Promise<boolean> {
-  const clean = body.trim().slice(0, 500)
+  const clean = body.trim().slice(0, MAX_TEXT)
   if (!clean || status.get() !== "conectado") return false
   try {
     if (!to) await call("POST", "/mensajes", json({ texto: clean }))
@@ -461,6 +540,29 @@ export async function sendText(to: string, body: string): Promise<boolean> {
       if (!keys) return false
       const cifrado = await run(["age", "-a", ...keys], clean)
       await call("POST", "/mensajes", json({ para: to, cifrado }))
+    }
+    return true
+  } catch (e) {
+    say(explain(e))
+    return false
+  }
+}
+
+/** Como en WhatsApp: se edita hasta dos horas después de enviarlo (lo manda el servidor). */
+export const EDIT_WINDOW = 7200
+export const canEdit = (m: Message, self: string | undefined) =>
+  !!self && m.from === self && !m.file && Date.now() / 1000 - m.t < EDIT_WINDOW
+
+export async function editMessage(m: Message, body: string): Promise<boolean> {
+  const clean = body.trim().slice(0, MAX_TEXT)
+  if (!clean || status.get() !== "conectado") return false
+  try {
+    if (!m.to) await call("PUT", `/mensajes/${m.n}`, json({ texto: clean }))
+    else {
+      const keys = await recipientsFor(m.to)
+      if (!keys) return false
+      const cifrado = await run(["age", "-a", ...keys], clean)
+      await call("PUT", `/mensajes/${m.n}`, json({ cifrado }))
     }
     return true
   } catch (e) {
@@ -478,7 +580,7 @@ export async function sendFile(to: string, path: string): Promise<boolean> {
   try {
     if (!GLib.file_test(path, GLib.FileTest.IS_REGULAR)) return false
     if (sizeOf(path) > MAX_FILE) {
-      say(tx("El archivo supera los 10 MB"))
+      say(tx("El archivo supera los {0} MB", MAX_FILE / 1048576))
       return false
     }
     const name = GLib.path_get_basename(path)
@@ -525,8 +627,11 @@ function destination(name: string): string {
 export const isProgram = (name: string) =>
   /\.(sh|bash|zsh|fish|py|pl|rb|js|jar|run|bin|appimage|desktop|exe|msi|bat|cmd|ps1|vbs|scr|apk|deb|rpm|so|elf)$/i.test(name)
 
-export async function download(m: Message) {
-  if (!m.file) return
+const saved = new Map<string, string>()
+
+/** Descarga el adjunto a Descargas/MacDots y devuelve dónde quedó (o null si falló). */
+export async function download(m: Message): Promise<string | null> {
+  if (!m.file) return null
   const dest = destination(m.file.name)
   const temp = `${dest}.parcial`
   try {
@@ -537,18 +642,35 @@ export async function download(m: Message) {
     if (m.to) await execAsync(["age", "-d", "-i", AGE_KEY, "-o", dest, temp])
     else Gio.File.new_for_path(temp).move(Gio.File.new_for_path(dest), Gio.FileCopyFlags.NONE, null, null)
     GLib.chmod(dest, 0o644)
+    saved.set(m.file.id, dest)
     say(tx("Guardado en {0}", dest.replace(HOME, "~")))
+    return dest
   } catch (e) {
     say(explain(e))
+    return null
   } finally {
     if (GLib.file_test(temp, GLib.FileTest.EXISTS)) GLib.unlink(temp)
+  }
+}
+
+/** Doble clic: las imágenes se abren con el visor; el resto solo se descarga (nunca se ejecuta nada). */
+export async function openAttachment(m: Message) {
+  if (!m.file) return
+  let path = saved.get(m.file.id) ?? null
+  if (!path || !GLib.file_test(path, GLib.FileTest.EXISTS)) path = await download(m)
+  if (path && m.file.image && !m.to) {
+    try {
+      Gio.AppInfo.launch_default_for_uri(GLib.filename_to_uri(path, null), null)
+    } catch {
+      say(tx("Guardado en {0}", path.replace(HOME, "~")))
+    }
   }
 }
 
 export async function setAvatar(path: string) {
   if (status.get() !== "conectado") return
   try {
-    if (sizeOf(path) > 2 * 1024 * 1024) return say(tx("El archivo supera los 10 MB"))
+    if (sizeOf(path) > MAX_AVATAR) return say(tx("La foto supera los {0} MB", MAX_AVATAR / 1048576))
     const { yo } = await call("PUT", "/avatar", ["-H", "Content-Type: application/octet-stream", "--data-binary", `@${path}`])
     setMe(yo)
     remember([yo])

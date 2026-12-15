@@ -3,8 +3,9 @@ import { Gtk } from "ags/gtk4"
 import { For, With, createComputed } from "ags"
 import { tx } from "../i18n"
 import { updateSettings, userSettings } from "../services/settings"
-import { block, blocked, hasAge, me, online, openConversation, people, setAvatar } from "../services/community"
-import { Avatar, chooseFile, displayName, panel, setPanel } from "./common"
+import { block, blocked, hasAge, me, online, openConversation, people } from "../services/community"
+import { Avatar, displayName, panel, setPanel } from "./common"
+import { pickAvatar } from "./AvatarCrop"
 import { Person } from "./Sidebar"
 
 function Members() {
@@ -24,7 +25,13 @@ function Profile({ uid }: { uid: string }) {
   const mine = uid === me.get()?.uid
   return (
     <box orientation={Gtk.Orientation.VERTICAL} spacing={12}>
-      <Avatar uid={uid} size={88} />
+      {mine ? (
+        <button cssClasses={["tg-plain", "tg-avatar-btn"]} halign={Gtk.Align.CENTER} tooltipText={tx("Cambiar foto")} onClicked={() => pickAvatar()}>
+          <Avatar uid={uid} size={88} />
+        </button>
+      ) : (
+        <Avatar uid={uid} size={88} />
+      )}
       <label cssClasses={["tg-title"]} label={displayName(uid)} />
       <label cssClasses={["tg-online"]} label={online((o) => (o.includes(uid) ? tx("en línea") : tx("desconectado")))} />
       {mine ? (
@@ -47,7 +54,7 @@ function Profile({ uid }: { uid: string }) {
               e.connect("notify::text", () => updateSettings({ frase: e.text }))
             }}
           />
-          <button cssClasses={["tg-action"]} onClicked={() => chooseFile(tx("Cambiar foto"), (p) => void setAvatar(p))}>
+          <button cssClasses={["tg-action"]} onClicked={() => pickAvatar()}>
             <label label={tx("Cambiar foto")} />
           </button>
         </box>

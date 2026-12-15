@@ -37,6 +37,7 @@ import { Osd } from "./src/osd/Osd"
 import { initDesktopServices } from "./src/services/desktop"
 import { startCommunity } from "./src/services/community"
 import { openChat, toggleChat } from "./src/community/ChatWindow"
+import { previewAvatarCrop } from "./src/community/AvatarCrop"
 import { startChatNotifications } from "./src/community/notify"
 import {
   initNotifications,
@@ -237,6 +238,10 @@ app.start({
     if (verb === "module" && arg) {
       toggleModule(arg as never, app.get_monitors()[0]?.get_connector() ?? "")
       return res("module-toggled")
+    }
+    if (verb === "avatar-crop-test" && arg) {
+      previewAvatarCrop(arg)
+      return res("avatar-crop-opened")
     }
     if (verb === "chat") {
       if (arg === "open") openChat()

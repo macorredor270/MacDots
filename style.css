@@ -2654,6 +2654,324 @@ button.tm-head:hover,
   font-size: var(--text-sm);
 }
 
+/* ── Comunidad: acabado ─────────────────────────────────────────── */
+/* Menús de clic derecho: los nativos de GTK (cuadro de texto, etiquetas) y el propio del chat. */
+popover.menu > contents,
+popover.tg-menu > contents {
+  padding: 4px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-hover);
+  background-color: var(--glass-popover);
+  color: var(--fg-primary);
+  box-shadow: var(--shadow-md);
+}
+popover.menu modelbutton {
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  color: var(--fg-primary);
+  font-size: var(--text-bar);
+}
+popover.menu modelbutton:hover,
+popover.menu modelbutton:focus {
+  background-color: var(--state-hover);
+}
+popover.menu modelbutton:disabled {
+  color: var(--fg-tertiary);
+}
+popover.menu separator {
+  margin: 4px 2px;
+  min-height: 1px;
+  background-color: var(--border-default);
+}
+.tg-menu-item {
+  min-width: 170px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--fg-primary);
+  font-size: var(--text-bar);
+}
+.tg-menu-item image {
+  color: var(--fg-secondary);
+}
+.tg-menu-item:hover,
+.tg-menu-item:focus-visible {
+  background-color: var(--state-hover);
+}
+.tg-menu-item.danger,
+.tg-menu-item.danger image {
+  color: var(--sem-red);
+}
+.tg-menu-item.danger:hover {
+  background-color: alpha(var(--sem-red), 0.12);
+}
+
+/* Cabecera, fecha y burbujas */
+.tg-bar {
+  min-height: 56px;
+  padding: 0 14px;
+  background-color: rgba(255, 255, 255, 0.02);
+}
+.tg-day label {
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border-default);
+}
+.tg-bubble {
+  padding: 8px 12px;
+  border-radius: 14px;
+  transition: background-color 120ms ease;
+}
+.tg-row.first .tg-bubble {
+  border-top-left-radius: 4px;
+}
+.tg-row.first .tg-bubble.mine {
+  border-top-left-radius: 14px;
+  border-top-right-radius: 4px;
+}
+.tg-bubble:hover {
+  background-color: var(--state-hover);
+}
+.tg-bubble.mine:hover {
+  background-color: alpha(var(--accent, #7ab8ff), 0.2);
+}
+.tg-text selection,
+.tg-input selection {
+  background-color: alpha(var(--accent, #7ab8ff), 0.35);
+  color: var(--fg-primary);
+}
+
+/* Imágenes y archivos */
+.tg-photo-wrap {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-default);
+}
+.tg-photo {
+  border-radius: var(--radius-lg);
+}
+.tg-file {
+  padding: 8px 10px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-default);
+  background-color: rgba(0, 0, 0, 0.18);
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.tg-file:hover {
+  border-color: var(--border-hover);
+  background-color: rgba(0, 0, 0, 0.28);
+}
+.tg-file-icon {
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: var(--radius-lg);
+}
+
+/* Escribir */
+.tg-composer {
+  padding: 4px 16px 16px;
+}
+.tg-inputbar {
+  padding: 5px;
+  border-radius: var(--radius-xl);
+  background-color: var(--surface-input);
+  transition: border-color 120ms ease;
+}
+.tg-input {
+  min-height: 34px;
+  font-size: var(--text-md);
+}
+.tg-input placeholder {
+  color: var(--fg-tertiary);
+}
+.tg-count {
+  padding: 0 8px;
+  color: var(--sem-amber);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.tg-icon,
+.tg-send {
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.tg-icon:active,
+.tg-send:active {
+  background-color: var(--state-pressed);
+}
+.tg-send.ready:hover {
+  background-color: alpha(var(--accent, #7ab8ff), 0.85);
+}
+.tg button:focus-visible {
+  outline: 2px solid alpha(var(--accent, #7ab8ff), 0.7);
+  outline-offset: -2px;
+}
+
+/* Sin el recuadro blanco del tema al escribir: el foco ya lo marca el borde de la barra */
+.tg entry:focus,
+.tg entry:focus-visible,
+.tg entry:focus-within {
+  outline: none;
+  box-shadow: none;
+}
+.tg entry text {
+  background-color: transparent;
+}
+
+/* Botones que aparecen al pasar por un mensaje */
+.tg-hover {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.tg-row:hover .tg-hover,
+.tg-hover:focus-within {
+  opacity: 1;
+}
+.tg-hbtn {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: var(--radius-md);
+  color: var(--fg-secondary);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.tg-hbtn:hover {
+  background-color: var(--state-hover);
+  color: var(--fg-primary);
+}
+.tg-hbtn.tg-flag {
+  opacity: 1;
+}
+.tg-hbtn.tg-flag:hover {
+  color: var(--sem-amber);
+}
+.tg-avatar-btn {
+  border-radius: var(--radius-pill);
+  transition: box-shadow 120ms ease;
+}
+.tg-avatar-btn:hover {
+  box-shadow: 0 0 0 3px alpha(var(--accent, #7ab8ff), 0.45);
+}
+
+/* Animaciones ligeras */
+@keyframes tg-in {
+  from { opacity: 0; transform: translate(0, 6px); }
+  to { opacity: 1; transform: translate(0, 0); }
+}
+@keyframes tg-dot {
+  0%, 80%, 100% { opacity: 0.25; }
+  40% { opacity: 1; }
+}
+.tg-row {
+  animation-name: tg-in;
+  animation-duration: 180ms;
+  animation-timing-function: ease-out;
+}
+.tg-typing {
+  margin: 0 4px 2px;
+  animation-name: tg-in;
+  animation-duration: 160ms;
+  animation-timing-function: ease-out;
+}
+.tg-dotp {
+  min-width: 6px;
+  min-height: 6px;
+  border-radius: var(--radius-pill);
+  background-color: var(--fg-secondary);
+  animation-name: tg-dot;
+  animation-duration: 1.2s;
+  animation-iteration-count: infinite;
+}
+.tg-dotp.d2 { animation-delay: 0.2s; }
+.tg-dotp.d3 { animation-delay: 0.4s; }
+.tg-jump {
+  min-width: 38px;
+  min-height: 38px;
+  margin: 0 18px 12px 0;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hover);
+  background-color: var(--glass-popover);
+  color: var(--fg-primary);
+  box-shadow: var(--shadow-md);
+  animation-name: tg-in;
+  animation-duration: 160ms;
+  transition: background-color 120ms ease;
+}
+.tg-jump:hover {
+  background-color: var(--state-pressed);
+}
+.tg-conv {
+  transition: background-color 120ms ease;
+}
+.chat-badge {
+  animation-name: tg-in;
+  animation-duration: 200ms;
+}
+
+/* Ajustar la foto de perfil */
+.crop {
+  padding: 18px;
+}
+.crop-area {
+  border-radius: var(--radius-xl);
+  background-color: rgba(0, 0, 0, 0.45);
+  border: 1px solid var(--border-default);
+}
+
+/* Editar un mensaje */
+.tg-editing {
+  margin-bottom: 6px;
+  padding: 6px 8px 6px 12px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-default);
+  border-left: 3px solid var(--accent, #7ab8ff);
+  background-color: var(--surface-subtle);
+}
+.tg-editing image {
+  color: var(--accent, #7ab8ff);
+}
+.tg-editing-title {
+  color: var(--accent, #7ab8ff);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* Soltar archivos */
+.tg-drop {
+  margin: 10px;
+  border-radius: 16px;
+  border: 2px dashed var(--border-focus);
+  background-color: rgba(10, 10, 14, 0.78);
+  color: var(--fg-primary);
+}
+.tg-drop image {
+  color: var(--accent, #7ab8ff);
+}
+.tg-drop-text {
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+/* Barras de desplazamiento finas en el chat */
+.tg scrollbar {
+  background: transparent;
+}
+.tg scrollbar slider {
+  min-width: 6px;
+  min-height: 6px;
+  border-radius: var(--radius-pill);
+  background-color: rgba(255, 255, 255, 0.16);
+}
+.tg scrollbar slider:hover {
+  background-color: rgba(255, 255, 255, 0.3);
+}
+.tg-empty image {
+  opacity: 0.5;
+}
+
 /* Tarjeta destacada del chat en la Bienvenida */
 .wlc-feature {
   padding: 16px;

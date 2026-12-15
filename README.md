@@ -47,7 +47,7 @@ Medidas en el repositorio y en un equipo en marcha. Además: 76 pruebas automát
 
 <img src="docs/assets/shot-chat.jpg" alt="Chat de la comunidad" width="100%" />
 
-Al estilo Telegram: canal general, **mensajes directos cifrados de extremo a extremo**, archivos de hasta 10 MB arrastrándolos, avatares, quién está en línea y pantalla completa (`F11`). Viene apagado: hasta que lo activas no se envía nada.
+Al estilo Telegram: canal general, **mensajes directos cifrados de extremo a extremo**, archivos de hasta 90 MB, arrastrándolos o pegándolos con Ctrl+V, avatares, quién está en línea y pantalla completa (`F11`). Viene apagado: hasta que lo activas no se envía nada.
 
 Cada mensaje nuevo llega como **notificación**, con botones para abrir el chat, silenciarlo una hora o silenciarlo. La campana de la cabecera lo vuelve a activar. El chat, el administrador de tareas y el selector de fondos aparecen **los primeros** en el lanzador (`Super + D`).
 

@@ -93,8 +93,10 @@ Además: red, Bluetooth, sistema y energía, y diagnóstico.
 ![Chat](assets/shot-chat.jpg)
 
 - Canal **general** y **mensajes directos cifrados de extremo a extremo**.
-- Archivos de hasta **10 MB**: botón de adjuntar o arrastrándolos sobre la ventana.
-- Apodo, foto y frase; quién está en línea en tiempo real.
+- Archivos de hasta **90 MB**: botón de adjuntar, arrastrándolos sobre la ventana o pegándolos con `Ctrl+V` (imágenes y archivos copiados). Doble clic en una imagen la abre; clic derecho sobre un mensaje: copiar, abrir, descargar o denunciar.
+- **Editar** tus mensajes de texto hasta **2 horas** después de enviarlos (clic derecho → Editar, o `↑` con el cuadro vacío). Quedan marcados como «editado» solo si el texto cambió.
+- Avisa cuando alguien **está escribiendo** (los tres puntitos) y no te arrastra al final si estás leyendo mensajes antiguos: sale un botón para volver abajo.
+- Apodo, foto y frase; quién está en línea en tiempo real. Al cambiar de foto se ajusta dentro del círculo (zoom con la rueda, arrastrar para moverla).
 - Pantalla completa con `F11`.
 - Bloquear y denunciar a otras personas.
 
@@ -102,11 +104,13 @@ Además: red, Bluetooth, sistema y energía, y diagnóstico.
 
 | Límite | Valor |
 |---|---|
-| Tamaño por archivo | 10 MB |
-| Subidas por persona | 50 MB al día |
+| Tamaño por archivo | 90 MB |
+| Subidas por persona | 1 GB al día |
 | Espacio total de archivos | 10 GB (los mensajes no cuentan) |
 | Caducidad | 30 días |
-| Ritmo | 3 mensajes seguidos y después uno cada 5 s |
+| Mensaje | 2000 caracteres |
+| Ritmo | 8 mensajes seguidos y después uno cada 2 s |
+| Editar | hasta 2 horas después de enviar |
 | Cuenta nueva | el primer minuto sin archivos ni directos, con cuenta atrás |
 
 ## Avisos
