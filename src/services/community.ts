@@ -361,6 +361,7 @@ function handle(event: string, data: any) {
         setOutdated(typeof data.cliente_minimo === "string" && olderThan(VERSION, data.cliente_minimo))
         countDown(Number(data.espera) || 0)
         countUnread()
+        syncFace(data.yo)
         void syncProfile()
       } else if (event === "aviso") {
         const aviso = typeof data.aviso === "string" ? data.aviso.trim().slice(0, 300) : ""
@@ -810,6 +811,33 @@ function identicon(uid: string): string {
     )
   }
   return file
+}
+
+/** La misma foto en el chat y en el sistema (~/.face: bloqueo e inicio de sesión). */
+const FACE = `${HOME}/.face`
+function syncFace(self: Profile | undefined) {
+  if (!self) return
+  const hasFace = GLib.file_test(FACE, GLib.FileTest.EXISTS)
+  if (!hasFace && self.avatar) {
+    // Solo la tiene el chat: se descarga y se copia.
+    const file = `${CACHE}/av-${self.uid}-${self.avatar}.png`
+    const copy = () => {
+      try {
+        Gio.File.new_for_path(file).copy(Gio.File.new_for_path(FACE), Gio.FileCopyFlags.OVERWRITE, null, null)
+      } catch {}
+    }
+    if (GLib.file_test(file, GLib.FileTest.EXISTS)) copy()
+    else {
+      fetchImage(`/avatar/${self.uid}`, file)
+      GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 5, () => {
+        if (GLib.file_test(file, GLib.FileTest.EXISTS)) copy()
+        return GLib.SOURCE_REMOVE
+      })
+    }
+  } else if (hasFace && !self.avatar) {
+    // Solo la tiene el sistema: se sube al chat.
+    void setAvatar(FACE)
+  }
 }
 
 export function avatarFile(p: Profile | undefined, uid: string): string {

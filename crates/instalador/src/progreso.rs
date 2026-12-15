@@ -17,6 +17,7 @@ pub const REANUDABLES: &[&str] = &[
     "tema",
     "sistema",
     "estabilidad",
+    "seguridad",
     "arranque",
     "login",
 ];

@@ -5,6 +5,7 @@
 
 mod captura;
 mod claude;
+mod fallos;
 mod fmt;
 mod fondo;
 mod limpiar;
@@ -46,6 +47,7 @@ fn main() {
         "vol" => vol::run(rest),
         "limpiar" => limpiar::run(rest),
         "restaurar" => restaurar::run(rest),
+        "fallos" => fallos::run(rest),
         "grabar" => captura::grabar(rest),
         "color" => captura::color(rest),
         "anotar" => captura::anotar(rest),
@@ -72,6 +74,7 @@ fn print_help() {
   mac fmt-code [--lang X] ARCHIVO   formatea un archivo\n\
   mac limpiar [--aplicar]           libera espacio (pregunta antes de borrar)\n\
   mac restaurar [original] [--sistema]  vuelve a tu escritorio de antes de MacDots\n\
+  mac fallos enviar|estado         informes anónimos de fallos de la shell\n\
   mac grabar | color | anotar       grabar pantalla, cuentagotas, captura anotada\n\
   mac claude-sessions [--here|--pick]   sesiones de Claude Code\n\
 \n\

@@ -113,6 +113,10 @@ import { openTaskManager } from "../taskmanager/TaskManager"
 import { ProjectCard, refreshFailures } from "../components/ProjectCard"
 import { MacAscii3D } from "../components/MacAscii3D"
 import { CommunityPage } from "./Community"
+import { SecurityPage } from "./Security"
+import { LockPage } from "./LockPage"
+import { EnergyRow } from "./Energy"
+import { ReportsGroup } from "./Reports"
 import { updateStatus } from "../services/updater"
 import {
   DiagItem,
@@ -126,10 +130,12 @@ type SettingsTab =
   | "escritorio"
   | "barra"
   | "pantallas"
+  | "bloqueo"
   | "audio"
   | "red"
   | "bluetooth"
   | "sistema"
+  | "seguridad"
   | "diagnostico"
   | "acerca"
   | "comunidad"
@@ -148,6 +154,7 @@ const NAV_SECTIONS: NavSection[] = [
       { id: "escritorio", label: tx("Escritorio y Hyprland"), icon: "desktop.svg" },
       { id: "barra", label: tx("Barra e interfaz"), icon: "bar.svg" },
       { id: "pantallas", label: tx("Pantallas y entrada"), icon: "display.svg" },
+      { id: "bloqueo", label: tx("Pantalla de bloqueo"), icon: "lock.svg" },
     ],
   },
   {
@@ -162,6 +169,7 @@ const NAV_SECTIONS: NavSection[] = [
     title: tx("Equipo"),
     items: [
       { id: "sistema", label: tx("Sistema y energía"), icon: "power.svg" },
+      { id: "seguridad", label: tx("Seguridad"), icon: "shield.svg" },
       { id: "diagnostico", label: tx("Diagnóstico"), icon: "cpu.svg" },
       { id: "acerca", label: tx("Acerca de MacDots"), icon: "mac.svg" },
     ],
@@ -266,7 +274,7 @@ function runPowerAction(action: Exclude<PowerConfirm, null>) {
 }
 
 // Se ve en cualquier idioma: quien arranque en uno que no entiende lo encuentra.
-function LanguagePicker() {
+export function LanguagePicker() {
   const filas = [0, 4, 8].map((i) => LANGS.slice(i, i + 4))
   return (
     <box orientation={Gtk.Orientation.VERTICAL} spacing={6}>
@@ -307,7 +315,7 @@ function LanguagePicker() {
   )
 }
 
-function KeyboardPicker() {
+export function KeyboardPicker() {
   const layouts = allLayouts()
   const nombre = (id: string) => layouts.find((l) => l.id === id)?.name ?? id
   const [query, setQuery] = createState("")
@@ -2016,34 +2024,7 @@ export function Settings(monitor: Gdk.Monitor) {
                     active={userSettings((s) => s.dnd)}
                     onToggle={(v) => setDndEnabled(v)}
                   />
-                  <box
-                    orientation={Gtk.Orientation.VERTICAL}
-                    cssClasses={["set-row"]}
-                    spacing={10}
-                    visible={powerProfile((p) => p !== null)}
-                  >
-                    <label
-                      cssClasses={["set-row-title"]}
-                      xalign={0}
-                      label={tx("Perfil de energía")}
-                    />
-                    <box cssClasses={["set-segmented"]} homogeneous>
-                      {[
-                        { id: "power-saver", lbl: tx("Ahorro") },
-                        { id: "balanced", lbl: tx("Equilibrado") },
-                        { id: "performance", lbl: tx("Rendimiento") },
-                      ].map((pf) => (
-                        <button
-                          cssClasses={powerProfile((cur) =>
-                            cur === pf.id ? ["set-seg", "active"] : ["set-seg"],
-                          )}
-                          onClicked={() => applyPowerProfile(pf.id)}
-                        >
-                          <label label={pf.lbl} />
-                        </button>
-                      ))}
-                    </box>
-                  </box>
+                  <EnergyRow />
                 </box>
 
                 <box
@@ -2133,6 +2114,8 @@ export function Settings(monitor: Gdk.Monitor) {
                     void runSystemDiagnostics()
                   }}
                 />
+
+                <ReportsGroup />
 
                 <box
                   orientation={Gtk.Orientation.VERTICAL}
@@ -2262,6 +2245,20 @@ export function Settings(monitor: Gdk.Monitor) {
                   </box>
                 </box>
               </box>
+
+              <LockPage
+                visible={createComputed(
+                  [settingsVisible, activeTab],
+                  (vis, tab) => vis && tab === "bloqueo",
+                )}
+              />
+
+              <SecurityPage
+                visible={createComputed(
+                  [settingsVisible, activeTab],
+                  (vis, tab) => vis && tab === "seguridad",
+                )}
+              />
 
               <CommunityPage
                 visible={createComputed(

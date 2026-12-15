@@ -3,31 +3,25 @@ import Gio from "gi://Gio"
 import GLib from "gi://GLib"
 import Pango from "gi://Pango"
 import Gtk4SessionLock from "gi://Gtk4SessionLock?version=1.0"
-import { Accessor, createRoot, createState } from "ags"
+import { For, createComputed, createRoot, createState } from "ags"
 import { createPoll } from "ags/time"
 import { Gtk, Gdk } from "ags/gtk4"
 import { execAsync } from "ags/process"
 import app from "ags/gtk4/app"
-import {
-  ICONS_DIR,
-  PROJECT_DIR,
-  state,
-  volState,
-  stepVolumeLive,
-  toggleMuteLive,
-} from "../services/state"
-import {
-  mediaState,
-  mediaPlayPause,
-  mediaNext,
-  mediaPrev,
-  formatMediaTime,
-} from "../services/media"
+import { PROJECT_DIR } from "../services/state"
+import { mediaState, mediaPlayPause } from "../services/media"
+import { userSettings } from "../services/settings"
+import { type Note, dismissNotification, history } from "../notifications/Notifications"
 
 const SCRIPTS_DIR = `${PROJECT_DIR}/scripts`
 const PASS_SCRIPT = `${SCRIPTS_DIR}/check_pass.py`
 const BLUR_SCRIPT = `${SCRIPTS_DIR}/blur_lock_wall.py`
-const ARCH_ASSET = `${PROJECT_DIR}/assets/mac-iso.svg`
+// Tu foto: ~/.face (la que usan SDDM y GNOME). Sin ella, tu inicial.
+const FACE_PATH = `${GLib.get_home_dir()}/.face`
+// Se mira al bloquear: si cambias la foto, el siguiente bloqueo ya la tiene.
+const faceNow = () => (GLib.file_test(FACE_PATH, GLib.FileTest.EXISTS) ? FACE_PATH : "")
+/** Vista previa (ags request -i typetest lock-preview): se dibuja sin bloquear ni apagar nada. */
+let previewOnly = false
 
 export const [lockVisible, setLockVisible] = createState(false)
 export const [barHiddenForLock, setBarHiddenForLock] = createState(false)
@@ -72,6 +66,107 @@ const [lockBackdrop, setLockBackdrop] = createState(initialLockBackdrop())
 const [pendingPower, setPendingPower] = createState<PowerAction | null>(null)
 const [powerError, setPowerError] = createState("")
 const [shotHint, setShotHint] = createState("")
+
+/** Letra, tamaño y grosor del reloj elegidos en Ajustes → Pantalla de bloqueo. */
+let fontProvider: Gtk.CssProvider | null = null
+function applyLockFont() {
+  const display = Gdk.Display.get_default()
+  if (!display) return
+  if (!fontProvider) {
+    fontProvider = new Gtk.CssProvider()
+    Gtk.StyleContext.add_provider_for_display(display, fontProvider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 10)
+  }
+  const s = userSettings.get()
+  const font = s.lockFont.replace(/[^\p{L}\p{N} ._-]/gu, "") || "Inter"
+  fontProvider.load_from_string(
+    `.lk-time { font-family: "${font}"; font-size: ${s.lockClockSize}px; font-weight: ${s.lockClockWeight}; }\n` +
+      `.lk-date, .lk-user, .lk-note { font-family: "${font}"; }\n`,
+  )
+}
+userSettings.subscribe(applyLockFont)
+applyLockFont()
+
+/** Fondo propio de Ajustes; si no hay o ya no existe, el del escritorio difuminado. */
+const lockPicture = createComputed([lockBackdrop, userSettings], (blur, s) =>
+  s.lockWallpaper && GLib.file_test(s.lockWallpaper, GLib.FileTest.EXISTS) ? s.lockWallpaper : blur,
+)
+
+/** Una notificación que se descarta deslizándola a un lado, como en el iPhone. */
+function LockNote({ note }: { note: Note }) {
+  const full = userSettings.get().lockNotifs === "todo"
+  return (
+    <box
+      cssClasses={["lk-note"]}
+      orientation={Gtk.Orientation.VERTICAL}
+      spacing={2}
+      $={(card: Gtk.Box) => {
+        const drag = new Gtk.GestureDrag()
+        drag.connect("drag-update", (_g, dx) => {
+          card.marginStart = Math.max(0, dx)
+          card.marginEnd = Math.max(0, -dx)
+          card.opacity = Math.max(0.15, 1 - Math.abs(dx) / 260)
+        })
+        drag.connect("drag-end", (_g, dx) => {
+          if (Math.abs(dx) > 110) {
+            dismissNotification(note.id)
+            return
+          }
+          card.marginStart = 0
+          card.marginEnd = 0
+          card.opacity = 1
+        })
+        card.add_controller(drag)
+      }}
+    >
+      <box spacing={8}>
+        <label cssClasses={["lk-note-app"]} xalign={0} hexpand ellipsize={Pango.EllipsizeMode.END} label={note.app} />
+        <label cssClasses={["lk-note-time"]} label={note.time} />
+      </box>
+      <label
+        cssClasses={["lk-note-title"]}
+        xalign={0}
+        ellipsize={Pango.EllipsizeMode.END}
+        maxWidthChars={44}
+        label={note.summary || note.app}
+      />
+      {full && note.body ? (
+        <label cssClasses={["lk-note-body"]} xalign={0} wrap lines={2} ellipsize={Pango.EllipsizeMode.END} maxWidthChars={48} label={note.body} />
+      ) : (
+        <box visible={false} />
+      )}
+    </box>
+  )
+}
+
+function LockNotes() {
+  const shown = createComputed([history, userSettings], (list, s) => (s.lockNotifs === "nada" ? [] : list))
+  return (
+    <box orientation={Gtk.Orientation.VERTICAL} spacing={8} halign={Gtk.Align.CENTER} widthRequest={380} cssClasses={["lk-notes"]}>
+      <label
+        cssClasses={["lk-note-count"]}
+        halign={Gtk.Align.CENTER}
+        visible={createComputed([shown, userSettings], (l, s) => l.length > 0 && s.lockNotifs === "numero")}
+        label={shown((l) => (l.length === 1 ? tx("1 notificación") : tx("{0} notificaciones", l.length)))}
+      />
+      <box
+        orientation={Gtk.Orientation.VERTICAL}
+        spacing={8}
+        visible={userSettings((s) => s.lockNotifs === "titulo" || s.lockNotifs === "todo")}
+      >
+        <For each={shown((l) => l.slice(0, 4))} id={(n: Note) => `${n.id}`}>
+          {(n: Note) => <LockNote note={n} />}
+        </For>
+        <label
+          cssClasses={["lk-note-more"]}
+          halign={Gtk.Align.CENTER}
+          visible={shown((l) => l.length > 4)}
+          label={shown((l) => tx("y {0} más", l.length - 4))}
+        />
+      </box>
+    </box>
+  )
+}
+
 let shotTimer: number | null = null
 
 type PowerAction = "suspend" | "reboot" | "poweroff"
@@ -94,36 +189,9 @@ let backdropAgain = false
 let logindProxy: Gio.DBusProxy | null = null
 let lockInitDone = false
 
-function readUptimeShort(): string {
-  try {
-    const [ok, bytes] = GLib.file_get_contents("/proc/uptime")
-    if (!ok) return "—"
-    const sec = Number.parseFloat(
-      new TextDecoder().decode(bytes).split(" ")[0] ?? "0",
-    )
-    const h = Math.floor(sec / 3600)
-    const m = Math.floor((sec % 3600) / 60)
-    return h > 0 ? `${h}h ${m}m` : `${m}m`
-  } catch {
-    return "—"
-  }
-}
-
-function readKernelVersion(): string {
-  try {
-    const [ok, bytes] = GLib.file_get_contents("/proc/sys/kernel/osrelease")
-    if (!ok) return "Linux"
-    return new TextDecoder().decode(bytes).trim().split("-")[0] || "Linux"
-  } catch {
-    return "Linux"
-  }
-}
-
-const HOST_NAME = GLib.get_host_name() || "archlinux"
-const KERNEL_VER = readKernelVersion()
 
 const lockClock = createPoll(
-  { time: "", fullDate: "", uptime: "" },
+  { time: "", fullDate: "" },
   1000,
   () => {
     const now = new Date()
@@ -153,30 +221,9 @@ const lockClock = createPoll(
     return {
       time: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
       fullDate: tx("{0}, {1} {2}", days[now.getDay()], now.getDate(), months[now.getMonth()]),
-      uptime: readUptimeShort(),
     }
   },
 )
-
-function LockResourceRow({
-  label,
-  value,
-  fraction,
-}: {
-  label: string
-  value: Accessor<string>
-  fraction: Accessor<number>
-}) {
-  return (
-    <box orientation={Gtk.Orientation.VERTICAL} spacing={5}>
-      <centerbox>
-        <label $type="start" cssClasses={["lock-res-lbl"]} label={label} />
-        <label $type="end" cssClasses={["lock-res-val"]} label={value} />
-      </centerbox>
-      <Gtk.ProgressBar cssClasses={["thin-bar"]} fraction={fraction} />
-    </box>
-  )
-}
 
 function clearPassInput() {
   syncingPass = true
@@ -390,6 +437,7 @@ function armPower(action: PowerAction) {
 
 async function runPower(action: PowerAction) {
   cancelPower()
+  if (previewOnly) return
 
   if (action === "suspend") {
     // Suspender CON el bloqueo retenido (como hyprlock): gjs y el
@@ -742,7 +790,7 @@ function LockSurface({
       <Gtk.Picture
         cssClasses={["lock-backdrop"]}
         file={
-          lockBackdrop((path) =>
+          lockPicture((path) =>
             path ? Gio.File.new_for_path(path) : null,
           ) as unknown as Gio.File
         }
@@ -753,656 +801,153 @@ function LockSurface({
       />
 
       <box $type="overlay" cssClasses={["lock-live-glass"]} hexpand vexpand>
-        {/* Composición con aire: columnas laterales a 64px de los bordes y reloj+login protagonista en el centro */}
-        <centerbox cssClasses={["lock-stage"]} hexpand vexpand>
-          {/* COLUMNA IZQUIERDA (300px): Arch Linux + Multimedia (solo monitor principal) */}
-          <box
-            $type="start"
-            cssClasses={["lock-col"]}
-            orientation={Gtk.Orientation.VERTICAL}
-            valign={Gtk.Align.CENTER}
-            widthRequest={300}
-            spacing={16}
-            homogeneous
-            visible={isPrimary && !compact}
-          >
-            {/* Tarjeta Arch Linux */}
-            <box
-              cssClasses={["lock-card"]}
-              orientation={Gtk.Orientation.VERTICAL}
-              valign={Gtk.Align.FILL}
-              spacing={12}
-            >
-              <centerbox>
-                <box $type="start" spacing={8} valign={Gtk.Align.CENTER}>
-                  <image
-                    file={ARCH_ASSET}
-                    pixelSize={14}
-                    cssClasses={["lock-arch-icon"]}
-                    valign={Gtk.Align.CENTER}
-                  />
-                  <label cssClasses={["lock-section-tag"]} label="Arch Linux" />
-                </box>
-                <label
-                  $type="end"
-                  cssClasses={["lock-user-sub"]}
-                  label={`${userName}@${HOST_NAME}`}
-                />
-              </centerbox>
-              <box cssClasses={["lock-sep"]} />
-              <box
-                orientation={Gtk.Orientation.VERTICAL}
-                valign={Gtk.Align.CENTER}
-                vexpand
-                spacing={10}
-              >
-                <centerbox valign={Gtk.Align.CENTER}>
-                  <label
-                    $type="start"
-                    cssClasses={["lock-kv-key"]}
-                    label="WM"
-                  />
-                  <label
-                    $type="end"
-                    cssClasses={["lock-kv-val"]}
-                    label="Hyprland"
-                  />
-                </centerbox>
-                <centerbox valign={Gtk.Align.CENTER}>
-                  <label
-                    $type="start"
-                    cssClasses={["lock-kv-key"]}
-                    label={tx("Kernel")}
-                  />
-                  <label
-                    $type="end"
-                    cssClasses={["lock-kv-val"]}
-                    label={KERNEL_VER}
-                  />
-                </centerbox>
-                <centerbox valign={Gtk.Align.CENTER}>
-                  <label
-                    $type="start"
-                    cssClasses={["lock-kv-key"]}
-                    label={tx("Tiempo activo")}
-                  />
-                  <label
-                    $type="end"
-                    cssClasses={["lock-kv-val"]}
-                    label={lockClock((c) => c.uptime)}
-                  />
-                </centerbox>
-              </box>
-            </box>
-
-            {/* Tarjeta Multimedia (Spotify / MPRIS) */}
-            <box
-              cssClasses={["lock-card"]}
-              orientation={Gtk.Orientation.VERTICAL}
-              valign={Gtk.Align.FILL}
-              spacing={12}
-            >
-              <centerbox>
-                <label
-                  $type="start"
-                  cssClasses={["lock-section-tag"]}
-                  label={mediaState((m) =>
-                    m.hasPlayer ? m.playerName : tx("Multimedia"),
-                  )}
-                />
-                <label
-                  $type="end"
-                  cssClasses={["lock-user-sub"]}
-                  label={mediaState((m) =>
-                    !m.hasPlayer
-                      ? tx("Inactivo")
-                      : m.status === "Playing"
-                        ? tx("Reproduciendo")
-                        : tx("En pausa"),
-                  )}
-                />
-              </centerbox>
-
-              <box cssClasses={["lock-sep"]} />
-              <box spacing={12} valign={Gtk.Align.CENTER} vexpand>
-                <box
-                  cssClasses={["media-art-box"]}
-                  widthRequest={50}
-                  heightRequest={50}
-                  overflow={Gtk.Overflow.HIDDEN}
-                  valign={Gtk.Align.CENTER}
-                >
-                  <image
-                    cssClasses={["media-art-img"]}
-                    visible={mediaState((m) => m.artPath.length > 0)}
-                    file={mediaState((m) => m.artPath)}
-                    pixelSize={48}
-                    halign={Gtk.Align.CENTER}
-                    valign={Gtk.Align.CENTER}
-                  />
-                  <image
-                    file={`${ICONS_DIR}/music.svg`}
-                    pixelSize={20}
-                    visible={mediaState((m) => m.artPath.length === 0)}
-                    cssClasses={["dim-icon"]}
-                    hexpand
-                    vexpand
-                    halign={Gtk.Align.CENTER}
-                    valign={Gtk.Align.CENTER}
-                  />
-                </box>
-                <box
-                  orientation={Gtk.Orientation.VERTICAL}
-                  valign={Gtk.Align.CENTER}
-                  spacing={3}
-                  hexpand
-                >
-                  <label
-                    cssClasses={["media-title"]}
-                    halign={Gtk.Align.START}
-                    xalign={0}
-                    ellipsize={Pango.EllipsizeMode.END}
-                    maxWidthChars={19}
-                    label={mediaState((m) =>
-                      m.hasPlayer ? m.title : tx("Sin reproducción"),
-                    )}
-                  />
-                  <label
-                    cssClasses={["media-artist"]}
-                    halign={Gtk.Align.START}
-                    xalign={0}
-                    ellipsize={Pango.EllipsizeMode.END}
-                    maxWidthChars={21}
-                    label={mediaState((m) =>
-                      m.hasPlayer
-                        ? m.artist || m.playerName
-                        : tx("Abre Spotify o un reproductor"),
-                    )}
-                  />
-                </box>
-              </box>
-
-              <box
-                orientation={Gtk.Orientation.VERTICAL}
-                spacing={6}
-                visible={mediaState((m) => m.hasPlayer)}
-              >
-                <Gtk.ProgressBar
-                  cssClasses={["thin-bar"]}
-                  visible={mediaState((m) => m.lengthSec > 0)}
-                  fraction={mediaState((m) =>
-                    m.lengthSec > 0
-                      ? Math.max(0, Math.min(1, m.positionSec / m.lengthSec))
-                      : 0,
-                  )}
-                />
-                <box halign={Gtk.Align.CENTER} spacing={14}>
-                  <button
-                    focusable={false}
-                    cssClasses={["media-ctrl-btn"]}
-                    onClicked={() => mediaPrev()}
-                  >
-                    <label cssClasses={["nf"]} label={"\uf048"} />
-                  </button>
-                  <button
-                    focusable={false}
-                    cssClasses={["media-play-btn", "lock-media-play"]}
-                    onClicked={() => mediaPlayPause()}
-                  >
-                    <label
-                      cssClasses={["nf"]}
-                      label={mediaState((m) =>
-                        m.status === "Playing" ? "\uf04c" : "\uf04b",
-                      )}
-                    />
-                  </button>
-                  <button
-                    focusable={false}
-                    cssClasses={["media-ctrl-btn"]}
-                    onClicked={() => mediaNext()}
-                  >
-                    <label cssClasses={["nf"]} label={"\uf051"} />
-                  </button>
-                </box>
-              </box>
-            </box>
+        <box
+          cssClasses={compact ? ["lk-stage", "compact"] : ["lk-stage"]}
+          orientation={Gtk.Orientation.VERTICAL}
+          hexpand
+          vexpand
+        >
+          {/* Hora y fecha */}
+          <box orientation={Gtk.Orientation.VERTICAL} halign={Gtk.Align.CENTER} spacing={2} cssClasses={["lk-clock"]}>
+            <label cssClasses={["lk-time"]} halign={Gtk.Align.CENTER} label={lockClock((c) => c.time)} />
+            <label cssClasses={["lk-date"]} halign={Gtk.Align.CENTER} label={lockClock((c) => c.fullDate)} />
           </box>
 
-          {/* COLUMNA CENTRAL: Reloj enorme en el tercio superior + 48px de aire + Tarjeta de login (380px) */}
-          <box
-            $type="center"
-            cssClasses={["lock-center-col"]}
-            orientation={Gtk.Orientation.VERTICAL}
-            halign={Gtk.Align.CENTER}
-            valign={Gtk.Align.CENTER}
-            spacing={48}
-          >
+          <box vexpand />
+          {isPrimary ? <LockNotes /> : <box />}
+          <box vexpand />
+
+          {/* Acceso: tú y tu contraseña */}
+          <box orientation={Gtk.Orientation.VERTICAL} halign={Gtk.Align.CENTER} spacing={12} visible={isPrimary}>
             <box
-              orientation={Gtk.Orientation.VERTICAL}
+              cssClasses={["lk-avatar"]}
               halign={Gtk.Align.CENTER}
-              spacing={8}
+              valign={Gtk.Align.CENTER}
+              hexpand={false}
+              vexpand={false}
+              widthRequest={76}
+              heightRequest={76}
+              overflow={Gtk.Overflow.HIDDEN}
             >
-              <label
-                cssClasses={["win-lock-time"]}
-                halign={Gtk.Align.CENTER}
-                xalign={0.5}
-                label={lockClock((c) => c.time)}
-              />
-              <label
-                cssClasses={["win-lock-date"]}
-                halign={Gtk.Align.CENTER}
-                xalign={0.5}
-                label={lockClock((c) => c.fullDate)}
-              />
+              {faceNow() ? (
+                <image file={faceNow()} pixelSize={76} halign={Gtk.Align.CENTER} valign={Gtk.Align.CENTER} />
+              ) : (
+                <label
+                  cssClasses={["lk-initial"]}
+                  widthRequest={76}
+                  heightRequest={76}
+                  halign={Gtk.Align.CENTER}
+                  valign={Gtk.Align.CENTER}
+                  label={userName.slice(0, 1).toUpperCase()}
+                />
+              )}
             </box>
+            <label cssClasses={["lk-user"]} halign={Gtk.Align.CENTER} label={userName} />
 
-            {/* Tarjeta de acceso protagonista (412px, solo monitor principal) */}
             <box
-              cssClasses={["lock-card", "lock-auth-card"]}
-              orientation={Gtk.Orientation.VERTICAL}
-              widthRequest={412}
-              spacing={16}
-              visible={isPrimary}
+              cssClasses={createComputed([lockError, lockChecking], (e, c) =>
+                e ? ["lk-pass", "error"] : c ? ["lk-pass", "checking"] : ["lk-pass"],
+              )}
+              widthRequest={300}
+              spacing={2}
+              halign={Gtk.Align.CENTER}
             >
-              <centerbox valign={Gtk.Align.CENTER}>
-                <box
-                  $type="start"
-                  spacing={12}
-                  halign={Gtk.Align.START}
-                  valign={Gtk.Align.CENTER}
-                >
-                  <box
-                    cssClasses={["arch-avatar"]}
-                    widthRequest={42}
-                    heightRequest={42}
-                    halign={Gtk.Align.START}
-                    valign={Gtk.Align.CENTER}
-                  >
-                    <image
-                      file={ARCH_ASSET}
-                      pixelSize={19}
-                      cssClasses={["lock-arch-icon"]}
-                      halign={Gtk.Align.CENTER}
-                      valign={Gtk.Align.CENTER}
-                      hexpand
-                    />
-                  </box>
-                  <box
-                    orientation={Gtk.Orientation.VERTICAL}
-                    valign={Gtk.Align.CENTER}
-                    spacing={2}
-                  >
-                    <label
-                      cssClasses={["win-lock-user"]}
-                      halign={Gtk.Align.START}
-                      xalign={0}
-                      label={userName}
-                    />
-                    <label
-                      cssClasses={["lock-user-sub"]}
-                      halign={Gtk.Align.START}
-                      xalign={0}
-                      label={lockChecking((c) =>
-                        c ? tx("Verificando credenciales...") : tx("Sesión bloqueada"),
-                      )}
-                    />
-                  </box>
-                </box>
-
-                <box
-                  $type="end"
-                  cssClasses={lockError((e) =>
-                    e.length > 0
-                      ? ["lock-auth-pill", "error"]
-                      : ["lock-auth-pill"],
-                  )}
-                  spacing={6}
-                  valign={Gtk.Align.CENTER}
-                >
-                  <label
-                    cssClasses={["nf", "lock-auth-pill-ico"]}
-                    label={lockChecking((c) => (c ? "\uf110" : "\uf023"))}
-                  />
-                  <label
-                    cssClasses={["lock-auth-pill-lbl"]}
-                    label={lockError((e) =>
-                      e.length > 0 ? tx("Reintenta") : "PAM",
-                    )}
-                  />
-                </box>
-              </centerbox>
-
-              <box cssClasses={["lock-sep"]} />
-
-              <box
-                cssClasses={lockError((e) =>
-                  e.length > 0
-                    ? ["win-pass-box", "error"]
-                    : lockChecking.get()
-                      ? ["win-pass-box", "checking"]
-                      : ["win-pass-box"],
-                )}
-                spacing={6}
-                halign={Gtk.Align.FILL}
+              <Gtk.Entry
+                cssClasses={["lk-entry"]}
                 hexpand
-              >
-                <label
-                  cssClasses={["nf", "win-pass-lead"]}
-                  label={"\uf084"}
-                  valign={Gtk.Align.CENTER}
-                />
-                <Gtk.Entry
-                  cssClasses={showLockPass((v) =>
-                    v ? ["win-pass-entry", "revealed"] : ["win-pass-entry"],
-                  )}
-                  hexpand
-                  placeholderText={tx("Introduce tu contraseña")}
-                  sensitive={lockChecking((c) => !c)}
-                  $={(self: Gtk.Entry) => {
-                    lockEntries.push(self)
-                    if (isPrimary) primaryEntry = self
-                    self.set_invisible_char("\u2022")
-                    self.set_visibility(showLockPass.get())
-                    self.connect("notify::text", () => {
-                      if (syncingPass) return
-                      const val = self.text
-                      setLockPass(val)
-                      if (lockError.get()) setLockError("")
-                      syncingPass = true
-                      for (const other of lockEntries) {
-                        if (other !== self && other.text !== val) {
-                          other.text = val
-                        }
+                placeholderText={tx("Contraseña")}
+                sensitive={lockChecking((c) => !c)}
+                $={(self: Gtk.Entry) => {
+                  lockEntries.push(self)
+                  if (isPrimary) primaryEntry = self
+                  self.set_invisible_char("\u2022")
+                  self.set_visibility(showLockPass.get())
+                  self.connect("notify::text", () => {
+                    if (syncingPass) return
+                    const val = self.text
+                    setLockPass(val)
+                    if (lockError.get()) setLockError("")
+                    syncingPass = true
+                    for (const other of lockEntries) {
+                      if (other !== self && other.text !== val) {
+                        other.text = val
                       }
-                      syncingPass = false
-                    })
-                    const uShow = showLockPass.subscribe(() => {
-                      self.set_visibility(showLockPass.get())
-                    })
-                    self.connect("destroy", () => {
-                      uShow()
-                      const idx = lockEntries.indexOf(self)
-                      if (idx >= 0) lockEntries.splice(idx, 1)
-                      if (primaryEntry === self)
-                        primaryEntry = lockEntries[0] ?? null
-                    })
-                  }}
-                  onActivate={() => verifyAndUnlock()}
-                />
-
-                <button
-                  cssClasses={["win-eye-btn"]}
-                  focusable={false}
-                  tooltipText={tx("Mostrar u ocultar contraseña")}
-                  visible={lockPass((p) => p.length > 0)}
-                  onClicked={() => {
-                    setShowLockPass(!showLockPass.get())
-                    focusPrimaryEntry()
-                  }}
-                >
-                  <label
-                    cssClasses={["nf"]}
-                    label={showLockPass((v) => (v ? "\uf070" : "\uf06e"))}
-                  />
-                </button>
-
-                <button
-                  cssClasses={lockPass((p) =>
-                    p.length > 0
-                      ? ["win-submit-btn", "ready"]
-                      : ["win-submit-btn"],
-                  )}
-                  focusable={false}
-                  sensitive={lockChecking((c) => !c)}
-                  tooltipText={tx("Desbloquear (Enter)")}
-                  onClicked={() => verifyAndUnlock()}
-                >
-                  <label
-                    cssClasses={["nf"]}
-                    label={lockChecking((c) => (c ? "\uf110" : "\uf061"))}
-                  />
-                </button>
-              </box>
-
-              <box
-                orientation={Gtk.Orientation.VERTICAL}
-                spacing={4}
-                cssClasses={["lock-feedback-slot"]}
-                valign={Gtk.Align.CENTER}
+                    }
+                    syncingPass = false
+                  })
+                  const uShow = showLockPass.subscribe(() => {
+                    self.set_visibility(showLockPass.get())
+                  })
+                  self.connect("destroy", () => {
+                    uShow()
+                    const idx = lockEntries.indexOf(self)
+                    if (idx >= 0) lockEntries.splice(idx, 1)
+                    if (primaryEntry === self) primaryEntry = lockEntries[0] ?? null
+                  })
+                }}
+                onActivate={() => verifyAndUnlock()}
+              />
+              <button
+                cssClasses={["lk-icon-btn"]}
+                focusable={false}
+                visible={lockPass((p) => p.length > 0)}
+                onClicked={() => {
+                  setShowLockPass(!showLockPass.get())
+                  focusPrimaryEntry()
+                }}
               >
-                <box
-                  spacing={6}
-                  halign={Gtk.Align.CENTER}
-                  visible={capsLockOn}
-                >
-                  <label
-                    cssClasses={["nf", "lock-caps-warn"]}
-                    label={"\uf071"}
-                  />
-                  <label
-                    cssClasses={["lock-caps-warn"]}
-                    label={tx("Bloq Mayús activado")}
-                  />
-                </box>
-
-                <label
-                  cssClasses={["win-lock-err"]}
-                  halign={Gtk.Align.CENTER}
-                  xalign={0.5}
-                  visible={lockError((e) => e.length > 0)}
-                  label={lockError}
-                />
-
-                <label
-                  cssClasses={["lock-pass-hint"]}
-                  halign={Gtk.Align.CENTER}
-                  xalign={0.5}
-                  visible={lockError((e) => e.length === 0)}
-                  label={lockPass((p) =>
-                    p.length > 0
-                      ? tx("Enter para desbloquear · Esc para limpiar")
-                      : tx("Escribe tu contraseña para continuar"),
-                  )}
-                />
-              </box>
+                <label cssClasses={["nf"]} label={showLockPass((v) => (v ? "\uf070" : "\uf06e"))} />
+              </button>
+              <button
+                cssClasses={lockPass((p) => (p.length > 0 ? ["lk-go", "ready"] : ["lk-go"]))}
+                focusable={false}
+                sensitive={lockChecking((c) => !c)}
+                onClicked={() => verifyAndUnlock()}
+              >
+                <label cssClasses={["nf"]} label={lockChecking((c) => (c ? "\uf110" : "\uf061"))} />
+              </button>
             </box>
+
+            {/* Una sola línea: solo dice algo cuando hay algo que decir */}
+            <label
+              cssClasses={lockError((e) => (e ? ["lk-status", "error"] : ["lk-status"]))}
+              halign={Gtk.Align.CENTER}
+              label={createComputed([lockError, capsLockOn], (e, caps) =>
+                e ? e : caps ? tx("Bloq Mayús activado") : " ",
+              )}
+            />
           </box>
 
-          {/* COLUMNA DERECHA (300px): Sistema + Audio y energía (solo monitor principal) */}
-          <box
-            $type="end"
-            cssClasses={["lock-col"]}
-            orientation={Gtk.Orientation.VERTICAL}
-            valign={Gtk.Align.CENTER}
-            widthRequest={300}
-            spacing={16}
-            homogeneous
-            visible={isPrimary && !compact}
-          >
-            {/* Tarjeta Sistema */}
-            <box
-              cssClasses={["lock-card"]}
-              orientation={Gtk.Orientation.VERTICAL}
-              valign={Gtk.Align.FILL}
-              spacing={12}
-            >
-              <centerbox>
-                <label
-                  $type="start"
-                  cssClasses={["lock-section-tag"]}
-                  label={tx("Sistema")}
-                />
-                <label
-                  $type="end"
-                  cssClasses={["lock-user-sub", "mono"]}
-                  label={state((s) => `${s.temp}°C`)}
-                />
-              </centerbox>
-              <box cssClasses={["lock-sep"]} />
-              <box
-                orientation={Gtk.Orientation.VERTICAL}
-                valign={Gtk.Align.CENTER}
-                vexpand
-                spacing={10}
+          <box heightRequest={compact ? 28 : 56} />
+
+          {/* Pie: lo que suena a la izquierda, apagar a la derecha */}
+          <centerbox cssClasses={["lk-foot"]} visible={isPrimary}>
+            <box $type="start" cssClasses={["lk-media"]} spacing={10} visible={mediaState((m) => m.hasPlayer)} valign={Gtk.Align.CENTER}>
+              <button
+                cssClasses={["lk-icon-btn"]}
+                focusable={false}
+                sensitive={mediaState((m) => m.canControl)}
+                onClicked={() => mediaPlayPause()}
               >
-                <LockResourceRow
-                  label="CPU"
-                  value={state((s) => `${s.cpu}%`)}
-                  fraction={state((s) => Math.max(0, Math.min(1, s.cpu / 100)))}
-                />
-                <LockResourceRow
-                  label={tx("Memoria")}
-                  value={state(
-                    (s) =>
-                      `${s.mem_used_gb.toFixed(1)} / ${s.mem_total_gb.toFixed(0)} GB`,
-                  )}
-                  fraction={state((s) =>
-                    Math.max(0, Math.min(1, s.mem_pct / 100)),
-                  )}
-                />
-                <LockResourceRow
-                  label={tx("Disco")}
-                  value={state((s) => `${s.disk_pct}%`)}
-                  fraction={state((s) =>
-                    Math.max(0, Math.min(1, s.disk_pct / 100)),
-                  )}
-                />
-              </box>
+                <label cssClasses={["nf"]} label={mediaState((m) => (m.status === "Playing" ? "\uf04c" : "\uf04b"))} />
+              </button>
+              <label
+                cssClasses={["lk-media-text"]}
+                ellipsize={Pango.EllipsizeMode.END}
+                maxWidthChars={34}
+                label={mediaState((m) => (m.artist ? `${m.title} · ${m.artist}` : m.title))}
+              />
             </box>
-
-            {/* Tarjeta Audio y energía (botones cuadrados 72px, sin estirar) */}
-            <box
-              cssClasses={["lock-card"]}
-              orientation={Gtk.Orientation.VERTICAL}
-              valign={Gtk.Align.FILL}
-              spacing={12}
-            >
-              <centerbox>
+            <box $type="end" spacing={6} valign={Gtk.Align.CENTER}>
+              <box spacing={6} visible={pendingPower((p) => p !== null)} cssClasses={["lk-confirm"]}>
                 <label
-                  $type="start"
-                  cssClasses={["lock-section-tag"]}
-                  label={tx("Audio y energía")}
-                />
-                <button
-                  $type="end"
-                  focusable={false}
-                  cssClasses={["lock-mute-pill"]}
-                  tooltipText={tx("Click: silenciar · Rueda: ±5% volumen")}
-                  onClicked={() => toggleMuteLive()}
-                >
-                  <Gtk.EventControllerScroll
-                    flags={Gtk.EventControllerScrollFlags.VERTICAL}
-                    onScroll={(_, __, dy) => {
-                      stepVolumeLive(dy < 0 ? 5 : -5)
-                      return true
-                    }}
-                  />
-                  <box spacing={5} valign={Gtk.Align.CENTER}>
-                    <image
-                      file={`${ICONS_DIR}/vol.svg`}
-                      pixelSize={12}
-                      cssClasses={volState((v) =>
-                        v.muted ? ["dim-icon"] : [],
-                      )}
-                    />
-                    <label
-                      cssClasses={["lock-kv-val"]}
-                      label={volState((v) => (v.muted ? tx("Mute") : `${v.vol}%`))}
-                    />
-                  </box>
-                </button>
-              </centerbox>
-
-              <box cssClasses={["lock-sep"]} />
-
-              <box spacing={8} homogeneous valign={Gtk.Align.CENTER} vexpand>
-                <button
-                  focusable={false}
-                  cssClasses={pendingPower((p) =>
-                    p === "suspend"
-                      ? ["lock-pwr-tile", "armed"]
-                      : ["lock-pwr-tile"],
-                  )}
-                  onClicked={() => armPower("suspend")}
-                >
-                  <box
-                    orientation={Gtk.Orientation.VERTICAL}
-                    spacing={6}
-                    halign={Gtk.Align.CENTER}
-                    valign={Gtk.Align.CENTER}
-                  >
-                    <label
-                      cssClasses={["nf", "lock-pwr-ico"]}
-                      label={"\uf186"}
-                    />
-                    <label cssClasses={["lock-pwr-lbl"]} label={tx("Suspender")} />
-                  </box>
-                </button>
-                <button
-                  focusable={false}
-                  cssClasses={pendingPower((p) =>
-                    p === "reboot"
-                      ? ["lock-pwr-tile", "armed"]
-                      : ["lock-pwr-tile"],
-                  )}
-                  onClicked={() => armPower("reboot")}
-                >
-                  <box
-                    orientation={Gtk.Orientation.VERTICAL}
-                    spacing={6}
-                    halign={Gtk.Align.CENTER}
-                    valign={Gtk.Align.CENTER}
-                  >
-                    <label
-                      cssClasses={["nf", "lock-pwr-ico"]}
-                      label={"\uf021"}
-                    />
-                    <label cssClasses={["lock-pwr-lbl"]} label={tx("Reiniciar")} />
-                  </box>
-                </button>
-                <button
-                  focusable={false}
-                  cssClasses={pendingPower((p) =>
-                    p === "poweroff"
-                      ? ["lock-pwr-tile", "armed"]
-                      : ["lock-pwr-tile"],
-                  )}
-                  onClicked={() => armPower("poweroff")}
-                >
-                  <box
-                    orientation={Gtk.Orientation.VERTICAL}
-                    spacing={6}
-                    halign={Gtk.Align.CENTER}
-                    valign={Gtk.Align.CENTER}
-                  >
-                    <label
-                      cssClasses={["nf", "lock-pwr-ico"]}
-                      label={"\uf011"}
-                    />
-                    <label cssClasses={["lock-pwr-lbl"]} label={tx("Apagar")} />
-                  </box>
-                </button>
-              </box>
-
-              <box
-                cssClasses={["lock-power-confirm"]}
-                spacing={8}
-                visible={pendingPower((p) => p !== null)}
-              >
-                <label
-                  cssClasses={["lock-confirm-lbl"]}
-                  hexpand
-                  halign={Gtk.Align.START}
+                  cssClasses={["lk-confirm-lbl"]}
                   label={pendingPower((p) =>
-                    p === "reboot"
-                      ? tx("¿Reiniciar?")
-                      : p === "poweroff"
-                        ? tx("¿Apagar?")
-                        : tx("¿Suspender?"),
+                    p === "reboot" ? tx("¿Reiniciar?") : p === "poweroff" ? tx("¿Apagar?") : tx("¿Suspender?"),
                   )}
                 />
                 <button
-                  cssClasses={["lock-confirm-btn"]}
+                  cssClasses={["lk-confirm-yes"]}
                   focusable={false}
                   onClicked={() => {
                     const action = pendingPower.get()
@@ -1412,7 +957,7 @@ function LockSurface({
                   <label label={tx("Sí")} />
                 </button>
                 <button
-                  cssClasses={["lock-cancel-btn"]}
+                  cssClasses={["lk-confirm-no"]}
                   focusable={false}
                   onClicked={() => {
                     cancelPower()
@@ -1422,16 +967,27 @@ function LockSurface({
                   <label label={tx("No")} />
                 </button>
               </box>
-
-              <label
-                cssClasses={["lock-power-err"]}
-                halign={Gtk.Align.START}
-                visible={powerError((e) => e.length > 0)}
-                label={powerError}
-              />
+              <box spacing={6} visible={pendingPower((p) => p === null)}>
+                {(["suspend", "reboot", "poweroff"] as const).map((action) => (
+                  <button
+                    cssClasses={["lk-power"]}
+                    focusable={false}
+                    tooltipText={action === "suspend" ? tx("Suspender") : action === "reboot" ? tx("Reiniciar") : tx("Apagar")}
+                    onClicked={() => armPower(action)}
+                  >
+                    <label cssClasses={["nf"]} label={action === "suspend" ? "\uf186" : action === "reboot" ? "\uf021" : "\uf011"} />
+                  </button>
+                ))}
+              </box>
             </box>
-          </box>
-        </centerbox>
+          </centerbox>
+          <label
+            cssClasses={["lk-power-err"]}
+            halign={Gtk.Align.END}
+            visible={powerError((e) => e.length > 0)}
+            label={powerError}
+          />
+        </box>
       </box>
 
       {/* Aviso sutil de captura abajo a la derecha */}
@@ -1446,4 +1002,28 @@ function LockSurface({
       </box>
     </Gtk.Overlay>
   )
+}
+
+/** Abre la pantalla de bloqueo en una ventana normal, para verla sin bloquear la sesión. */
+export function previewLockScreen() {
+  previewOnly = true
+  const win = new Gtk.Window({ title: "Vista previa del bloqueo", defaultWidth: 1600, defaultHeight: 900 })
+  win.add_css_class("lock-window")
+  app.add_window(win)
+  const keys = new Gtk.EventControllerKey()
+  keys.propagationPhase = Gtk.PropagationPhase.CAPTURE
+  keys.connect("key-pressed", (_c, key) => {
+    if (key !== Gdk.KEY_q || !(keys.get_current_event_state() & Gdk.ModifierType.CONTROL_MASK)) return false
+    win.close()
+    return true
+  })
+  win.add_controller(keys)
+  createRoot((dispose) => {
+    win.set_child((<LockSurface isPrimary compact={false} />) as unknown as Gtk.Widget)
+    win.connect("destroy", () => {
+      dispose()
+      previewOnly = false
+    })
+  })
+  win.present()
 }

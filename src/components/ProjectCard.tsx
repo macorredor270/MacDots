@@ -5,7 +5,7 @@ import { For, createState } from "ags"
 import { execAsync } from "ags/process"
 import { tx } from "../i18n"
 
-export const VERSION = "v1.3"
+export const VERSION = "v1.0.0"
 export const REPO_URL = "https://github.com/macorredor270/MacDots"
 
 const STATE_FILE = `${GLib.get_home_dir()}/.local/state/macdots/instalacion.tsv`

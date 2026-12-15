@@ -460,5 +460,96 @@ class TiempoReal(Base):
         a.close()
 
 
+class Informes(Base):
+    PILA = "f@file:///home/pepe/.cache/macdots/shell:120:5\n@file:///home/pepe/x.js:4:2"
+
+    def fallo(self, equipo, **extra):
+        return {"origen": "shell", "version": "1.0.0", "mensaje": "TypeError: x is null en /home/pepe/a",
+                "pila": self.PILA, "equipo": hashlib.sha256(equipo.encode()).hexdigest(),
+                "sistema": {"distro": "CachyOS", "gpu": "AMD"}, **extra}
+
+    async def admin(self, accion, n=None, texto=None):
+        return await self.pedir("POST", "/admin", "secreto", json={"accion": accion, "n": n, "texto": texto})
+
+    async def test_limpia_datos_privados_y_agrupa(self):
+        raro = "TypeError: x is null en /home/pepe/a pepe@correo.es 192.168.1.20 token=abc"
+        codigo, datos, _ = await self.pedir("POST", "/fallos", json=self.fallo("uno", mensaje=raro))
+        self.assertEqual(codigo, 200, datos)
+        fila = self.c.db.execute("SELECT * FROM fallos").fetchone()
+        for privado in ("pepe", "correo.es", "192.168", "abc"):
+            self.assertNotIn(privado, fila["mensaje"] + fila["pila"])
+        # Otra versión y otra línea: el mismo fallo.
+        await self.pedir("POST", "/fallos", json=self.fallo("uno", version="1.0.1", mensaje=raro,
+                         pila=self.PILA.replace(":120:5", ":130:9")))
+        self.assertEqual(self.c.db.execute("SELECT COUNT(*), MAX(veces) FROM fallos").fetchone()[:], (1, 2))
+
+    async def test_rechaza_basura(self):
+        codigo, _, _ = await self.pedir("POST", "/fallos", json={"origen": "otro", "mensaje": "x"})
+        self.assertEqual(codigo, 400)
+        codigo, _, _ = await self.pedir("POST", "/fallos", json={"origen": "shell", "mensaje": ""})
+        self.assertEqual(codigo, 400)
+
+    async def test_github_solo_si_se_repite_y_con_cupo(self):
+        await self.pedir("POST", "/fallos", json=self.fallo("uno"))
+        _, p, _ = await self.admin("pendientes")
+        self.assertEqual(p["nuevos"], [])
+        await self.pedir("POST", "/fallos", json=self.fallo("dos"))
+        _, p, _ = await self.admin("pendientes")
+        self.assertEqual(len(p["nuevos"]), 1)
+        self.assertIn("2 equipos", p["nuevos"][0]["cuerpo"])
+        self.assertNotIn("pepe", p["nuevos"][0]["cuerpo"])
+        firma = p["nuevos"][0]["firma"]
+        codigo, _, _ = await self.admin("issue", firma, "https://github.com/x/y/issues/7")
+        self.assertEqual(codigo, 200)
+        _, p, _ = await self.admin("pendientes")
+        self.assertEqual(p["nuevos"], [])
+        # Sin clave de administración no se ve nada.
+        codigo, _, _ = await self.pedir("POST", "/admin", "otra", json={"accion": "pendientes"})
+        self.assertEqual(codigo, 401)
+        # Cupo diario: como mucho `maximo_dia` incidencias nuevas.
+        self.c.informes.maximo_dia = 1
+        for n in range(3):
+            for e in ("a", "b"):
+                self.c.frenar = lambda *a: None
+                await self.pedir("POST", "/fallos", json=self.fallo(e, mensaje=f"Error distinto {'x' * n}"))
+        _, p, _ = await self.admin("pendientes")
+        self.assertEqual(p["nuevos"], [])
+
+    async def test_resumen_cuenta_cada_version_de_cero(self):
+        # El mismo equipo dos veces en la misma versión cuenta una.
+        for equipo in ("a", "b", "a"):
+            self.c.informes.compat(equipo, {"resultado": "ok", "version": "1.0.0", "modelo": "X"})
+        _, r, _ = await self.admin("resumen")
+        self.assertEqual((r["version_actual"], r["equipos_version_actual"]), ("1.0.0", 2))
+        # Sale la 1.0.10: su cuenta empieza de cero y la 1.0.0 queda en el historial.
+        self.c.informes.compat("a", {"resultado": "ok", "version": "1.0.10", "modelo": "X"})
+        r = self.c.informes.resumen()
+        self.assertEqual((r["version_actual"], r["equipos_version_actual"], r["equipos_total"]), ("1.0.10", 1, 2))
+        self.assertEqual(r["por_version"]["1.0.0"], 2)
+        self.c.conectar(self.c.uid_de(K["ana"]), "1.2.3.4")
+        _, r, _ = await self.admin("resumen")
+        self.assertEqual((r["conectados"], r["pico"]), (1, 1))
+        _, r, _ = await self.admin("resumen", texto="reiniciar")
+        self.assertEqual(r["pico"], 0)
+
+    async def test_compat_agrupa_por_modelo(self):
+        base = {"modelo": "ThinkPad T14", "cpu": "AMD Ryzen 7", "gpu": "AMD Radeon", "distro": "Arch Linux",
+                "arranque": "grub", "version": "1.0.0"}
+        await self.pedir("POST", "/compat", json={**base, "resultado": "ok", "equipo": "a" * 64})
+        await self.pedir("POST", "/compat", json={**base, "resultado": "fallos", "fases": ["paquetes"],
+                                                  "equipo": "b" * 64})
+        # El mismo equipo y versión otra vez: reemplaza, no suma.
+        await self.pedir("POST", "/compat", json={**base, "resultado": "ok", "equipo": "a" * 64})
+        codigo, datos, _ = await self.pedir("GET", "/compat?modelo=ThinkPad%20T14")
+        self.assertEqual(codigo, 200)
+        e = datos["equipos"][0]
+        self.assertEqual((e["instalaciones"], e["sin_fallos"], e["fases_con_fallos"]), (2, 1, ["paquetes"]))
+        codigo, _, _ = await self.pedir("POST", "/compat", json={**base, "resultado": "ok"})
+        self.assertEqual(codigo, 429)  # tres envíos cada 10 minutos por dirección
+        self.c.frenar = lambda *a: None
+        codigo, _, _ = await self.pedir("POST", "/compat", json={**base, "resultado": "quizá"})
+        self.assertEqual(codigo, 400)
+
+
 if __name__ == "__main__":
     unittest.main()

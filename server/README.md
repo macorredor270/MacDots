@@ -79,8 +79,29 @@ docker exec macdots-comunidad python3 moderar.py aviso "Mantenimiento a las 18:0
 docker exec macdots-comunidad python3 moderar.py aviso        # lo quita
 ```
 
-`GET /estado` devuelve el aviso y la versión mínima del cliente (`CLIENTE_MINIMO`, por defecto 1.2): los clientes
+`GET /estado` devuelve el aviso y la versión mínima del cliente (`CLIENTE_MINIMO`, por defecto 1.0): los clientes
 más viejos ven «Hay una versión nueva de MacDots».
+
+## Informes de fallos y compatibilidad
+
+- `POST /fallos`: la shell manda los errores nuevos (`mac fallos enviar`, al minuto de arrancar y cada 30 min).
+  Llegan ya sin carpeta personal, usuario ni nombre del equipo, y el servidor vuelve a quitar rutas, correos,
+  IP, MAC y claves. Se agrupan por firma (mismo error en otra versión o línea = mismo fallo).
+- `POST /compat` y `GET /compat[?modelo=…]`: una fila por equipo y versión (modelo, CPU, GPU, distro, gestor
+  de arranque y cómo terminó la instalación). El instalador la consulta al empezar y la manda al terminar.
+- Límite: 10 fallos cada hora y 3 envíos de compatibilidad cada 10 min por dirección.
+- Se apagan por equipo con «no» en `~/.config/macdots/informes` (Ajustes → Diagnóstico) o `MACDOTS_SIN_INFORMES=1`.
+
+**A GitHub.** El servidor no tiene salida a internet. El contenedor `avisador` (perfil `avisos`) es el único con
+el token: cada 5 min pide los fallos que ya se repitieron (3 veces o en 2 equipos), abre la incidencia y comenta
+al llegar a 10, 50, 250 y 1000 apariciones. Como mucho 10 incidencias nuevas al día.
+
+```sh
+# Token fino de GitHub: solo este repositorio, permiso «Issues: Read and write».
+echo 'GITHUB_TOKEN=github_pat_…' >> .env
+docker compose --profile publico --profile avisos up -d --build
+docker exec macdots-comunidad python3 moderar.py fallos   # lista de fallos y su incidencia
+```
 
 ## Copias de la base
 

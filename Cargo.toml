@@ -3,7 +3,7 @@ members = ["crates/shell-core", "crates/instalador", "crates/mac"]
 resolver = "2"
 
 [workspace.package]
-version = "1.3.0"
+version = "1.0.0"
 edition = "2021"
 license = "MIT"
 

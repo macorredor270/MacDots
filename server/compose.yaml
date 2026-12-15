@@ -38,6 +38,27 @@ services:
     security_opt: [no-new-privileges:true]
     mem_limit: 128m
 
+  # Lleva a GitHub los fallos que se repiten. Solo arranca con el perfil «avisos»
+  # y GITHUB_TOKEN en .env (token fino con «Issues: write» en el repositorio).
+  avisador:
+    profiles: [avisos]
+    image: macdots-comunidad
+    container_name: macdots-avisador
+    restart: unless-stopped
+    command: ["python3", "avisador.py"]
+    depends_on: [comunidad]
+    environment:
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_REPO: ${GITHUB_REPO:-macorredor270/MacDots}
+    networks: [interna, salida]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
+    healthcheck:
+      disable: true
+
 networks:
   interna:
     internal: true

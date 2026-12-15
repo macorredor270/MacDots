@@ -98,7 +98,9 @@ const PROPIAS: [&str; 22] = [
 ];
 
 /// Archivos de sistema que el instalador puede escribir o cambiar.
-pub const SISTEMA: [&str; 29] = [
+pub const SISTEMA: [&str; 31] = [
+    "etc/ssh/sshd_config.d",
+    "etc/ufw",
     "etc/pacman.d/hooks",
     "etc/mkinitcpio.d",
     "etc/systemd/user",
@@ -131,7 +133,7 @@ pub const SISTEMA: [&str; 29] = [
 ];
 
 /// Lo que solo crea MacDots: si no existía antes, al restaurar se aparta.
-pub const SISTEMA_PROPIO: [&str; 14] = [
+pub const SISTEMA_PROPIO: [&str; 16] = [
     "etc/sddm.conf.d/zz-macdots.conf",
     "etc/grub.d/99_macdots",
     "etc/mkinitcpio.conf.d/90-macdots-plymouth.conf",
@@ -146,6 +148,8 @@ pub const SISTEMA_PROPIO: [&str; 14] = [
     "etc/systemd/system/display-manager.service",
     "etc/systemd/system/getty@tty1.service.d",
     "etc/snapper/configs/root",
+    "etc/sysctl.d/99-macdots-seguridad.conf",
+    "etc/ssh/sshd_config.d/50-macdots.conf",
 ];
 
 /// Cachés: se regeneran solas y pesan mucho.

@@ -2,9 +2,11 @@
 
 mod arranque;
 mod backup;
+mod compat;
 mod conflictos;
 mod ctx;
 mod diagnostico;
+mod energia;
 mod equipo;
 mod estabilidad;
 mod grub;
@@ -20,6 +22,7 @@ mod progreso;
 mod prueba_actualizar;
 mod recarga;
 mod reconocimiento;
+mod seguridad;
 mod system;
 mod verify;
 mod wifi;
@@ -489,6 +492,20 @@ fn explicar(error: &str) {
 }
 
 fn run() -> Result<(), String> {
+    // Ajustes → Seguridad usa el instalador para poner o quitar cada capa.
+    let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("sddm") {
+        std::process::exit(login::cli());
+    }
+    if args.get(1).map(String::as_str) == Some("compat") {
+        std::process::exit(compat::cli(&args[2..]));
+    }
+    if args.get(1).map(String::as_str) == Some("energia") {
+        std::process::exit(energia::cli(&args[2..]));
+    }
+    if args.get(1).map(String::as_str) == Some("seguridad") {
+        std::process::exit(seguridad::cli(&args[2..]));
+    }
     let opts = Options::parse(std::env::args().skip(1))?;
     let mut ctx = Ctx::new(opts)?;
     if let Some(id) = ctx.opts.idioma.filter(|_| !ctx.opts.simular) {
@@ -550,6 +567,7 @@ fn preflight(ctx: &mut Ctx) -> Result<(), String> {
         ctx.do_sistema = false;
         ctx.do_rendimiento = false;
     }
+    compat::mostrar(ctx);
 
     let libre = Command::new("df")
         .args(["-BG", "--output=avail", "/"])
@@ -744,11 +762,13 @@ fn instalar(ctx: &mut Ctx) -> Result<(), String> {
         "estabilidad",
         estabilidad::fase_estabilidad,
     );
+    paso(ctx, avance.as_ref(), "seguridad", seguridad::fase_seguridad);
     paso(ctx, avance.as_ref(), "arranque", arranque::fase_arranque);
     paso(ctx, avance.as_ref(), "login", login::fase_login);
     paso(ctx, avance.as_ref(), "verificar", verify::fase_verificar);
     paso(ctx, avance.as_ref(), "recarga", recarga::fase_recarga);
     resumen(ctx);
+    compat::enviar(ctx);
 
     if ctx.counts.fallos == 0
         && !ctx.pendiente_reinicio

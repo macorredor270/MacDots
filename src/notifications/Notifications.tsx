@@ -94,6 +94,11 @@ function dismiss(id: number) {
   notifd?.get_notification(id)?.dismiss()
 }
 
+/** Para la pantalla de bloqueo: descartar una al deslizarla. */
+export function dismissNotification(id: number) {
+  dismiss(id)
+}
+
 export function clearNotifications() {
   for (const n of history.get()) dismiss(n.id)
 }

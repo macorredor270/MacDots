@@ -172,6 +172,8 @@ export interface MacAscii3DProps {
   height?: number
   /** Subtítulo monoespaciado opcional bajo el logo. */
   subtitle?: string
+  /** Girar 360° sin parar: milisegundos por vuelta (p. ej. 6000). */
+  loop?: number
 }
 
 /**
@@ -183,6 +185,7 @@ export function MacAscii3D({
   active,
   height = 132,
   subtitle,
+  loop = 0,
 }: MacAscii3DProps) {
   const buf = new Uint8Array(W * H)
   let areaRef: Gtk.DrawingArea | null = null
@@ -215,7 +218,7 @@ export function MacAscii3D({
       }
       const elapsed = GLib.get_monotonic_time() / 1000 - startMs
       widget.queue_draw()
-      if (elapsed >= TOTAL_MS) {
+      if (!loop && elapsed >= TOTAL_MS) {
         settled = true
         tickId = null
         widget.queue_draw()
@@ -253,7 +256,13 @@ export function MacAscii3D({
             ? TOTAL_MS
             : Math.max(0, GLib.get_monotonic_time() / 1000 - startMs)
 
-          if (elapsed <= SPIN_MS) {
+          if (loop) {
+            // Vuelta continua: primera vuelta con arranque suave y luego a velocidad fija.
+            const turn = (elapsed % loop) / loop
+            const angle = turn * Math.PI * 2
+            const tilt = Math.sin(turn * Math.PI * 2) * 0.12
+            sampleMac3D(angle, tilt, 0, buf)
+          } else if (elapsed <= SPIN_MS) {
             const t = Math.min(1, elapsed / SPIN_MS)
             const eased = 1 - Math.pow(1 - t, 3) // arranca ya, sin saltos
             const angle = eased * Math.PI * 2

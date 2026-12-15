@@ -225,13 +225,25 @@ export function previewAvatarCrop(path: string) {
   })
 }
 
-/** Elegir la foto, ajustarla en el círculo y subirla. */
-export function pickAvatar() {
-  chooseFile(tx("Cambiar foto"), (path) =>
+/** Tu foto del sistema (~/.face: bloqueo, inicio de sesión) y, si usas el chat, también allí. */
+export function pickFace(done: (path: string) => void) {
+  chooseFile(tx("Elegir foto"), (path) =>
     openCrop(path, (png) => {
-      void setAvatar(png).finally(() => {
-        if (GLib.file_test(png, GLib.FileTest.EXISTS)) GLib.unlink(png)
-      })
+      const face = `${GLib.get_home_dir()}/.face`
+      try {
+        Gio.File.new_for_path(png).copy(Gio.File.new_for_path(face), Gio.FileCopyFlags.OVERWRITE, null, null)
+      } catch {}
+      void setAvatar(png)
+        .catch(() => {})
+        .finally(() => {
+          if (GLib.file_test(png, GLib.FileTest.EXISTS)) GLib.unlink(png)
+          done(face)
+        })
     }),
   )
+}
+
+/** Elegir la foto, ajustarla en el círculo y subirla (también queda como foto del sistema). */
+export function pickAvatar() {
+  pickFace(() => {})
 }

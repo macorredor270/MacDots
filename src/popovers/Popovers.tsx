@@ -69,6 +69,7 @@ import {
   mediaNext,
   mediaPrev,
   mediaSeekTo,
+  mediaSeekBy,
   mediaToggleShuffle,
   mediaCycleLoop,
   mediaSetVolume,
@@ -369,6 +370,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                 cssClasses={["media-art-box"]}
                 widthRequest={64}
                 heightRequest={64}
+                hexpand={false}
                 overflow={Gtk.Overflow.HIDDEN}
                 valign={Gtk.Align.CENTER}
               >
@@ -380,10 +382,31 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                   halign={Gtk.Align.CENTER}
                   valign={Gtk.Align.CENTER}
                 />
+                {/* Sin carátula: icono de la web (WhatsApp, YouTube…) o de la app que suena */}
+                <image
+                  cssClasses={["media-source-icon"]}
+                  visible={mediaState((m) => !m.artPath && !!m.sourceIcon)}
+                  file={mediaState((m) => m.sourceIcon)}
+                  pixelSize={36}
+                  hexpand
+                  vexpand
+                  halign={Gtk.Align.CENTER}
+                  valign={Gtk.Align.CENTER}
+                />
+                <image
+                  cssClasses={["media-source-icon"]}
+                  visible={mediaState((m) => !m.artPath && !m.sourceIcon && !!m.appIcon)}
+                  iconName={mediaState((m) => m.appIcon || "audio-x-generic")}
+                  pixelSize={36}
+                  hexpand
+                  vexpand
+                  halign={Gtk.Align.CENTER}
+                  valign={Gtk.Align.CENTER}
+                />
                 <image
                   file={`${ICONS_DIR}/music.svg`}
                   pixelSize={24}
-                  visible={mediaState((m) => m.artPath.length === 0)}
+                  visible={mediaState((m) => !m.artPath && !m.sourceIcon && !m.appIcon)}
                   cssClasses={["dim-icon"]}
                   hexpand
                   vexpand
@@ -404,10 +427,16 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                     visible={mediaPlayers((list) => list.length <= 1)}
                     label={mediaState((m) => m.playerName)}
                   />
+                  <Gtk.ScrolledWindow
+                    hscrollbarPolicy={Gtk.PolicyType.EXTERNAL}
+                    vscrollbarPolicy={Gtk.PolicyType.NEVER}
+                    propagateNaturalHeight
+                    hexpand
+                    visible={mediaPlayers((list) => list.length > 1)}
+                  >
                   <box
                     spacing={4}
                     valign={Gtk.Align.CENTER}
-                    visible={mediaPlayers((list) => list.length > 1)}
                   >
                     <For each={mediaPlayers}>
                       {(player: string) => (
@@ -425,6 +454,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                       )}
                     </For>
                   </box>
+                  </Gtk.ScrolledWindow>
                 </box>
 
                 <label
@@ -446,11 +476,32 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
               </box>
             </box>
 
+            {/* Sin duración conocida (audios de WhatsApp Web…): saltos de 10 s */}
+            <box
+              halign={Gtk.Align.CENTER}
+              spacing={10}
+              heightRequest={38}
+              visible={mediaState((m) => m.lengthSec <= 0 && m.canSeek)}
+            >
+              <button focusable={false} cssClasses={["media-skip-btn"]} tooltipText={tx("Retroceder 10 s")} onClicked={() => mediaSeekBy(-10)}>
+                <label label={tx("−10 s")} />
+              </button>
+              <label
+                cssClasses={["media-time"]}
+                valign={Gtk.Align.CENTER}
+                label={mediaState((m) => formatMediaTime(m.positionSec))}
+              />
+              <button focusable={false} cssClasses={["media-skip-btn"]} tooltipText={tx("Adelantar 10 s")} onClicked={() => mediaSeekBy(10)}>
+                <label label={tx("+10 s")} />
+              </button>
+            </box>
+
             {/* Progreso y seek (altura fija siempre) */}
             <box
               orientation={Gtk.Orientation.VERTICAL}
               spacing={4}
-              sensitive={mediaState((m) => m.lengthSec > 0)}
+              visible={mediaState((m) => m.lengthSec > 0 || !m.canSeek)}
+              sensitive={mediaState((m) => m.lengthSec > 0 && m.canSeek)}
             >
               <slider
                 cssClasses={["vol-scale", "media-seek"]}
@@ -481,7 +532,8 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
             <box halign={Gtk.Align.CENTER} spacing={16}>
               <button
                 focusable={false}
-                tooltipText={tx("Aleatorio")}
+                tooltipText={mediaState((m) => (m.hasShuffle ? tx("Aleatorio") : tx("Este reproductor no lo permite")))}
+                sensitive={mediaState((m) => m.hasShuffle && m.canControl)}
                 cssClasses={mediaState((m) =>
                   m.shuffle ? ["media-ctrl-btn", "on"] : ["media-ctrl-btn"],
                 )}
@@ -491,7 +543,8 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
               </button>
               <button
                 focusable={false}
-                tooltipText={tx("Anterior")}
+                tooltipText={mediaState((m) => (m.canPrev ? tx("Anterior") : tx("Este reproductor no lo permite")))}
+                sensitive={mediaState((m) => m.canPrev && m.canControl)}
                 cssClasses={["media-ctrl-btn"]}
                 onClicked={() => mediaPrev()}
               >
@@ -503,6 +556,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                   m.status === "Playing" ? tx("Pausar") : tx("Reproducir"),
                 )}
                 cssClasses={["media-play-btn"]}
+                sensitive={mediaState((m) => m.canControl)}
                 onClicked={() => mediaPlayPause()}
               >
                 <label
@@ -514,7 +568,8 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
               </button>
               <button
                 focusable={false}
-                tooltipText={tx("Siguiente")}
+                tooltipText={mediaState((m) => (m.canNext ? tx("Siguiente") : tx("Este reproductor no lo permite")))}
+                sensitive={mediaState((m) => m.canNext && m.canControl)}
                 cssClasses={["media-ctrl-btn"]}
                 onClicked={() => mediaNext()}
               >
@@ -529,6 +584,7 @@ export function Popovers(monitor: Gdk.Monitor): Astal.Window[] {
                       ? tx("Repetir lista")
                       : tx("Sin repetición"),
                 )}
+                sensitive={mediaState((m) => m.hasLoop && m.canControl)}
                 cssClasses={mediaState((m) =>
                   m.loop !== "None"
                     ? ["media-ctrl-btn", "on"]

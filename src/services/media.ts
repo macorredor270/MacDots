@@ -1,5 +1,7 @@
 import { tx } from "../i18n"
 import GLib from "gi://GLib"
+import GdkPixbuf from "gi://GdkPixbuf"
+import GioUnix from "gi://GioUnix"
 import { createState } from "ags"
 import { execAsync, subprocess, type Process } from "ags/process"
 
@@ -21,6 +23,16 @@ export interface MediaState {
   shuffle: boolean
   loop: LoopStatus
   volume: number
+  /** Lo que el reproductor dice que admite (MPRIS). */
+  canControl: boolean
+  canSeek: boolean
+  canNext: boolean
+  canPrev: boolean
+  hasShuffle: boolean
+  hasLoop: boolean
+  /** Icono de respaldo si no hay carátula: el de la web (archivo) o el de la app (nombre de icono). */
+  sourceIcon: string
+  appIcon: string
 }
 
 const EMPTY_MEDIA: MediaState = {
@@ -38,6 +50,14 @@ const EMPTY_MEDIA: MediaState = {
   shuffle: false,
   loop: "None",
   volume: 100,
+  canControl: true,
+  canSeek: false,
+  canNext: false,
+  canPrev: false,
+  hasShuffle: false,
+  hasLoop: false,
+  sourceIcon: "",
+  appIcon: "",
 }
 
 export const [mediaState, setMediaState] = createState<MediaState>(EMPTY_MEDIA)
@@ -47,7 +67,13 @@ export const [mediaPlayers, setMediaPlayers] = createState<string[]>([])
 const ART_CACHE_DIR = `${GLib.get_user_cache_dir()}/typetest-media`
 GLib.mkdir_with_parents(ART_CACHE_DIR, 0o700)
 
+/** Elegido a mano en las pestañas (se respeta mientras exista y nadie más suene). */
 let preferredPlayer = ""
+let preferredAt = 0
+/** El que se enseña ahora: las órdenes van siempre a este. */
+let shownPlayer = ""
+/** Cuándo empezó a sonar cada reproductor: se sigue al último. */
+const playingSince = new Map<string, number>()
 let lastArtUrl = ""
 let cachedArtPath = ""
 let fetchingArtUrl = ""
@@ -146,8 +172,123 @@ function resolveArtUrl(url: string) {
 }
 
 function playerArgs(): string[] {
-  const target = preferredPlayer || mediaState.get().selectedPlayer
+  const target = shownPlayer || mediaState.get().selectedPlayer
   return target ? ["-p", target] : []
+}
+
+/** El reproductor a enseñar. Manda lo último que ha pasado: el que tocaste (o elegiste)
+ * se queda hasta que otro empiece a sonar después; si no, el último que empezó a sonar. */
+export function pickPlayer(
+  players: string[],
+  statuses: Record<string, string>,
+  since: Map<string, number>,
+  preferred: string,
+  shown: string,
+  preferredAt = 0,
+): string {
+  const playing = players.filter((p) => statuses[p] === "Playing")
+  const newest = playing.length
+    ? playing.reduce((a, b) => ((since.get(b) ?? 0) > (since.get(a) ?? 0) ? b : a))
+    : ""
+  if (preferred && players.includes(preferred)) {
+    if (!newest || newest === preferred || (since.get(newest) ?? 0) <= preferredAt) return preferred
+    return newest
+  }
+  if (newest) return newest
+  if (shown && players.includes(shown)) return shown
+  const paused = players.filter((p) => statuses[p] === "Paused")
+  return paused[0] ?? players[0] ?? ""
+}
+
+interface Caps {
+  canControl: boolean
+  canSeek: boolean
+  canNext: boolean
+  canPrev: boolean
+  hasShuffle: boolean
+  hasLoop: boolean
+}
+const ALL_CAPS: Caps = { canControl: true, canSeek: true, canNext: true, canPrev: true, hasShuffle: true, hasLoop: true }
+
+/** Lee las capacidades del reproductor por D-Bus. Si no se puede, se supone que admite todo. */
+export function parseCaps(text: string): Caps {
+  if (!text.includes("PlaybackStatus")) return ALL_CAPS
+  const flag = (k: string) => new RegExp(`'${k}': <true>`).test(text)
+  return {
+    canControl: !/'CanControl': <false>/.test(text),
+    canSeek: flag("CanSeek"),
+    canNext: flag("CanGoNext"),
+    canPrev: flag("CanGoPrevious"),
+    hasShuffle: text.includes("'Shuffle':"),
+    hasLoop: text.includes("'LoopStatus':"),
+  }
+}
+
+async function readCaps(player: string): Promise<Caps> {
+  const out = await execAsync([
+    "gdbus", "call", "--session", "-d", `org.mpris.MediaPlayer2.${player}`, "-o", "/org/mpris/MediaPlayer2",
+    "-m", "org.freedesktop.DBus.Properties.GetAll", "org.mpris.MediaPlayer2.Player",
+  ]).catch(() => "")
+  return parseCaps(out)
+}
+
+// Icono de la aplicación (por su .desktop): no cambia, se recuerda.
+const appIcons = new Map<string, string>()
+async function appIconFor(player: string): Promise<string> {
+  if (appIcons.has(player)) return appIcons.get(player)!
+  const out = await execAsync([
+    "gdbus", "call", "--session", "-d", `org.mpris.MediaPlayer2.${player}`, "-o", "/org/mpris/MediaPlayer2",
+    "-m", "org.freedesktop.DBus.Properties.Get", "org.mpris.MediaPlayer2", "DesktopEntry",
+  ]).catch(() => "")
+  const entry = out.match(/<'([^']+)'>/)?.[1] || player.split(".")[0]
+  let icon = ""
+  for (const id of [entry, entry.toLowerCase(), `org.mozilla.${entry}`]) {
+    try {
+      const info = GioUnix.DesktopAppInfo.new(`${id}.desktop`)
+      const gicon = info?.get_icon()
+      if (gicon) {
+        icon = gicon.to_string() ?? ""
+        break
+      }
+    } catch {}
+  }
+  appIcons.set(player, icon)
+  return icon
+}
+
+// Icono de la web que suena (WhatsApp, YouTube…) cuando no hay carátula.
+const siteIcons = new Map<string, string>()
+const fetchingSite = new Set<string>()
+function siteIconFor(url: string): string {
+  const host = url.match(/^https?:\/\/([^/:?#]+)/i)?.[1]?.toLowerCase()
+  if (!host) return ""
+  if (siteIcons.has(host)) return siteIcons.get(host)!
+  const dst = `${ART_CACHE_DIR}/sitio-${host}.img`
+  if (GLib.file_test(dst, GLib.FileTest.EXISTS)) {
+    siteIcons.set(host, dst)
+    return dst
+  }
+  if (fetchingSite.has(host)) return ""
+  fetchingSite.add(host)
+  const tmp = `${dst}.tmp`
+  const tryGet = async (path: string) => {
+    await execAsync(["curl", "-fsSL", "--max-time", "5", "--max-filesize", "1048576", "-o", tmp, `https://${host}${path}`])
+    // Solo vale si GTK lo puede abrir como imagen.
+    GdkPixbuf.Pixbuf.new_from_file(tmp)
+  }
+  void tryGet("/apple-touch-icon.png")
+    .catch(() => tryGet("/favicon.ico"))
+    .then(() => {
+      GLib.rename(tmp, dst)
+      siteIcons.set(host, dst)
+      setMediaState((curr) => (curr.sourceIcon ? curr : { ...curr, sourceIcon: dst }))
+    })
+    .catch(() => {
+      siteIcons.set(host, "")
+      GLib.unlink(tmp)
+    })
+    .finally(() => fetchingSite.delete(host))
+  return ""
 }
 
 async function pollMedia() {
@@ -169,17 +310,39 @@ async function pollMedia() {
 
     if (players.length === 0) {
       preferredPlayer = ""
+      shownPlayer = ""
+      playingSince.clear()
       lastArtUrl = ""
       cachedArtPath = ""
       if (mediaState.get().hasPlayer) setMediaState(EMPTY_MEDIA)
       return
     }
 
-    const selected =
-      preferredPlayer && players.includes(preferredPlayer)
-        ? preferredPlayer
-        : players[0]
-    preferredPlayer = selected
+    // Estado de todos de una vez: así se sabe cuál está sonando de verdad.
+    const statusOut = await execAsync(["playerctl", "-a", "status", "--format", "{{playerInstance}}\t{{status}}"]).catch(() => "")
+    const statuses: Record<string, string> = {}
+    for (const line of statusOut.split("\n")) {
+      const [who, st] = line.split("\t")
+      if (who && st) statuses[who.trim()] = st.trim()
+    }
+    const now0 = Date.now()
+    for (const p of players) {
+      if (statuses[p] === "Playing") {
+        if (!playingSince.has(p)) playingSince.set(p, now0)
+      } else playingSince.delete(p)
+    }
+    for (const p of [...playingSince.keys()]) if (!players.includes(p)) playingSince.delete(p)
+    if (preferredPlayer && !players.includes(preferredPlayer)) preferredPlayer = ""
+
+    const selected = pickPlayer(players, statuses, playingSince, preferredPlayer, shownPlayer, preferredAt)
+    // Si otro empezó a sonar después, ya no se fija el de antes.
+    if (preferredPlayer && selected !== preferredPlayer) preferredPlayer = ""
+    if (selected !== shownPlayer) {
+      lastArtUrl = ""
+      cachedArtPath = ""
+    }
+    shownPlayer = selected
+    const [caps, appIcon] = await Promise.all([readCaps(selected), appIconFor(selected)])
 
     const sep = "\u001f"
     const fmt = [
@@ -193,6 +356,7 @@ async function pollMedia() {
       "{{volume}}",
       "{{shuffle}}",
       "{{loop}}",
+      "{{xesam:url}}",
     ].join(sep)
 
     const metaOut = await execAsync([
@@ -206,10 +370,13 @@ async function pollMedia() {
     if (!metaOut.trim()) {
       setMediaState((curr) => ({
         ...EMPTY_MEDIA,
+        ...caps,
         hasPlayer: true,
         selectedPlayer: selected,
         playerName: prettyPlayerName(selected),
+        status: statuses[selected] === "Playing" ? "Playing" : statuses[selected] === "Paused" ? "Paused" : "Stopped",
         artPath: curr.artPath,
+        appIcon,
       }))
       return
     }
@@ -238,6 +405,7 @@ async function pollMedia() {
     const volRaw = Number.parseFloat(parts[7] ?? "1")
     const shuffleRaw = (parts[8] ?? "").trim().toLowerCase()
     const loopRaw = (parts[9] ?? "None").trim()
+    const pageUrl = (parts[10] ?? "").trim()
 
     const lengthSec = Math.max(0, lengthUs / 1_000_000)
     const positionSec = Math.max(
@@ -274,6 +442,9 @@ async function pollMedia() {
       shuffle,
       loop,
       volume: now < volLockUntil ? prev.volume : volume,
+      ...caps,
+      sourceIcon: artUrl ? "" : siteIconFor(pageUrl),
+      appIcon,
     })
   } finally {
     pollBusy = false
@@ -375,30 +546,52 @@ function pumpMediaVolume() {
     })
 }
 
+/** Tocar un reproductor lo deja fijado en el panel hasta que suene otro. */
+function pinShown() {
+  if (!shownPlayer) return
+  preferredPlayer = shownPlayer
+  preferredAt = Date.now()
+}
+
 export function mediaSelectPlayer(player: string) {
   preferredPlayer = player
+  preferredAt = Date.now()
+  shownPlayer = player
   lastArtUrl = ""
   cachedArtPath = ""
   void pollMedia()
 }
 
 export function mediaPlayPause() {
+  pinShown()
+  const before = mediaState.get().status
+  const want = before === "Playing" ? "pause" : "play"
+  const args = playerArgs()
   statusLockUntil = Date.now() + 650
-  setMediaState((curr) => ({
-    ...curr,
-    status: curr.status === "Playing" ? "Paused" : "Playing",
-  }))
-  execAsync(["playerctl", ...playerArgs(), "play-pause"])
-    .catch(() => {})
-    .finally(() => {
-      GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
-        void pollMedia()
+  setMediaState((curr) => ({ ...curr, status: want === "pause" ? "Paused" : "Playing" }))
+  const real = () => execAsync(["playerctl", ...args, "status"]).then((s) => s.trim()).catch(() => "")
+  const wait = (ms: number) =>
+    new Promise<void>((done) =>
+      GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+        done()
         return GLib.SOURCE_REMOVE
-      })
-    })
+      }),
+    )
+  void (async () => {
+    await execAsync(["playerctl", ...args, "play-pause"]).catch(() => {})
+    await wait(300)
+    // Algunas webs ignoran «play-pause» pero sí aceptan la orden concreta.
+    if ((await real()) === before) {
+      await execAsync(["playerctl", ...args, want]).catch(() => {})
+      await wait(300)
+    }
+    statusLockUntil = 0
+    void pollMedia()
+  })()
 }
 
 export function mediaNext() {
+  pinShown()
   execAsync(["playerctl", ...playerArgs(), "next"])
     .catch(() => {})
     .finally(() => {
@@ -410,6 +603,7 @@ export function mediaNext() {
 }
 
 export function mediaPrev() {
+  pinShown()
   execAsync(["playerctl", ...playerArgs(), "previous"])
     .catch(() => {})
     .finally(() => {
@@ -420,7 +614,24 @@ export function mediaPrev() {
     })
 }
 
+/** Adelanta o retrasa sin conocer la duración (audios de WhatsApp Web y similares). */
+export function mediaSeekBy(seconds: number) {
+  pinShown()
+  const step = `${Math.abs(Math.round(seconds))}${seconds < 0 ? "-" : "+"}`
+  seekLockUntil = Date.now() + 500
+  setMediaState((curr) => ({ ...curr, positionSec: Math.max(0, curr.positionSec + seconds) }))
+  execAsync(["playerctl", ...playerArgs(), "position", step])
+    .catch(() => {})
+    .finally(() => {
+      GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
+        void pollMedia()
+        return GLib.SOURCE_REMOVE
+      })
+    })
+}
+
 export function mediaSeekTo(seconds: number) {
+  pinShown()
   const max = mediaState.get().lengthSec
   const clamped = Math.max(0, Math.min(max || seconds, Math.round(seconds)))
   if (Math.abs(clamped - mediaState.get().positionSec) < 2) return

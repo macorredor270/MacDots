@@ -13,7 +13,7 @@ const CONF_PROPIA: &str = "/etc/sddm.conf";
 
 /// Claves de i18n/ui.jsonl que usa el tema.
 const TEXTOS: [(&str, &str); 6] = [
-    ("textPassword", "Introduce tu contraseña"),
+    ("textPassword", "Contraseña"),
     ("textWrong", "Contraseña incorrecta"),
     ("textCaps", "Bloq Mayús activado"),
     ("textSuspend", "Suspender"),
@@ -53,6 +53,68 @@ fn theme_conf(repo: &Path, idioma: &str) -> String {
     out
 }
 
+/// Lo elegido en Ajustes → Pantalla de bloqueo: SDDM se ve igual.
+struct PrefBloqueo {
+    fondo: Option<PathBuf>,
+    fuente: String,
+    tamano: u32,
+    peso: u32,
+}
+
+impl PrefBloqueo {
+    fn leer(home: &Path) -> Self {
+        let json: serde_json::Value =
+            fs::read_to_string(home.join(".config/typetest/settings.json"))
+                .ok()
+                .and_then(|t| serde_json::from_str(&t).ok())
+                .unwrap_or_default();
+        let texto = |k: &str| {
+            json.get(k)
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string()
+        };
+        let num = |k: &str, d: u64, min: u64, max: u64| {
+            json.get(k)
+                .and_then(|v| v.as_u64())
+                .unwrap_or(d)
+                .clamp(min, max) as u32
+        };
+        // Fondo propio; si no, el del escritorio difuminado que usa el bloqueo.
+        let propio =
+            Some(PathBuf::from(texto("lockWallpaper"))).filter(|p| p.is_absolute() && p.is_file());
+        let difuminado = fs::read_dir(home.join(".cache/typetest-lock"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|e| e.path().is_file())
+            .max_by_key(|e| e.metadata().and_then(|m| m.modified()).ok())
+            .map(|e| e.path());
+        let fuente: String = texto("lockFont")
+            .chars()
+            .filter(|c| c.is_alphanumeric() || " ._-".contains(*c))
+            .take(60)
+            .collect();
+        Self {
+            fondo: propio.or(difuminado),
+            fuente: if fuente.is_empty() {
+                "Inter".into()
+            } else {
+                fuente
+            },
+            tamano: num("lockClockSize", 160, 72, 240),
+            peso: num("lockClockWeight", 300, 100, 900),
+        }
+    }
+
+    fn conf(&self) -> String {
+        format!(
+            "fuente=\"{}\"\ntamanoReloj={}\npesoReloj={}\n",
+            self.fuente, self.tamano, self.peso
+        )
+    }
+}
+
 /// El tema tal como irá a /usr/share. Se prepara en tu carpeta, no en /tmp.
 fn preparar(ctx: &Ctx) -> std::io::Result<PathBuf> {
     let destino = ctx.home.join(".local/state/dotfiles/sddm-tema");
@@ -62,8 +124,11 @@ fn preparar(ctx: &Ctx) -> std::io::Result<PathBuf> {
     for nombre in ["Main.qml", "metadata.desktop"] {
         fs::copy(origen.join(nombre), destino.join(nombre))?;
     }
+    let pref = PrefBloqueo::leer(&ctx.home);
     fs::copy(
-        ctx.repo.join("samples/sample-01.jpg"),
+        pref.fondo
+            .clone()
+            .unwrap_or_else(|| ctx.repo.join("samples/sample-01.jpg")),
         destino.join("background.jpg"),
     )?;
     fs::copy(
@@ -71,7 +136,9 @@ fn preparar(ctx: &Ctx) -> std::io::Result<PathBuf> {
         destino.join("logo.png"),
     )?;
     let idioma = crate::idioma::elegido(&ctx.home);
-    fs::write(destino.join("theme.conf"), theme_conf(&ctx.repo, idioma))?;
+    let mut conf = theme_conf(&ctx.repo, idioma);
+    conf.push_str(&pref.conf());
+    fs::write(destino.join("theme.conf"), conf)?;
     Ok(destino)
 }
 
@@ -92,6 +159,19 @@ fn con_tema(conf: &str) -> String {
         })
         .collect();
     lineas.join("\n") + "\n"
+}
+
+/// `instalador sddm`: vuelve a copiar el tema con lo elegido en Ajustes.
+pub fn cli() -> i32 {
+    let opts = crate::ctx::Options {
+        si: true,
+        ..Default::default()
+    };
+    let Ok(mut ctx) = Ctx::new(opts) else {
+        return 1;
+    };
+    fase_login(&mut ctx);
+    i32::from(ctx.counts.fallos > 0)
 }
 
 pub fn fase_login(ctx: &mut Ctx) {

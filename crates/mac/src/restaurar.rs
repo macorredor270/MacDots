@@ -12,7 +12,7 @@ use std::process::Command;
 use crate::util;
 
 /// Lo que solo crea MacDots en el sistema (igual que en el instalador).
-const SISTEMA_PROPIO: [&str; 14] = [
+const SISTEMA_PROPIO: [&str; 16] = [
     "etc/sddm.conf.d/zz-macdots.conf",
     "etc/grub.d/99_macdots",
     "etc/mkinitcpio.conf.d/90-macdots-plymouth.conf",
@@ -27,6 +27,8 @@ const SISTEMA_PROPIO: [&str; 14] = [
     "etc/systemd/system/display-manager.service",
     "etc/systemd/system/getty@tty1.service.d",
     "etc/snapper/configs/root",
+    "etc/sysctl.d/99-macdots-seguridad.conf",
+    "etc/ssh/sshd_config.d/50-macdots.conf",
 ];
 
 /// Lo que MacDots gestiona en `~/.config` (igual que en el instalador).

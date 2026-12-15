@@ -42,6 +42,14 @@ export interface UserSettings {
   frase: string
   // Abrir la ayuda (Super+H) al encender el equipo
   welcomeOnBoot: boolean
+  // Pantalla de bloqueo (y SDDM, que la copia)
+  lockWallpaper: string // "" = el fondo del escritorio difuminado
+  lockFont: string
+  lockClockSize: number
+  lockClockWeight: number
+  lockNotifs: string // "titulo" | "todo" | "numero" | "nada"
+  // Zona horaria según dónde estés (por la IP, al arrancar y al cambiar de red)
+  autoTimezone: boolean
   powerProfile?: string
 }
 
@@ -73,6 +81,12 @@ export const DEFAULT_SETTINGS: UserSettings = {
   idleLockMin: 0,
   community: false,
   welcomeOnBoot: true,
+  lockWallpaper: "",
+  lockFont: "Inter",
+  lockClockSize: 160,
+  lockClockWeight: 300,
+  lockNotifs: "titulo",
+  autoTimezone: true,
   nick: "",
   frase: "",
 }
@@ -92,6 +106,8 @@ const NUMBER_RANGES: Partial<Record<keyof UserSettings, [number, number]>> = {
   mouseSens: [-1, 1],
   idleOffMin: [0, 240],
   idleLockMin: [0, 240],
+  lockClockSize: [72, 240],
+  lockClockWeight: [100, 900],
 }
 
 function sanitizeSettings(raw: unknown): UserSettings {
@@ -116,6 +132,12 @@ function sanitizeSettings(raw: unknown): UserSettings {
   out.nick = String(out.nick).slice(0, 16)
   out.frase = String(out.frase).slice(0, 80)
   out.kbLayout = String(out.kbLayout).replace(/[^a-zA-Z0-9,_-]/g, "")
+  // Van a CSS y a la configuración de SDDM: solo caracteres seguros.
+  out.lockFont = String(out.lockFont).replace(/[^\p{L}\p{N} ._-]/gu, "").slice(0, 60) || "Inter"
+  if (!/^(titulo|todo|numero|nada)$/.test(String(out.lockNotifs))) out.lockNotifs = "titulo"
+  const wall = String(out.lockWallpaper)
+  out.lockWallpaper = wall.startsWith("/") && !/["\n\\]/.test(wall) ? wall : ""
+  out.lockClockWeight = Math.round(Number(out.lockClockWeight) / 100) * 100
   if (
     typeof src.powerProfile === "string" &&
     /^(power-saver|balanced|performance)$/.test(src.powerProfile)
@@ -558,24 +580,56 @@ export function setBrightness(pct: number) {
   )
 }
 
-// ── Perfil de energía ────────────────────────────────────────────────────
+// ── Modo de energía (power-profiles-daemon o tuned-ppd) ─────────────────
+// null = no hay demonio; la página de Ajustes ofrece instalarlo.
 export const [powerProfile, setPowerProfileState] = createState<string | null>(
   null,
 )
+export const [powerProfiles, setPowerProfiles] = createState<string[]>([])
 
 export async function refreshPowerProfile() {
   try {
-    const out = (await execAsync(["powerprofilesctl", "get"])).trim()
-    if (out) setPowerProfileState(out)
+    const [cur, list] = await Promise.all([
+      execAsync(["powerprofilesctl", "get"]),
+      execAsync(["env", "LC_ALL=C", "powerprofilesctl", "list"]),
+    ])
+    // "  performance:" / "* balanced:" → nombres de los perfiles disponibles
+    const names = [...list.matchAll(/^[ *]+([a-z-]+):\s*$/gm)].map((m) => m[1])
+    setPowerProfiles(names)
+    setPowerProfileState(cur.trim() || null)
   } catch {
+    setPowerProfiles([])
     setPowerProfileState(null)
   }
 }
 
+// En silencioso el brillo baja al 50 % (si estaba más alto) y vuelve al salir.
+const BRIGHT_SAVED = `${GLib.get_user_state_dir()}/typetest/brillo-antes-de-ahorro`
+
 export function applyPowerProfile(profile: string) {
+  const prev = powerProfile.get()
   setPowerProfileState(profile)
   updateSettings({ powerProfile: profile })
-  execAsync(["powerprofilesctl", "set", profile]).catch(() => {})
+  execAsync(["powerprofilesctl", "set", profile])
+    .catch(() => {})
+    .finally(() => void refreshPowerProfile())
+  const b = brightnessPct.get()
+  if (b === null || prev === profile) return
+  if (profile === "power-saver" && b > 50) {
+    try {
+      GLib.mkdir_with_parents(GLib.path_get_dirname(BRIGHT_SAVED), 0o755)
+      GLib.file_set_contents(BRIGHT_SAVED, String(b))
+    } catch {}
+    setBrightness(50)
+  } else if (prev === "power-saver" && profile !== "power-saver") {
+    try {
+      const [ok, raw] = GLib.file_get_contents(BRIGHT_SAVED)
+      const before = ok ? Number(new TextDecoder().decode(raw)) : NaN
+      // Solo se restaura si el usuario no lo ha tocado mientras tanto.
+      if (before > 0 && brightnessPct.get() === 50) setBrightness(before)
+      GLib.unlink(BRIGHT_SAVED)
+    } catch {}
+  }
 }
 
 // ── Audio avanzado (salidas, micrófono y mezclador por aplicación) ───────

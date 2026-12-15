@@ -512,9 +512,12 @@ pub fn fase_paquetes(ctx: &mut Ctx) {
     }
     if ctx.es_portatil || ctx.es_surface {
         lista.push("upower".into());
-        lista.push("power-profiles-daemon".into());
         lista.push("sof-firmware".into());
         lista.push("alsa-ucm-conf".into());
+    }
+    // Modos de energía también en sobremesa; tuned-ppd ya da la misma interfaz.
+    if !ctx.es_vm && !crate::energia::hay_tuned() {
+        lista.push("power-profiles-daemon".into());
     }
     if ctx.es_surface {
         lista.push("iio-sensor-proxy".into());

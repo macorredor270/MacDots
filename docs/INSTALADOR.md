@@ -73,12 +73,33 @@ El instalador reconoce Omarchy, HyDE, ML4W, end-4 (illogical-impulse), JaKooLit,
 
 No se desinstala nada. `mac restaurar original --sistema` lo deja como estaba.
 
+## Seguridad
+
+Fase «Seguridad» y página **Ajustes → Seguridad**, con un interruptor por capa y su estado real:
+
+| Capa | Por defecto | Qué hace |
+|---|---|---|
+| Cortafuegos (ufw) | activado | Bloquea lo que entra sin pedirlo. Abre KDE Connect, LocalSend, Syncthing y SSH (con límite de intentos) si los tienes. Si ya tenías ufw activo, tus reglas se quedan. |
+| SSH endurecido | activado (si hay `openssh`) | `/etc/ssh/sshd_config.d/50-macdots.conf`: sin root, 3 intentos, sin X11; quita la contraseña solo si ya entras con clave. Se prueba con `sshd -t` antes de aplicarlo y sshguard bloquea a quien prueba contraseñas. |
+| Núcleo y red | activado | `/etc/sysctl.d/99-macdots-seguridad.conf`: sin redirecciones ICMP ni rutas trucadas, `kptr_restrict=2`, enlaces protegidos. No afloja nada de lo que trae la distro. |
+| Llavero al iniciar sesión | activado | gnome-keyring se abre con tu contraseña de SDDM: Wi-Fi, navegador y apps guardan sus claves cifradas. |
+| Mitigaciones de CPU | **desactivado** | `mitigations=off` en la línea del kernel (GRUB, Limine o systemd-boot; el tema de GRUB no se toca). Activarlas es más seguro pero cuesta rendimiento (≈0–3 % jugando, 5–15 % compilando o con máquinas virtuales). |
+
+Lo elegido en Ajustes se guarda en `~/.config/macdots/seguridad` y el instalador lo respeta en cada actualización. Desde una terminal: `target/release/instalador seguridad estado | activar CAPA | desactivar CAPA`.
+
+## Compatibilidad e informes
+
+Al empezar, el instalador dice cuántas veces se instaló MacDots en tu modelo y en qué pasos falló. Al terminar
+manda el resultado de esta instalación (modelo, CPU, GPU, distro, gestor de arranque y pasos con fallos), sin
+nombre, usuario, carpetas ni direcciones. `MACDOTS_SIN_INFORMES=1 ./instalar.sh` o «no» en
+`~/.config/macdots/informes` lo desactiva. La lista se ve en Ajustes → Diagnóstico → Equipos probados.
+
 ## Al terminar
 
 Siempre se recomienda reiniciar. En una terminal, el instalador pregunta «¿Reiniciar ahora? [s/N]»; con `--si`, desde el botón Actualizar o sin terminal, solo lo aconseja.
 
 ## Más rápido
 
-- En una versión publicada (`v1.3`, `v1.4`…) el instalador descarga los binarios ya compilados de la release, comprueba su SHA-256 y que arrancan en tu equipo; así no hace falta instalar ni ejecutar Rust. Si algo no cuadra (otra versión, cambios locales, sin red), compila como siempre. `MACDOTS_COMPILAR=1 ./instalar.sh` obliga a compilar.
+- En una versión publicada (`v1.0.0`, `v1.0.1`…) el instalador descarga los binarios ya compilados de la release, comprueba su SHA-256 y que arrancan en tu equipo; así no hace falta instalar ni ejecutar Rust. Si algo no cuadra (otra versión, cambios locales, sin red), compila como siempre. `MACDOTS_COMPILAR=1 ./instalar.sh` obliga a compilar.
 - pacman descarga varios paquetes a la vez (`ParallelDownloads = 5`) si no lo tenías activado; la copia del `pacman.conf` original queda en `/etc/pacman.conf.antes-de-macdots`.
 - Antes de actualizar se renuevan las firmas (`archlinux-keyring`, `cachyos-keyring`), se activa la hora por red si estaba desincronizada y se avisa si un portátil está sin cargador.

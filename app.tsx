@@ -1,4 +1,9 @@
 import GLib from "gi://GLib"
+import { openSetup, pendingSetup, setupNeverRun } from "./src/setup/Setup"
+import { countThisMachine, sendCrashReports } from "./src/settings/Reports"
+import { startTimezoneSync } from "./src/services/timezone"
+import { askSecurityPassword } from "./src/settings/Security"
+import { mediaNext, mediaPlayPause, mediaPrev, mediaSeekBy, mediaState } from "./src/services/media"
 import app from "ags/gtk4/app"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
 import { execAsync } from "ags/process"
@@ -7,7 +12,7 @@ import { syncThemeWithWallpaper } from "./src/services/theme"
 import { Bar } from "./src/bar/Bar"
 import { Popovers } from "./src/popovers/Popovers"
 import { removeIoBoxRef, toggleModule } from "./src/services/state"
-import { LockScreen, openLockScreen } from "./src/lockscreen/LockScreen"
+import { LockScreen, openLockScreen, previewLockScreen } from "./src/lockscreen/LockScreen"
 import {
   applyRandomWallpaper,
   openFondosModal,
@@ -126,6 +131,17 @@ app.start({
     void initTray()
     startUpdateChecker()
     startCommunity()
+    startTimezoneSync()
+    // Fallos de la shell: al minuto de arrancar y después cada media hora.
+    GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 60, () => {
+      sendCrashReports()
+      countThisMachine()
+      return GLib.SOURCE_REMOVE
+    })
+    GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 1800, () => {
+      sendCrashReports()
+      return GLib.SOURCE_CONTINUE
+    })
     startChatNotifications(openChat)
 
     // Abrir Bienvenida en primera instalación o Novedades tras actualizar
@@ -133,7 +149,9 @@ app.start({
       void checkFirstRunOrUpdated().then((kind) => {
         // Siempre se apunta el arranque, para no abrirla al reiniciar la shell.
         const boot = isNewBoot()
-        if (kind === "first") openWelcomeModal("bienvenida")
+        // Primera vez (o a medias tras cambiar el idioma): el asistente, como un sistema nuevo.
+        // Quien actualiza desde una versión sin asistente también lo ve una vez.
+        if (kind === "first" || pendingSetup() || (kind === "updated" && setupNeverRun())) openSetup()
         else if (kind === "updated") openWelcomeModal("novedades")
         else if (boot && userSettings.get().welcomeOnBoot) openWelcomeModal("bienvenida")
       })
@@ -185,6 +203,14 @@ app.start({
       Array.isArray(request) ? request.join(" ") : String(request)
     ).trim()
     const [verb, arg] = cmd.split(/\s+/)
+    if (verb === "setup") {
+      openSetup((arg as never) || "hola")
+      return res("setup")
+    }
+    if (cmd === "lock-preview") {
+      previewLockScreen()
+      return res("lock-preview")
+    }
     if (cmd === "lock") {
       openLockScreen()
       return res("locked")
@@ -231,6 +257,10 @@ app.start({
       return res("taskmanager-toggled")
     }
     if (cmd === "clave-lista") return res("si")
+    if (cmd === "clave-seguridad") {
+      askSecurityPassword(res)
+      return
+    }
     if (cmd === "clave") {
       askPassword(res)
       return
@@ -246,6 +276,21 @@ app.start({
     if (verb === "avatar-crop-test" && arg) {
       previewAvatarCrop(arg)
       return res("avatar-crop-opened")
+    }
+    // Controles del reproductor que enseña la barra (para atajos y pruebas).
+    if (verb === "media") {
+      const extra = cmd.split(/\s+/)[2]
+      if (arg === "play-pause") mediaPlayPause()
+      else if (arg === "next") mediaNext()
+      else if (arg === "prev") mediaPrev()
+      else if (arg === "seek-by" && extra) mediaSeekBy(Number(extra) || 0)
+      else if (arg === "estado") {
+        const m = mediaState.get()
+        return res(JSON.stringify({ player: m.selectedPlayer, status: m.status, title: m.title, length: m.lengthSec,
+          position: m.positionSec, canSeek: m.canSeek, canNext: m.canNext, hasLoop: m.hasLoop,
+          sourceIcon: m.sourceIcon, appIcon: m.appIcon, art: m.artPath }))
+      } else return res("media: play-pause | next | prev | seek-by N | estado")
+      return res("ok")
     }
     if (verb === "chat") {
       if (arg === "open") openChat()

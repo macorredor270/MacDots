@@ -87,8 +87,8 @@ pub fn fase_servicios(ctx: &mut Ctx) {
     }
     habilitar(ctx, "paccache.timer");
     indice_de_ordenes(ctx);
-    if ctx.es_portatil || ctx.es_surface {
-        habilitar(ctx, "power-profiles-daemon.service");
+    if !ctx.es_vm {
+        habilitar(ctx, crate::energia::servicio());
     }
     if ctx.es_surface {
         habilitar(ctx, "iio-sensor-proxy.service");

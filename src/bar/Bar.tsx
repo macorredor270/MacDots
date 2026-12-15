@@ -230,10 +230,30 @@ export function Bar(monitor: Gdk.Monitor): Astal.Window {
                   return true
                 }}
               />
+              {/* El icono de lo que suena (web o app); si no hay, la nota */}
+              <image
+                file={mediaState((m) => m.sourceIcon)}
+                pixelSize={14}
+                valign={Gtk.Align.CENTER}
+                visible={mediaState((m) => !!m.sourceIcon)}
+                cssClasses={mediaState((m) =>
+                  m.status === "Playing" ? ["media-bar-src"] : ["media-bar-src", "paused"],
+                )}
+              />
+              <image
+                iconName={mediaState((m) => m.appIcon || "audio-x-generic")}
+                pixelSize={14}
+                valign={Gtk.Align.CENTER}
+                visible={mediaState((m) => !m.sourceIcon && !!m.appIcon)}
+                cssClasses={mediaState((m) =>
+                  m.status === "Playing" ? ["media-bar-src"] : ["media-bar-src", "paused"],
+                )}
+              />
               <image
                 file={`${ICONS_DIR}/music.svg`}
                 pixelSize={14}
                 valign={Gtk.Align.CENTER}
+                visible={mediaState((m) => !m.sourceIcon && !m.appIcon)}
                 cssClasses={mediaState((m) =>
                   m.status === "Playing"
                     ? ["stat-icon"]

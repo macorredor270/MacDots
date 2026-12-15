@@ -3,7 +3,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt \
  && useradd -r -u 10001 -M macdots && mkdir /datos && chown macdots /datos
-COPY comunidad.py moderar.py ./
+COPY comunidad.py informes.py moderar.py avisador.py ./
 ENV DATOS=/datos PYTHONDONTWRITEBYTECODE=1
 USER macdots
 EXPOSE 8787

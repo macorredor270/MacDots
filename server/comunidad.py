@@ -34,6 +34,8 @@ from urllib.parse import quote
 from aiohttp import web
 from PIL import Image, ImageOps
 
+from informes import Informes
+
 MIB = 1024 * 1024
 
 log = logging.getLogger("comunidad")
@@ -62,7 +64,7 @@ def configurar_log(carpeta: Path) -> None:
 
 
 # Clientes más viejos ven «actualiza MacDots» (el chat sigue funcionando).
-CLIENTE_MINIMO = os.environ.get("CLIENTE_MINIMO", "1.2")
+CLIENTE_MINIMO = os.environ.get("CLIENTE_MINIMO", "1.0")
 
 
 @dataclass
@@ -153,6 +155,7 @@ class Comunidad:
         # uid -> colas de sus conexiones abiertas
         self.flujos: dict[str, list[asyncio.Queue]] = {}
         self.origenes: dict[asyncio.Queue, str] = {}
+        self.informes = Informes(self.db, reloj)
 
     # ── identidad ──────────────────────────────────────────────────
     def huella(self, valor: str) -> str:
@@ -521,12 +524,54 @@ class Comunidad:
         """Una línea con el estado general (cada hora y al arrancar)."""
         uno = lambda sql: self.db.execute(sql).fetchone()[0]  # noqa: E731
         db = self.carpeta / "comunidad.db"
+        r = self.informes.resumen()
         anotar("estado", usuarios=uno("SELECT COUNT(*) FROM usuarios"), conectados=len(self.flujos),
+               pico=self.pico(), equipos=r["equipos_version_actual"], version=r["version_actual"],
                mensajes=uno("SELECT COUNT(*) FROM mensajes"), archivos=uno("SELECT COUNT(*) FROM archivos"),
                bytes_archivos=self.ocupado(), bytes_db=db.stat().st_size if db.exists() else 0,
                vetos=uno("SELECT COUNT(*) FROM vetos"))
 
+    def pico(self) -> int:
+        fila = self.db.execute("SELECT v FROM meta WHERE k='pico'").fetchone()
+        return int(fila["v"]) if fila else 0
+
+    def apuntar_pico(self) -> None:
+        """Máximo de personas conectadas a la vez (se pone a cero con `moderar.py resumen reiniciar`)."""
+        if len(self.flujos) > self.pico():
+            self.db.execute("INSERT OR REPLACE INTO meta VALUES('pico', ?)", (str(len(self.flujos)),))
+            self.db.execute("INSERT OR REPLACE INTO meta VALUES('pico_t', ?)", (str(self.reloj()),))
+
     def moderar(self, accion: str, n: object, texto: object = None) -> dict:
+        inf = self.informes
+        if accion == "resumen":
+            if texto == "reiniciar":
+                self.db.execute("DELETE FROM meta WHERE k IN ('pico', 'pico_t')")
+                anotar("pico reiniciado")
+            fila = self.db.execute("SELECT v FROM meta WHERE k='pico_t'").fetchone()
+            return {**inf.resumen(), "conectados": len(self.flujos), "pico": self.pico(),
+                    "pico_cuando": time.strftime("%Y-%m-%d %H:%M", time.localtime(float(fila["v"]))) if fila else "",
+                    "usuarios": self.db.execute("SELECT COUNT(*) c FROM usuarios").fetchone()["c"]}
+        if accion == "fallos":
+            return {"fallos": inf.lista_fallos()}
+        if accion == "pendientes":
+            # Lo pide el avisador (el único con salida a internet y token de GitHub).
+            nuevos = []
+            for f in inf.para_github():
+                if not inf.cupo_de_hoy() or len(nuevos) >= 5:
+                    break
+                titulo, cuerpo = inf.texto_issue(f)
+                nuevos.append({"firma": f["firma"], "titulo": titulo, "cuerpo": cuerpo})
+            comentar = [{"firma": f["firma"], "issue": f["issue"], "veces": u, "equipos": inf.equipos(f["firma"]),
+                         "version": f["version"]} for f, u in inf.para_comentar()]
+            return {"nuevos": nuevos, "comentar": comentar}
+        if accion == "issue" and isinstance(n, str) and isinstance(texto, str) \
+                and texto.startswith("https://github.com/"):
+            inf.anotar_issue(n, texto)
+            anotar("incidencia", firma=n, url=texto)
+            return {"ok": True}
+        if accion == "comentado" and isinstance(n, str) and isinstance(texto, int):
+            inf.anotar_aviso(n, texto)
+            return {"ok": True}
         if accion == "aviso":
             return {"aviso": self.poner_aviso(texto)}
         if accion == "estado":
@@ -589,6 +634,7 @@ class Comunidad:
                abiertas=len(self.flujos[uid]), conectados=len(self.flujos))
         if nuevo:
             self.presencia()
+            self.apuntar_pico()
         return cola
 
     def desconectar(self, uid: str, cola: asyncio.Queue) -> None:
@@ -735,6 +781,32 @@ def crear_app(comunidad: Comunidad, admin: str = "", tras_cloudflare: bool = Fal
 
     async def estado(_r):
         return web.json_response(comunidad.estado_publico())
+
+    def equipo(r: web.Request, datos: dict) -> str:
+        # Identificador anónimo del equipo (ya resumido en el cliente); si falta, la dirección.
+        propio = datos.get("equipo")
+        base = propio if isinstance(propio, str) and HEX64.fullmatch(propio) else "ip" + origen(r)
+        return comunidad.huella("eq" + base)[:32]
+
+    async def fallos(r):
+        comunidad.frenar("f" + comunidad.huella("ip" + origen(r)), 10, 360)
+        datos = await cuerpo_json(r)
+        try:
+            return web.json_response(comunidad.informes.fallo(equipo(r, datos), datos))
+        except ValueError as e:
+            raise Rechazo(400, str(e)) from None
+
+    async def compat_enviar(r):
+        comunidad.frenar("c" + comunidad.huella("ip" + origen(r)), 3, 600)
+        datos = await cuerpo_json(r)
+        try:
+            return web.json_response(comunidad.informes.compat(equipo(r, datos), datos))
+        except ValueError as e:
+            raise Rechazo(400, str(e)) from None
+
+    async def compat_ver(r):
+        comunidad.frenar("v" + comunidad.huella("ip" + origen(r)), 20, 3)
+        return web.json_response({"equipos": comunidad.informes.lista_compat(r.query.get("modelo", ""))})
 
     async def reto(r):
         comunidad.frenar("r" + comunidad.huella("ip" + origen(r)), 10, 6)
@@ -915,6 +987,7 @@ def crear_app(comunidad: Comunidad, admin: str = "", tras_cloudflare: bool = Fal
         web.put("/mensajes/{n}", editar_mensaje), web.post("/escribiendo", escribiendo), web.post("/archivos", subir),
         web.get("/archivos/{id}", bajar), web.get("/miniaturas/{id}", miniatura),
         web.post("/denuncias", denuncias), web.post("/bloqueos", bloqueos), web.post("/admin", moderacion),
+        web.post("/fallos", fallos), web.post("/compat", compat_enviar), web.get("/compat", compat_ver),
     ])
     return app
 
