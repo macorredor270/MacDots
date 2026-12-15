@@ -182,7 +182,8 @@ def make_thumb(src: Path) -> str:
     except OSError:
         return ""
 
-    key = hashlib.sha1(f"t3:{src}:{st.st_mtime_ns}".encode()).hexdigest()[:16]
+    # t4: las de antes podían haber salido en gris (PNG con transparencia).
+    key = hashlib.sha1(f"t4:{src}:{st.st_mtime_ns}".encode()).hexdigest()[:16]
     dst = CACHE_DIR / f"{key}.jpg"
     if dst.is_file() and dst.stat().st_size > 0:
         return str(dst)
@@ -190,6 +191,14 @@ def make_thumb(src: Path) -> str:
     if HAS_PIXBUF:
         try:
             pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(src), 320, 180, True)
+            if pb is not None and pb.get_has_alpha():
+                # El JPEG de GdkPixbuf sale en gris si la imagen trae canal alfa:
+                # se aplana antes sobre un fondo opaco.
+                w, h = pb.get_width(), pb.get_height()
+                plano = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, w, h)
+                plano.fill(0x101010FF)
+                pb.composite(plano, 0, 0, w, h, 0, 0, 1, 1, GdkPixbuf.InterpType.BILINEAR, 255)
+                pb = plano
             if pb is not None:
                 pb.savev(str(dst), "jpeg", ["quality"], ["82"])
                 if dst.is_file():

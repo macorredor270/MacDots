@@ -22,10 +22,10 @@ Hyprland IPC + PipeWire (pactl) + /proc + /sys
 ## Capas principales
 
 ### 1. Interfaz TypeScript (`app.tsx`, `src/`, `style.css`)
-- **`src/bar/Bar.tsx`**: tres islas flotantes (`typetest-bar`) alineadas al `gaps_out` de Hyprland (8 px). Indicador de escritorios 1–5 + extras dinámicos 6–10, chip multimedia plegable, reloj/fecha centrado y métricas tabulares (CPU, temperatura, RAM, volumen y red).
-- **`src/popovers/Popovers.tsx`**: popovers de calendario, sistema, audio/Wi-Fi/Bluetooth, reproductor multimedia (MPRIS) y mapa de escritorios 1–10. Un solo popover abierto a la vez con transición suave y cierre rápido.
-- **`src/lockscreen/LockScreen.tsx`**: pantalla de bloqueo nativa sobre `gtk4-layer-shell` (`Layer.OVERLAY`) con fondo pre-desenfocado (`scripts/blur_lock_wall.py`), autenticación PAM vía `scripts/check_pass.py`, fallback a `hyprlock` y soporte multi-monitor.
-- **`src/fondos/Fondos.tsx`**: selector de fondos con escaneo progresivo (`scripts/scan_walls.py`), rejilla 16:10 de 3 columnas, liberación total de texturas GTK al cerrar y diálogo de carpetas vía `env GTK_USE_PORTAL=0 zenity`.
+- **`src/shell/bar/Bar.tsx`**: tres islas flotantes (`typetest-bar`) alineadas al `gaps_out` de Hyprland (8 px). Indicador de escritorios 1–5 + extras dinámicos 6–10, chip multimedia plegable, reloj/fecha centrado y métricas tabulares (CPU, temperatura, RAM, volumen y red).
+- **`src/shell/popovers/Popovers.tsx`**: popovers de calendario, sistema, audio/Wi-Fi/Bluetooth, reproductor multimedia (MPRIS) y mapa de escritorios 1–10. Un solo popover abierto a la vez con transición suave y cierre rápido.
+- **`src/shell/lockscreen/LockScreen.tsx`**: pantalla de bloqueo nativa sobre `gtk4-layer-shell` (`Layer.OVERLAY`) con fondo pre-desenfocado (`scripts/blur_lock_wall.py`), autenticación PAM vía `scripts/check_pass.py`, fallback a `hyprlock` y soporte multi-monitor.
+- **`src/apps/fondos/Fondos.tsx`**: selector de fondos con escaneo progresivo (`scripts/scan_walls.py`), rejilla 16:10 de 3 columnas, liberación total de texturas GTK al cerrar y diálogo de carpetas vía `env GTK_USE_PORTAL=0 zenity`.
 - **`src/services/`**: `state.ts` (conexión persistente a `shell-core` y reloj exacto al cambio de minuto), `media.ts` (polling adaptativo de `playerctl` + tick local de posición) y `network.ts` (`nmcli` y `bluetoothctl`).
 
 ### 2. Workspace Rust (`crates/`)

@@ -4,7 +4,7 @@ Un escritorio completo para **Arch y CachyOS con Hyprland**. Se instala con una 
 
 ![Escritorio MacDots](assets/shot-desktop.jpg)
 
-> Las capturas se generan solas en un escritorio aislado ([`scripts/capturas.sh`](../scripts/capturas.sh) y [`scripts/capturas_grub.sh`](../scripts/capturas_grub.sh)). Las personas del chat son inventadas y el administrador de tareas solo enseña los procesos del propio escritorio.
+> Las capturas se generan solas en un escritorio aislado ([`tools/capturas.sh`](../tools/capturas.sh) y [`tools/capturas_grub.sh`](../tools/capturas_grub.sh)). Las personas del chat son inventadas y el administrador de tareas solo enseña los procesos del propio escritorio.
 
 ## Índice
 
@@ -282,7 +282,7 @@ sh tests/actualizador.sh
 python3 -m unittest discover -s server
 ```
 
-Más detalle: [arquitectura](ARQUITECTURA.md), [instalador](INSTALADOR.md) y [auditoría](AUDITORIA.md).
+Más detalle: [arquitectura](ARQUITECTURA.md), [estructura del proyecto](ESTRUCTURA.md), [instalador](INSTALADOR.md) y [auditoría](historial/AUDITORIA-2026-12-12.md).
 
 ## Capturas de las primeras versiones
 

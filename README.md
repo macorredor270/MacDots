@@ -68,7 +68,7 @@ Idioma, huecos y esquinas, cristal, monitores, audio por aplicación, Wi-Fi, Blu
 </tr>
 </table>
 
-Las capturas las genera [`scripts/capturas.sh`](scripts/capturas.sh) en un escritorio aislado; las personas del chat son inventadas.
+Las capturas las genera [`tools/capturas.sh`](tools/capturas.sh) en un escritorio aislado; las personas del chat son inventadas.
 
 ---
 
@@ -206,7 +206,11 @@ MacDots/
 ├── actualizar.sh             # Actualizador incremental inteligente
 ├── Cargo.toml                # Workspace Rust unificado
 ├── app.tsx · style.css       # Shell AGS v3 + GTK4 y tokens Vercel/Geist + Liquid Glass
-├── src/                      # Módulos TypeScript: bar, popovers, settings, osd, lockscreen, fondos, services
+├── src/
+│   ├── shell/                # Lo que siempre está: barra, popovers, OSD, bandeja, avisos y bloqueo
+│   ├── apps/                 # Ventanas: ajustes, asistente, bienvenida, fondos, monitor, actualizador, chat
+│   ├── components/           # Piezas compartidas (logo 3D, tarjeta del proyecto)
+│   └── services/             # Estado y lógica sin interfaz (ajustes, audio, red, multimedia, chat…)
 ├── crates/
 │   ├── shell-core/           # Daemon Rust residente (~4 MB RAM): Hyprland, PipeWire, sysfs, batería
 │   ├── mac/                  # CLI MAC: fondo, screenshot, rofi-clipboard, fmt-code, claude-sessions
@@ -219,8 +223,13 @@ MacDots/
 ├── shell/                    # .zshrc y .bashrc
 ├── system/                   # Plantillas genéricas /etc/ (sysctl, NetworkManager, zram, systemd)
 ├── packages/                 # Listas de paquetes pacman y AUR
-├── scripts/ · tests/         # Helpers Python (blur_lock_wall, scan_walls, check_pass) y tests
-└── docs/                     # ARQUITECTURA.md, INSTALADOR.md, AUDITORIA.md y capturas
+├── assets/ · samples/        # Iconos y logos de la interfaz · fondos de muestra
+├── scripts/                  # Lo que usa el escritorio al funcionar (escaneo de fondos, PAM, contraseñas…)
+├── tools/                    # Solo para desarrollar: generadores (GRUB, Plymouth, EQ, logos) y capturas
+├── tests/                    # Pruebas del actualizador y de los scripts
+├── web/                      # Web del proyecto (Vite)
+├── estado.json               # Aviso público que lee la barra si el servidor cae
+└── docs/                     # GUIA, ARQUITECTURA, INSTALADOR, ESTRUCTURA.md (mapa) e historial/
 ```
 
 ---

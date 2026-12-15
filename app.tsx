@@ -1,54 +1,54 @@
 import GLib from "gi://GLib"
-import { openSetup, pendingSetup, setupNeverRun } from "./src/setup/Setup"
-import { countThisMachine, sendCrashReports } from "./src/settings/Reports"
+import { openSetup, pendingSetup, setupNeverRun } from "./src/apps/setup/Setup"
+import { countThisMachine, sendCrashReports } from "./src/apps/settings/Reports"
 import { startTimezoneSync } from "./src/services/timezone"
-import { askSecurityPassword } from "./src/settings/Security"
+import { askSecurityPassword } from "./src/apps/settings/Security"
 import { mediaNext, mediaPlayPause, mediaPrev, mediaSeekBy, mediaState } from "./src/services/media"
 import app from "ags/gtk4/app"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
 import { execAsync } from "ags/process"
 import style from "./style.css"
 import { syncThemeWithWallpaper } from "./src/services/theme"
-import { Bar } from "./src/bar/Bar"
-import { Popovers } from "./src/popovers/Popovers"
+import { Bar } from "./src/shell/bar/Bar"
+import { Popovers } from "./src/shell/popovers/Popovers"
 import { removeIoBoxRef, toggleModule } from "./src/services/state"
-import { LockScreen, openLockScreen, previewLockScreen } from "./src/lockscreen/LockScreen"
+import { LockScreen, openLockScreen, previewLockScreen } from "./src/shell/lockscreen/LockScreen"
 import {
   applyRandomWallpaper,
   openFondosModal,
   setFondosMonitor,
   toggleFondosModal,
-} from "./src/fondos/Fondos"
+} from "./src/apps/fondos/Fondos"
 import {
   setSettingsMonitor,
   toggleSettingsModal,
-} from "./src/settings/Settings"
+} from "./src/apps/settings/Settings"
 import {
   setTaskManagerMonitor,
   openTaskManager,
   toggleTaskManager,
-} from "./src/taskmanager/TaskManager"
+} from "./src/apps/taskmanager/TaskManager"
 import {
   openWelcomeModal,
   setWelcomeMonitor,
   toggleWelcomeModal,
-} from "./src/welcome/Welcome"
+} from "./src/apps/welcome/Welcome"
 import {
   openUpdaterModal,
   askPassword,
   setUpdaterMonitor,
-} from "./src/updater/UpdaterModal"
-import { Osd } from "./src/osd/Osd"
+} from "./src/apps/updater/UpdaterModal"
+import { Osd } from "./src/shell/osd/Osd"
 import { initDesktopServices } from "./src/services/desktop"
 import { startCommunity } from "./src/services/community"
-import { openChat, toggleChat } from "./src/community/ChatWindow"
-import { previewAvatarCrop } from "./src/community/AvatarCrop"
-import { startChatNotifications } from "./src/community/notify"
+import { openChat, toggleChat } from "./src/apps/community/ChatWindow"
+import { previewAvatarCrop } from "./src/apps/community/AvatarCrop"
+import { startChatNotifications } from "./src/apps/community/notify"
 import {
   initNotifications,
   toggleNotifications,
-} from "./src/notifications/Notifications"
-import { initTray } from "./src/tray/Tray"
+} from "./src/shell/notifications/Notifications"
+import { initTray } from "./src/shell/tray/Tray"
 import {
   applyWindowClasses,
   initSettingsRuntime,
