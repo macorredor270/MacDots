@@ -5,9 +5,17 @@
     "skipLibCheck": true,
     "module": "ES2022",
     "target": "ES2020",
-    "lib": ["ES2023"],
+    "lib": [
+      "ES2023"
+    ],
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
     "jsxImportSource": "ags/gtk4"
-  }
+  },
+  "include": [
+    "app.tsx",
+    "env.d.ts",
+    "src/**/*",
+    "@girs/**/*.d.ts"
+  ]
 }

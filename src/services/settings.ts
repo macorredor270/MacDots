@@ -1,5 +1,6 @@
 import { tx } from "../i18n"
 import GLib from "gi://GLib"
+import Gio from "gi://Gio"
 import app from "ags/gtk4/app"
 import { createState } from "ags"
 import { execAsync } from "ags/process"
@@ -230,9 +231,7 @@ export function initSettingsRuntime() {
   if (s.dnd) {
     execAsync(["makoctl", "mode", "-a", "no-molestar"]).catch(() => {})
   }
-  if (s.powerProfile) {
-    execAsync(["powerprofilesctl", "set", s.powerProfile]).catch(() => {})
-  }
+  if (s.powerProfile) void setPpdProfile(s.powerProfile)
 }
 
 export async function syncLiveSettings() {
@@ -587,20 +586,60 @@ export const [powerProfile, setPowerProfileState] = createState<string | null>(
 )
 export const [powerProfiles, setPowerProfiles] = createState<string[]>([])
 
-export async function refreshPowerProfile() {
-  try {
-    const [cur, list] = await Promise.all([
-      execAsync(["powerprofilesctl", "get"]),
-      execAsync(["env", "LC_ALL=C", "powerprofilesctl", "list"]),
-    ])
-    // "  performance:" / "* balanced:" → nombres de los perfiles disponibles
-    const names = [...list.matchAll(/^[ *]+([a-z-]+):\s*$/gm)].map((m) => m[1])
-    setPowerProfiles(names)
-    setPowerProfileState(cur.trim() || null)
-  } catch {
-    setPowerProfiles([])
-    setPowerProfileState(null)
+// Se habla con el demonio por D-Bus: `powerprofilesctl` es Python y en Arch
+// necesita python-gobject, que es opcional y suele faltar.
+const PPD_SERVICES = [
+  ["org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles"],
+  ["net.hadess.PowerProfiles", "/net/hadess/PowerProfiles"],
+] as const
+
+function dbusCall(name: string, path: string, method: string, params: GLib.Variant): Promise<GLib.Variant> {
+  return new Promise((resolve, reject) => {
+    Gio.DBus.system.call(
+      name, path, "org.freedesktop.DBus.Properties", method, params, null,
+      Gio.DBusCallFlags.NONE, 3000, null,
+      (_c, res) => {
+        try {
+          resolve(Gio.DBus.system.call_finish(res))
+        } catch (e) {
+          reject(e)
+        }
+      },
+    )
+  })
+}
+
+/** Perfil activo y perfiles disponibles; null si no hay demonio. */
+async function readPpd(): Promise<{ active: string; profiles: string[] } | null> {
+  for (const [name, path] of PPD_SERVICES) {
+    try {
+      const out = await dbusCall(name, path, "GetAll", new GLib.Variant("(s)", [name]))
+      const props = (out.recursiveUnpack() as unknown[])[0] as { ActiveProfile?: string; Profiles?: { Profile?: string }[] }
+      const profiles = (props.Profiles ?? []).map((p) => p.Profile ?? "").filter(Boolean)
+      if (props.ActiveProfile) return { active: props.ActiveProfile, profiles }
+    } catch {
+      // Ese nombre no existe en esta versión del demonio: se prueba el otro.
+    }
   }
+  return null
+}
+
+async function setPpdProfile(profile: string): Promise<boolean> {
+  for (const [name, path] of PPD_SERVICES) {
+    try {
+      await dbusCall(name, path, "Set", new GLib.Variant("(ssv)", [name, "ActiveProfile", new GLib.Variant("s", profile)]))
+      return true
+    } catch {
+      // siguiente nombre
+    }
+  }
+  return false
+}
+
+export async function refreshPowerProfile() {
+  const ppd = await readPpd()
+  setPowerProfiles(ppd?.profiles ?? [])
+  setPowerProfileState(ppd?.active ?? null)
 }
 
 // En silencioso el brillo baja al 50 % (si estaba más alto) y vuelve al salir.
@@ -610,9 +649,7 @@ export function applyPowerProfile(profile: string) {
   const prev = powerProfile.get()
   setPowerProfileState(profile)
   updateSettings({ powerProfile: profile })
-  execAsync(["powerprofilesctl", "set", profile])
-    .catch(() => {})
-    .finally(() => void refreshPowerProfile())
+  void setPpdProfile(profile).finally(() => void refreshPowerProfile())
   const b = brightnessPct.get()
   if (b === null || prev === profile) return
   if (profile === "power-saver" && b > 50) {

@@ -325,6 +325,17 @@ fn ssh(ctx: &mut Ctx, activar: bool) -> bool {
     let claves = fs::metadata(ctx.home.join(".ssh/authorized_keys")).is_ok_and(|m| m.len() > 0);
     escribir_root(ctx, SSHD_DROPIN, &sshd_conf(claves));
     // Si la configuración resultante no vale, se quita: nunca se deja SSH roto.
+    // Sin claves de host (sshd nunca arrancó) `sshd -t` falla siempre: se crean
+    // como haría el propio servicio la primera vez.
+    let sin_claves = fs::read_dir("/etc/ssh").map_or(true, |rd| {
+        !rd.flatten().any(|e| {
+            let n = e.file_name().to_string_lossy().to_string();
+            n.starts_with("ssh_host_") && n.ends_with("_key")
+        })
+    });
+    if sin_claves && !ctx.opts.simular {
+        let _ = ctx.run("ssh-keygen", &["-A"], true);
+    }
     if !ctx.opts.simular && !ctx.run("sshd", &["-t"], true) {
         let _ = ctx.run("rm", &["-f", SSHD_DROPIN], true);
         ctx.aviso("la configuración de SSH no pasó la prueba: la dejo como estaba");
@@ -349,16 +360,55 @@ fn ssh(ctx: &mut Ctx, activar: bool) -> bool {
 
 // ── Núcleo y red ──────────────────────────────────────────────────────────
 
+/// Claves `clave = valor` de un archivo sysctl (sin comentarios).
+fn claves_sysctl(texto: &str) -> Vec<(String, String)> {
+    texto
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#') && !l.starts_with(';'))
+        .filter_map(|l| l.split_once('='))
+        .map(|(k, v)| (k.trim().to_string(), v.trim().to_string()))
+        .collect()
+}
+
 fn nucleo(ctx: &mut Ctx, activar: bool) -> bool {
     let destino = Path::new("/").join(SYSCTL);
+    // Valores que había antes de activar: al desactivar se devuelven al momento.
+    let previos = ctx
+        .home
+        .join(".local/state/macdots/sysctl-antes-de-seguridad");
     if !activar {
         if destino.exists() {
             let _ = ctx.run("rm", &["-f", &destino.to_string_lossy()], true);
-            ctx.ok("protección del núcleo quitada (del todo al reiniciar)");
         }
+        let guardados = fs::read_to_string(&previos).unwrap_or_default();
+        for (k, v) in claves_sysctl(&guardados) {
+            let _ = ctx.run("sysctl", &["-q", "-w", &format!("{k}={v}")], true);
+        }
+        // Lo que pongan otros archivos de /etc/sysctl.d vuelve a mandar.
+        let _ = ctx.run("sysctl", &["-q", "--system"], true);
+        let _ = fs::remove_file(&previos);
+        ctx.ok("protección del núcleo quitada");
         return true;
     }
     let origen = ctx.repo.join("system").join(SYSCTL);
+    if !previos.exists() && !ctx.opts.simular {
+        let antes: String = claves_sysctl(&fs::read_to_string(&origen).unwrap_or_default())
+            .iter()
+            .filter_map(|(k, _)| {
+                std::process::Command::new("sysctl")
+                    .args(["-n", k])
+                    .output()
+                    .ok()
+                    .filter(|o| o.status.success())
+                    .map(|o| format!("{k} = {}\n", String::from_utf8_lossy(&o.stdout).trim()))
+            })
+            .collect();
+        if let Some(dir) = previos.parent() {
+            let _ = fs::create_dir_all(dir);
+        }
+        let _ = fs::write(&previos, antes);
+    }
     if fs::read(&origen).ok() != fs::read(&destino).ok()
         && !ctx.run(
             "install",
@@ -385,10 +435,14 @@ fn nucleo(ctx: &mut Ctx, activar: bool) -> bool {
 fn llavero(ctx: &mut Ctx, activar: bool) -> bool {
     let unidad = "gnome-keyring-daemon.socket";
     if !activar {
+        // El paquete lo deja activado para todos (/etc/systemd/user): un `disable`
+        // de usuario no basta, se enmascara solo para esta persona.
         let _ = ctx.run("systemctl", &["--user", "disable", unidad], false);
+        let ok = ctx.run("systemctl", &["--user", "mask", unidad], false);
         ctx.ok("llavero: ya no se abre solo al entrar");
-        return true;
+        return ok;
     }
+    let _ = ctx.run("systemctl", &["--user", "unmask", unidad], false);
     instalar_pacman(ctx, &["gnome-keyring".to_string(), "libsecret".to_string()]);
     let pam = fs::read_to_string("/etc/pam.d/sddm").unwrap_or_default();
     if Path::new("/etc/pam.d/sddm").exists() && !pam.contains("pam_gnome_keyring") {
@@ -520,6 +574,18 @@ pub fn cli(args: &[String]) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lee_claves_sysctl() {
+        let t = "# nota\nkernel.kptr_restrict = 2\n\n; otra\nnet.ipv4.tcp_syncookies=1\n";
+        assert_eq!(
+            claves_sysctl(t),
+            vec![
+                ("kernel.kptr_restrict".into(), "2".into()),
+                ("net.ipv4.tcp_syncookies".into(), "1".into())
+            ]
+        );
+    }
 
     #[test]
     fn mitigaciones_en_la_linea() {

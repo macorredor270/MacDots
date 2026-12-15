@@ -37,7 +37,13 @@ pub fn cli(args: &[String]) -> i32 {
         Some("instalar") => {
             ctx.log_line("== energia instalar");
             if !hay_tuned() {
-                instalar_pacman(&mut ctx, &["power-profiles-daemon".to_string()]);
+                instalar_pacman(
+                    &mut ctx,
+                    &[
+                        "power-profiles-daemon".to_string(),
+                        "python-gobject".to_string(),
+                    ],
+                );
             }
             let ok = ctx.run("systemctl", &["enable", "--now", servicio()], true);
             i32::from(!ok)

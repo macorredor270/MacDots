@@ -49,7 +49,7 @@ Regla: la interfaz importa de `services/`; `services/` no importa interfaz.
 | Carpeta | Contenido |
 |---|---|
 | `scripts/` | Lo que el escritorio ejecuta al funcionar: `macdots-shell`, escaneo de fondos, desenfoque del bloqueo, PAM, petición de contraseña, binarios precompilados |
-| `tools/` | Solo para desarrollar: `gen_grub_theme.sh`, `gen_boot_theme.py`, `gen_eq.py`, `gen_mac_logos.py`, `capturas.sh`, `capturas_grub.sh` |
+| `tools/` | Solo para desarrollar: `gen_grub_theme.sh`, `gen_boot_theme.py`, `gen_eq.py`, `gen_mac_logos.py`, `capturas.sh`, `capturas_grub.sh`, `typecheck.sh` |
 | `tests/` | Pruebas del actualizador y de los scripts de Python |
 | `server/` | Servidor de la comunidad (chat, informes de fallos, compatibilidad) y su `README` |
 | `web/` | Web del proyecto (Vite + React) |
@@ -74,7 +74,8 @@ URLs). Si se mueven, alguien puede quedarse sin barra al actualizar:
 
 ```sh
 cargo fmt --all -- --check && cargo clippy --workspace --all-targets && cargo test --workspace
-npm install && npm run typecheck      # la primera vez hace falta npm install
+npm run typecheck   # tools/typecheck.sh: solo cuentan los errores de MacDots (npm install la primera vez)
+(cd web && npx tsc --noEmit && npx vite build)   # la web tiene su propio tsconfig
 (cd server && python -m unittest test_comunidad)
 sh tests/actualizador.sh
 ./target/release/instalador --simular

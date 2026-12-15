@@ -8,7 +8,7 @@
     "typescript": "^5.9.0"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit --skipLibCheck -p tsconfig.json"
+    "typecheck": "sh tools/typecheck.sh"
   },
   "prettier": {
     "semi": false,

@@ -518,6 +518,8 @@ pub fn fase_paquetes(ctx: &mut Ctx) {
     // Modos de energía también en sobremesa; tuned-ppd ya da la misma interfaz.
     if !ctx.es_vm && !crate::energia::hay_tuned() {
         lista.push("power-profiles-daemon".into());
+        // powerprofilesctl es Python y lo necesita (la barra usa D-Bus y no).
+        lista.push("python-gobject".into());
     }
     if ctx.es_surface {
         lista.push("iio-sensor-proxy".into());
