@@ -2884,6 +2884,16 @@ popover.menu separator {
 .lk-stage.compact {
   padding: 48px 24px 24px;
 }
+/* Pantallas bajas (portátiles): menos aire para que reloj, avisos y contraseña quepan */
+.lk-stage.medium {
+  padding: 64px 40px 26px;
+}
+.lk-stage.short {
+  padding: 34px 24px 16px;
+}
+.lk-stage.short .lk-date {
+  font-size: var(--text-base);
+}
 .lk-time {
   color: var(--fg-primary);
   font-family: var(--font-sans);
@@ -3147,6 +3157,93 @@ button.lk-note-more:active {
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-default);
   padding: 4px;
+}
+/* Paso «Red»: estado arriba, redes con señal/candado y contraseña desplegable */
+.su-net-status {
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-default);
+  background-color: alpha(white, 0.03);
+  color: var(--fg-primary);
+  transition: background-color 260ms var(--ease-out), border-color 260ms var(--ease-out);
+}
+.su-net-status.ok {
+  background-color: alpha(#3ddc84, 0.09);
+  border-color: alpha(#3ddc84, 0.28);
+  color: #b7f5cf;
+}
+.su-net-status.off {
+  background-color: alpha(#ffb454, 0.07);
+  border-color: alpha(#ffb454, 0.25);
+}
+.su-net-status-icon {
+  font-size: 18px;
+}
+.su-net-refresh {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  border: none;
+  box-shadow: none;
+  color: var(--fg-secondary);
+  transition: background-color 180ms var(--ease-out);
+}
+.su-net-refresh:hover {
+  background-color: alpha(white, 0.08);
+  color: var(--fg-primary);
+}
+.su-net {
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  background: none;
+  box-shadow: none;
+  color: var(--fg-primary);
+  transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out);
+}
+.su-net:hover {
+  background-color: alpha(white, 0.06);
+}
+.su-net.active {
+  background-color: alpha(white, 0.07);
+  border-color: var(--border-default);
+}
+.su-net-signal {
+  font-size: 17px;
+  color: var(--fg-secondary);
+  min-width: 20px;
+}
+.su-net.active .su-net-signal {
+  color: var(--fg-primary);
+}
+.su-net-name {
+  font-size: var(--text-base);
+  font-weight: 500;
+}
+.su-net-sub {
+  font-size: var(--text-xs);
+  color: #8ff0b5;
+}
+.su-net-lock {
+  font-size: 13px;
+  color: var(--fg-tertiary);
+}
+.su-net-check {
+  font-size: 15px;
+  color: #8ff0b5;
+}
+.su-net-empty {
+  padding: 28px 0;
+  color: var(--fg-secondary);
+}
+.su-net-pass {
+  margin-top: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-default);
+  background-color: alpha(white, 0.03);
 }
 .su-face {
   border-radius: var(--radius-pill);

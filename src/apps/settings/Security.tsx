@@ -22,6 +22,14 @@ const [asking, setAsking] = createState(false)
 let answer: ((v: string) => void) | null = null
 let secret = ""
 let secretAt = 0
+/** Sin respuesta en este tiempo, el cambio se cancela: sudo nunca se queda esperando. */
+const ASK_TIMEOUT_S = 120
+let askTimer = 0
+
+function stopAskTimer() {
+  if (askTimer) GLib.source_remove(askTimer)
+  askTimer = 0
+}
 
 /** La pide `pedir_clave_seguridad.sh` (SUDO_ASKPASS) mientras se aplica un cambio. */
 export function askSecurityPassword(reply: (value: string) => void) {
@@ -37,9 +45,19 @@ export function askSecurityPassword(reply: (value: string) => void) {
   answer = reply
   secret = ""
   setAsking(true)
+  stopAskTimer()
+  askTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, ASK_TIMEOUT_S, () => {
+    askTimer = 0
+    if (answer) {
+      setMessage(tx("No se escribió la contraseña a tiempo: cambio cancelado."))
+      give("")
+    }
+    return GLib.SOURCE_REMOVE
+  })
 }
 
 function give(value: string) {
+  stopAskTimer()
   setAsking(false)
   secret = value
   secretAt = value ? Date.now() : 0
@@ -105,13 +123,18 @@ export function AdminPasswordBox() {
               e.set_text("")
               give(v)
             })
-            asking.subscribe(() => {
-              if (asking.get() && e.get_mapped())
-                GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-                  e.grab_focus()
-                  return GLib.SOURCE_REMOVE
-                })
-            })
+            // El cuadro se hace visible justo después de este aviso: el foco se
+            // pide cuando ya está en pantalla (y así la vista baja hasta él).
+            const focus = () => {
+              if (asking.get() && e.get_mapped()) e.grab_focus()
+            }
+            e.connect("map", focus)
+            asking.subscribe(() =>
+              GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                focus()
+                return GLib.SOURCE_REMOVE
+              }),
+            )
           }}
         />
         <button cssClasses={["set-btn"]} onClicked={() => give("")}>
@@ -156,7 +179,7 @@ function Row(props: { layer: Layer; title: string; desc: string; missing?: strin
   )
 }
 
-export function SecurityPage({ visible }: { visible: Accessor<boolean> }) {
+export function SecurityPage({ visible, passwordBox = true }: { visible: Accessor<boolean>; passwordBox?: boolean }) {
   visible.subscribe(() => {
     if (visible.get()) void refreshSecurity()
   })
@@ -220,7 +243,7 @@ export function SecurityPage({ visible }: { visible: Accessor<boolean> }) {
         </box>
       </box>
 
-      <AdminPasswordBox />
+      {passwordBox ? <AdminPasswordBox /> : <box visible={false} />}
 
       <label cssClasses={["set-row-desc"]} xalign={0} wrap visible={message((m) => !!m)} label={message} />
     </box>

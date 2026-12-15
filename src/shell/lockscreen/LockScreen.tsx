@@ -81,8 +81,12 @@ function applyLockFont() {
   }
   const s = userSettings.get()
   const font = s.lockFont.replace(/[^\p{L}\p{N} ._-]/gu, "") || "Inter"
+  // En pantallas bajas (portátiles) el reloj se encoge para que quepa todo.
+  const size = (k: number) => Math.round(s.lockClockSize * k)
   fontProvider.load_from_string(
     `.lk-time { font-family: "${font}"; font-size: ${s.lockClockSize}px; font-weight: ${s.lockClockWeight}; }\n` +
+      `.lk-stage.medium .lk-time { font-size: ${size(0.78)}px; letter-spacing: -3px; }\n` +
+      `.lk-stage.short .lk-time { font-size: ${size(0.6)}px; letter-spacing: -2px; }\n` +
       `.lk-date, .lk-user, .lk-note { font-family: "${font}"; }\n`,
   )
 }
@@ -141,8 +145,46 @@ function LockNote({ note }: { note: Note }) {
   )
 }
 
-/** Notificaciones a la vista a la vez; el resto, con la rueda o con un clic. */
-const NOTES_VISIBLE = 4
+/** Altura de la pantalla: «tall» ≥ 980 px, «medium» ≥ 820 px, «short» por debajo (portátiles). */
+export type LockFit = "tall" | "medium" | "short"
+export const lockFitFor = (height: number): LockFit => (height >= 980 ? "tall" : height >= 820 ? "medium" : "short")
+/** Notificaciones a la vista a la vez según la altura; el resto, con la rueda o con un clic. */
+const NOTES_VISIBLE: Record<LockFit, number> = { tall: 4, medium: 3, short: 2 }
+/** Aire mínimo por encima y por debajo de la lista, y alto del botón «y N más». */
+const NOTES_AIR = 28
+const NOTES_MORE_H = 38
+
+/**
+ * Cuántas tarjetas caben entre el reloj y el acceso sin apretar nada: se mide
+ * lo que ocupan los demás bloques de la columna con el alto real de la pantalla.
+ */
+function notesThatFit(sw: Gtk.Widget, row: number, total: number, fallback: number): number {
+  let stage: Gtk.Widget | null = sw.get_parent()
+  while (stage && !stage.has_css_class("lk-stage")) stage = stage.get_parent()
+  if (!stage || row <= 0) return fallback
+  // El alto de la pantalla (la ventana de bloqueo), no el de la columna: si el
+  // contenido no cabe, la columna crece y la cuenta se haría sobre esa altura.
+  let pantalla: Gtk.Widget | null = stage
+  while (pantalla && !pantalla.has_css_class("lock-window")) pantalla = pantalla.get_parent()
+  const total_h = (pantalla ?? stage.get_root() as Gtk.Widget | null)?.get_height() ?? 0
+  const [ok, r] = stage.compute_bounds(stage.get_parent()!)
+  const relleno = ok ? r.get_height() - stage.get_height() : 0
+  const alto = total_h - relleno
+  if (alto <= 0) return fallback
+  let otros = 0
+  for (let c = stage.get_first_child(); c; c = c.get_next_sibling()) {
+    if (!c.get_visible() || sw.is_ancestor(c)) continue
+    otros += c.measure(Gtk.Orientation.VERTICAL, stage.get_width())[1]
+  }
+  const libre = alto - otros - NOTES_AIR * 2
+  // Todas caben sin botón ni tarjeta asomando.
+  if (total * row - NOTES_GAP <= libre) return Math.min(total, 4)
+  const caben = Math.floor((libre - NOTES_MORE_H - NOTES_PEEK) / row)
+  return Math.max(1, Math.min(4, caben))
+}
+
+const AVATAR: Record<LockFit, number> = { tall: 76, medium: 64, short: 52 }
+const FOOT_GAP: Record<LockFit, number> = { tall: 56, medium: 32, short: 14 }
 const NOTES_GAP = 8
 /** Lo que asoma de la siguiente tarjeta, ya difuminado: invita a bajar. */
 const NOTES_PEEK = 30
@@ -206,7 +248,7 @@ type NotesMore = { n: number; up: boolean }
 /**
  * Desplazamiento «de cine» para la lista: la rueda o un clic fijan un destino y
  * un muelle críticamente amortiguado lo alcanza al ritmo del monitor
- * (add_tick_callback), sin rebote ni saltos. Solo trabaja mientras se mueve:
+ * (temporizador de ~120 Hz con el tiempo real), sin rebote ni saltos. Solo trabaja mientras se mueve:
  * en reposo no hay ningún temporizador vivo.
  */
 function cinematicScroll(
@@ -214,7 +256,9 @@ function cinematicScroll(
   getList: () => Gtk.Box | null,
   shown: { subscribe: (cb: () => void) => () => void },
   setMore: (m: NotesMore) => void,
+  fallbackVisible: number,
 ) {
+  let visibleCount = fallbackVisible
   const adj = sw.get_vadjustment()
   let target = 0
   let pos = 0
@@ -231,7 +275,13 @@ function cinematicScroll(
     return v
   }
   const maxScroll = () => Math.max(0, adj.get_upper() - adj.get_page_size())
-  const row = () => (cards()[0]?.get_height() || 52) + NOTES_GAP
+  // Alto real de una tarjeta con su relleno y borde (get_height() solo da el contenido).
+  const row = () => {
+    const c = cards()[0]
+    const list = getList()
+    const [ok, r] = c && list ? c.compute_bounds(list) : [false, null]
+    return (ok && r ? r.get_height() : 53) + NOTES_GAP
+  }
 
   // Bordes fundidos según lo que quede por encima y por debajo, y «y N más».
   const paint = () => {
@@ -258,22 +308,27 @@ function cinematicScroll(
     }
   }
 
-  // Alto de las primeras tarjetas más un poco de la siguiente.
+  // Alto de las tarjetas que caben más un poco de la siguiente.
   const fit = () => {
     const cs = cards()
+    const alto = cs[0] ? cs[0].measure(Gtk.Orientation.VERTICAL, 380)[1] + NOTES_GAP : 0
+    visibleCount = notesThatFit(sw, alto, cs.length, fallbackVisible)
     let h = 0
-    cs.slice(0, NOTES_VISIBLE).forEach((c, i) => {
+    cs.slice(0, visibleCount).forEach((c, i) => {
       h += c.measure(Gtk.Orientation.VERTICAL, 380)[1] + (i ? NOTES_GAP : 0)
     })
-    if (cs.length > NOTES_VISIBLE) h += NOTES_GAP + NOTES_PEEK
+    if (cs.length > visibleCount) h += NOTES_GAP + NOTES_PEEK
     sw.set_size_request(-1, Math.max(1, h))
     target = Math.min(target, maxScroll())
     paint()
   }
 
-  const step = (_w: Gtk.Widget, clock: Gdk.FrameClock) => {
-    const now = clock.get_frame_time() / 1e6
-    const dt = Math.min(0.05, last ? now - last : 1 / 60)
+  // Cada ~8 ms (120 Hz) con el tiempo real transcurrido: la curva es la misma a
+  // cualquier ritmo y no depende del reloj de fotogramas de la superficie (en la
+  // de bloqueo no siempre sigue avanzando). Solo vive mientras hay movimiento.
+  const step = () => {
+    const now = GLib.get_monotonic_time() / 1e6
+    const dt = Math.min(0.05, last ? now - last : 1 / 120)
     last = now
     target = Math.min(Math.max(target, 0), maxScroll())
     // Muelle críticamente amortiguado (Euler semiimplícito): suave al arrancar y al frenar.
@@ -301,13 +356,13 @@ function cinematicScroll(
       adj.set_value(pos)
       return
     }
-    if (!tick) tick = sw.add_tick_callback(step)
+    if (!tick) tick = GLib.timeout_add(GLib.PRIORITY_HIGH_IDLE, 8, step)
   }
 
   const scroll = new Gtk.EventControllerScroll({ flags: Gtk.EventControllerScrollFlags.VERTICAL })
   scroll.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
   scroll.connect("scroll", (_c, _dx, dy) => {
-    if (cards().length <= NOTES_VISIBLE) return false
+    if (cards().length <= visibleCount) return false
     const r = row()
     // Touchpad: sigue al dedo. Rueda: de tarjeta en tarjeta.
     go(scroll.get_unit() === Gdk.ScrollUnit.SURFACE ? target + dy : Math.round((target + dy * r) / r) * r)
@@ -318,18 +373,40 @@ function cinematicScroll(
   adj.connect("value-changed", paint)
   adj.connect("changed", paint)
   const refit = () => GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => (fit(), GLib.SOURCE_REMOVE))
-  sw.connect("map", refit)
+  // La pantalla puede recibir su tamaño final un poco después de aparecer: se
+  // vuelve a medir unas veces en el primer segundo (solo si el alto cambió).
+  let medido = -1
+  const stageHeight = () => {
+    let st: Gtk.Widget | null = sw.get_parent()
+    while (st && !st.has_css_class("lk-stage")) st = st.get_parent()
+    return st?.get_height() ?? 0
+  }
+  const recheck = () => {
+    const h = stageHeight()
+    if (h > 0 && h !== medido) {
+      medido = h
+      fit()
+    }
+  }
+  sw.connect("map", () => {
+    refit()
+    for (const ms of [120, 400, 1000]) GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => (recheck(), GLib.SOURCE_REMOVE))
+  })
   const unsub = shown.subscribe(refit)
-  sw.connect("destroy", () => unsub())
+  sw.connect("destroy", () => {
+    unsub()
+    if (tick) GLib.source_remove(tick)
+    tick = 0
+  })
 
   return {
     /** Clic en «y N más»: baja las que caben de una vez. */
-    pageDown: () => go(Math.round(target / row()) * row() + row() * NOTES_VISIBLE),
+    pageDown: () => go(Math.round(target / row()) * row() + row() * visibleCount),
     toTop: () => go(0),
   }
 }
 
-function LockNotes() {
+function LockNotes({ fit }: { fit: LockFit }) {
   const shown = createComputed([history, userSettings], (list, s) => (s.lockNotifs === "nada" ? [] : list))
   const [more, setMore] = createState<NotesMore>({ n: 0, up: false })
   let listBox: Gtk.Box | null = null
@@ -353,7 +430,7 @@ function LockNotes() {
           vscrollbarPolicy={Gtk.PolicyType.EXTERNAL}
           propagateNaturalHeight={false}
           visible={shown((l) => l.length > 0)}
-          $={(sw: Gtk.ScrolledWindow) => (nav = cinematicScroll(sw, () => listBox, shown, setMore))}
+          $={(sw: Gtk.ScrolledWindow) => (nav = cinematicScroll(sw, () => listBox, shown, setMore, NOTES_VISIBLE[fit]))}
         >
           <box orientation={Gtk.Orientation.VERTICAL} spacing={NOTES_GAP} $={(b: Gtk.Box) => (listBox = b)}>
             <For each={shown} id={(n: Note) => `${n.id}`}>
@@ -793,6 +870,8 @@ function buildLockWindow(
   const primaryConnector = firstMonitor?.get_connector() ?? ""
   const isPrimary = monitor.get_connector() === primaryConnector
   const compact = monitor.get_geometry().width < 1280
+  // Tamaño lógico (ya con la escala): un portátil 1080p al 125 % mide 864 px de alto.
+  const fit = lockFitFor(monitor.get_geometry().height)
 
   const win = Gtk.ApplicationWindow.new(app)
   win.set_decorated(false)
@@ -807,7 +886,7 @@ function buildLockWindow(
       disposeRoot = dispose
       win.set_child(
         (
-          <LockSurface isPrimary={isPrimary} compact={compact} />
+          <LockSurface isPrimary={isPrimary} compact={compact} fit={fit} />
         ) as unknown as Gtk.Widget,
       )
     })
@@ -926,12 +1005,14 @@ export function LockScreen() {
   // (openLockScreen) o al aplicar un fondo nuevo.
 }
 
-function LockSurface({
+export function LockSurface({
   isPrimary,
   compact,
+  fit = "tall",
 }: {
   isPrimary: boolean
   compact: boolean
+  fit?: LockFit
 }) {
   const userName = GLib.get_user_name() || tx("usuario")
   const [capsLockOn, setCapsLockOn] = createState(false)
@@ -1010,7 +1091,7 @@ function LockSurface({
 
       <box $type="overlay" cssClasses={["lock-live-glass"]} hexpand vexpand>
         <box
-          cssClasses={compact ? ["lk-stage", "compact"] : ["lk-stage"]}
+          cssClasses={compact ? ["lk-stage", "compact", fit] : ["lk-stage", fit]}
           orientation={Gtk.Orientation.VERTICAL}
           hexpand
           vexpand
@@ -1022,7 +1103,7 @@ function LockSurface({
           </box>
 
           <box vexpand />
-          {isPrimary ? <LockNotes /> : <box />}
+          {isPrimary ? <LockNotes fit={fit} /> : <box />}
           <box vexpand />
 
           {/* Acceso: tú y tu contraseña */}
@@ -1033,17 +1114,17 @@ function LockSurface({
               valign={Gtk.Align.CENTER}
               hexpand={false}
               vexpand={false}
-              widthRequest={76}
-              heightRequest={76}
+              widthRequest={AVATAR[fit]}
+              heightRequest={AVATAR[fit]}
               overflow={Gtk.Overflow.HIDDEN}
             >
               {faceNow() ? (
-                <image file={faceNow()} pixelSize={76} halign={Gtk.Align.CENTER} valign={Gtk.Align.CENTER} />
+                <image file={faceNow()} pixelSize={AVATAR[fit]} halign={Gtk.Align.CENTER} valign={Gtk.Align.CENTER} />
               ) : (
                 <label
                   cssClasses={["lk-initial"]}
-                  widthRequest={76}
-                  heightRequest={76}
+                  widthRequest={AVATAR[fit]}
+                  heightRequest={AVATAR[fit]}
                   halign={Gtk.Align.CENTER}
                   valign={Gtk.Align.CENTER}
                   label={userName.slice(0, 1).toUpperCase()}
@@ -1126,7 +1207,7 @@ function LockSurface({
             />
           </box>
 
-          <box heightRequest={compact ? 28 : 56} />
+          <box heightRequest={compact ? Math.min(28, FOOT_GAP[fit]) : FOOT_GAP[fit]} />
 
           {/* Pie: lo que suena a la izquierda, apagar a la derecha */}
           <centerbox cssClasses={["lk-foot"]} visible={isPrimary}>

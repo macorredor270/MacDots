@@ -12,18 +12,25 @@ import { tx } from "../../i18n"
 import { PROJECT_DIR } from "../../services/state"
 import { setAnimationsEnabled, setBlurEnabled, updateSettings, userSettings } from "../../services/settings"
 import {
+  HIDDEN_SSID,
   type WifiNetwork,
   handleWifiClick,
   refreshWifi,
+  setWifiManualSsid,
+  setWifiPassSsid,
   submitWifiPassword,
+  toggleWifiPower,
   wifiActiveSsid,
+  wifiBusySsid,
+  wifiEnabled,
   wifiError,
   wifiNetworks,
   wifiPassSsid,
+  wifiScanning,
 } from "../../services/network"
 import { markWelcomeSeen } from "../../services/updater"
 import { KeyboardPicker, LanguagePicker } from "../settings/Settings"
-import { SecurityPage } from "../settings/Security"
+import { AdminPasswordBox, SecurityPage } from "../settings/Security"
 import { pickFace } from "../community/AvatarCrop"
 import { MacAscii3D } from "../../components/MacAscii3D"
 
@@ -63,8 +70,11 @@ export function pendingSetup(): Step | null {
 function go(next: Step) {
   setStep(next)
   save(next)
-  if (next === "red") void checkOnline()
-  if (next === "red") void refreshWifi(true)
+  if (next === "red") {
+    void checkOnline()
+    void checkDevices()
+    void refreshWifi(true)
+  }
 }
 const index = (s: Step) => STEPS.indexOf(s)
 const forward = () => go(STEPS[Math.min(STEPS.length - 1, index(step.get()) + 1)])
@@ -104,59 +114,171 @@ function Page(props: { title: string; subtitle: string; children?: JSX.Element |
   )
 }
 
-function WifiStep() {
+// Iconos (Nerd Font): intensidad de señal, candado, conectado, cable, refrescar.
+const ICON_SIGNAL = ["\u{F092F}", "\u{F091F}", "\u{F0922}", "\u{F0925}", "\u{F0928}"]
+const ICON_LOCK = "\u{F033E}"
+const ICON_CHECK = "\u{F012C}"
+const ICON_WIRED = "\u{F0200}"
+const ICON_WIFI_OFF = "\u{F092E}"
+const ICON_REFRESH = "\u{F0450}"
+const signalIcon = (s: number) => ICON_SIGNAL[s >= 75 ? 4 : s >= 50 ? 3 : s >= 30 ? 2 : s > 0 ? 1 : 0]
+
+/** Qué hay en el equipo: cable conectado y adaptador Wi-Fi. */
+const [wired, setWired] = createState(false)
+const [hasWifi, setHasWifi] = createState(true)
+async function checkDevices() {
+  const out = await execAsync(["nmcli", "-t", "-f", "TYPE,STATE", "device"]).catch(() => "")
+  const lines = out.split("\n")
+  setWired(lines.some((l) => l.startsWith("ethernet:connected")))
+  setHasWifi(lines.some((l) => l.startsWith("wifi:")))
+}
+
+function NetworkRow({ n }: { n: WifiNetwork }) {
+  const active = wifiActiveSsid((a) => !n.hidden && a === n.ssid)
+  const busy = wifiBusySsid((b) => b === n.ssid)
+  return (
+    <button
+      cssClasses={active((a) => (a ? ["su-net", "active"] : ["su-net"]))}
+      // La red a la que ya estás conectado no se toca: en el primer arranque
+      // un clic de más no debe dejarte sin internet.
+      onClicked={() => {
+        if (active.get() || wifiBusySsid.get()) return
+        void handleWifiClick(n).then(() => checkOnline())
+      }}
+    >
+      <box spacing={12}>
+        <label cssClasses={["nf", "su-net-signal"]} label={n.hidden ? ICON_SIGNAL[0] : signalIcon(n.signal)} />
+        <box orientation={Gtk.Orientation.VERTICAL} hexpand valign={Gtk.Align.CENTER}>
+          <label
+            cssClasses={["su-net-name"]}
+            xalign={0}
+            ellipsize={Pango.EllipsizeMode.END}
+            label={n.hidden ? tx("Otra red…") : n.ssid}
+          />
+          <label
+            cssClasses={["su-net-sub"]}
+            xalign={0}
+            visible={createComputed([active, busy], (a, b) => a || b)}
+            label={busy((b) => (b ? tx("Conectando…") : tx("Conectado")))}
+          />
+        </box>
+        <Gtk.Spinner spinning visible={busy} valign={Gtk.Align.CENTER} />
+        <label cssClasses={["nf", "su-net-lock"]} visible={!!n.security && !n.hidden} label={ICON_LOCK} />
+        <label cssClasses={["nf", "su-net-check"]} visible={active} label={ICON_CHECK} />
+      </box>
+    </button>
+  )
+}
+
+export function WifiStep() {
   const [pass, setPass] = createState("")
+  const asking = wifiPassSsid((s) => s !== null)
+  const connect = () => {
+    const ssid = wifiPassSsid.get()
+    if (ssid) void submitWifiPassword(ssid, pass.get()).then(() => checkOnline())
+  }
+  // Estado principal, arriba, en una sola frase.
+  const status = createComputed([online, wired, wifiActiveSsid, wifiEnabled, hasWifi], (on, w, ssid, en, has) => {
+    if (on && ssid) return { kind: "ok", icon: ICON_CHECK, text: tx("Conectado a {0}", ssid) }
+    if (on && w) return { kind: "ok", icon: ICON_WIRED, text: tx("Conectado por cable") }
+    if (on) return { kind: "ok", icon: ICON_CHECK, text: tx("Ya tienes conexión a internet") }
+    if (!has) return { kind: "off", icon: ICON_WIFI_OFF, text: tx("Este equipo no tiene Wi-Fi: conecta un cable de red") }
+    if (!en) return { kind: "off", icon: ICON_WIFI_OFF, text: tx("El Wi-Fi está apagado") }
+    return { kind: "idle", icon: ICON_SIGNAL[4], text: tx("Elige tu red para conectarte") }
+  })
   return (
     <Page title={tx("Red")} subtitle={tx("Necesaria para actualizaciones, el chat y la hora automática.")}>
-      <box cssClasses={["su-ok"]} spacing={10} visible={online}>
-        <label cssClasses={["nf"]} label={""} />
-        <label
-          xalign={0}
-          hexpand
-          label={wifiActiveSsid((s) => (s ? tx("Conectado a {0}", s) : tx("Ya tienes conexión a internet")))}
-        />
-      </box>
-      <Gtk.ScrolledWindow vexpand hscrollbarPolicy={Gtk.PolicyType.NEVER} cssClasses={["su-list"]}>
-        <box orientation={Gtk.Orientation.VERTICAL} spacing={2}>
-          <For each={wifiNetworks}>
-            {(n: WifiNetwork) => (
-              <button
-                cssClasses={wifiActiveSsid((a) => (a === n.ssid ? ["set-list-item", "active"] : ["set-list-item"]))}
-                onClicked={() => void handleWifiClick(n).then(() => checkOnline())}
-              >
-                <box spacing={10}>
-                  <label hexpand xalign={0} ellipsize={Pango.EllipsizeMode.END} label={n.ssid} />
-                  <label cssClasses={["set-row-desc"]} label={`${n.signal}%`} />
-                </box>
-              </button>
-            )}
-          </For>
-        </box>
-      </Gtk.ScrolledWindow>
-      <box spacing={8} visible={wifiPassSsid((s) => s !== null)}>
-        <Gtk.PasswordEntry
-          hexpand
-          showPeekIcon
-          cssClasses={["set-entry"]}
-          placeholderText={wifiPassSsid((s) => tx("Contraseña de {0}", s ?? ""))}
-          onNotifyText={(e: Gtk.PasswordEntry) => setPass(e.text)}
-          $={(e: Gtk.PasswordEntry) =>
-            e.connect("activate", () => {
-              const ssid = wifiPassSsid.get()
-              if (ssid) void submitWifiPassword(ssid, pass.get()).then(() => checkOnline())
-            })
-          }
-        />
+      <box cssClasses={status((s) => ["su-net-status", s.kind])} spacing={12}>
+        <label cssClasses={["nf", "su-net-status-icon"]} label={status((s) => s.icon)} />
+        <label xalign={0} hexpand wrap label={status((s) => s.text)} />
         <button
-          cssClasses={["set-btn", "primary"]}
-          onClicked={() => {
-            const ssid = wifiPassSsid.get()
-            if (ssid) void submitWifiPassword(ssid, pass.get()).then(() => checkOnline())
-          }}
+          cssClasses={["set-btn"]}
+          visible={createComputed([wifiEnabled, hasWifi], (en, has) => has && !en)}
+          onClicked={() => void toggleWifiPower()}
         >
-          <label label={tx("Conectar")} />
+          <label label={tx("Encender Wi-Fi")} />
+        </button>
+        <button
+          cssClasses={["su-net-refresh"]}
+          tooltipText={tx("Buscar redes")}
+          visible={createComputed([wifiEnabled, hasWifi], (en, has) => has && en)}
+          sensitive={wifiScanning((s) => !s)}
+          onClicked={() => void refreshWifi(true)}
+        >
+          <box>
+            <label cssClasses={["nf"]} visible={wifiScanning((s) => !s)} label={ICON_REFRESH} />
+            <Gtk.Spinner spinning visible={wifiScanning} />
+          </box>
         </button>
       </box>
+
+      <Gtk.ScrolledWindow
+        vexpand
+        hscrollbarPolicy={Gtk.PolicyType.NEVER}
+        cssClasses={["su-list"]}
+        visible={createComputed([wifiEnabled, hasWifi], (en, has) => has && en)}
+      >
+        <box orientation={Gtk.Orientation.VERTICAL} spacing={4}>
+          <box
+            cssClasses={["su-net-empty"]}
+            spacing={10}
+            halign={Gtk.Align.CENTER}
+            visible={wifiNetworks((l) => l.length === 0)}
+          >
+            <Gtk.Spinner spinning visible={wifiScanning} />
+            <label label={wifiScanning((s) => (s ? tx("Buscando redes…") : tx("No se ven redes cerca")))} />
+          </box>
+          <For each={wifiNetworks}>{(n: WifiNetwork) => <NetworkRow n={n} />}</For>
+        </box>
+      </Gtk.ScrolledWindow>
+
+      {/* Contraseña: se despliega debajo con la red elegida */}
+      <revealer revealChild={asking} transitionType={Gtk.RevealerTransitionType.SLIDE_DOWN} transitionDuration={240}>
+        <box cssClasses={["su-net-pass"]} orientation={Gtk.Orientation.VERTICAL} spacing={8}>
+          <label
+            cssClasses={["set-row-title"]}
+            xalign={0}
+            label={wifiPassSsid((s) => (s === HIDDEN_SSID ? tx("Red oculta") : tx("Contraseña de {0}", s ?? "")))}
+          />
+          <entry
+            cssClasses={["set-entry"]}
+            visible={wifiPassSsid((s) => s === HIDDEN_SSID)}
+            placeholderText={tx("Nombre de la red (SSID)")}
+            onNotifyText={(e: Gtk.Entry) => setWifiManualSsid(e.text)}
+          />
+          <box spacing={8}>
+            <Gtk.PasswordEntry
+              hexpand
+              showPeekIcon
+              cssClasses={["set-entry"]}
+              placeholderText={tx("Contraseña")}
+              onNotifyText={(e: Gtk.PasswordEntry) => setPass(e.text)}
+              $={(e: Gtk.PasswordEntry) => {
+                e.connect("activate", connect)
+                // Al abrirse, el cursor ya está en la contraseña.
+                asking.subscribe(() =>
+                  GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                    if (asking.get()) {
+                      e.set_text("")
+                      e.grab_focus()
+                    }
+                    return GLib.SOURCE_REMOVE
+                  }),
+                )
+              }}
+            />
+            <button cssClasses={["set-btn"]} onClicked={() => setWifiPassSsid(null)}>
+              <label label={tx("Cancelar")} />
+            </button>
+            <button cssClasses={["set-btn", "primary"]} sensitive={wifiBusySsid((b) => !b)} onClicked={connect}>
+              <box spacing={6}>
+                <Gtk.Spinner spinning visible={wifiBusySsid((b) => !!b)} />
+                <label label={tx("Conectar")} />
+              </box>
+            </button>
+          </box>
+        </box>
+      </revealer>
       <label cssClasses={["su-error"]} xalign={0} wrap visible={wifiError((e) => !!e)} label={wifiError} />
     </Page>
   )
@@ -396,12 +518,15 @@ function SetupWindow() {
               <LookStep />
             </box>
             <Gtk.ScrolledWindow name="seguridad" vexpand hscrollbarPolicy={Gtk.PolicyType.NEVER}>
-              <SecurityPage visible={step((s) => s === "seguridad")} />
+              <SecurityPage visible={step((s) => s === "seguridad")} passwordBox={false} />
             </Gtk.ScrolledWindow>
             <box name="listo" vexpand orientation={Gtk.Orientation.VERTICAL}>
               <DoneStep />
             </box>
           </Gtk.Stack>
+
+          {/* Contraseña para aplicar Seguridad: siempre a la vista, fuera del desplazamiento */}
+          <AdminPasswordBox />
 
           {/* Navegación */}
           <centerbox>
