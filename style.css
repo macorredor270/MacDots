@@ -3059,6 +3059,23 @@ popover.menu separator {
   color: rgba(255, 255, 255, 0.85);
   font-size: var(--text-sm);
 }
+/* «y N más» / «Volver arriba»: botón sin el aspecto del tema, con respuesta suave. */
+button.lk-note-more {
+  min-height: 0;
+  background-image: none;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: none;
+  transition:
+    background-color 220ms var(--ease-out),
+    border-color 220ms var(--ease-out);
+}
+button.lk-note-more:hover {
+  background-color: rgba(48, 48, 54, 0.62);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+button.lk-note-more:active {
+  background-color: rgba(60, 60, 66, 0.7);
+}
 
 .lockset-thumb {
   border-radius: var(--radius-lg);

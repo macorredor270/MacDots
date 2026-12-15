@@ -3,7 +3,7 @@
 //!
 //! Nunca borra: lo que hay ahora se aparta en `~/.dotfiles-antes-de-restaurar-FECHA/`.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
@@ -283,48 +283,180 @@ fn servicios_usuario(home: &Path, copia: &Copia) {
     }
 }
 
-/// Deja la lista de paquetes como en la copia. Enseña la lista antes de tocar nada.
-fn restaurar_paquetes(copia: &Copia, si: bool) -> Result<(), String> {
-    let ficha = format!(".local/state/dotfiles/copia-{}", copia.fecha);
-    let antes: BTreeSet<String> = leer_tar(&copia.tar, &format!("{ficha}/paquetes.txt"))
-        .lines()
+/// Pura: de `pacman -Q` (`nombre version`), nombre → versión.
+fn parsear_versiones(txt: &str) -> BTreeMap<String, String> {
+    txt.lines()
+        .filter_map(|l| l.split_once(' '))
+        .map(|(n, v)| (n.to_string(), v.trim().to_string()))
+        .collect()
+}
+
+/// Pura: un nombre por línea (`paquetes.txt`, `dependencias.txt`).
+fn parsear_lista(txt: &str) -> BTreeSet<String> {
+    txt.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
         .map(String::from)
-        .collect();
+        .collect()
+}
+
+/// Pura: el `.pkg` de `nombre-version-arch.pkg.tar.*` entre estos archivos (sin `.sig`).
+fn pkg_exacto(archivos: &[String], nombre: &str, version: &str) -> Option<String> {
+    let prefijo = format!("{nombre}-{version}-");
+    archivos
+        .iter()
+        .find(|a| {
+            !a.ends_with(".sig")
+                && a.strip_prefix(&prefijo)
+                    .is_some_and(|r| r.contains(".pkg.tar") && !r.contains('-'))
+        })
+        .cloned()
+}
+
+fn archivos_de(dir: &Path) -> Vec<String> {
+    fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect()
+}
+
+/// Deja los paquetes como en la copia: mismas versiones (si el `.pkg` se guardó
+/// o sigue en la caché) y mismo motivo de instalación. Enseña la lista antes de tocar nada.
+fn restaurar_paquetes(home: &Path, copia: &Copia, si: bool) -> Result<(), String> {
+    let ficha = format!(".local/state/dotfiles/copia-{}", copia.fecha);
+    let antes = parsear_lista(&leer_tar(&copia.tar, &format!("{ficha}/paquetes.txt")));
     if antes.is_empty() {
         println!("! esta copia no tiene lista de paquetes: no los toco");
         return Ok(());
     }
-    let ahora: BTreeSet<String> = util::output_trim("pacman", &["-Qqe"])
-        .unwrap_or_default()
-        .lines()
-        .map(String::from)
-        .collect();
+    let versiones = parsear_versiones(&leer_tar(
+        &copia.tar,
+        &format!("{ficha}/paquetes-versiones.txt"),
+    ));
+    let deps = parsear_lista(&leer_tar(&copia.tar, &format!("{ficha}/dependencias.txt")));
+    let ahora: BTreeSet<String> =
+        parsear_lista(&util::output_trim("pacman", &["-Qqe"]).unwrap_or_default());
+    let instalados = parsear_versiones(&util::output_trim("pacman", &["-Q"]).unwrap_or_default());
     let sobran: Vec<&str> = ahora.difference(&antes).map(String::as_str).collect();
-    let faltan: Vec<&str> = antes.difference(&ahora).map(String::as_str).collect();
-    if sobran.is_empty() && faltan.is_empty() {
-        println!("✓ los paquetes ya son los mismos que en la copia");
-        return Ok(());
+    let mut faltan: Vec<&str> = antes.difference(&ahora).map(String::as_str).collect();
+    // Con versiones guardadas faltan también las dependencias que ya no están.
+    for n in versiones.keys() {
+        if !instalados.contains_key(n) && !faltan.contains(&n.as_str()) {
+            faltan.push(n);
+        }
     }
-    println!(
-        "\nPaquetes instalados después de la copia ({}):\n  {}",
-        sobran.len(),
-        sobran.join(" ")
-    );
-    println!(
-        "Paquetes que estaban y faltan ({}):\n  {}",
-        faltan.len(),
-        faltan.join(" ")
-    );
-    if !si && !confirmar("Se quitarán los primeros y se instalarán los segundos.") {
-        println!("Paquetes sin tocar.");
-        return Ok(());
+    faltan.retain(|n| !instalados.contains_key(*n));
+    let distintas: Vec<&str> = versiones
+        .iter()
+        .filter(|(n, v)| instalados.get(*n).is_some_and(|a| a != *v))
+        .map(|(n, _)| n.as_str())
+        .collect();
+    if !sobran.is_empty() || !faltan.is_empty() {
+        println!(
+            "\nPaquetes instalados después de la copia ({}):\n  {}",
+            sobran.len(),
+            sobran.join(" ")
+        );
+        println!(
+            "Paquetes que estaban y faltan ({}):\n  {}",
+            faltan.len(),
+            faltan.join(" ")
+        );
+        if !si && !confirmar("Se quitarán los primeros y se instalarán los segundos.") {
+            println!("Paquetes sin tocar.");
+            return Ok(());
+        }
     }
     if !faltan.is_empty() {
-        let mut a = vec!["pacman", "-S", "--needed", "--noconfirm"];
-        a.extend(&faltan);
-        if !sudo(&a) {
-            println!("! no pude reinstalar todos (alguno puede ser del AUR: instálalo con paru)");
+        let propia = home.join(format!(".dotfiles-backup-{}-paquetes", copia.fecha));
+        let en_propia = archivos_de(&propia);
+        let en_cache = archivos_de(Path::new("/var/cache/pacman/pkg"));
+        let mut ficheros: Vec<String> = Vec::new();
+        let mut de_repo: Vec<&str> = Vec::new();
+        for n in &faltan {
+            let exacto = versiones.get(*n).and_then(|v| {
+                pkg_exacto(&en_propia, n, v)
+                    .map(|f| propia.join(f))
+                    .or_else(|| {
+                        pkg_exacto(&en_cache, n, v)
+                            .map(|f| Path::new("/var/cache/pacman/pkg").join(f))
+                    })
+            });
+            match exacto {
+                Some(f) => ficheros.push(f.to_string_lossy().into_owned()),
+                None => de_repo.push(n),
+            }
         }
+        if !ficheros.is_empty() {
+            let mut a = vec!["pacman", "-U", "--needed", "--noconfirm"];
+            a.extend(ficheros.iter().map(String::as_str));
+            if sudo(&a) {
+                println!(
+                    "✓ {} paquetes reinstalados en su versión exacta",
+                    ficheros.len()
+                );
+            } else {
+                println!("! pacman -U falló: pruebo con las versiones del repositorio");
+                for f in &ficheros {
+                    let nombre = Path::new(f)
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned();
+                    if let Some(n) = faltan.iter().find(|n| nombre.starts_with(&format!("{n}-"))) {
+                        de_repo.push(n);
+                    }
+                }
+            }
+        }
+        if !de_repo.is_empty() {
+            let mut a = vec!["pacman", "-S", "--needed", "--noconfirm"];
+            a.extend(&de_repo);
+            if sudo(&a) {
+                println!(
+                    "! sin el .pkg exacto: instalados con la versión del repositorio: {}",
+                    de_repo.join(" ")
+                );
+            } else {
+                println!(
+                    "! no pude reinstalar todos (alguno puede ser del AUR: instálalo con paru)"
+                );
+            }
+        }
+    }
+    if !distintas.is_empty() {
+        println!(
+            "! {} paquetes siguen con otra versión que en la copia (no se baja de versión el resto del sistema): {}",
+            distintas.len(),
+            distintas.iter().take(20).copied().collect::<Vec<_>>().join(" ")
+        );
+    }
+    // Motivo de instalación como estaba (antes de quitar nada, para que -s no se lleve lo que era explícito).
+    if !deps.is_empty() || !antes.is_empty() {
+        let ya = parsear_versiones(&util::output_trim("pacman", &["-Q"]).unwrap_or_default());
+        let como_dep: Vec<&str> = deps
+            .iter()
+            .filter(|n| ya.contains_key(*n))
+            .map(String::as_str)
+            .collect();
+        let como_exp: Vec<&str> = antes
+            .iter()
+            .filter(|n| ya.contains_key(*n))
+            .map(String::as_str)
+            .collect();
+        for (marca, lista) in [("--asdeps", como_dep), ("--asexplicit", como_exp)] {
+            if lista.is_empty() {
+                continue;
+            }
+            let mut a = vec!["pacman", "-D", marca];
+            a.extend(lista);
+            if !sudo(&a) {
+                println!("! no pude restaurar el motivo de instalación ({marca})");
+            }
+        }
+        println!("✓ motivo de instalación (explícito/dependencia) como en la copia");
     }
     if !sobran.is_empty() {
         let mut a = vec!["pacman", "-Rns", "--noconfirm"];
@@ -338,6 +470,51 @@ fn restaurar_paquetes(copia: &Copia, si: bool) -> Result<(), String> {
     }
     println!("✓ paquetes como en la copia (lo que no se pudo quitar lo necesita otro paquete)");
     Ok(())
+}
+
+/// ¿La copia incluye KDE Plasma?
+fn copia_con_kde(copia: &Copia) -> bool {
+    let ficha = format!(".local/state/dotfiles/copia-{}", copia.fecha);
+    leer_tar(&copia.tar, &format!("{ficha}/paquetes-versiones.txt"))
+        .lines()
+        .any(|l| l.starts_with("plasma-workspace "))
+}
+
+/// Datos de KDE de la carpeta personal (se restauran aunque existan si la copia tiene KDE).
+fn es_kde(r: &str) -> bool {
+    const SHARE: [&str; 14] = [
+        "kwalletd",
+        "plasma",
+        "plasmashell",
+        "kactivitymanagerd",
+        "konsole",
+        "dolphin",
+        "kxmlgui5",
+        "knewstuff3",
+        "color-schemes",
+        "aurorae",
+        "kscreen",
+        "plasma-systemmonitor",
+        "user-places.xbel",
+        "recently-used.xbel",
+    ];
+    if let Some(n) = r.strip_prefix(".local/share/") {
+        return SHARE.contains(&n);
+    }
+    if let Some(n) = r.strip_prefix(".local/state/") {
+        return n.ends_with("staterc");
+    }
+    r.strip_prefix(".config/").is_some_and(|n| {
+        n.starts_with('k')
+            || n.starts_with("plasma")
+            || n.starts_with("breeze")
+            || n.starts_with("baloo")
+            || n.starts_with("Trolltech")
+            || n.starts_with("gtk")
+            || n.starts_with("menus")
+            || n.starts_with("session")
+            || n.starts_with("autostart")
+    })
 }
 
 fn restaurar_sistema(home: &Path, copia: &Copia, guardado: &Path) -> Result<(), String> {
@@ -477,7 +654,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
                     "mac restaurar                    lista las copias\n\
                      mac restaurar original [--sistema]   vuelve a antes de MacDots\n\
                      mac restaurar FECHA [--sistema]      vuelve a esa copia\n\
-                     \n  --sistema  también /etc y /boot, shell, servicios e initramfs (pide sudo)\n  --paquetes quita lo instalado después de la copia y reinstala lo que faltaba (pide confirmación)\n  --todo     revierte también lo que MacDots no toca (navegador, editor…)\n  --si       no preguntar"
+                     \n  --sistema  también /etc y /boot, shell, servicios e initramfs (pide sudo)\n  --paquetes quita lo instalado después de la copia y reinstala lo que faltaba con su versión exacta\n             (pacman -U desde ~/.dotfiles-backup-FECHA-paquetes o la caché) y el mismo motivo de instalación\n             (pide confirmación). Se hace antes que --sistema\n  Con KDE en la copia, --sistema devuelve también sus datos (kwallet, plasma, konsole…) y la sesión de SDDM\n  --todo     revierte también lo que MacDots no toca (navegador, editor…)\n  --si       no preguntar"
                 );
                 return Ok(());
             }
@@ -517,16 +694,17 @@ pub fn run(args: &[String]) -> Result<(), String> {
             .filter_map(|l| l.strip_prefix("apartado "))
             .filter_map(|r| raiz(r.strip_prefix(&prefijo).unwrap_or(r))),
     );
+    let kde = copia_con_kde(copia);
     let existe = |r: &str| {
         let p = home.join(r);
         p.exists() || p.is_symlink()
     };
     // Sin --todo, lo que MacDots no toca y sigue ahí se respeta: puede tener
     // cambios tuyos posteriores a la copia.
-    let (raices, respetadas): (BTreeSet<String>, BTreeSet<String>) = en_copia
-        .union(&instaladas)
-        .cloned()
-        .partition(|r| todo || !existe(r) || de_macdots(r, &instaladas));
+    let (raices, respetadas): (BTreeSet<String>, BTreeSet<String>) =
+        en_copia.union(&instaladas).cloned().partition(|r| {
+            todo || (kde && sistema && es_kde(r)) || !existe(r) || de_macdots(r, &instaladas)
+        });
     let presentes: Vec<&String> = raices.iter().filter(|r| existe(r)).collect();
     let excluir: Vec<String> = respetadas
         .iter()
@@ -597,13 +775,14 @@ pub fn run(args: &[String]) -> Result<(), String> {
         println!("· lo que había está en {}", guardado.display());
     }
     servicios_usuario(&home, copia);
+    // Primero los paquetes: así pacman no pisa el /etc que viene después.
+    if paquetes {
+        restaurar_paquetes(&home, copia, si)?;
+    }
     if sistema {
         restaurar_sistema(&home, copia, &guardado)?;
     } else if copia.sistema.is_some() {
         println!("· el sistema (/etc, /boot, shell) no se ha tocado: añade --sistema si quieres volver también");
-    }
-    if paquetes {
-        restaurar_paquetes(copia, si)?;
     }
     println!("\nReinicia el equipo para ver tu escritorio de antes: systemctl reboot");
     println!("Para volver a MacDots: ejecuta de nuevo el instalador.");
@@ -644,6 +823,36 @@ mod tests {
         assert!(de_macdots(".zshrc", &inst));
         assert!(!de_macdots(".config/google-chrome", &inst));
         assert!(!de_macdots(".config/walker", &inst));
+    }
+
+    #[test]
+    fn versiones_y_motivos() {
+        let v = parsear_versiones("kio 6.1.0-1\nbash 5.2.026-2\n");
+        assert_eq!(v.get("kio").map(String::as_str), Some("6.1.0-1"));
+        assert_eq!(v.len(), 2);
+        let d = parsear_lista("kio\n\nlibx\n");
+        assert!(d.contains("kio") && d.contains("libx") && d.len() == 2);
+        let c: Vec<String> = [
+            "kio-6.1.0-1-x86_64.pkg.tar.zst",
+            "kio-6.1.0-1-x86_64.pkg.tar.zst.sig",
+            "kio-extras-6.1.0-1-x86_64.pkg.tar.zst",
+        ]
+        .map(String::from)
+        .into();
+        assert_eq!(
+            pkg_exacto(&c, "kio", "6.1.0-1").as_deref(),
+            Some("kio-6.1.0-1-x86_64.pkg.tar.zst")
+        );
+        assert_eq!(pkg_exacto(&c, "kio", "6.2.0-1"), None);
+    }
+
+    #[test]
+    fn datos_de_kde() {
+        assert!(es_kde(".local/share/kwalletd"));
+        assert!(es_kde(".local/state/plasmashellstaterc"));
+        assert!(es_kde(".config/kdeglobals"));
+        assert!(!es_kde(".local/share/baloo"));
+        assert!(!es_kde(".config/google-chrome"));
     }
 
     #[test]

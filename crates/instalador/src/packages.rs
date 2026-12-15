@@ -56,7 +56,7 @@ pub fn detectar_hardware(ctx: &mut Ctx) {
     ));
 }
 
-fn leer_lista(path: &Path) -> Vec<String> {
+pub(crate) fn leer_lista(path: &Path) -> Vec<String> {
     fs::read_to_string(path)
         .unwrap_or_default()
         .lines()

@@ -13,6 +13,7 @@ mod grub;
 #[cfg(test)]
 mod i18n_tabla;
 mod idioma;
+mod kde;
 mod links;
 mod login;
 mod packages;
@@ -743,6 +744,7 @@ fn instalar(ctx: &mut Ctx) -> Result<(), String> {
         "conflictos",
         conflictos::fase_conflictos,
     );
+    paso(ctx, avance.as_ref(), "kde", kde::fase_kde);
     paso(ctx, avance.as_ref(), "paquetes", packages::fase_paquetes);
     paso(
         ctx,

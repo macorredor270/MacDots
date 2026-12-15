@@ -43,7 +43,7 @@ const SUELTOS: [&str; 22] = [
 ];
 
 /// Lo de `~/.local` y `~/.claude` que forma parte de la configuración.
-const OTRAS: [&str; 20] = [
+const OTRAS: [&str; 34] = [
     ".local/bin",
     ".local/share/dbus-1",
     ".local/share/hyde",
@@ -55,6 +55,21 @@ const OTRAS: [&str; 20] = [
     ".local/share/wallpapers",
     ".local/state/fondos",
     ".local/state/omarchy",
+    // Datos de KDE Plasma (baloo se deja fuera: es un índice que se regenera).
+    ".local/share/kwalletd",
+    ".local/share/plasma",
+    ".local/share/plasmashell",
+    ".local/share/kactivitymanagerd",
+    ".local/share/konsole",
+    ".local/share/dolphin",
+    ".local/share/kxmlgui5",
+    ".local/share/knewstuff3",
+    ".local/share/color-schemes",
+    ".local/share/aurorae",
+    ".local/share/kscreen",
+    ".local/share/plasma-systemmonitor",
+    ".local/share/user-places.xbel",
+    ".local/share/recently-used.xbel",
     ".claude/settings.json",
     ".claude/CLAUDE.md",
     ".claude/agents",
@@ -98,7 +113,7 @@ const PROPIAS: [&str; 22] = [
 ];
 
 /// Archivos de sistema que el instalador puede escribir o cambiar.
-pub const SISTEMA: [&str; 31] = [
+pub const SISTEMA: [&str; 34] = [
     "etc/ssh/sshd_config.d",
     "etc/ufw",
     "etc/pacman.d/hooks",
@@ -127,6 +142,9 @@ pub const SISTEMA: [&str; 31] = [
     "etc/systemd/logind.conf.d",
     "etc/greetd",
     "etc/environment",
+    "etc/pam.d/sddm",
+    "var/lib/sddm/state.conf",
+    "etc/xdg/autostart",
     "boot/limine.conf",
     "boot/loader/loader.conf",
     "boot/loader/entries",
@@ -223,10 +241,13 @@ fn existe(p: &Path) -> bool {
     p.exists() || p.is_symlink()
 }
 
-/// Qué entra en la copia de la carpeta personal y qué se deja fuera por tamaño.
-fn elegir(home: &Path) -> (Vec<String>, Vec<(String, u64)>) {
+/// Qué entra en la copia de la carpeta personal, qué se deja fuera por tamaño
+/// y (con KDE, que se copia todo) qué carpetas grandes entran igualmente.
+#[allow(clippy::type_complexity)]
+fn elegir(home: &Path, kde: bool) -> (Vec<String>, Vec<(String, u64)>, Vec<(String, u64)>) {
     let mut hay = Vec::new();
     let mut fuera = Vec::new();
+    let mut grandes = Vec::new();
     let mut config: Vec<String> = fs::read_dir(home.join(".config"))
         .into_iter()
         .flatten()
@@ -242,8 +263,11 @@ fn elegir(home: &Path) -> (Vec<String>, Vec<(String, u64)>) {
         if !PROPIAS.contains(&nombre.as_str()) {
             let t = tamano(&home.join(&rel));
             if t > TOPE_AJENO {
-                fuera.push((rel, t));
-                continue;
+                if !kde {
+                    fuera.push((rel, t));
+                    continue;
+                }
+                grandes.push((rel.clone(), t));
             }
         }
         hay.push(rel);
@@ -253,13 +277,26 @@ fn elegir(home: &Path) -> (Vec<String>, Vec<(String, u64)>) {
             hay.push((*rel).to_string());
         }
     }
+    if kde {
+        // Estado de Plasma: `.local/state/*staterc`.
+        let mut estados: Vec<String> = fs::read_dir(home.join(".local/state"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.ends_with("staterc"))
+            .map(|n| format!(".local/state/{n}"))
+            .collect();
+        estados.sort();
+        hay.extend(estados);
+    }
     for nombre in BINARIOS.iter().chain(["mac"].iter()) {
         let rel = format!(".local/bin/{nombre}");
         if existe(&home.join(&rel)) && !hay.iter().any(|h| h == ".local/bin") {
             hay.push(rel);
         }
     }
-    (hay, fuera)
+    (hay, fuera, grandes)
 }
 
 fn salida(program: &str, args: &[&str]) -> String {
@@ -303,6 +340,12 @@ fn ficha(ctx: &Ctx, dir: &Path) -> std::io::Result<()> {
     )?;
     fs::write(dir.join("shell"), &shell)?;
     fs::write(dir.join("paquetes.txt"), salida("pacman", &["-Qqe"]))?;
+    // Versiones exactas y motivo de instalación (dependencia o explícito).
+    fs::write(
+        dir.join("paquetes-versiones.txt"),
+        salida("pacman", &["-Q"]),
+    )?;
+    fs::write(dir.join("dependencias.txt"), salida("pacman", &["-Qqd"]))?;
     fs::write(dir.join("aur.txt"), salida("pacman", &["-Qqm"]))?;
     let servicios = [
         "list-unit-files",
@@ -359,10 +402,11 @@ fn tar(ctx: &mut Ctx, args: &[String], sudo: bool) -> bool {
     }
 }
 
-fn copia_sistema(ctx: &mut Ctx) {
+/// `true` si la copia del sistema quedó hecha.
+fn copia_sistema(ctx: &mut Ctx) -> bool {
     if !ctx.do_sistema {
         ctx.nota("sin sudo: no copio los archivos de sistema (/etc, /boot)");
-        return;
+        return false;
     }
     let rutas: Vec<String> = SISTEMA
         .iter()
@@ -384,29 +428,171 @@ fn copia_sistema(ctx: &mut Ctx) {
     let usuario = std::env::var("USER").unwrap_or_default();
     if tar(ctx, &args, true) && ctx.run("chown", &[&usuario, &destino_s], true) {
         ctx.ok(&format!("copia del sistema: {}", destino.display()));
+        true
     } else {
         let _ = ctx.run("rm", &["-f", &destino_s], true);
         ctx.aviso("no pude copiar /etc y /boot: sigo, la carpeta personal sí está a salvo");
+        false
     }
 }
 
+/// Carpeta con los `.pkg` exactos de lo que se quita.
+pub fn carpeta_paquetes(home: &Path, stamp: &str) -> PathBuf {
+    home.join(format!(".dotfiles-backup-{stamp}-paquetes"))
+}
+
+/// Pura: el paquete `nombre-version-arch.pkg.tar.*` de la caché (sin `.sig`).
+fn pkg_en_cache(archivos: &[String], nombre: &str, version: &str) -> Option<String> {
+    let prefijo = format!("{nombre}-{version}-");
+    archivos
+        .iter()
+        .find(|a| {
+            !a.ends_with(".sig")
+                && a.strip_prefix(&prefijo)
+                    .is_some_and(|r| r.contains(".pkg.tar") && !r.contains('-'))
+        })
+        .cloned()
+}
+
+/// Pura: de `pacman -Q` (`nombre version`), las versiones de estos nombres.
+fn versiones_de(salida: &str, nombres: &[String]) -> Vec<(String, String)> {
+    salida
+        .lines()
+        .filter_map(|l| l.split_once(' '))
+        .filter(|(n, _)| nombres.iter().any(|x| x == n))
+        .map(|(n, v)| (n.to_string(), v.trim().to_string()))
+        .collect()
+}
+
+/// Guarda los `.pkg` exactos de lo que se va a quitar. `false` si no se pudo
+/// guardar (disco, permisos); un paquete que ya no está en la caché ni en el
+/// espejo solo se avisa: al restaurar quedará la versión del repositorio.
+fn guardar_paquetes(ctx: &mut Ctx, lista: &[String]) -> bool {
+    let dir = carpeta_paquetes(&ctx.home, &ctx.stamp);
+    if let Err(e) = fs::create_dir_all(&dir) {
+        ctx.aviso(&format!("no pude crear {}: {e}", dir.display()));
+        return false;
+    }
+    let cache: Vec<String> = fs::read_dir("/var/cache/pacman/pkg")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    let versiones = versiones_de(&salida("pacman", &["-Q"]), lista);
+    let mut faltan: Vec<&(String, String)> = Vec::new();
+    for par in &versiones {
+        match pkg_en_cache(&cache, &par.0, &par.1) {
+            Some(f) => {
+                let origen = Path::new("/var/cache/pacman/pkg").join(&f);
+                if let Err(e) = fs::copy(&origen, dir.join(&f)) {
+                    ctx.aviso(&format!("no pude guardar {f}: {e}"));
+                    return false;
+                }
+            }
+            None => faltan.push(par),
+        }
+    }
+    if !faltan.is_empty() {
+        // Los que ya no están en la caché se bajan; con espejo sin esa versión, queda la de repo.
+        let dir_s = dir.to_string_lossy().into_owned();
+        let nombres: Vec<&str> = faltan.iter().map(|p| p.0.as_str()).collect();
+        let mut a = vec!["-Sw", "--noconfirm", "--cachedir", dir_s.as_str()];
+        a.extend(&nombres);
+        if !ctx.run("pacman", &a, true) {
+            for n in &nombres {
+                let _ = ctx.run(
+                    "pacman",
+                    &["-Sw", "--noconfirm", "--cachedir", dir_s.as_str(), n],
+                    true,
+                );
+            }
+        }
+        let usuario = std::env::var("USER").unwrap_or_default();
+        let _ = ctx.run("chown", &["-R", &usuario, &dir_s], true);
+        let ahora: Vec<String> = fs::read_dir(&dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        let sin: Vec<&str> = faltan
+            .iter()
+            .filter(|p| pkg_en_cache(&ahora, &p.0, &p.1).is_none())
+            .map(|p| p.0.as_str())
+            .collect();
+        if !sin.is_empty() {
+            ctx.aviso(&format!(
+                "{} paquetes ya no están en su versión exacta (se restaurarán con la del repositorio): {}",
+                sin.len(),
+                sin.join(" ")
+            ));
+        }
+    }
+    ctx.ok(&format!("paquetes de KDE guardados en {}", dir.display()));
+    true
+}
+
+/// ¿La copia con esta fecha ya incluye KDE y sus paquetes?
+fn copia_incluye_kde(home: &Path, tar: &Path) -> bool {
+    let n = tar.file_name().unwrap_or_default().to_string_lossy();
+    let Some(stamp) = n
+        .strip_prefix(".dotfiles-backup-")
+        .and_then(|r| r.strip_suffix(".tar.gz"))
+    else {
+        return false;
+    };
+    let ficha = home.join(format!(
+        ".local/state/dotfiles/copia-{stamp}/paquetes-versiones.txt"
+    ));
+    fs::read_to_string(ficha).is_ok_and(|t| t.lines().any(|l| l.starts_with("plasma-workspace ")))
+        && carpeta_paquetes(home, stamp).is_dir()
+}
+
 pub fn fase_copia(ctx: &mut Ctx) -> Result<(), String> {
-    if !ctx.quiere("copia") {
+    // Con --solo=kde la copia previa a quitar Plasma se hace igualmente.
+    let solo_kde = ctx.opts.solo.as_deref() == Some("kde");
+    if !ctx.quiere("copia") && !solo_kde {
+        return Ok(());
+    }
+    let kde = crate::kde::hay_kde();
+    if solo_kde && !kde {
         return Ok(());
     }
     ctx.fase("Copia de seguridad");
     let existentes = tars(&ctx.home);
     if ctx.applied.exists() && !existentes.is_empty() {
-        ctx.ok("ya existe la copia de antes de la primera instalación: no se acumulan más");
-        ctx.nota("para volver a como estaba: mac restaurar");
-        return Ok(());
+        // Con KDE, una copia anterior sin KDE no vale: se hace otra.
+        let con_kde = existentes
+            .last()
+            .is_some_and(|t| copia_incluye_kde(&ctx.home, t));
+        if !kde || con_kde {
+            ctx.ok("ya existe la copia de antes de la primera instalación: no se acumulan más");
+            ctx.nota("para volver a como estaba: mac restaurar");
+            ctx.kde_copia_ok = kde && con_kde;
+            return Ok(());
+        }
+        ctx.nota("hay KDE y la copia anterior no lo incluye: hago una nueva");
     }
 
-    let (mut hay, fuera) = elegir(&ctx.home);
+    let (mut hay, fuera, grandes) = elegir(&ctx.home, kde);
     for (rel, t) in &fuera {
         ctx.nota(&format!(
             "no copio ~/{rel} ({}): MacDots no lo toca",
             humano(*t)
+        ));
+    }
+    if !grandes.is_empty() {
+        let total: u64 = grandes.iter().map(|g| g.1).sum();
+        ctx.aviso(&format!(
+            "con KDE se copia todo: {} carpetas grandes de ~/.config suman {} ({})",
+            grandes.len(),
+            humano(total),
+            grandes
+                .iter()
+                .map(|g| g.0.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
         ));
     }
     if ctx.opts.simular {
@@ -445,7 +631,13 @@ pub fn fase_copia(ctx: &mut Ctx) -> Result<(), String> {
             destino.display(),
             humano(peso)
         ));
-        copia_sistema(ctx);
+        let sistema_ok = copia_sistema(ctx);
+        if kde {
+            let lista = crate::kde::paquetes_kde(&ctx.repo);
+            let pkgs_ok = guardar_paquetes(ctx, &lista);
+            ctx.kde_copia_ok = sistema_ok && pkgs_ok;
+            ctx.kde_paquetes = lista;
+        }
         ctx.nota("para volver a como estaba: mac restaurar");
         Ok(())
     } else {
@@ -474,7 +666,7 @@ mod tests {
         }
         fs::write(h.join(".bashrc"), "x").unwrap();
         fs::create_dir_all(h.join(".local/share/omarchy")).unwrap();
-        let (hay, fuera) = elegir(&h);
+        let (hay, fuera, _) = elegir(&h, false);
         for r in [
             ".config/hypr",
             ".config/waybar",
@@ -489,6 +681,46 @@ mod tests {
         assert!(!hay.iter().any(|x| x == ".config/cache"));
         assert!(fuera.is_empty());
         let _ = fs::remove_dir_all(&h);
+    }
+
+    #[test]
+    fn con_kde_copia_sus_datos() {
+        let h = tmp("kde");
+        fs::create_dir_all(h.join(".local/share/kwalletd")).unwrap();
+        fs::create_dir_all(h.join(".local/share/baloo")).unwrap();
+        fs::create_dir_all(h.join(".local/state")).unwrap();
+        fs::write(h.join(".local/state/plasmashellstaterc"), "x").unwrap();
+        let (hay, _, _) = elegir(&h, true);
+        assert!(hay.iter().any(|x| x == ".local/share/kwalletd"));
+        assert!(hay.iter().any(|x| x == ".local/state/plasmashellstaterc"));
+        assert!(!hay.iter().any(|x| x.contains("baloo")));
+        let (sin, _, _) = elegir(&h, false);
+        assert!(!sin.iter().any(|x| x.contains("staterc")));
+        let _ = fs::remove_dir_all(&h);
+    }
+
+    #[test]
+    fn busca_el_pkg_exacto() {
+        let c: Vec<String> = [
+            "kio-6.1.0-1-x86_64.pkg.tar.zst",
+            "kio-6.1.0-1-x86_64.pkg.tar.zst.sig",
+            "kio-extras-6.1.0-1-x86_64.pkg.tar.zst",
+            "kio-6.2.0-1-x86_64.pkg.tar.zst",
+        ]
+        .map(String::from)
+        .into();
+        assert_eq!(
+            pkg_en_cache(&c, "kio", "6.1.0-1").as_deref(),
+            Some("kio-6.1.0-1-x86_64.pkg.tar.zst")
+        );
+        assert_eq!(pkg_en_cache(&c, "kio", "6.3.0-1"), None);
+        let v = versiones_de(
+            "kio 6.1.0-1
+bash 5.2-1
+",
+            &["kio".to_string()],
+        );
+        assert_eq!(v, vec![("kio".to_string(), "6.1.0-1".to_string())]);
     }
 
     #[test]

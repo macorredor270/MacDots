@@ -51,6 +51,7 @@ pub struct Options {
     pub solo: Option<String>,
     pub pantallas: bool,
     pub claude: bool,
+    pub mantener_kde: bool,
     pub idioma: Option<&'static str>,
 }
 
@@ -69,6 +70,7 @@ impl Options {
                 "--sin-rendimiento" => o.sin_rendimiento = true,
                 "--pantallas" => o.pantallas = true,
                 "--claude" => o.claude = true,
+                "--mantener-kde" => o.mantener_kde = true,
                 s if s.starts_with("--idioma=") => {
                     let id = s.trim_start_matches("--idioma=");
                     o.idioma = Some(crate::idioma::conocido(id).ok_or_else(|| {
@@ -171,6 +173,10 @@ pub struct Ctx {
     pub tiene_bluetooth: bool,
     pub tiene_ssd: bool,
     pub inicio: Instant,
+    /// La copia previa a quitar KDE (tar, sistema, paquetes) terminó bien.
+    pub kde_copia_ok: bool,
+    /// Paquetes de KDE que guardó la copia (los que quitará la fase «kde»).
+    pub kde_paquetes: Vec<String>,
 }
 
 impl Ctx {
@@ -247,6 +253,8 @@ impl Ctx {
             tiene_bluetooth: false,
             tiene_ssd: true,
             inicio: Instant::now(),
+            kde_copia_ok: false,
+            kde_paquetes: Vec::new(),
         })
     }
 
@@ -816,6 +824,7 @@ pub fn print_help() {
 \n\
   ./instalar.sh      instala todo (repetirlo repara lo que falte)\n\
   ./actualizar.sh    baja la última versión y la aplica\n\
+  --mantener-kde     con KDE Plasma instalado, no quita sus paquetes (por defecto se sustituye por Hyprland, con copia antes)\n\
   --idioma=XX        es en pt fr de it ru pl tr zh ja ko (por defecto, el del sistema)\n\
 \n\
 Después de instalar puedes escribir «instalar» o «actualizar» en cualquier carpeta."

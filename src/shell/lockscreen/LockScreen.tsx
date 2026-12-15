@@ -2,6 +2,9 @@ import { tx } from "../../i18n"
 import Gio from "gi://Gio"
 import GLib from "gi://GLib"
 import Pango from "gi://Pango"
+import Gsk from "gi://Gsk"
+import Graphene from "gi://Graphene"
+import GObject from "gi://GObject"
 import Gtk4SessionLock from "gi://Gtk4SessionLock?version=1.0"
 import { For, createComputed, createRoot, createState } from "ags"
 import { createPoll } from "ags/time"
@@ -138,8 +141,199 @@ function LockNote({ note }: { note: Note }) {
   )
 }
 
+/** Notificaciones a la vista a la vez; el resto, con la rueda o con un clic. */
+const NOTES_VISIBLE = 4
+const NOTES_GAP = 8
+/** Lo que asoma de la siguiente tarjeta, ya difuminado: invita a bajar. */
+const NOTES_PEEK = 30
+/** Rigidez del muelle: ~0,35 s hasta asentarse, sin rebote (amortiguamiento crítico). */
+const NOTES_OMEGA = 13
+/** Alto del degradado de cada borde, en píxeles. */
+const NOTES_FADE_TOP = 26
+const NOTES_FADE_BOTTOM = 46
+
+/** Cuánto se difumina cada borde (0 nada, 1 del todo), por ventana de desplazamiento. */
+const edgeFade = new WeakMap<Gtk.Widget, { top: number; bottom: number }>()
+
+function maskStop(offset: number, alpha: number) {
+  const color = new Gdk.RGBA()
+  color.red = color.green = color.blue = 1
+  color.alpha = alpha
+  return new Gsk.ColorStop({ offset, color })
+}
+
+/**
+ * Ventana de desplazamiento con los bordes fundidos píxel a píxel: una máscara
+ * de degradado (GskMaskNode) en vez de un corte seco. Solo se aplica cuando hay
+ * algo por encima o por debajo; en reposo se dibuja como cualquier otra.
+ */
+const FadeScroll = GObject.registerClass(
+  { GTypeName: "MacdotsFadeScroll" },
+  class FadeScroll extends Gtk.ScrolledWindow {
+    vfunc_snapshot(snap: Gtk.Snapshot) {
+      const f = edgeFade.get(this)
+      const w = this.get_width()
+      const h = this.get_height()
+      if (!f || h <= 0 || (f.top <= 0.001 && f.bottom <= 0.001)) {
+        super.vfunc_snapshot(snap)
+        return
+      }
+      const t = Math.min(0.4, NOTES_FADE_TOP / h)
+      const b = Math.min(0.5, NOTES_FADE_BOTTOM / h)
+      snap.push_mask(Gsk.MaskMode.ALPHA)
+      snap.append_linear_gradient(
+        new Graphene.Rect().init(0, 0, w, h),
+        new Graphene.Point({ x: 0, y: 0 }),
+        new Graphene.Point({ x: 0, y: h }),
+        [
+          maskStop(0, 1 - f.top),
+          maskStop(t, 1),
+          maskStop(1 - b, 1),
+          // Curva suave al final: el último tramo cae más despacio, como una sombra.
+          maskStop(1 - b * 0.45, 1 - f.bottom * 0.55),
+          maskStop(1, 1 - f.bottom),
+        ],
+      )
+      snap.pop()
+      super.vfunc_snapshot(snap)
+      snap.pop()
+    }
+  },
+)
+
+type NotesMore = { n: number; up: boolean }
+
+/**
+ * Desplazamiento «de cine» para la lista: la rueda o un clic fijan un destino y
+ * un muelle críticamente amortiguado lo alcanza al ritmo del monitor
+ * (add_tick_callback), sin rebote ni saltos. Solo trabaja mientras se mueve:
+ * en reposo no hay ningún temporizador vivo.
+ */
+function cinematicScroll(
+  sw: Gtk.ScrolledWindow,
+  getList: () => Gtk.Box | null,
+  shown: { subscribe: (cb: () => void) => () => void },
+  setMore: (m: NotesMore) => void,
+) {
+  const adj = sw.get_vadjustment()
+  let target = 0
+  let pos = 0
+  let vel = 0
+  let last = 0
+  let tick = 0
+  let more = ""
+
+  const cards = () => {
+    const v: Gtk.Widget[] = []
+    const list = getList()
+    if (!list) return v
+    for (let c = list.get_first_child(); c; c = c.get_next_sibling()) if (c.get_visible()) v.push(c)
+    return v
+  }
+  const maxScroll = () => Math.max(0, adj.get_upper() - adj.get_page_size())
+  const row = () => (cards()[0]?.get_height() || 52) + NOTES_GAP
+
+  // Bordes fundidos según lo que quede por encima y por debajo, y «y N más».
+  const paint = () => {
+    const list = getList()
+    if (!list) return
+    const top = adj.get_value()
+    const bottom = top + adj.get_page_size()
+    const rest = maxScroll() - top
+    edgeFade.set(sw, {
+      top: Math.min(1, top / NOTES_FADE_TOP),
+      bottom: Math.min(1, rest / NOTES_FADE_BOTTOM),
+    })
+    sw.queue_draw()
+    let hidden = 0
+    for (const c of cards()) {
+      const [ok, r] = c.compute_bounds(list)
+      if (ok && r.get_y() + r.get_height() > bottom + 0.5) hidden++
+    }
+    const m = { n: hidden, up: hidden === 0 && top > 0.5 }
+    const key = `${m.n}:${m.up}`
+    if (key !== more) {
+      more = key
+      setMore(m)
+    }
+  }
+
+  // Alto de las primeras tarjetas más un poco de la siguiente.
+  const fit = () => {
+    const cs = cards()
+    let h = 0
+    cs.slice(0, NOTES_VISIBLE).forEach((c, i) => {
+      h += c.measure(Gtk.Orientation.VERTICAL, 380)[1] + (i ? NOTES_GAP : 0)
+    })
+    if (cs.length > NOTES_VISIBLE) h += NOTES_GAP + NOTES_PEEK
+    sw.set_size_request(-1, Math.max(1, h))
+    target = Math.min(target, maxScroll())
+    paint()
+  }
+
+  const step = (_w: Gtk.Widget, clock: Gdk.FrameClock) => {
+    const now = clock.get_frame_time() / 1e6
+    const dt = Math.min(0.05, last ? now - last : 1 / 60)
+    last = now
+    target = Math.min(Math.max(target, 0), maxScroll())
+    // Muelle críticamente amortiguado (Euler semiimplícito): suave al arrancar y al frenar.
+    vel += (-2 * NOTES_OMEGA * vel - NOTES_OMEGA * NOTES_OMEGA * (pos - target)) * dt
+    pos += vel * dt
+    const quieto = Math.abs(pos - target) < 0.25 && Math.abs(vel) < 2
+    if (quieto) {
+      pos = target
+      vel = 0
+    }
+    adj.set_value(pos)
+    if (quieto) {
+      tick = 0
+      last = 0
+      return GLib.SOURCE_REMOVE
+    }
+    return GLib.SOURCE_CONTINUE
+  }
+
+  const go = (to: number) => {
+    target = Math.min(Math.max(to, 0), maxScroll())
+    if (userSettings.get().reducedMotion) {
+      pos = target
+      vel = 0
+      adj.set_value(pos)
+      return
+    }
+    if (!tick) tick = sw.add_tick_callback(step)
+  }
+
+  const scroll = new Gtk.EventControllerScroll({ flags: Gtk.EventControllerScrollFlags.VERTICAL })
+  scroll.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+  scroll.connect("scroll", (_c, _dx, dy) => {
+    if (cards().length <= NOTES_VISIBLE) return false
+    const r = row()
+    // Touchpad: sigue al dedo. Rueda: de tarjeta en tarjeta.
+    go(scroll.get_unit() === Gdk.ScrollUnit.SURFACE ? target + dy : Math.round((target + dy * r) / r) * r)
+    return true
+  })
+  sw.add_controller(scroll)
+
+  adj.connect("value-changed", paint)
+  adj.connect("changed", paint)
+  const refit = () => GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => (fit(), GLib.SOURCE_REMOVE))
+  sw.connect("map", refit)
+  const unsub = shown.subscribe(refit)
+  sw.connect("destroy", () => unsub())
+
+  return {
+    /** Clic en «y N más»: baja las que caben de una vez. */
+    pageDown: () => go(Math.round(target / row()) * row() + row() * NOTES_VISIBLE),
+    toTop: () => go(0),
+  }
+}
+
 function LockNotes() {
   const shown = createComputed([history, userSettings], (list, s) => (s.lockNotifs === "nada" ? [] : list))
+  const [more, setMore] = createState<NotesMore>({ n: 0, up: false })
+  let listBox: Gtk.Box | null = null
+  let nav: ReturnType<typeof cinematicScroll> | null = null
   return (
     <box orientation={Gtk.Orientation.VERTICAL} spacing={8} halign={Gtk.Align.CENTER} widthRequest={380} cssClasses={["lk-notes"]}>
       <label
@@ -153,15 +347,29 @@ function LockNotes() {
         spacing={8}
         visible={userSettings((s) => s.lockNotifs === "titulo" || s.lockNotifs === "todo")}
       >
-        <For each={shown((l) => l.slice(0, 4))} id={(n: Note) => `${n.id}`}>
-          {(n: Note) => <LockNote note={n} />}
-        </For>
-        <label
+        <FadeScroll
+          cssClasses={["lk-notes-scroll"]}
+          hscrollbarPolicy={Gtk.PolicyType.NEVER}
+          vscrollbarPolicy={Gtk.PolicyType.EXTERNAL}
+          propagateNaturalHeight={false}
+          visible={shown((l) => l.length > 0)}
+          $={(sw: Gtk.ScrolledWindow) => (nav = cinematicScroll(sw, () => listBox, shown, setMore))}
+        >
+          <box orientation={Gtk.Orientation.VERTICAL} spacing={NOTES_GAP} $={(b: Gtk.Box) => (listBox = b)}>
+            <For each={shown} id={(n: Note) => `${n.id}`}>
+              {(n: Note) => <LockNote note={n} />}
+            </For>
+          </box>
+        </FadeScroll>
+        <button
           cssClasses={["lk-note-more"]}
           halign={Gtk.Align.CENTER}
-          visible={shown((l) => l.length > 4)}
-          label={shown((l) => tx("y {0} más", l.length - 4))}
-        />
+          visible={more((m) => m.n > 0 || m.up)}
+          tooltipText={more((m) => (m.n > 0 ? tx("Ver más") : tx("Volver arriba")))}
+          onClicked={() => (more.get().n > 0 ? nav?.pageDown() : nav?.toTop())}
+        >
+          <label label={more((m) => (m.n > 0 ? tx("y {0} más", m.n) : tx("Volver arriba")))} />
+        </button>
       </box>
     </box>
   )

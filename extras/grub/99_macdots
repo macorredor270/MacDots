@@ -6,10 +6,13 @@
 # las actualizaciones del kernel). Ante la duda, no escribe nada y sale bien.
 theme=/boot/grub/themes/macdots
 [ -f "$theme/theme.txt" ] || exit 0
-# Con arranque seguro GRUB no deja cargar módulos sueltos: no se añade nada.
-for v in /sys/firmware/efi/efivars/SecureBoot-*; do
-  [ -r "$v" ] && [ "$(od -An -tu1 "$v" 2>/dev/null | awk '{print $NF}')" = 1 ] && exit 0
-done
+# Con arranque seguro GRUB no deja cargar módulos sueltos: no se añade nada,
+# salvo con el GRUB de shim (/EFI/cachyos-shim), que ya los lleva dentro.
+if [ ! -f /boot/EFI/cachyos-shim/grubx64.efi ]; then
+  for v in /sys/firmware/efi/efivars/SecureBoot-*; do
+    [ -r "$v" ] && [ "$(od -An -tu1 "$v" 2>/dev/null | awk '{print $NF}')" = 1 ] && exit 0
+  done
+fi
 uuid=$(grub-probe --target=fs_uuid "$theme" 2>/dev/null)
 rel=$(grub-mkrelpath "$theme" 2>/dev/null)
 [ -n "$uuid" ] && [ -n "$rel" ] || exit 0

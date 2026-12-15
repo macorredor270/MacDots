@@ -13,7 +13,8 @@ El instalador está dividido en dos piezas:
 | `--actualizar`, `-u` | Trae cambios del repo (`git pull --ff-only`) y aplica/recarga solo lo modificado (equivale a `./actualizar.sh`) |
 | `--simular`, `-n` | Simula todas las fases sin modificar archivos ni ejecutar comandos con efectos |
 | `--si`, `-y`, `--yes` | Modo no interactivo (no pregunta por perfil ni monitores; ideal en TTY/scripts) |
-| `--solo=FASE` | Ejecuta únicamente una fase: `copia`, `paquetes`, `enlaces`, `equipo`, `shell`, `servicios`, `tema`, `sistema`, `verificar` |
+| `--solo=FASE` | Ejecuta únicamente una fase: `copia`, `kde`, `paquetes`, `enlaces`, `equipo`, `shell`, `servicios`, `tema`, `sistema`, `verificar` |
+| `--mantener-kde` | Con KDE Plasma instalado, no quita sus paquetes (la copia y la sesión por defecto sí se hacen) |
 | `--sin-paquetes` | Salta `pacman`, drivers y AUR |
 | `--sin-sistema` | Salta `systemctl` y archivos en `/etc/` |
 | `--sin-rendimiento` | Salta `sysctl`, `modprobe` Wi-Fi y servicios de rendimiento |
@@ -58,7 +59,7 @@ mac restaurar original --sistema   # también /etc, /boot, la shell y el initram
 mac restaurar original --sistema --paquetes   # y los paquetes: idéntico a como estaba
 ```
 
-No borra nada: lo que hay en ese momento se aparta en `~/.dotfiles-antes-de-restaurar-FECHA/`. Lo que MacDots no toca (navegador, editor…) se queda como esté, con tus cambios posteriores; `--todo` lo revierte también. Los servicios de usuario que paró el instalador vuelven a activarse. `--paquetes` enseña qué quitará y qué reinstalará antes de hacerlo.
+No borra nada: lo que hay en ese momento se aparta en `~/.dotfiles-antes-de-restaurar-FECHA/`. Lo que MacDots no toca (navegador, editor…) se queda como esté, con tus cambios posteriores; `--todo` lo revierte también. Los servicios de usuario que paró el instalador vuelven a activarse. `--paquetes` enseña qué quitará y qué reinstalará antes de hacerlo; reinstala cada paquete en su versión exacta (`pacman -U` desde `~/.dotfiles-backup-FECHA-paquetes/` o la caché de pacman; si ya no está, usa la del repositorio y lo avisa) y recupera su motivo de instalación (explícito o dependencia). Los paquetes se restauran antes que `/etc`, para que pacman no pise lo restaurado.
 
 ---
 
@@ -72,6 +73,17 @@ El instalador reconoce Omarchy, HyDE, ML4W, end-4 (illogical-impulse), JaKooLit,
 - Cierra lo que siga abierto de la sesión anterior y, al final, la verificación avisa si algo se sigue cruzando.
 
 No se desinstala nada. `mac restaurar original --sistema` lo deja como estaba.
+
+## Si tienes KDE Plasma
+
+La fase «kde» (justo después de «Otros escritorios») sustituye Plasma por Hyprland:
+
+1. La copia lo guarda todo antes: `~/.config` entera (también las carpetas grandes), datos de KDE de `~/.local` (kwallet, plasma, konsole, dolphin…), `/etc/pam.d/sddm`, `/var/lib/sddm/state.conf`, las versiones exactas de los paquetes (`paquetes-versiones.txt`), su motivo de instalación (`dependencias.txt`) y los `.pkg` que se van a quitar en `~/.dotfiles-backup-FECHA-paquetes/`. Si ya había una copia sin KDE, se hace otra.
+2. Aparta el inicio automático de Plasma y desactiva sus servicios de usuario (sin pararlos si estás dentro de Plasma).
+3. Pone Hyprland como sesión por defecto de SDDM (`state.conf`) y cambia el autologin de Plasma a Hyprland.
+4. Quita los paquetes de KDE sin preguntar, solo si la copia (tar, `.pkg` e instantánea de snapper) terminó bien y Hyprland está instalado. Se conservan `sddm`, `polkit-kde-agent`, `qt6*`, lo que MacDots instala y lo que otro paquete necesita. `--mantener-kde` se salta este paso.
+
+Si estás dentro de Plasma, cierra la sesión y entra en Hyprland desde SDDM. Para volver: `mac restaurar original --sistema --paquetes --si` y reinicia (mismos paquetes y versiones cuando el `.pkg` se guardó o seguía en la caché).
 
 ## Seguridad
 
