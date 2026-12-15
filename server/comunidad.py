@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Servidor de la comunidad de MacDots: perfiles, conectados, chat, directos y archivos.
 
-No registra direcciones ni peticiones. Variables:
+Deja un registro en DATOS/comunidad.log (con rotación): peticiones, rechazos, registros,
+mensajes, ediciones, archivos, borrados, denuncias, bloqueos, moderación, conexiones y
+errores. Los directos van cifrados: solo se anotan sus metadatos, nunca su contenido.
+Las direcciones se anotan con hash (8 caracteres), nunca en claro. Variables:
   PUERTO (8787), DATOS (carpeta), ADMIN_TOKEN (vacío = sin moderación remota),
   TRAS_CLOUDFLARE=1 para tomar la dirección del cliente de CF-Connecting-IP.
 """
@@ -15,6 +18,8 @@ import hashlib
 import hmac
 import io
 import json
+import logging
+import logging.handlers
 import math
 import os
 import re
@@ -31,23 +36,48 @@ from PIL import Image, ImageOps
 
 MIB = 1024 * 1024
 
+log = logging.getLogger("comunidad")
+log.addHandler(logging.NullHandler())  # sin configurar (pruebas), no escribe nada
+
+
+def anotar(evento: str, nivel: int = logging.INFO, **campos: object) -> None:
+    """Una línea por suceso: «evento clave=valor …». Los textos van entre comillas y en una sola línea."""
+    if not log.isEnabledFor(nivel):
+        return
+    partes = " ".join(f"{k}={json.dumps(v, ensure_ascii=False)}" for k, v in campos.items() if v is not None)
+    log.log(nivel, "%s %s", evento, partes)
+
+
+def configurar_log(carpeta: Path) -> None:
+    """comunidad.log (20 MB × 11 archivos) y la salida del contenedor, con hora UTC."""
+    formato = logging.Formatter("%(asctime)s.%(msecs)03dZ %(levelname)-7s %(message)s", "%Y-%m-%dT%H:%M:%S")
+    formato.converter = time.gmtime
+    archivo = logging.handlers.RotatingFileHandler(
+        carpeta / "comunidad.log", maxBytes=20 * MIB, backupCount=10, encoding="utf-8")
+    for h in (archivo, logging.StreamHandler()):
+        h.setFormatter(formato)
+        log.addHandler(h)
+    log.setLevel(logging.INFO)
+    log.propagate = False
+
 
 @dataclass
 class Limites:
-    archivo: int = 10 * MIB
-    diario: int = 50 * MIB  # subido por persona en 24 h
-    diario_direccion: int = 150 * MIB
+    archivo: int = 90 * MIB  # Cloudflare corta las peticiones de más de 100 MB
+    diario: int = 1024 * MIB  # subido por persona en 24 h
+    diario_direccion: int = 3072 * MIB
     total: int = 10 * 1024 * MIB  # solo archivos: los mensajes no cuentan
     caducidad: int = 30 * 86400
     novato: int = 60  # una cuenta nueva no sube archivos ni escribe directos
-    rafaga: int = 3  # mensajes seguidos…
-    cada: float = 5.0  # …y después uno cada tantos segundos
+    rafaga: int = 8  # mensajes seguidos…
+    cada: float = 2.0  # …y después uno cada tantos segundos
     bits: int = 20  # dificultad de la prueba al registrarse
     registros_dia: int = 5
-    texto: int = 500
+    texto: int = 2000
     cifrado: int = 8000
     mensajes: int = 500_000
     denuncias: int = 3
+    edicion: int = 7200  # como en WhatsApp: se puede editar hasta dos horas después
 
 
 HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -102,6 +132,9 @@ class Comunidad:
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.executescript(ESQUEMA)
+        # Bases creadas antes de poder editar: se añade la columna una vez.
+        if "editado" not in {c["name"] for c in self.db.execute("PRAGMA table_info(mensajes)")}:
+            self.db.execute("ALTER TABLE mensajes ADD COLUMN editado REAL DEFAULT 0")
         sal = self.db.execute("SELECT v FROM meta WHERE k='sal'").fetchone()
         if not sal:
             self.db.execute("INSERT INTO meta VALUES('sal', ?)", (secrets.token_hex(32),))
@@ -174,6 +207,7 @@ class Comunidad:
             self.db.execute(
                 "INSERT INTO usuarios(uid, apodo, creado, visto, origen) VALUES(?,?,?,?,?)",
                 (uid, "anon", self.reloj(), self.reloj(), donde))
+            anotar("registro", uid=uid, origen=donde[:8])
         self.editar(uid, datos)
         return self.perfil(uid)
 
@@ -182,6 +216,8 @@ class Comunidad:
         if cambios:
             columnas = ", ".join(f"{k}=?" for k in cambios)
             self.db.execute(f"UPDATE usuarios SET {columnas} WHERE uid=?", (*cambios.values(), uid))
+            anotar("perfil", uid=uid, apodo=cambios.get("apodo"), frase=cambios.get("frase"),
+                   clave_age=True if "publica" in cambios else None)
 
     def _cambios(self, datos: dict) -> dict:
         cambios = {}
@@ -246,7 +282,8 @@ class Comunidad:
             if a:
                 archivo = {"id": a["id"], "nombre": a["nombre"], "bytes": a["bytes"], "imagen": bool(a["imagen"])}
         return {"n": fila["n"], "t": int(fila["t"]), "de": fila["de"], "para": fila["para"],
-                "texto": fila["texto"], "cifrado": fila["cifrado"], "archivo": archivo}
+                "texto": fila["texto"], "cifrado": fila["cifrado"], "archivo": archivo,
+                "editado": int(fila["editado"] or 0)}
 
     def _nuevo(self, uid: str, para: str | None, texto: str = "", cifrado: str = "",
                archivo: str | None = None) -> dict:
@@ -256,7 +293,16 @@ class Comunidad:
         self.db.execute("DELETE FROM mensajes WHERE n <= ?", (n - self.lim.mensajes,))
         m = self.mensaje(self.db.execute("SELECT * FROM mensajes WHERE n=?", (n,)).fetchone())
         self.difundir("mensaje", {"mensaje": m, "autor": self.perfil(uid)}, m)
+        if not archivo:  # los archivos los anota guardar_archivo
+            if para:
+                anotar("directo", n=n, de=uid, para=para, bytes_cifrados=len(cifrado))
+            else:
+                anotar("mensaje", n=n, uid=uid, apodo=self._apodo(uid), texto=texto)
         return m
+
+    def _apodo(self, uid: str) -> str | None:
+        u = self.usuario(uid)
+        return u["apodo"] if u else None
 
     def escribir(self, u: sqlite3.Row, datos: dict, origen: str) -> dict:
         para = self._destino(u, datos.get("para"))
@@ -279,6 +325,40 @@ class Comunidad:
             self.recientes[u["uid"]] = (texto.casefold(), self.reloj())
         return self._nuevo(u["uid"], para, texto, cifrado)
 
+    def editar_mensaje(self, u: sqlite3.Row, n: object, datos: dict) -> dict:
+        """Cambia el texto de un mensaje propio. Los archivos no se editan."""
+        fila = self.db.execute("SELECT * FROM mensajes WHERE n=?", (n,)).fetchone() if isinstance(n, int) else None
+        if not fila or fila["de"] != u["uid"]:
+            raise Rechazo(404, "no existe ese mensaje")
+        if fila["archivo"]:
+            raise Rechazo(400, "los archivos no se pueden editar")
+        if self.reloj() - fila["t"] > self.lim.edicion:
+            raise Rechazo(403, "ya no se puede editar")
+        self.frenar("ed" + u["uid"], 10, 3)
+        texto, cifrado = "", ""
+        if fila["para"]:
+            cifrado = datos.get("cifrado")
+            if not (isinstance(cifrado, str) and cifrado.startswith(CABECERA_AGE)
+                    and len(cifrado) <= self.lim.cifrado):
+                raise Rechazo(400, "un directo debe ir cifrado")
+        else:
+            texto = limpiar(datos.get("texto"), self.lim.texto)
+            if not texto:
+                raise Rechazo(400, "mensaje vacío")
+            if texto == fila["texto"]:
+                # Sin cambios no hay «editado»: se devuelve tal cual, sin avisar a nadie.
+                anotar("edicion-sin-cambios", n=n, uid=u["uid"])
+                return self.mensaje(fila)
+        self.db.execute("UPDATE mensajes SET texto=?, cifrado=?, editado=? WHERE n=?",
+                        (texto, cifrado, self.reloj(), n))
+        m = self.mensaje(self.db.execute("SELECT * FROM mensajes WHERE n=?", (n,)).fetchone())
+        self.difundir("editado", {"mensaje": m}, m)
+        if fila["para"]:
+            anotar("edicion", n=n, uid=u["uid"], directo=True, bytes_cifrados=len(cifrado))
+        else:
+            anotar("edicion", n=n, uid=u["uid"], antes=fila["texto"], despues=texto)
+        return m
+
     # ── archivos ───────────────────────────────────────────────────
     def ocupado(self) -> int:
         return self.db.execute("SELECT COALESCE(SUM(bytes), 0) s FROM archivos").fetchone()["s"]
@@ -295,7 +375,7 @@ class Comunidad:
         destino = self._destino(u, para)
         maximo = self.lim.archivo + (EXTRA_CIFRADO if destino else 0)
         if largo > maximo:
-            raise Rechazo(413, "el archivo supera los 10 MB")
+            raise Rechazo(413, f"el archivo supera los {self.lim.archivo // MIB} MB")
         if self.subido_hoy("uid", u["uid"]) + largo > self.lim.diario:
             raise Rechazo(429, "has llegado a tu límite de hoy", 3600)
         if self.subido_hoy("origen", self.huella("ip" + origen)) + largo > self.lim.diario_direccion:
@@ -316,7 +396,10 @@ class Comunidad:
                          int(imagen), self.reloj()))
         self.db.execute("INSERT INTO subidas VALUES(?,?,?,?)",
                         (u["uid"], self.huella("ip" + origen), len(cuerpo), self.reloj()))
-        return self._nuevo(u["uid"], para, cifrado=cifrado, archivo=ident)
+        m = self._nuevo(u["uid"], para, cifrado=cifrado, archivo=ident)
+        anotar("archivo", n=m["n"], id=ident, uid=u["uid"], para=para, bytes=len(cuerpo), imagen=bool(imagen),
+               nombre=None if para else nombre_de_archivo(nombre))
+        return m
 
     def archivo_para(self, uid: str, ident: str) -> sqlite3.Row:
         a = self.db.execute("SELECT * FROM archivos WHERE id=?", (ident,)).fetchone()
@@ -330,8 +413,10 @@ class Comunidad:
         for f in (self.carpeta / "archivos" / ident, self.carpeta / "archivos" / f"{ident}.mini"):
             f.unlink(missing_ok=True)
 
-    def borrar_mensajes(self, filas: list[sqlite3.Row]) -> None:
+    def borrar_mensajes(self, filas: list[sqlite3.Row], motivo: str = "") -> None:
         for f in filas:
+            anotar("borrado", n=f["n"], de=f["de"], motivo=motivo or None, archivo=f["archivo"],
+                   texto=None if f["para"] else f["texto"])
             if f["archivo"]:
                 self.borrar_archivo(f["archivo"])
             self.db.execute("DELETE FROM mensajes WHERE n=?", (f["n"],))
@@ -341,7 +426,7 @@ class Comunidad:
 
     def caducar(self) -> None:
         limite = self.reloj() - self.lim.caducidad
-        self.borrar_mensajes(self.db.execute("SELECT * FROM mensajes WHERE t < ?", (limite,)).fetchall())
+        self.borrar_mensajes(self.db.execute("SELECT * FROM mensajes WHERE t < ?", (limite,)).fetchall(), "caducidad")
         for a in self.db.execute("SELECT id FROM archivos WHERE t < ?", (limite,)).fetchall():
             self.borrar_archivo(a["id"])
         self.db.execute("DELETE FROM subidas WHERE t < ?", (self.reloj() - 86400,))
@@ -349,6 +434,7 @@ class Comunidad:
                                  (self.reloj() - 3 * self.lim.caducidad,)).fetchall():
             (self.carpeta / "avatares" / u["uid"]).unlink(missing_ok=True)
             self.db.execute("DELETE FROM usuarios WHERE uid=?", (u["uid"],))
+            anotar("usuario-caducado", uid=u["uid"])
 
     def bloquear(self, uid: str, otro: object, si: bool) -> None:
         if not isinstance(otro, str) or otro == uid or not self.usuario(otro):
@@ -357,6 +443,7 @@ class Comunidad:
             self.db.execute("INSERT OR IGNORE INTO bloqueos VALUES(?,?)", (uid, otro))
         else:
             self.db.execute("DELETE FROM bloqueos WHERE uid=? AND otro=?", (uid, otro))
+        anotar("bloqueo" if si else "desbloqueo", uid=uid, otro=otro)
 
     def bloqueados(self, uid: str) -> list[str]:
         return [f["otro"] for f in self.db.execute("SELECT otro FROM bloqueos WHERE uid=?", (uid,))]
@@ -370,8 +457,26 @@ class Comunidad:
             raise Rechazo(403, "cuenta nueva")
         self.db.execute("INSERT OR IGNORE INTO denuncias VALUES(?,?)", (n, u["uid"]))
         total = self.db.execute("SELECT COUNT(*) c FROM denuncias WHERE n=?", (n,)).fetchone()["c"]
+        anotar("denuncia", n=n, uid=u["uid"], autor=fila["de"], total=total)
         if total >= self.lim.denuncias:
-            self.borrar_mensajes([fila])
+            self.borrar_mensajes([fila], "denuncias")
+
+    def escribiendo(self, u: sqlite3.Row, para: object) -> None:
+        """«Está escribiendo…»: solo avisa a quien corresponde y no se guarda nada."""
+        self.frenar("t" + u["uid"], 6, 1.5)
+        destino = para if isinstance(para, str) and para else None
+        if destino and not self.usuario(destino):
+            raise Rechazo(404, "no existe esa persona")
+        self.difundir("escribiendo", {"uid": u["uid"], "para": destino}, {"de": u["uid"], "para": destino})
+
+    def estadisticas(self) -> None:
+        """Una línea con el estado general (cada hora y al arrancar)."""
+        uno = lambda sql: self.db.execute(sql).fetchone()[0]  # noqa: E731
+        db = self.carpeta / "comunidad.db"
+        anotar("estado", usuarios=uno("SELECT COUNT(*) FROM usuarios"), conectados=len(self.flujos),
+               mensajes=uno("SELECT COUNT(*) FROM mensajes"), archivos=uno("SELECT COUNT(*) FROM archivos"),
+               bytes_archivos=self.ocupado(), bytes_db=db.stat().st_size if db.exists() else 0,
+               vetos=uno("SELECT COUNT(*) FROM vetos"))
 
     def moderar(self, accion: str, n: object) -> dict:
         if accion == "estado":
@@ -387,14 +492,16 @@ class Comunidad:
         fila = self.db.execute("SELECT * FROM mensajes WHERE n=?", (n,)).fetchone()
         if not fila:
             raise Rechazo(404, "no existe ese mensaje")
+        anotar("moderacion", accion=accion, n=n)
         if accion == "borrar":
-            self.borrar_mensajes([fila])
+            self.borrar_mensajes([fila], "moderación")
         elif accion == "vetar":
             uid = fila["de"]
             u = self.usuario(uid)
             for clave in (uid, u["origen"] if u else uid):
                 self.db.execute("INSERT OR IGNORE INTO vetos VALUES(?)", (clave,))
-            self.borrar_mensajes(self.db.execute("SELECT * FROM mensajes WHERE de=?", (uid,)).fetchall())
+            anotar("veto", uid=uid, origen=u["origen"] if u else None, apodo=u["apodo"] if u else None)
+            self.borrar_mensajes(self.db.execute("SELECT * FROM mensajes WHERE de=?", (uid,)).fetchall(), "veto")
             for cola in self.flujos.get(uid, []):
                 cola.put_nowait(None)
         else:
@@ -428,6 +535,8 @@ class Comunidad:
         nuevo = uid not in self.flujos
         self.flujos.setdefault(uid, []).append(cola)
         self.origenes[cola] = donde
+        anotar("conexion", uid=uid, apodo=self._apodo(uid), origen=donde[:8],
+               abiertas=len(self.flujos[uid]), conectados=len(self.flujos))
         if nuevo:
             self.presencia()
         return cola
@@ -437,6 +546,7 @@ class Comunidad:
         colas = self.flujos.get(uid, [])
         if cola in colas:
             colas.remove(cola)
+        anotar("desconexion", uid=uid, abiertas=len(colas), conectados=len(self.flujos) - (0 if colas else 1))
         if not colas and self.flujos.pop(uid, None) is not None:
             self.presencia()
 
@@ -483,7 +593,7 @@ def hacer_avatar(cuerpo: bytes) -> bytes:
         with Image.open(io.BytesIO(cuerpo)) as img:
             if img.format not in ("JPEG", "PNG", "WEBP", "GIF"):
                 raise ValueError(img.format)
-            cuadrada = ImageOps.fit(ImageOps.exif_transpose(img).convert("RGBA"), (128, 128))
+            cuadrada = ImageOps.fit(ImageOps.exif_transpose(img).convert("RGBA"), (256, 256), Image.Resampling.LANCZOS)
             salida = io.BytesIO()
             cuadrada.save(salida, "PNG")
             return salida.getvalue()
@@ -493,12 +603,13 @@ def hacer_avatar(cuerpo: bytes) -> bytes:
 
 # ── web ────────────────────────────────────────────────────────────
 CLAVE = web.AppKey("comunidad", Comunidad)
+RECHAZO = web.RequestKey("rechazo", tuple)
 
 
 def crear_app(comunidad: Comunidad, admin: str = "", tras_cloudflare: bool = False,
               latido: float = 10.0) -> web.Application:
     lim = comunidad.lim
-    subiendo = asyncio.Semaphore(4)
+    subiendo = asyncio.Semaphore(2)
 
     def origen(r: web.Request) -> str:
         cf = r.headers.get("CF-Connecting-IP") if tras_cloudflare else None
@@ -521,19 +632,50 @@ def crear_app(comunidad: Comunidad, admin: str = "", tras_cloudflare: bool = Fal
         return datos
 
     async def cuerpo_binario(r: web.Request, maximo: int) -> bytes:
-        trozos, total = [], 0
-        async for trozo in r.content.iter_chunked(65536):
-            total += len(trozo)
-            if total > maximo:
+        # Un solo búfer: con trozos sueltos y un b"".join() el pico sería el doble.
+        cuerpo = bytearray()
+        async for trozo in r.content.iter_chunked(262144):
+            if len(cuerpo) + len(trozo) > maximo:
                 raise Rechazo(413, "demasiado grande")
-            trozos.append(trozo)
-        return b"".join(trozos)
+            cuerpo += trozo
+        return cuerpo
+
+    @web.middleware
+    async def registro_http(request: web.Request, handler):
+        """Una línea por petición (menos /salud, que el contenedor consulta cada minuto, y /escribiendo, que se repite al teclear)."""
+        inicio = time.monotonic()
+        estado, fallo = 500, None
+        try:
+            respuesta = await handler(request)
+            estado = respuesta.status
+            return respuesta
+        except web.HTTPException as e:
+            estado = e.status
+            raise
+        except Exception as e:
+            fallo = e
+            raise
+        finally:
+            if request.path not in ("/salud", "/escribiendo"):
+                try:
+                    uid = comunidad.uid_de(clave(request))
+                except Rechazo:
+                    uid = None
+                campos = dict(metodo=request.method, ruta=request.path, estado=estado, ms=round((time.monotonic() - inicio) * 1000),
+                              uid=uid, origen=comunidad.huella("ip" + origen(request))[:8], bytes=request.content_length)
+                if RECHAZO in request:
+                    campos["motivo"], campos["espera"] = request[RECHAZO]
+                if fallo is not None:
+                    log.error("http %s", json.dumps(campos, ensure_ascii=False), exc_info=fallo)
+                else:
+                    anotar("http", logging.WARNING if estado >= 400 else logging.INFO, **campos)
 
     @web.middleware
     async def errores(request: web.Request, handler):
         try:
             return await handler(request)
         except Rechazo as x:
+            request[RECHAZO] = (x.motivo, x.espera or None)
             cabeceras = {"Retry-After": str(x.espera)} if x.espera else {}
             return web.json_response({"error": x.motivo, "espera": x.espera}, status=x.codigo, headers=cabeceras)
 
@@ -562,6 +704,7 @@ def crear_app(comunidad: Comunidad, admin: str = "", tras_cloudflare: bool = Fal
         comunidad.frenar("a" + u["uid"], 3, 60)
         png = await asyncio.to_thread(hacer_avatar, await cuerpo_binario(r, 2 * MIB))
         (comunidad.carpeta / "avatares" / u["uid"]).write_bytes(png)
+        anotar("avatar", uid=u["uid"], bytes=len(png))
         comunidad.db.execute("UPDATE usuarios SET avatar=avatar+1 WHERE uid=?", (u["uid"],))
         nuevo = comunidad.perfil(u["uid"])
         comunidad.difundir("perfil", {"usuario": nuevo})
@@ -579,6 +722,19 @@ def crear_app(comunidad: Comunidad, admin: str = "", tras_cloudflare: bool = Fal
         u = quien(r)
         m = comunidad.escribir(u, await cuerpo_json(r), origen(r))
         return web.json_response({"mensaje": m})
+
+    async def escribiendo(r):
+        u = quien(r)
+        comunidad.escribiendo(u, (await cuerpo_json(r)).get("para"))
+        return web.json_response({"ok": True})
+
+    async def editar_mensaje(r):
+        u = quien(r)
+        try:
+            n = int(r.match_info["n"])
+        except ValueError:
+            raise Rechazo(404, "no existe ese mensaje") from None
+        return web.json_response({"mensaje": comunidad.editar_mensaje(u, n, await cuerpo_json(r))})
 
     async def subir(r):
         u = quien(r)
@@ -675,6 +831,7 @@ def crear_app(comunidad: Comunidad, admin: str = "", tras_cloudflare: bool = Fal
         async def bucle():
             while True:
                 comunidad.caducar()
+                comunidad.estadisticas()
                 await asyncio.sleep(3600)
 
         tarea = asyncio.create_task(bucle())
@@ -684,18 +841,20 @@ def crear_app(comunidad: Comunidad, admin: str = "", tras_cloudflare: bool = Fal
             await tarea
 
     async def cerrar_flujos(_app):
+        anotar("parada", conectados=len(comunidad.flujos))
         for colas in list(comunidad.flujos.values()):
             for cola in colas:
                 cola.put_nowait(None)
 
-    app = web.Application(middlewares=[errores], client_max_size=lim.archivo + EXTRA_CIFRADO + 1024)
+    app = web.Application(middlewares=[registro_http, errores], client_max_size=lim.archivo + EXTRA_CIFRADO + 1024)
     app[CLAVE] = comunidad
     app.cleanup_ctx.append(limpieza)
     app.on_shutdown.append(cerrar_flujos)
     app.add_routes([
         web.get("/salud", salud), web.get("/reto", reto), web.post("/registro", registro),
         web.put("/perfil", perfil), web.put("/avatar", subir_avatar), web.get("/avatar/{uid}", ver_avatar),
-        web.get("/eventos", eventos), web.post("/mensajes", mensajes), web.post("/archivos", subir),
+        web.get("/eventos", eventos), web.post("/mensajes", mensajes),
+        web.put("/mensajes/{n}", editar_mensaje), web.post("/escribiendo", escribiendo), web.post("/archivos", subir),
         web.get("/archivos/{id}", bajar), web.get("/miniaturas/{id}", miniatura),
         web.post("/denuncias", denuncias), web.post("/bloqueos", bloqueos), web.post("/admin", moderacion),
     ])
@@ -703,7 +862,13 @@ def crear_app(comunidad: Comunidad, admin: str = "", tras_cloudflare: bool = Fal
 
 
 def main() -> None:
-    comunidad = Comunidad(Path(os.environ.get("DATOS", "datos")))
+    carpeta = Path(os.environ.get("DATOS", "datos"))
+    carpeta.mkdir(parents=True, exist_ok=True)
+    configurar_log(carpeta)
+    comunidad = Comunidad(carpeta)
+    anotar("arranque", puerto=os.environ.get("PUERTO", "8787"), cloudflare=os.environ.get("TRAS_CLOUDFLARE") == "1",
+           moderacion=bool(os.environ.get("ADMIN_TOKEN")), archivo_mb=comunidad.lim.archivo // MIB,
+           diario_mb=comunidad.lim.diario // MIB, texto=comunidad.lim.texto, edicion_s=comunidad.lim.edicion)
     app = crear_app(comunidad, os.environ.get("ADMIN_TOKEN", ""),
                     os.environ.get("TRAS_CLOUDFLARE") == "1")
     web.run_app(app, port=int(os.environ.get("PUERTO", "8787")), access_log=None, print=None)

@@ -4,11 +4,12 @@ Perfiles, conectados en tiempo real, chat general, mensajes directos cifrados y 
 
 | Límite | Valor |
 |---|---|
-| Archivo | 10 MB |
-| Subidas por persona | 50 MB al día |
+| Archivo | 90 MB |
+| Subidas por persona | 1 GB al día |
 | Espacio de archivos | 10 GB (los mensajes no cuentan; lleno, se sigue escribiendo) |
 | Caducidad | 30 días |
-| Ritmo | 3 mensajes seguidos y después uno cada 5 s |
+| Mensaje | 2000 caracteres |
+| Ritmo | 8 mensajes seguidos y después uno cada 2 s |
 
 ## Montarlo
 
@@ -30,6 +31,32 @@ la credencial (`cred.json`) y un `config.yml` cuyo `ingress` apunte a `http://co
 `-f compose.yaml -f compose.dominio.yaml` a la orden anterior.
 
 Después, cada equipo usa la dirección de `config/comunidad.url` o la suya en `~/.config/macdots/comunidad.url`.
+
+## Registro (log)
+
+El servidor escribe `/datos/comunidad.log` dentro del contenedor (hora UTC, 20 MB por archivo y 11 archivos
+como máximo) y lo repite en `docker logs`. Una línea por suceso, con claves `clave=valor`:
+
+| Evento | Qué anota |
+|---|---|
+| `arranque`, `parada`, `estado` | configuración al empezar; cada hora: usuarios, conectados, mensajes, archivos, bytes |
+| `http` | cada petición: método, ruta, estado, milisegundos, uid, origen (hash de 8 caracteres), bytes y el motivo si se rechazó |
+| `registro`, `perfil`, `avatar` | altas, cambios de apodo o frase, fotos |
+| `mensaje`, `edicion`, `borrado` | texto del canal general (con el antes y el después de cada edición) y el motivo de cada borrado |
+| `directo` | solo metadatos (quién, a quién, tamaño). **El contenido va cifrado y nunca se anota** |
+| `archivo` | quién, tamaño, tipo y nombre (los nombres de los directos van cifrados y no se anotan) |
+| `denuncia`, `bloqueo`, `moderacion`, `veto` | todo lo de seguridad |
+| `conexion`, `desconexion` | quién entra y sale del tiempo real |
+
+Las direcciones nunca salen en claro: solo un hash de 8 caracteres, el mismo con el que el servidor ya las vetaba.
+Los fallos inesperados llevan el traceback completo (nivel `ERROR`).
+
+```sh
+./ver-log.sh                 # últimas 200 líneas
+./ver-log.sh -f              # en vivo
+./ver-log.sh buscar edicion  # en todo el historial
+./ver-log.sh descargar       # copia el log a ./comunidad-log/
+```
 
 ## Moderar
 

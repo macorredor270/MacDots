@@ -18,7 +18,7 @@ services:
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    mem_limit: 256m
+    mem_limit: 768m
     pids_limit: 128
     logging:
       options: { max-size: 1m, max-file: "2" }

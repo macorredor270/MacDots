@@ -107,15 +107,15 @@ class Cuentas(Base):
 
 
 class Ritmo(Base):
-    async def test_tres_seguidos_y_luego_uno_cada_cinco_segundos(self):
+    async def test_ocho_seguidos_y_luego_uno_cada_dos_segundos(self):
         await self.alta("ana")
-        for i in range(3):
+        for i in range(8):
             self.assertEqual((await self.decir("ana", f"m{i}"))[0], 200)
-        codigo, datos, cabeceras = await self.decir("ana", "m3")
-        self.assertEqual((codigo, datos["espera"], cabeceras["Retry-After"]), (429, 5, "5"))
-        self.avanzar(5)
-        self.assertEqual((await self.decir("ana", "m3"))[0], 200)
-        self.assertEqual((await self.decir("ana", "m4"))[0], 429)
+        codigo, datos, cabeceras = await self.decir("ana", "m8")
+        self.assertEqual((codigo, datos["espera"], cabeceras["Retry-After"]), (429, 2, "2"))
+        self.avanzar(2)
+        self.assertEqual((await self.decir("ana", "m8"))[0], 200)
+        self.assertEqual((await self.decir("ana", "m9"))[0], 429)
 
     async def test_no_repite_el_mismo_texto(self):
         await self.alta("ana")
@@ -142,6 +142,136 @@ class CuentaNueva(Base):
         self.avanzar(15)
         self.assertEqual((await self.subir("ana", b"x"))[0], 200)
         self.assertEqual(self.c.saludo(self.c.uid_de(K["ana"]))["espera"], 0)
+
+
+class Edicion(Base):
+    async def test_editar_un_mensaje_propio_lo_cambia_y_avisa(self):
+        await self.alta("ana")
+        await self.alta("beto")
+        _, datos, _ = await self.decir("ana", "hola mundo")
+        n = datos["mensaje"]["n"]
+        cola = self.c.conectar(self.c.uid_de(K["beto"]), "1.2.3.4")
+        while not cola.empty():
+            cola.get_nowait()
+        codigo, datos, _ = await self.pedir("PUT", f"/mensajes/{n}", "ana", json={"texto": "hola   a todos"})
+        self.assertEqual(codigo, 200)
+        self.assertEqual((datos["mensaje"]["texto"], bool(datos["mensaje"]["editado"])), ("hola a todos", True))
+        evento, cuerpo = cola.get_nowait()
+        self.assertEqual((evento, cuerpo["mensaje"]["texto"]), ("editado", "hola a todos"))
+        saludo = self.c.saludo(self.c.uid_de(K["beto"]))
+        self.assertEqual([m["texto"] for m in saludo["mensajes"] if m["n"] == n], ["hola a todos"])
+
+    async def test_no_se_edita_lo_ajeno_ni_vacio_ni_con_el_plazo_vencido(self):
+        await self.alta("ana")
+        await self.alta("beto")
+        n = (await self.decir("ana", "uno"))[1]["mensaje"]["n"]
+        self.assertEqual((await self.pedir("PUT", f"/mensajes/{n}", "beto", json={"texto": "x"}))[0], 404)
+        self.assertEqual((await self.pedir("PUT", f"/mensajes/{n}", "ana", json={"texto": "   "}))[0], 400)
+        self.assertEqual((await self.pedir("PUT", "/mensajes/abc", "ana", json={"texto": "x"}))[0], 404)
+        self.avanzar(7200 - 20)  # aún dentro de las dos horas
+        self.assertEqual((await self.pedir("PUT", f"/mensajes/{n}", "ana", json={"texto": "a tiempo"}))[0], 200)
+        self.avanzar(30)
+        self.assertEqual((await self.pedir("PUT", f"/mensajes/{n}", "ana", json={"texto": "tarde"}))[0], 403)
+
+    async def test_si_el_texto_no_cambia_no_sale_editado(self):
+        await self.alta("ana")
+        n = (await self.decir("ana", "igual"))[1]["mensaje"]["n"]
+        _, datos, _ = await self.pedir("PUT", f"/mensajes/{n}", "ana", json={"texto": "  igual "})
+        self.assertEqual(datos["mensaje"]["editado"], 0)
+        _, datos, _ = await self.pedir("PUT", f"/mensajes/{n}", "ana", json={"texto": "distinto"})
+        self.assertTrue(datos["mensaje"]["editado"])
+
+    async def test_un_archivo_no_se_edita(self):
+        await self.alta("ana")
+        _, datos, _ = await self.subir("ana", b"x")
+        n = datos["mensaje"]["n"]
+        self.avanzar()
+        self.assertEqual((await self.pedir("PUT", f"/mensajes/{n}", "ana", json={"texto": "x"}))[0], 400)
+
+
+class Escribiendo(Base):
+    def _colas(self, *quienes):
+        colas = [self.c.conectar(self.c.uid_de(K[q]), "9.9.9.9") for q in quienes]
+        for cola in colas:  # fuera los avisos de «conectados»: solo importa lo de escribir
+            while not cola.empty():
+                cola.get_nowait()
+        return colas
+
+    async def test_en_el_general_lo_ven_todos_y_en_un_directo_solo_el_otro(self):
+        ana = await self.alta("ana")
+        beto = await self.alta("beto")
+        await self.alta("carla")
+        b, c = self._colas("beto", "carla")
+        self.assertEqual((await self.pedir("POST", "/escribiendo", "ana", json={}))[0], 200)
+        self.assertEqual(b.get_nowait(), ("escribiendo", {"uid": ana, "para": None}))
+        self.assertEqual(c.get_nowait()[0], "escribiendo")
+        self.assertEqual((await self.pedir("POST", "/escribiendo", "ana", json={"para": beto}))[0], 200)
+        self.assertEqual(b.get_nowait()[1]["para"], beto)
+        self.assertTrue(c.empty())
+
+    async def test_un_bloqueado_no_se_entera_y_el_ritmo_tiene_tope(self):
+        ana = await self.alta("ana")
+        beto = await self.alta("beto")
+        await self.pedir("POST", "/bloqueos", "beto", json={"uid": ana, "bloquear": True})
+        (b,) = self._colas("beto")
+        await self.pedir("POST", "/escribiendo", "ana", json={})
+        self.assertTrue(b.empty())
+        codigos = [(await self.pedir("POST", "/escribiendo", "ana", json={}))[0] for _ in range(10)]
+        self.assertIn(429, codigos)
+        self.assertEqual((await self.pedir("POST", "/escribiendo", "beto", json={"para": "0" * 16}))[0], 404)
+
+
+class Registro(Base):
+    """El .log: qué se anota y, sobre todo, qué no."""
+
+    async def test_anota_mensajes_ediciones_rechazos_y_peticiones(self):
+        with self.assertLogs("comunidad", "INFO") as capturado:
+            await self.alta("ana")
+            n = (await self.decir("ana", "texto publico 123"))[1]["mensaje"]["n"]
+            await self.pedir("PUT", f"/mensajes/{n}", "ana", json={"texto": "texto corregido"})
+            await self.pedir("PUT", "/mensajes/999", "ana", json={"texto": "x"})
+            await self.pedir("GET", "/salud")
+        todo = "\n".join(capturado.output)
+        self.assertIn('registro uid=', todo)
+        self.assertIn(f'mensaje n={n} ', todo)
+        self.assertIn('texto="texto publico 123"', todo)
+        self.assertIn('edicion n=%d' % n, todo)
+        self.assertIn('antes="texto publico 123" despues="texto corregido"', todo)
+        self.assertIn('estado=404', todo)
+        self.assertIn('motivo="no existe ese mensaje"', todo)
+        self.assertNotIn("ruta=\"/salud\"", todo)  # el latido del contenedor no hace ruido
+
+    async def test_un_directo_no_deja_su_contenido_ni_la_direccion_en_claro(self):
+        ana = await self.alta("ana")
+        beto = await self.alta("beto")
+        secreto = CABECERA_AGE + "\nSECRETO-NO-DEBE-SALIR\n-----END AGE ENCRYPTED FILE-----"
+        with self.assertLogs("comunidad", "INFO") as capturado:
+            codigo, _, _ = await self.decir("ana", "", para=beto, cifrado=secreto)
+            self.assertEqual(codigo, 200)
+        todo = "\n".join(capturado.output)
+        self.assertIn("directo n=", todo)
+        self.assertNotIn("SECRETO-NO-DEBE-SALIR", todo)
+        self.assertNotIn("127.0.0.1", todo)
+        self.assertIn(ana, todo)
+
+
+class ArchivosGrandes(Base):
+    """Con los límites de verdad (no los diminutos de arriba): entran 80 MB, 91 MB no."""
+    limites = dict(bits=8)
+
+    async def test_ochenta_megas_entran_y_noventa_y_uno_no(self):
+        await self.alta("ana")
+        codigo, datos, _ = await self.subir("ana", b"x" * (91 * 1024 * 1024))
+        self.assertEqual(codigo, 413)
+        self.assertIn("90 MB", datos["error"])
+        self.avanzar()
+        self.assertEqual((await self.subir("ana", b"x" * (80 * 1024 * 1024)))[0], 200)
+
+    async def test_mensaje_largo_de_2000_caracteres(self):
+        await self.alta("ana")
+        codigo, datos, _ = await self.decir("ana", "a" * 2500)
+        self.assertEqual(codigo, 200)
+        self.assertEqual(len(datos["mensaje"]["texto"]), 2000)
 
 
 class Archivos(Base):
@@ -217,7 +347,7 @@ class Imagenes(Base):
         _, datos, _ = await self.pedir("PUT", "/avatar", "ana", data=png.getvalue())
         self.assertEqual(datos["yo"]["avatar"], 1)
         _, cuerpo, _ = await self.pedir("GET", f"/avatar/{uid}", "ana")
-        self.assertEqual(Image.open(io.BytesIO(cuerpo)).size, (128, 128))
+        self.assertEqual(Image.open(io.BytesIO(cuerpo)).size, (256, 256))
 
 
 class Directos(Base):
