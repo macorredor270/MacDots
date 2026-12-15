@@ -107,9 +107,11 @@ fn distintos(origen: &Path, destino: &str) -> Vec<String> {
 /// Tema, detección de sistemas y `splash` en un solo cambio y un solo menú nuevo.
 fn ajustar_grub(ctx: &mut Ctx, animacion: bool) {
     let actual = fs::read_to_string(GRUB_DEFAULT).unwrap_or_default();
-    let seguro = grub::arranque_seguro();
+    // Con arranque seguro el tema solo funciona si el GRUB que arranca lleva
+    // dentro sus módulos (insmod está prohibido); se comprueba en su imagen.
+    let seguro = grub::arranque_seguro() && !grub::tema_con_arranque_seguro();
     if seguro {
-        ctx.aviso("arranque seguro activado: GRUB no admite el tema, lo dejo sin él");
+        ctx.aviso("arranque seguro activado y tu GRUB no lleva dentro los módulos del tema: lo dejo sin él");
     }
     let (tema, mut cambiado) = if seguro {
         (false, false)

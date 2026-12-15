@@ -56,6 +56,117 @@ pub fn arranque_seguro() -> bool {
         .any(|e| fs::read(e.path()).is_ok_and(|v| v.last() == Some(&1)))
 }
 
+/// Módulos que el tema necesita. Con arranque seguro GRUB no carga módulos
+/// sueltos (`insmod` está prohibido), así que tienen que ir dentro de la imagen.
+const MODULOS_DEL_TEMA: [&str; 5] = ["gfxmenu", "gfxterm", "png", "font", "all_video"];
+
+/// Nombres de los módulos incrustados en una imagen EFI de GRUB: sección PE
+/// `mods` → `grub_module_info` («mimg») → cada objeto ELF y su `.modname`.
+fn modulos_incrustados(imagen: &[u8]) -> Option<Vec<String>> {
+    let u16_ = |d: &[u8], o: usize| Some(u16::from_le_bytes(d.get(o..o + 2)?.try_into().ok()?));
+    let u32_ = |d: &[u8], o: usize| Some(u32::from_le_bytes(d.get(o..o + 4)?.try_into().ok()?));
+    let u64_ = |d: &[u8], o: usize| Some(u64::from_le_bytes(d.get(o..o + 8)?.try_into().ok()?));
+
+    let pe = u32_(imagen, 0x3c)? as usize;
+    let secciones = u16_(imagen, pe + 6)? as usize;
+    let tabla = pe + 24 + u16_(imagen, pe + 20)? as usize;
+    let mods = (0..secciones).find_map(|i| {
+        let s = tabla + 40 * i;
+        let nombre = imagen.get(s..s + 8)?;
+        if nombre.split(|b| *b == 0).next()? != b"mods" {
+            return None;
+        }
+        let tam = u32_(imagen, s + 16)? as usize;
+        let ini = u32_(imagen, s + 20)? as usize;
+        imagen.get(ini..ini + tam)
+    })?;
+    if u32_(mods, 0)? != 0x676d_696d {
+        return None;
+    }
+    let (mut p, fin) = (u64_(mods, 8)? as usize, (u64_(mods, 16)? as usize).min(mods.len()));
+    let mut nombres = Vec::new();
+    while p + 8 <= fin {
+        let (tipo, tam) = (u32_(mods, p)?, u32_(mods, p + 4)? as usize);
+        if tam < 8 {
+            break;
+        }
+        // Tipo 0: módulo ELF.
+        if let (0, Some(elf)) = (tipo, mods.get(p + 8..p + tam)) {
+            let shoff = u64_(elf, 0x28)? as usize;
+            let (shent, shnum, shstr) = (
+                u16_(elf, 0x3a)? as usize,
+                u16_(elf, 0x3c)? as usize,
+                u16_(elf, 0x3e)? as usize,
+            );
+            let sec = |j: usize| {
+                let b = shoff + j * shent;
+                Some((u32_(elf, b)? as usize, u64_(elf, b + 24)? as usize, u64_(elf, b + 32)? as usize))
+            };
+            let (_, str_off, _) = sec(shstr)?;
+            for j in 0..shnum {
+                let (n, off, tam) = sec(j)?;
+                let nombre = elf.get(str_off + n..)?.split(|b| *b == 0).next()?;
+                if nombre == b".modname" {
+                    let m = elf.get(off..off + tam)?.split(|b| *b == 0).next()?;
+                    nombres.push(String::from_utf8_lossy(m).into_owned());
+                }
+            }
+        }
+        p += tam;
+    }
+    Some(nombres)
+}
+
+/// Ruta del cargador de la entrada BootCurrent, dentro de la ESP (`\EFI\X\Y.EFI`).
+fn cargador_actual(efibootmgr: &str) -> Option<String> {
+    let actual = efibootmgr.lines().find_map(|l| l.strip_prefix("BootCurrent:"))?.trim();
+    let linea = efibootmgr.lines().find(|l| l.starts_with(&format!("Boot{actual}")))?;
+    let i = linea.find(")/\\")? + 2;
+    let ruta = &linea[i..];
+    let fin = ruta.to_ascii_lowercase().find(".efi")? + 4;
+    Some(ruta[..fin].to_string())
+}
+
+/// Busca una ruta de la ESP sin distinguir mayúsculas (FAT no las distingue).
+fn en_esp(esp: &Path, ruta: &str) -> Option<PathBuf> {
+    let mut p = esp.to_path_buf();
+    for parte in ruta.split('\\').filter(|s| !s.is_empty()) {
+        p = fs::read_dir(&p)
+            .ok()?
+            .flatten()
+            .find(|e| e.file_name().to_string_lossy().eq_ignore_ascii_case(parte))?
+            .path();
+    }
+    Some(p)
+}
+
+/// ¿El GRUB que ha arrancado este equipo puede dibujar el tema con arranque
+/// seguro? Sí, si lleva dentro los módulos del tema (por ejemplo, el GRUB que
+/// arranca a través de shim con los módulos incrustados). Si no se puede
+/// saber, se responde que no, como antes.
+pub fn tema_con_arranque_seguro() -> bool {
+    let Some(ruta) = cargador_actual(&orden("efibootmgr", &[])) else {
+        return false;
+    };
+    ["/boot", "/boot/efi", "/efi"].iter().any(|esp| {
+        let Some(mut archivo) = en_esp(Path::new(esp), &ruta) else {
+            return false;
+        };
+        // shim arranca el grubx64.efi de su misma carpeta.
+        let nombre = archivo.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+        if nombre.starts_with("shim") {
+            match archivo.parent().and_then(|d| en_esp(d, "grubx64.efi")) {
+                Some(g) => archivo = g,
+                None => return false,
+            }
+        }
+        fs::read(&archivo)
+            .ok()
+            .and_then(|d| modulos_incrustados(&d))
+            .is_some_and(|m| MODULOS_DEL_TEMA.iter().all(|x| m.iter().any(|y| y == x)))
+    })
+}
+
 /// Alto en píxeles de la pantalla integrada del portátil, si la hay.
 pub fn alto_del_panel() -> Option<u32> {
     fs::read_dir("/sys/class/drm")
@@ -504,5 +615,30 @@ mod tests {
         let g = "A=1\nGRUB_DISABLE_OS_PROBER=true\n";
         assert_eq!(si_falta(g, "GRUB_DISABLE_OS_PROBER", "false"), g);
         assert_eq!(si_falta("A=1\n", "B", "2"), "A=1\nB=2\n");
+    }
+
+    #[test]
+    fn cargador_de_la_entrada_actual() {
+        let e = "BootCurrent: 0001\nBootOrder: 0001,0000\n\
+                 Boot0000* CachyOS\tHD(1,GPT,3afa,0x800,0x200000)/\\EFI\\CACHYOS\\GRUBX64.EFI\n\
+                 Boot0001* CachyOS Secure Boot\tHD(1,GPT,3afa,0x800,0x200000)/\\EFI\\cachyos-shim\\shimx64.efi\n";
+        assert_eq!(cargador_actual(e).as_deref(), Some("\\EFI\\cachyos-shim\\shimx64.efi"));
+        assert_eq!(cargador_actual("BootCurrent: 0002\n"), None);
+    }
+
+    #[test]
+    fn modulos_de_una_imagen_que_no_es_grub() {
+        assert_eq!(modulos_incrustados(b"MZ"), None);
+        assert_eq!(modulos_incrustados(&[]), None);
+    }
+
+    /// Con una imagen real de GRUB (si este equipo la tiene) salen sus módulos.
+    #[test]
+    fn modulos_de_un_grub_real() {
+        let Ok(d) = fs::read("/boot/EFI/cachyos-shim/grubx64.efi") else {
+            return;
+        };
+        let m = modulos_incrustados(&d).expect("sección mods");
+        assert!(m.iter().any(|x| x == "gfxmenu"), "{m:?}");
     }
 }

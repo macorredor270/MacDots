@@ -310,7 +310,10 @@ fn ssh(ctx: &mut Ctx, activar: bool) -> bool {
                 let _ = ctx.run("systemctl", &["reload", "sshd"], true);
             }
         }
-        let _ = ctx.run("systemctl", &["disable", "--now", "sshguard"], true);
+        // Solo si está instalado: si no, systemctl falla y saldría como aviso sin motivo.
+        if which("sshguard").is_some() {
+            let _ = ctx.run("systemctl", &["disable", "--now", "sshguard"], true);
+        }
         ctx.ok("SSH vuelve a su configuración normal");
         return true;
     }
