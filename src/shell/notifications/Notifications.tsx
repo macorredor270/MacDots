@@ -147,8 +147,8 @@ function Card({ note, onClose }: { note: Note; onClose: () => void }) {
           ellipsize={Pango.EllipsizeMode.END}
           label={`${note.app}  ${note.time}`}
         />
-        <button cssClasses={["notif-close"]} onClicked={onClose}>
-          <label label="✕" />
+        <button cssClasses={["notif-close"]} tooltipText={tx("Cerrar")} onClicked={onClose}>
+          <image iconName="window-close-symbolic" pixelSize={12} />
         </button>
       </box>
       <label

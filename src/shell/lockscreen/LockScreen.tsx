@@ -14,7 +14,7 @@ import app from "ags/gtk4/app"
 import { PROJECT_DIR } from "../../services/state"
 import { mediaState, mediaPlayPause } from "../../services/media"
 import { userSettings } from "../../services/settings"
-import { type Note, dismissNotification, history } from "../notifications/Notifications"
+import { type Note, clearNotifications, dismissNotification, history } from "../notifications/Notifications"
 
 const SCRIPTS_DIR = `${PROJECT_DIR}/scripts`
 const PASS_SCRIPT = `${SCRIPTS_DIR}/check_pass.py`
@@ -128,6 +128,13 @@ function LockNote({ note }: { note: Note }) {
       <box spacing={8}>
         <label cssClasses={["lk-note-app"]} xalign={0} hexpand ellipsize={Pango.EllipsizeMode.END} label={note.app} />
         <label cssClasses={["lk-note-time"]} label={note.time} />
+        <button
+          cssClasses={["lk-note-close"]}
+          tooltipText={tx("Descartar notificación")}
+          onClicked={() => dismissNotification(note.id)}
+        >
+          <image iconName="window-close-symbolic" pixelSize={12} />
+        </button>
       </box>
       <label
         cssClasses={["lk-note-title"]}
@@ -438,15 +445,26 @@ function LockNotes({ fit }: { fit: LockFit }) {
             </For>
           </box>
         </FadeScroll>
-        <button
-          cssClasses={["lk-note-more"]}
-          halign={Gtk.Align.CENTER}
-          visible={more((m) => m.n > 0 || m.up)}
-          tooltipText={more((m) => (m.n > 0 ? tx("Ver más") : tx("Volver arriba")))}
-          onClicked={() => (more.get().n > 0 ? nav?.pageDown() : nav?.toTop())}
-        >
-          <label label={more((m) => (m.n > 0 ? tx("y {0} más", m.n) : tx("Volver arriba")))} />
-        </button>
+        <box halign={Gtk.Align.CENTER} spacing={8} visible={shown((l) => l.length > 0)}>
+          <button
+            cssClasses={["lk-note-more"]}
+            visible={more((m) => m.n > 0 || m.up)}
+            tooltipText={more((m) => (m.n > 0 ? tx("Ver más") : tx("Volver arriba")))}
+            onClicked={() => (more.get().n > 0 ? nav?.pageDown() : nav?.toTop())}
+          >
+            <label label={more((m) => (m.n > 0 ? tx("y {0} más", m.n) : tx("Volver arriba")))} />
+          </button>
+          <button
+            cssClasses={["lk-note-more", "lk-note-clear"]}
+            tooltipText={tx("Borrar todas las notificaciones")}
+            onClicked={clearNotifications}
+          >
+            <box spacing={6}>
+              <image iconName="edit-clear-all-symbolic" pixelSize={13} />
+              <label label={tx("Borrar todas")} />
+            </box>
+          </button>
+        </box>
       </box>
     </box>
   )
