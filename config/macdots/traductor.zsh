@@ -13,6 +13,7 @@ _mac_route() {
   local linea=$1
   reply=(zsh "$linea")
   [[ -z ${linea//[[:space:]]/} ]] && return
+  (( ${#linea} > 512 )) || [[ $linea == *$'\n'* ]] && return
 
   if [[ $linea == (#b)[[:space:]]#(bash|fish):[[:space:]]##(*) ]]; then
     reply=($match[1] "$match[2]")
