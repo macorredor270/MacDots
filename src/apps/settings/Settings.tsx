@@ -622,7 +622,7 @@ export function Settings(monitor: Gdk.Monitor) {
                 tooltipText={tx("Cerrar (Esc)")}
                 onClicked={() => closeSettingsModal()}
               >
-                <label label="×" />
+                <image iconName="window-close-symbolic" pixelSize={14} />
               </button>
             </centerbox>
 
