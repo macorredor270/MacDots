@@ -13,14 +13,15 @@ use crossterm::event::{
 };
 use serde_json::{Value, json};
 
-use super::adjuntos::{contenido, rutas};
 use super::art::{arte, cuadro};
+use super::attachments::{contenido, rutas};
 use super::charts::{epoch, tarjeta};
 use super::edit::{Editor, filas, posiciones};
-use super::formulario::Formulario;
-use super::lista::{Lista, Paso};
+use super::form::Formulario;
+use super::list::{Lista, Paso};
 use super::panels::{Pregunta, sugerencias};
 use super::prefs;
+use super::preview::Vista;
 use super::sessions;
 use super::status::{git, tok};
 use super::text::{
@@ -30,12 +31,11 @@ use super::ui::{
     AMBER, BASE, CORAL, DIM, GREY, Pantalla, ROJO, Raton, VERDE, WHITE, agotado, at, barra, caja,
     cortar, emitir, falta, nivel, tam, uso,
 };
-use super::vista::Vista;
 use crate::util;
 
-#[path = "funciones.rs"]
-mod funciones;
-use funciones::{Accion, Espera, leer_historial, mencion, tarea, uuid};
+#[path = "functions.rs"]
+mod functions;
+use functions::{Accion, Espera, leer_historial, mencion, tarea, uuid};
 
 /// Why the chat loop ends.
 enum Salida {

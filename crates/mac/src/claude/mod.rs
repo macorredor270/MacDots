@@ -1,17 +1,17 @@
 //! Claude Code in the terminal: home screen, chat, sessions and status line.
 
-mod adjuntos;
 mod art;
+mod attachments;
 mod charts;
 pub mod chat;
 mod edit;
-mod formulario;
+mod form;
 pub mod home;
-mod lista;
+mod list;
 mod panels;
 mod prefs;
+mod preview;
 pub mod sessions;
 pub mod status;
 mod text;
 mod ui;
-mod vista;
