@@ -61,12 +61,16 @@ struct Person {
 impl Server {
     fn start() -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
-        let number = NEXT.fetch_add(1, Ordering::Relaxed);
-        let dir = env::temp_dir().join(format!("macdots-contract-{}-{number}", std::process::id()));
-        let port = {
-            let free = TcpListener::bind("127.0.0.1:0").unwrap();
-            free.local_addr().unwrap().port()
+        let id = std::process::id();
+        // Below the ports the system hands out: another test or curl could take those meanwhile.
+        let (number, port) = loop {
+            let number = NEXT.fetch_add(1, Ordering::Relaxed);
+            let port = u16::try_from(20_000 + id % 12_000 + number).unwrap();
+            if TcpListener::bind(("127.0.0.1", port)).is_ok() {
+                break (number, port);
+            }
         };
+        let dir = env::temp_dir().join(format!("macdots-contract-{id}-{number}"));
         let command = env::var("CONTRACT_SERVER")
             .unwrap_or_else(|_| env!("CARGO_BIN_EXE_macdots-server").into());
         let mut words = command.split_whitespace();
