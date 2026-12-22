@@ -2,13 +2,14 @@
 //! shell commands and the requests it makes to the engine.
 
 use std::fmt::Write as _;
-use std::io::Write;
+use std::io::{BufRead, BufReader, Write};
 
 use super::*;
 
 /// What a pending control request was for.
 pub enum Espera {
-    Uso { mostrar: bool },
+    Uso,
+    Contexto,
     Btw(String),
     Cancelar(String),
     Archivos(String),
@@ -29,6 +30,7 @@ pub enum Accion {
     },
     Escribir(String),
     Modelo(String),
+    Esfuerzo(usize),
 }
 
 pub const AYUDA: &str = "\
@@ -37,7 +39,23 @@ tab / shift+tab modo · ctrl+o ver todo · ctrl+t tareas · ctrl+b a segundo pla
 ctrl+r buscar historial · @ archivo · ! comando · ↑ historial o quitar de la cola
 ctrl+u/k/w cortar · ctrl+y pegar · ctrl+_ deshacer · ctrl+s apartar · ctrl+g editor
 alt+p modelo · alt+t pensamiento · shift+↑/↓ esfuerzo
-/resume /rewind /rename /copy /export /btw /tasks /stop /usage";
+/usage /context /config /effort /mcp /output-style /skill-doctor /list-agents
+/resume /rewind /rename /copy /export /btw /tasks /stop";
+
+/// Commands a second engine can answer: without arguments they only report.
+const APARTE: [&str; 11] = [
+    "/usage",
+    "/config",
+    "/mcp",
+    "/output-style",
+    "/autocompact",
+    "/advisor",
+    "/list-agents",
+    "/skill-doctor",
+    "/agents",
+    "/reload-skills",
+    "/reload-plugins",
+];
 
 const ESFUERZOS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 
@@ -79,6 +97,21 @@ pub fn mencion(t: &[char], cur: usize) -> Option<(usize, String)> {
         .rposition(|c| c.is_whitespace())
         .map_or(0, |i| i + 1);
     (inicio < cur && t[inicio] == '@').then(|| (inicio, t[inicio + 1..cur].iter().collect()))
+}
+
+/// The control answer about context, in the shape the card reads.
+fn contexto_de(d: &Value) -> Value {
+    let agentes: Vec<Value> = d["agents"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|a| json!({"agent_type": a["agentType"], "tokens": a["tokens"]}))
+        .collect();
+    json!({"model": d["model"], "total_tokens": d["totalTokens"],
+        "raw_max_tokens": d["rawMaxTokens"], "percentage": d["percentage"],
+        "categories": d["categories"], "memory_files": d["memoryFiles"],
+        "mcp_tools": d["mcpTools"], "skills": d["skills"]["skillFrontmatter"],
+        "agents": agentes})
 }
 
 /// Applies a task tool call to the checklist.
@@ -132,7 +165,10 @@ impl Chat {
                 self.aviso(r["error"].as_str().unwrap_or("modo no disponible"));
             }
             _ if !ok => self.aviso(r["error"].as_str().unwrap_or("error")),
-            Some(Espera::Uso { mostrar }) => self.recibir_uso(datos, mostrar),
+            Some(Espera::Uso) => self.recibir_uso(datos),
+            Some(Espera::Contexto) => {
+                self.tarjeta_propia("context", json!({"context_usage": contexto_de(datos)}), "")
+            }
             Some(Espera::Btw(pregunta)) => {
                 let t = datos["response"].as_str().unwrap_or("sin respuesta");
                 let t = limpio(&format!("**btw** {pregunta}\n\n{t}"));
@@ -188,13 +224,16 @@ impl Chat {
                             .collect()
                     };
                     self.comandos = pares(&datos["commands"], "name");
-                    self.modelos = pares(&datos["models"], "value");
+                    // a plugin reload lists commands but no models
+                    if datos["models"].is_array() {
+                        self.modelos = pares(&datos["models"], "value");
+                    }
                 }
             }
         }
     }
 
-    fn recibir_uso(&mut self, datos: &Value, mostrar: bool) {
+    fn recibir_uso(&mut self, datos: &Value) {
         let mut planes = vec![];
         for (etiqueta, clave) in [("5h", "five_hour"), ("7d", "seven_day")] {
             let w = &datos["rate_limits"][clave];
@@ -203,21 +242,9 @@ impl Chat {
                 planes.push((etiqueta, p.round() as i64, fin));
             }
         }
-        if planes.is_empty() {
-            if mostrar {
-                self.aviso("el plan no informa de límites ahora mismo");
-            }
-            return;
+        if !planes.is_empty() {
+            self.uso = planes;
         }
-        if mostrar {
-            let mut t = String::from("**Uso del plan**\n");
-            for &(v, p, r) in &planes {
-                let _ = writeln!(t, "- {v}: {p}% usado · se renueva en {}", falta(r));
-            }
-            self.bloques.push(Bloque::nuevo(Tipo::Nota, t));
-            self.subir = 0;
-        }
-        self.uso = planes;
     }
 
     /// Commands the chat answers itself. false when `texto` is not one of them.
@@ -239,10 +266,20 @@ impl Chat {
             "/bypassPermissions" => self.cambiar_modo("bypassPermissions"),
             "/model" | "/models" if resto.is_empty() => self.elegir_modelo(),
             "/model" => self.poner_modelo(resto),
-            "/usage" if self.ocupado => self.pedir(
-                json!({"subtype": "get_usage", "skip_behaviors": true}),
-                Espera::Uso { mostrar: true },
-            ),
+            "/context" => self.pedir(json!({"subtype": "get_context_usage"}), Espera::Contexto),
+            "/effort" if resto.is_empty() => self.elegir_esfuerzo(),
+            "/effort" if resto == "auto" || ESFUERZOS.contains(&resto) => {
+                self.poner_esfuerzo(resto)
+            }
+            o if resto.is_empty() && APARTE.contains(&o) => {
+                // the reload has to happen in this session too; the other engine draws it
+                match o {
+                    "/reload-skills" => self.control(json!({"subtype": "reload_skills"})),
+                    "/reload-plugins" => self.control(json!({"subtype": "reload_plugins"})),
+                    _ => {}
+                }
+                self.preguntar_aparte(o);
+            }
             "/btw" if !resto.is_empty() => {
                 self.aviso("preguntando aparte…");
                 self.pedir(
@@ -266,7 +303,7 @@ impl Chat {
                     None => self.aviso("uso: /stop N, con el número de /tasks"),
                 }
             }
-            "/?" => self.aviso(AYUDA),
+            "/?" | "/help" => self.ayuda(),
             _ => return false,
         }
         true
@@ -291,11 +328,105 @@ impl Chat {
             .nivel
             .saturating_add_signed(paso)
             .min(ESFUERZOS.len() - 1);
-        self.nivel = i;
-        self.control(
-            json!({"subtype": "apply_flag_settings", "settings": {"effortLevel": ESFUERZOS[i]}}),
-        );
-        self.aviso(format!("esfuerzo: {}", ESFUERZOS[i]));
+        self.poner_esfuerzo(ESFUERZOS[i]);
+    }
+
+    fn poner_esfuerzo(&mut self, nivel: &str) {
+        let valor = match ESFUERZOS.iter().position(|e| *e == nivel) {
+            Some(i) => {
+                self.nivel = i;
+                json!(nivel)
+            }
+            // auto: back to the model's own default
+            None => Value::Null,
+        };
+        self.control(json!({"subtype": "apply_flag_settings", "settings": {"effortLevel": valor}}));
+        self.aviso(format!("esfuerzo: {nivel}"));
+    }
+
+    fn elegir_esfuerzo(&mut self) {
+        let items = ESFUERZOS
+            .iter()
+            .enumerate()
+            .map(|(i, e)| {
+                let largo = "▮".repeat(i + 1);
+                let actual = if i == self.nivel { "  ●" } else { "" };
+                (format!("{e:<7} {largo}{actual}"), Accion::Esfuerzo(i))
+            })
+            .collect();
+        self.lista = Some(Lista::nueva("Esfuerzo", items));
+    }
+
+    fn tarjeta_propia(&mut self, nombre: &str, mut datos: Value, texto: &str) {
+        datos["local_command_run"] = json!({"command": nombre});
+        self.bloques
+            .push(Bloque::nuevo(Tipo::Comando(datos), texto.to_string()));
+        self.subir = 0;
+    }
+
+    pub(super) fn ayuda(&mut self) {
+        self.tarjeta_propia("ayuda", json!({}), AYUDA);
+    }
+
+    /// Starts the command engine unless it is already running.
+    pub(super) fn lanzar_aparte(&mut self) {
+        if self.aparte.is_some() {
+            return;
+        }
+        let mut cmd = Command::new(&self.claude);
+        cmd.args(["-p", "--verbose", "--no-session-persistence"])
+            .args(["--input-format", "stream-json"])
+            .args(["--output-format", "stream-json"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        if self.restringido {
+            cmd.args(["--setting-sources", "user", "--strict-mcp-config"]);
+        }
+        let Ok(mut hijo) = cmd.spawn() else {
+            return;
+        };
+        let (Some(entrada), Some(salida)) = (hijo.stdin.take(), hijo.stdout.take()) else {
+            return;
+        };
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            for linea in BufReader::new(salida).lines().map_while(Result::ok) {
+                if let Ok(v) = serde_json::from_str(&linea)
+                    && tx.send(Msg::Aparte(v)).is_err()
+                {
+                    return;
+                }
+            }
+        });
+        self.aparte = Some((hijo, entrada));
+    }
+
+    fn preguntar_aparte(&mut self, orden: &str) {
+        let v = json!({"type": "user", "message": {"role": "user", "content": orden}});
+        // a second try in case the engine of an earlier command is gone
+        for _ in 0..2 {
+            self.lanzar_aparte();
+            let Some((hijo, entrada)) = &mut self.aparte else {
+                break;
+            };
+            if writeln!(entrada, "{v}")
+                .and_then(|_| entrada.flush())
+                .is_ok()
+            {
+                return;
+            }
+            let _ = hijo.wait();
+            self.aparte = None;
+        }
+        self.aviso(format!("no se pudo ejecutar {orden}"));
+    }
+
+    pub(super) fn recibir_aparte(&mut self, m: Value) {
+        if m["type"] == "assistant" && m["local_command_run"].is_object() {
+            self.recibir(m);
+            self.subir = 0;
+        }
     }
 
     pub(super) fn pensamiento(&mut self) {
@@ -365,6 +496,7 @@ impl Chat {
                 self.ed.pegar(&t);
             }
             Accion::Modelo(m) => self.poner_modelo(&m),
+            Accion::Esfuerzo(i) => self.poner_esfuerzo(ESFUERZOS[i]),
             Accion::Punto(uuid) => {
                 let opcion = |t: &str, chat, codigo| {
                     let uuid = uuid.clone();
@@ -482,7 +614,8 @@ impl Chat {
             .enumerate()
             .map(|(i, t)| format!("{}. {}", i + 1, t.1))
             .collect();
-        self.aviso(format!("{}\n/stop N para parar una", t.join("\n")));
+        let texto = format!("{}\n\n/stop N para parar una", t.join("\n"));
+        self.tarjeta_propia("tasks", json!({}), &texto);
     }
 
     pub(super) fn tarea_del_motor(&mut self, m: &Value) {
@@ -750,6 +883,17 @@ impl Chat {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn context_answer_fills_the_card() {
+        let d = json!({"totalTokens": 5, "rawMaxTokens": 100, "percentage": 5,
+            "agents": [{"agentType": "coder", "tokens": 2}],
+            "skills": {"skillFrontmatter": [{"name": "web", "tokens": 3}]}});
+        let c = contexto_de(&d);
+        assert_eq!(c["raw_max_tokens"], 100);
+        assert_eq!(c["agents"][0]["agent_type"], "coder");
+        assert_eq!(c["skills"][0]["name"], "web");
+    }
 
     #[test]
     fn history_is_per_folder_without_repeats() {

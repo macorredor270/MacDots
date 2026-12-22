@@ -13,7 +13,7 @@ use super::ui::{
 pub fn tarjeta(m: &Value, texto: &str, n: usize) -> Vec<String> {
     let nombre = limpio(m["local_command_run"]["command"].as_str().unwrap_or("?"));
     let dentro = n.saturating_sub(2);
-    let cuerpo = if m["usage_report"]["rate_limits"]["limits"].is_array() {
+    let cuerpo = if m["usage_report"].is_object() {
         uso(&m["usage_report"], texto, dentro)
     } else if m["context_usage"]["categories"].is_array() {
         contexto(&m["context_usage"], dentro)
@@ -76,6 +76,25 @@ fn uso(datos: &Value, texto: &str, n: usize) -> Vec<String> {
             .map_or_else(String::new, |t| format!("reinicia en {}", falta(t)));
         let p = l["percent"].as_f64().unwrap_or(0.0).round() as i64;
         out.push(fila(&nombre, p, 10, n, &cola));
+    }
+    // the engine sometimes sends no limits, only the sentences that state them
+    let sin_datos = out.is_empty();
+    for l in texto.lines().filter(|_| sin_datos) {
+        if let Some((nombre, resto)) = l.strip_prefix("Current ").and_then(|l| l.split_once(": "))
+            && let Some((p, resto)) = resto.split_once("% used")
+            && let Ok(p) = p.parse::<i64>()
+        {
+            let nombre = match nombre {
+                "session" => "sesión 5h",
+                "week (all models)" => "semana",
+                otro => otro,
+            };
+            let cola = resto.split_once("resets ").map_or_else(String::new, |r| {
+                let cuando = r.1.split(" (").next().unwrap_or("");
+                format!("reinicia {cuando}")
+            });
+            out.push(fila(nombre, p, 10, n, &cola));
+        }
     }
     // the advice below the limits only comes as text
     for l in texto.lines().map(str::trim) {
@@ -356,6 +375,13 @@ mod tests {
         assert!(tarjeta(&c, "", 10).join("\n").contains("skills"));
         let p = json!({"local_command_run": {"command": "effort"}});
         assert!(tarjeta(&p, "Usage: /effort", 60)[1].contains("Usage"));
+        let sin = json!({"local_command_run": {"command": "usage"},
+            "usage_report": {"rate_limits": {"limits": null}}});
+        let t = "Current session: 83% used · 2h · resets Dec 22, 12:20pm (Europe/Madrid)";
+        let salida = tarjeta(&sin, t, 70).join("\n");
+        for s in ["sesión 5h", "83%", "reinicia Dec 22, 12:20pm"] {
+            assert!(salida.contains(s), "{s}");
+        }
         for (linea, pieza) in [
             ("Usage: /effort <low|max>", " max "),
             ("  autoScroll=true|false", " false "),

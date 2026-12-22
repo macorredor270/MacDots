@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -33,7 +33,7 @@ use crate::util;
 
 #[path = "funciones.rs"]
 mod funciones;
-use funciones::{AYUDA, Accion, Espera, leer_historial, mencion, tarea, uuid};
+use funciones::{Accion, Espera, leer_historial, mencion, tarea, uuid};
 
 /// Why the chat loop ends.
 enum Salida {
@@ -253,6 +253,10 @@ struct Chat {
     nivel: usize,
     sin_pensar: bool,
     vista: Option<Vista>,
+    /// second engine, with no conversation, that answers commands while the first one works
+    aparte: Option<(Child, ChildStdin)>,
+    claude: PathBuf,
+    restringido: bool,
     /// (screen row, block) of the conversation as last drawn
     zonas: Vec<(usize, usize)>,
     /// screen rows of the input box
@@ -552,7 +556,7 @@ impl Chat {
                 self.mirar_git();
                 self.pedir(
                     json!({"subtype": "get_usage", "skip_behaviors": true}),
-                    Espera::Uso { mostrar: false },
+                    Espera::Uso,
                 );
                 let ventana = m["modelUsage"]
                     .as_object()
@@ -1096,7 +1100,7 @@ impl Chat {
             KeyCode::Char('t') if ctrl => self.ver_tareas = !self.ver_tareas,
             KeyCode::Char('r') if ctrl => self.buscar_historial(),
             KeyCode::Char('b') if ctrl => self.a_segundo_plano(),
-            KeyCode::Char('?') if self.ed.t.is_empty() => self.aviso(AYUDA),
+            KeyCode::Char('?') if self.ed.t.is_empty() => self.ayuda(),
             KeyCode::Up
                 if posiciones(&self.ed.t, self.ancho.saturating_sub(6))[self.ed.cur].0 == 0
                     && (self.ed.t.is_empty() || self.en_historia.is_some()) =>
@@ -1167,6 +1171,10 @@ impl Chat {
                     (self.menu, self.menu_cerrado, self.en_historia) = (0, false, None);
                 }
                 self.buscar_archivos();
+                // ready before Enter, so the first command is instant too
+                if self.ed.t.first() == Some(&'/') {
+                    self.lanzar_aparte();
+                }
             }
         }
     }
@@ -1229,6 +1237,8 @@ impl Chat {
 
 enum Msg {
     Claude(Value),
+    /// from the engine that only runs commands
+    Aparte(Value),
     Fin(String),
     Tty(Event),
     Shell(String, String, bool),
@@ -1405,6 +1415,9 @@ pub fn abrir(inicio: Inicio) -> Result<(), String> {
         archivos: vec![],
         consulta: None,
         nivel: 1,
+        aparte: None,
+        claude: claude.clone(),
+        restringido,
         sin_pensar: false,
         vista: None,
         zonas: vec![],
@@ -1454,6 +1467,7 @@ pub fn abrir(inicio: Inicio) -> Result<(), String> {
             for msg in std::iter::once(primero).chain(rx.try_iter().take(500)) {
                 match msg {
                     Msg::Claude(v) => chat.recibir(v),
+                    Msg::Aparte(v) => chat.recibir_aparte(v),
                     Msg::Fin(err) => {
                         chat.vivo = false;
                         chat.ocupado = false;
@@ -1497,6 +1511,11 @@ pub fn abrir(inicio: Inicio) -> Result<(), String> {
     }
     // closing stdin ends claude; anything still unanswered stays denied
     drop(chat.entrada);
+    if let Some((mut h, _)) = chat.aparte.take() {
+        // it holds nothing, so it can be stopped at once
+        let _ = h.kill();
+        let _ = h.wait();
+    }
     use std::os::unix::process::CommandExt;
     match chat.salida {
         Some(Salida::Clasico) => {

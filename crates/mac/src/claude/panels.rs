@@ -8,7 +8,7 @@ use super::text::{envolver, limpio};
 use super::ui::{CORAL, DIM, GREY, WHITE, cortar};
 
 /// Commands handled here rather than by the engine.
-pub const PROPIOS: [(&str, &str); 8] = [
+pub const PROPIOS: [(&str, &str); 17] = [
     ("model", "cambiar de modelo"),
     ("plan", "modo plan (admite texto detrás)"),
     ("manual", "preguntar antes de cada permiso"),
@@ -16,6 +16,15 @@ pub const PROPIOS: [(&str, &str); 8] = [
     ("auto", "modo automático"),
     ("bypassPermissions", "saltarse todos los permisos"),
     ("clasico", "abrir esta sesión en la interfaz original"),
+    ("resume", "retomar otra sesión"),
+    ("rewind", "volver a un punto anterior"),
+    ("rename", "renombrar la sesión"),
+    ("copy", "copiar la última respuesta"),
+    ("export", "guardar la conversación en un archivo"),
+    ("btw", "preguntar aparte sin cortar el turno"),
+    ("tasks", "tareas en marcha"),
+    ("stop", "parar una tarea (número de /tasks)"),
+    ("help", "atajos y comandos"),
     ("salir", "cerrar el chat"),
 ];
 
