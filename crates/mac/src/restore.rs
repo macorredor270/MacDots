@@ -1,7 +1,7 @@
 //! `mac restaurar`: vuelve a dejar el escritorio como estaba antes de MacDots
 //! (Omarchy, otra configuración o tus dotfiles) usando la copia del instalador.
 //!
-//! Nunca borra: lo que hay ahora se aparta en `~/.dotfiles-antes-de-restaurar-FECHA/`.
+//! Nunca borra: lo que hay ahora se aparta en `~/.dotfiles-before-restore-FECHA/`.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -9,27 +9,9 @@ use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::util;
+use macdots_proto::system;
 
-/// Lo que solo crea MacDots en el sistema (igual que en el instalador).
-const SISTEMA_PROPIO: [&str; 16] = [
-    "etc/sddm.conf.d/zz-macdots.conf",
-    "etc/grub.d/99_macdots",
-    "etc/mkinitcpio.conf.d/90-macdots-plymouth.conf",
-    "etc/mkinitcpio.conf.d/99-mac-nvidia.conf",
-    "etc/modprobe.d/99-wifi-rendimiento.conf",
-    "etc/modprobe.d/mt7925e.conf",
-    "etc/modprobe.d/nvidia-dotfiles.conf",
-    "etc/sysctl.d/99-macdots-usb.conf",
-    "etc/systemd/journald.conf.d/20-macdots-usb.conf",
-    "etc/systemd/system/max-performance.service",
-    "etc/systemd/system/scx-sched.service",
-    "etc/systemd/system/display-manager.service",
-    "etc/systemd/system/getty@tty1.service.d",
-    "etc/snapper/configs/root",
-    "etc/sysctl.d/99-macdots-seguridad.conf",
-    "etc/ssh/sshd_config.d/50-macdots.conf",
-];
+use crate::util;
 
 /// Lo que MacDots gestiona en `~/.config` (igual que en el instalador).
 const PROPIAS: [&str; 22] = [
@@ -53,7 +35,7 @@ const PROPIAS: [&str; 22] = [
     "starship.toml",
     "mimeapps.list",
     "code-flags.conf",
-    "comunidad.url",
+    "community.url",
     "systemd",
 ];
 
@@ -247,7 +229,7 @@ fn servicios_usuario(home: &Path, copia: &Copia) {
         .filter(|u| u.ends_with(".service") || u.ends_with(".socket") || u.ends_with(".timer"))
         .collect();
     let registro =
-        fs::read_to_string(home.join(".local/state/dotfiles/conflictos")).unwrap_or_default();
+        fs::read_to_string(home.join(".local/state/dotfiles/conflicts")).unwrap_or_default();
     let tocados: BTreeSet<&str> = registro
         .lines()
         .filter_map(|l| {
@@ -531,7 +513,8 @@ fn restaurar_sistema(home: &Path, copia: &Copia, guardado: &Path) -> Result<(), 
     let nuevos = leer_tar(&copia.tar, &format!("{ficha}/sistema-nuevo.txt"));
     let nuevos: Vec<&str> = nuevos
         .lines()
-        .filter(|l| SISTEMA_PROPIO.contains(l))
+        .map(system::current)
+        .filter(|l| system::OWN.contains(l))
         .collect();
 
     // Servicios que solo pone MacDots.
@@ -610,7 +593,7 @@ fn restaurar_sistema(home: &Path, copia: &Copia, guardado: &Path) -> Result<(), 
         let nuevos: Vec<&String> = ahora.difference(&antes).collect();
         let faltan: Vec<&String> = antes.difference(&ahora).collect();
         let informe = home.join(format!(
-            ".dotfiles-antes-de-restaurar-{}-paquetes.txt",
+            ".dotfiles-before-restore-{}-paquetes.txt",
             copia.fecha
         ));
         let txt = format!(
@@ -692,7 +675,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let en_copia: BTreeSet<String> = entradas.iter().filter_map(|m| raiz(m)).collect();
     // Lo que creó MacDots y no estaba en la copia también se aparta.
     let instalado =
-        fs::read_to_string(home.join(".local/state/dotfiles/instalado")).unwrap_or_default();
+        fs::read_to_string(home.join(".local/state/dotfiles/installed")).unwrap_or_default();
     let prefijo = format!("{}/", home.display());
     let mut instaladas: BTreeSet<String> = instalado
         .lines()
@@ -700,7 +683,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         .collect();
     // Lo que apartó la fase «Otros escritorios» también vuelve.
     let conflictos =
-        fs::read_to_string(home.join(".local/state/dotfiles/conflictos")).unwrap_or_default();
+        fs::read_to_string(home.join(".local/state/dotfiles/conflicts")).unwrap_or_default();
     instaladas.extend(
         conflictos
             .lines()
@@ -737,7 +720,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         );
     }
     println!(
-        "Lo que hay ahora ({} elementos) se aparta, sin borrar nada, en ~/.dotfiles-antes-de-restaurar-*/",
+        "Lo que hay ahora ({} elementos) se aparta, sin borrar nada, en ~/.dotfiles-before-restore-*/",
         presentes.len()
     );
     if sistema {
@@ -754,7 +737,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     }
 
     let ahora = util::output_trim("date", &["+%Y%m%d-%H%M%S"]).unwrap_or_else(|| "ahora".into());
-    let guardado = home.join(format!(".dotfiles-antes-de-restaurar-{ahora}"));
+    let guardado = home.join(format!(".dotfiles-before-restore-{ahora}"));
     let mut fallos = 0;
     for r in &presentes {
         if let Err(e) = apartar(&home.join(r), &guardado, r) {

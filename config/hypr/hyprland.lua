@@ -8,10 +8,12 @@ package.path = dir .. "?.lua;" .. package.path
 local function optional(name)
     local file = io.open(dir .. name, "r")
     if file then file:close(); dofile(dir .. name) end
+    return file ~= nil
 end
 
--- Cada PC tiene sus pantallas en equipo.lua (lo genera el instalador y no va al repo).
-optional("equipo.lua")
+-- Cada PC tiene sus pantallas en machine.lua (lo genera el instalador y no va al repo).
+-- El segundo es su nombre en 1.x, hasta que el instalador lo pase al nuevo.
+if not optional("machine.lua") then optional("equipo.lua") end
 -- Las demás, a su resolución nativa y mayor frecuencia ("preferred" deja muchas a 60 Hz).
 hl.monitor({ output = "", mode = "highres", position = "auto", scale = "auto" })
 

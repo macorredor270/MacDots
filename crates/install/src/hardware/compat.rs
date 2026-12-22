@@ -1,6 +1,6 @@
 //! Lista de compatibilidad: antes de instalar dice cómo le fue a otros con el
 //! mismo modelo; al terminar manda, sin datos personales, cómo fue aquí.
-//! Se apaga con "no" en ~/.config/macdots/informes o MACDOTS_SIN_INFORMES=1.
+//! Se apaga con "no" en ~/.config/macdots/reports o MACDOTS_SIN_INFORMES=1.
 
 use std::fs;
 use std::io::Write as _;
@@ -109,7 +109,7 @@ fn arranque() -> &'static str {
 
 pub fn activado(home: &Path) -> bool {
     std::env::var_os("MACDOTS_SIN_INFORMES").is_none()
-        && fs::read_to_string(home.join(".config/macdots/informes"))
+        && fs::read_to_string(home.join(".config/macdots/reports"))
             .map_or(true, |t| t.trim() != "no")
 }
 
@@ -119,8 +119,8 @@ fn servidor(ctx: &Ctx) -> Option<String> {
         return Some(propio.trim_end_matches('/').to_string());
     }
     [
-        ctx.home.join(".config/macdots/comunidad.url"),
-        ctx.repo.join("config/comunidad.url"),
+        ctx.home.join(".config/macdots/community.url"),
+        ctx.repo.join("config/community.url"),
     ]
     .iter()
     .filter_map(|p| fs::read_to_string(p).ok())
@@ -204,7 +204,7 @@ pub fn enviar(ctx: &mut Ctx) {
 }
 
 fn fases_pendientes(home: &Path) -> Vec<String> {
-    fs::read_to_string(home.join(".local/state/macdots/instalacion.tsv"))
+    fs::read_to_string(home.join(".local/state/macdots/install.tsv"))
         .unwrap_or_default()
         .lines()
         .filter_map(|l| l.split_once('\t').map(|(f, _)| f.to_string()))
@@ -256,7 +256,7 @@ fn mandar(ctx: &Ctx, resultado: &str) -> bool {
     let ok = hijo.wait().is_ok_and(|s| s.success());
     if ok {
         // Cada versión cuenta una vez por equipo; la barra no lo repite.
-        let marca = ctx.home.join(".local/state/macdots/contado");
+        let marca = ctx.home.join(".local/state/macdots/reported");
         let _ = fs::create_dir_all(ctx.home.join(".local/state/macdots"));
         let _ = fs::write(marca, env!("CARGO_PKG_VERSION"));
     }
@@ -283,7 +283,7 @@ pub fn cli(args: &[String]) -> i32 {
         return 0;
     }
     let hecho =
-        fs::read_to_string(ctx.home.join(".local/state/macdots/contado")).unwrap_or_default();
+        fs::read_to_string(ctx.home.join(".local/state/macdots/reported")).unwrap_or_default();
     if hecho.trim() == env!("CARGO_PKG_VERSION") {
         return 0;
     }

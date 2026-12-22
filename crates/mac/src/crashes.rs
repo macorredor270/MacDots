@@ -1,6 +1,6 @@
 //! `mac fallos enviar`: manda al servidor de MacDots los errores nuevos de la
 //! shell, sin datos personales. Se apaga escribiendo "no" en
-//! ~/.config/macdots/informes (Ajustes → Diagnóstico).
+//! ~/.config/macdots/reports (Ajustes → Diagnóstico).
 
 use std::collections::HashSet;
 use std::fs;
@@ -20,7 +20,7 @@ pub struct Fallo {
 }
 
 pub fn activado(home: &Path) -> bool {
-    fs::read_to_string(home.join(".config/macdots/informes")).map_or(true, |t| t.trim() != "no")
+    fs::read_to_string(home.join(".config/macdots/reports")).map_or(true, |t| t.trim() != "no")
 }
 
 /// Errores de QML (`@modules/x.qml[12:3]: TypeError: …`) y pánicos de `macd`, sin repetir.
@@ -171,7 +171,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         return Ok(());
     };
     // Solo lo nuevo desde la última vez; si el registro se vació, desde el principio.
-    let marca = estado_dir(&home).join("fallos.pos");
+    let marca = estado_dir(&home).join("crashes.pos");
     let antes: usize = fs::read_to_string(&marca)
         .ok()
         .and_then(|t| t.trim().parse().ok())

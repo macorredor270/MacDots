@@ -70,7 +70,7 @@ pub fn set_language(id: &str) -> Event {
     let save = || {
         let id = known(id).ok_or_else(|| format!("unknown language: {id}"))?;
         let dir = paths::config_dir().ok_or("HOME is not set")?;
-        files::write(&dir.join("idioma"), &format!("{id}\n"))?;
+        files::write(&dir.join("language"), &format!("{id}\n"))?;
         load()
     };
     answer(save())
@@ -137,7 +137,7 @@ fn read(path: &Path) -> Result<Option<Map<String, Value>>, String> {
 
 /// The language chosen in the settings; otherwise the one of the system.
 fn language() -> String {
-    let chosen = paths::config_dir().and_then(|dir| fs::read_to_string(dir.join("idioma")).ok());
+    let chosen = paths::config_dir().and_then(|dir| fs::read_to_string(dir.join("language")).ok());
     let system = ["LC_ALL", "LC_MESSAGES", "LANG"]
         .iter()
         .find_map(|name| env::var(name).ok().filter(|value| !value.is_empty()));

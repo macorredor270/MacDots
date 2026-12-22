@@ -1,10 +1,10 @@
 #!/usr/bin/env sh
-# Prueba de actualizar.sh: ninguna de estas situaciones puede dejar un equipo sin actualizarse.
-# Uso: sh tests/actualizador.sh   (ACTUALIZAR=ruta prueba otra versión del script)
+# Prueba de update.sh: ninguna de estas situaciones puede dejar un equipo sin actualizarse.
+# Uso: sh tests/updater.sh   (ACTUALIZAR=ruta prueba otra versión del script)
 set -u
 
 raiz=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
-script=${ACTUALIZAR:-$raiz/actualizar.sh}
+script=${ACTUALIZAR:-$raiz/update.sh}
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
 
@@ -32,20 +32,20 @@ preparar() {
   equipo=$caso/OtraCarpeta
   mkdir -p "$caso"
   git init -q -b main "$dev"
-  cp "$script" "$dev/actualizar.sh"
-  printf '#!/usr/bin/env sh\ntouch "$(dirname -- "$0")/../instalado"\n' >"$dev/instalar.sh"
-  chmod +x "$dev/actualizar.sh" "$dev/instalar.sh"
+  cp "$script" "$dev/update.sh"
+  printf '#!/usr/bin/env sh\ntouch "$(dirname -- "$0")/../instalado"\n' >"$dev/install.sh"
+  chmod +x "$dev/update.sh" "$dev/install.sh"
   printf 'uno\n' >"$dev/config.txt"
   git -C "$dev" add -A
   autor -C "$dev" commit -qm v1
   git clone -q "$dev" "$equipo"
   printf 'dos\n' >"$dev/config.txt"
   printf 'nuevo\n' >"$dev/añadido.txt"
-  printf '# versión nueva del propio actualizador\n' >>"$dev/actualizar.sh"
+  printf '# versión nueva del propio actualizador\n' >>"$dev/update.sh"
   git -C "$dev" add -A
   autor -C "$dev" commit -qm v2
 }
-actualizar() { "$equipo/actualizar.sh" >"$caso/salida" 2>&1; }
+actualizar() { "$equipo/update.sh" >"$caso/salida" 2>&1; }
 al_dia() { [ "$(git -C "$equipo" rev-parse HEAD)" = "$(git -C "$dev" rev-parse HEAD)" ]; }
 termina_bien() {
   comprobar "llega a la última versión" al_dia
@@ -55,12 +55,28 @@ termina_bien() {
 echo "cambios locales y archivo suelto que choca"
 preparar sucio
 
-printf 'mio\n' >>"$equipo/instalar.sh"
+printf 'mio\n' >>"$equipo/install.sh"
 printf 'mi archivo\n' >"$equipo/añadido.txt"
 actualizar
 termina_bien
-comprobar "conserva mi cambio" contiene "$equipo/instalar.sh" mio
-comprobar "aparta mi archivo" grep -rq "mi archivo" "$HOME/.macdots-apartados"
+comprobar "conserva mi cambio" contiene "$equipo/install.sh" mio
+comprobar "aparta mi archivo" grep -rq "mi archivo" "$HOME/.macdots-set-aside"
+
+echo "un equipo con 1.x, que usa los nombres antiguos"
+preparar uno
+cp "$raiz/instalar.sh" "$raiz/actualizar.sh" "$dev/"
+git -C "$dev" add -A
+autor -C "$dev" commit -qm nombres
+git -C "$equipo" mv update.sh actualizar.sh
+git -C "$equipo" mv install.sh instalar.sh
+sed -i 's/install\.sh/instalar.sh/g' "$equipo/actualizar.sh"
+autor -C "$equipo" commit -qam 1.x
+ln -s "$equipo/actualizar.sh" "$caso/enlace"
+"$caso/enlace" >"$caso/salida" 2>&1
+termina_bien
+rm -f "$caso/instalado"
+"$caso/enlace" >"$caso/salida" 2>&1
+comprobar "el nombre antiguo sigue actualizando" test -f "$caso/instalado"
 
 echo "mi cambio choca con la versión nueva"
 preparar choque
@@ -95,7 +111,7 @@ autor -C "$equipo" commit -qam principal
 autor -C "$equipo" merge -q otra >/dev/null 2>&1
 actualizar
 termina_bien
-comprobar "guarda el conflicto en un parche" sh -c 'cat "$1"/*/mis-cambios.patch | grep -q principal' _ "$HOME/.macdots-apartados"
+comprobar "guarda el conflicto en un parche" sh -c 'cat "$1"/*/my-changes.patch | grep -q principal' _ "$HOME/.macdots-set-aside"
 
 echo "copia que no salió de ese repositorio"
 preparar ajena
@@ -118,7 +134,7 @@ comprobar "lo dice" contiene "$caso/salida" "No pude conectar"
 echo "lo que el botón no puede hacer sin contraseña"
 preparar boton
 mkdir -p "$equipo/scripts" "$equipo/packages" "$equipo/src" "$caso/bin"
-cp "$raiz/scripts/completar.sh" "$equipo/scripts/"
+cp "$raiz/scripts/finish-install.sh" "$equipo/scripts/"
 printf 'uno\n' >"$equipo/packages/pacman.txt"
 printf '#!/bin/sh\nprintf "%%s" "$FALTAN"\n' >"$caso/bin/pacman"
 printf '#!/bin/sh\nshift\nexec "$@"\n' >"$caso/bin/setsid"
@@ -128,17 +144,17 @@ git -C "$equipo" add -A
 autor -C "$equipo" commit -qm base
 completar() { # variables..., sin argumentos para el script
   rm -f "$caso/terminal"
-  env PATH="$caso/bin:$PATH" WAYLAND_DISPLAY=w FALTAN= "$@" sh "$equipo/scripts/completar.sh" >/dev/null 2>&1
+  env PATH="$caso/bin:$PATH" WAYLAND_DISPLAY=w FALTAN= "$@" sh "$equipo/scripts/finish-install.sh" >/dev/null 2>&1
 }
 abre() { test -f "$caso/terminal"; }
 no_abre() { ! abre; }
 completar MACDOTS_GUI=1
 comprobar "sin instalación apuntada, abre terminal" abre
 comprobar "la terminal no hereda el modo sin contraseña" grep -qx limpio "$caso/terminal"
-env PATH="$caso/bin:$PATH" sh "$equipo/scripts/completar.sh" --simular
+env PATH="$caso/bin:$PATH" sh "$equipo/scripts/finish-install.sh" --simular
 completar MACDOTS_GUI=1
 comprobar "una simulación no cuenta como instalada" abre
-env PATH="$caso/bin:$PATH" sh "$equipo/scripts/completar.sh" --si
+env PATH="$caso/bin:$PATH" sh "$equipo/scripts/finish-install.sh" --si
 completar MACDOTS_GUI=1
 comprobar "todo al día, no molesta" no_abre
 completar MACDOTS_GUI=1 FALTAN=algo
@@ -152,23 +168,23 @@ printf 'dos\n' >"$equipo/packages/pacman.txt"
 autor -C "$equipo" commit -qam paquetes
 completar MACDOTS_GUI=1
 comprobar "cambió el sistema, abre terminal" abre
-completar_falta() { env PATH="$caso/bin:$PATH" FALTAN="${1:-}" sh "$equipo/scripts/completar.sh" --falta; }
+completar_falta() { env PATH="$caso/bin:$PATH" FALTAN="${1:-}" sh "$equipo/scripts/finish-install.sh" --falta; }
 comprobar "--falta: hay cambios de sistema sin aplicar" completar_falta
-env PATH="$caso/bin:$PATH" sh "$equipo/scripts/completar.sh" --si
-comprobar "--falta: recién instalado, nada" sh -c '! env PATH="$1:$PATH" FALTAN= sh "$2" --falta' _ "$caso/bin" "$equipo/scripts/completar.sh"
+env PATH="$caso/bin:$PATH" sh "$equipo/scripts/finish-install.sh" --si
+comprobar "--falta: recién instalado, nada" sh -c '! env PATH="$1:$PATH" FALTAN= sh "$2" --falta' _ "$caso/bin" "$equipo/scripts/finish-install.sh"
 printf 'tres\n' >"$equipo/packages/pacman.txt"
 autor -C "$equipo" commit -qam mas
 completar MACDOTS_GUI=1 MACDOTS_SISTEMA=1
 comprobar "con contraseña en la ventana no abre terminal" no_abre
 completar MACDOTS_GUI=1
 comprobar "y deja el sistema apuntado como aplicado" no_abre
-mkdir -p "$HOME/.local/state/macdots" && touch "$HOME/.local/state/macdots/sin-clave"
+mkdir -p "$HOME/.local/state/macdots" && touch "$HOME/.local/state/macdots/no-password"
 printf 'cuatro\n' >"$equipo/packages/pacman.txt"
 autor -C "$equipo" commit -qam otra
 completar MACDOTS_GUI=1 MACDOTS_SISTEMA=1
 completar MACDOTS_GUI=1
 comprobar "si canceló la contraseña, sigue pendiente" abre
-comprobar "instalar.sh lo llama al terminar" contiene "$raiz/instalar.sh" 'scripts/completar.sh'
+comprobar "install.sh lo llama al terminar" contiene "$raiz/install.sh" 'scripts/finish-install.sh'
 
 [ "$fallos" = 0 ] && echo "actualizador: todo bien" && exit 0
 echo "actualizador: $fallos comprobaciones fallan"

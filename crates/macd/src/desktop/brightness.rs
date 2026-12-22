@@ -18,7 +18,7 @@ pub fn dim(on: bool) -> Event {
         let now = read(CLASS.as_ref());
         let before = paths::state_dir()
             .ok_or("HOME is not set")?
-            .join("brillo-antes");
+            .join("brightness-before");
         if on {
             if let Some(percent) = now.filter(|percent| *percent > SAVING) {
                 files::write(&before, &percent.to_string())?;

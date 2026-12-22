@@ -34,7 +34,7 @@ fn carpeta(relativa: &str) -> Result<PathBuf, String> {
 fn ficha_grabacion() -> PathBuf {
     std::env::var_os("XDG_RUNTIME_DIR")
         .map_or_else(std::env::temp_dir, PathBuf::from)
-        .join("macdots-grabando")
+        .join("macdots-recording")
 }
 
 /// PID de la grabación en curso, comprobando que sigue siendo el grabador

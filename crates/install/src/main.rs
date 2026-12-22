@@ -388,8 +388,8 @@ fn mostrar_banner(ctx: &mut Ctx) {
     let h_px = 16usize;
     let h_rows = h_px / 2;
     let tc = supports_truecolor();
-    let spin_frames = 54usize;
-    let shimmer_frames = 14usize;
+    let spin_frames = 26usize;
+    let shimmer_frames = 6usize;
     let mut preloaded: Vec<Vec<String>> = Vec::with_capacity(spin_frames + shimmer_frames + 2);
 
     // Giro 3D completo de 360° con ease-out cuártico + leve inclinación de perspectiva
@@ -424,7 +424,7 @@ fn mostrar_banner(ctx: &mut Ctx) {
         return;
     }
 
-    // 3) Reproducir la animación 3D ya precargada a ~60 fps (~1.1 s)
+    // 3) Reproducir la animación 3D ya precargada a ~60 fps (~0,5 s)
     for frame in &preloaded {
         if write!(out, "\x1b[{h_rows}A").is_err() {
             return;
@@ -440,7 +440,7 @@ fn mostrar_banner(ctx: &mut Ctx) {
         thread::sleep(Duration::from_millis(16));
     }
 
-    // 4) Frame final nítido + subtítulo Geist + pausa obligatoria de 2 segundos
+    // 4) Frame final nítido + subtítulo Geist
     if write!(out, "\x1b[{h_rows}A").is_err() {
         return;
     }
@@ -453,7 +453,6 @@ fn mostrar_banner(ctx: &mut Ctx) {
     let _ = out.flush();
 
     ctx.log_line("== MAC · MacDots ==");
-    thread::sleep(Duration::from_secs(2));
 }
 
 fn main() {
@@ -655,7 +654,7 @@ fn preflight(ctx: &mut Ctx) -> Result<(), String> {
         } else {
             ctx.fallo("sin sudo: se saltan los pasos de sistema");
             if std::env::var_os("MACDOTS_SISTEMA").is_some() {
-                let _ = fs::write(ctx.home.join(".local/state/macdots/sin-clave"), "");
+                let _ = fs::write(ctx.home.join(".local/state/macdots/no-password"), "");
             }
             ctx.do_paquetes = false;
             ctx.do_sistema = false;
@@ -692,6 +691,7 @@ fn preflight(ctx: &mut Ctx) -> Result<(), String> {
 fn instalar(ctx: &mut Ctx) -> Result<(), String> {
     mostrar_banner(ctx);
     preflight(ctx)?;
+    migrate::fase_migrar(ctx);
     ctx.log_line(&format!(
         "== {} · {}",
         ctx.stamp,

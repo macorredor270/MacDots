@@ -4,7 +4,7 @@ zmodload zsh/zpty
 raiz=${0:A:h:h}
 zpty prueba zsh -f -i
 envia() { zpty -w prueba "$1"; sleep 0.6 }
-envia "setopt HIST_IGNORE_SPACE; PS1='> '; HISTSIZE=100; source $raiz/config/macdots/traductor.zsh"
+envia "setopt HIST_IGNORE_SPACE; PS1='> '; HISTSIZE=100; source $raiz/config/macdots/shell-compat.zsh"
 envia 'declare -A m; m[x]=hola; echo "resultado-bash ${m[x]} ${!m[@]}"'
 envia 'set -gx MAC_PRUEBA valor-de-fish'
 envia 'echo "persistida=$MAC_PRUEBA"'

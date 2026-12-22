@@ -220,7 +220,6 @@ pub fn fase_enlaces(ctx: &mut Ctx) {
     let fijo = ctx.home.join(".local/share/macdots");
     enlazar(ctx, &ctx.repo.clone(), &fijo);
 
-    crate::migrate::ajustes(ctx);
     retirar_huerfanos(ctx);
     instalar_binarios(ctx);
     enlazar_claude(ctx);
@@ -228,7 +227,6 @@ pub fn fase_enlaces(ctx: &mut Ctx) {
     for d in [
         "Pictures/wallpapers",
         "Pictures/Screenshots",
-        "Descargas",
         ".local/state",
     ] {
         if !ctx.opts.simular {
@@ -295,7 +293,7 @@ pub fn instalar_binarios(ctx: &mut Ctx) {
         .unwrap_or_default();
     let precompilado = !head.is_empty()
         && estan
-        && fs::read_to_string(ctx.repo.join("target/release/.precompilado"))
+        && fs::read_to_string(ctx.repo.join("target/release/.prebuilt"))
             .is_ok_and(|m| m.trim() == head)
         // Con cambios locales en el código Rust hay que compilar.
         && std::process::Command::new("git")
@@ -495,7 +493,12 @@ fn huerfanos_del_repo(repo: &Path, bases: &[PathBuf]) -> Vec<PathBuf> {
 
 fn retirar_huerfanos(ctx: &mut Ctx) {
     let repo = fs::canonicalize(&ctx.repo).unwrap_or_else(|_| ctx.repo.clone());
-    let bases = [ctx.home.join(".config"), ctx.home.join(".local/bin")];
+    let bases = [
+        ctx.home.join(".config"),
+        ctx.home.join(".local/bin"),
+        ctx.home.join(".local/share/applications"),
+        ctx.home.join(".local/share/icons/hicolor/scalable/apps"),
+    ];
     let rotos = huerfanos_del_repo(&repo, &bases);
     if rotos.is_empty() {
         return;

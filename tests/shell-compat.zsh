@@ -1,6 +1,6 @@
 #!/usr/bin/env zsh
-# Pruebas del traductor de la terminal: `zsh tests/traductor.zsh`
-source ${0:A:h:h}/config/macdots/traductor.zsh
+# Pruebas del traductor de la terminal: `zsh tests/shell-compat.zsh`
+source ${0:A:h:h}/config/macdots/shell-compat.zsh
 integer ok=0 mal=0
 es() {  # línea, shell esperada, [línea esperada]
   _mac_route "$1"

@@ -107,10 +107,10 @@ pub fn fase_verificar(ctx: &mut Ctx) {
 
     if ctx.usb.is_some() {
         ctx.ok("USB: la resolución la elige cada pantalla");
-    } else if ctx.home.join(".config/hypr/equipo.lua").is_file() {
-        ctx.ok("equipo.lua con las pantallas de este PC");
+    } else if ctx.home.join(".config/hypr/machine.lua").is_file() {
+        ctx.ok("machine.lua con las pantallas de este PC");
     } else {
-        ctx.aviso("falta ~/.config/hypr/equipo.lua: vuelve a ejecutar el instalador");
+        ctx.aviso("falta ~/.config/hypr/machine.lua: vuelve a ejecutar el instalador");
     }
 
     // Nada de otro escritorio debe seguir cruzándose con MacDots.

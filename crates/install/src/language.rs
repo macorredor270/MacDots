@@ -13,9 +13,9 @@ pub fn conocido(s: &str) -> Option<&'static str> {
     IDIOMAS.into_iter().find(|i| *i == s)
 }
 
-/// `~/.config/macdots/idioma`; si no, el idioma del sistema; si no, inglés.
+/// `~/.config/macdots/language`; si no, el idioma del sistema; si no, inglés.
 pub fn elegido(home: &Path) -> &'static str {
-    let guardado = fs::read_to_string(home.join(".config/macdots/idioma")).unwrap_or_default();
+    let guardado = fs::read_to_string(home.join(".config/macdots/language")).unwrap_or_default();
     conocido(guardado.trim()).unwrap_or_else(del_sistema)
 }
 
@@ -30,7 +30,7 @@ pub fn del_sistema() -> &'static str {
 pub fn guardar(home: &Path, idioma: &str) -> std::io::Result<()> {
     let dir = home.join(".config/macdots");
     fs::create_dir_all(&dir)?;
-    fs::write(dir.join("idioma"), format!("{idioma}\n"))
+    fs::write(dir.join("language"), format!("{idioma}\n"))
 }
 
 /// Frases del menú de arranque en ese idioma, por su texto en español.

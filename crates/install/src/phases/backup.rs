@@ -14,6 +14,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use macdots_proto::system;
+
 use crate::context::{BINARIOS, Ctx, orden_sudo};
 
 /// Dotfiles sueltos de la carpeta personal.
@@ -108,7 +110,7 @@ const PROPIAS: [&str; 22] = [
     "starship.toml",
     "mimeapps.list",
     "code-flags.conf",
-    "comunidad.url",
+    "community.url",
     "systemd",
 ];
 
@@ -148,26 +150,6 @@ pub const SISTEMA: [&str; 34] = [
     "boot/limine.conf",
     "boot/loader/loader.conf",
     "boot/loader/entries",
-];
-
-/// Lo que solo crea MacDots: si no existía antes, al restaurar se aparta.
-pub const SISTEMA_PROPIO: [&str; 16] = [
-    "etc/sddm.conf.d/zz-macdots.conf",
-    "etc/grub.d/99_macdots",
-    "etc/mkinitcpio.conf.d/90-macdots-plymouth.conf",
-    "etc/mkinitcpio.conf.d/99-mac-nvidia.conf",
-    "etc/modprobe.d/99-wifi-rendimiento.conf",
-    "etc/modprobe.d/mt7925e.conf",
-    "etc/modprobe.d/nvidia-dotfiles.conf",
-    "etc/sysctl.d/99-macdots-usb.conf",
-    "etc/systemd/journald.conf.d/20-macdots-usb.conf",
-    "etc/systemd/system/max-performance.service",
-    "etc/systemd/system/scx-sched.service",
-    "etc/systemd/system/display-manager.service",
-    "etc/systemd/system/getty@tty1.service.d",
-    "etc/snapper/configs/root",
-    "etc/sysctl.d/99-macdots-seguridad.conf",
-    "etc/ssh/sshd_config.d/50-macdots.conf",
 ];
 
 /// Cachés: se regeneran solas y pesan mucho.
@@ -360,10 +342,10 @@ fn ficha(ctx: &Ctx, dir: &Path) -> std::io::Result<()> {
         dir.join("servicios-usuario.txt"),
         salida("systemctl", &usuario_srv),
     )?;
-    let nuevos: Vec<&str> = SISTEMA_PROPIO
-        .iter()
-        .copied()
-        .filter(|r| !existe(&Path::new("/").join(r)))
+    let hay = |r: &str| existe(&Path::new("/").join(r));
+    let nuevos: Vec<&str> = system::OWN
+        .into_iter()
+        .filter(|r| !hay(r) && !system::previous(r).is_some_and(hay))
         .collect();
     fs::write(dir.join("sistema-nuevo.txt"), nuevos.join("\n") + "\n")?;
     Ok(())

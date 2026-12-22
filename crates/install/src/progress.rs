@@ -26,7 +26,7 @@ pub const REANUDABLES: &[&str] = &[
 const CADUCA: Duration = Duration::from_secs(24 * 3600);
 
 pub fn ruta(home: &Path) -> PathBuf {
-    home.join(".local/state/macdots/progreso")
+    home.join(".local/state/macdots/progress")
 }
 
 /// Lo ya hecho con esta misma clave. Con otra versión u otras opciones, nada.
@@ -82,7 +82,7 @@ mod pruebas {
         let dir = std::env::temp_dir().join(format!("progreso-{nombre}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-        dir.join("progreso")
+        dir.join("progress")
     }
 
     #[test]

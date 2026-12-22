@@ -1,4 +1,4 @@
-//! New versions of MacDots and packages waiting. `actualizar.sh` does the work.
+//! New versions of MacDots and packages waiting. `update.sh` does the work.
 
 mod progress;
 mod run;
@@ -24,7 +24,7 @@ pub fn event() -> Event {
         reachable,
         packages: packages(),
         // The installer deletes it when it ends well.
-        unfinished: paths::state_dir().is_some_and(|dir| dir.join("progreso").exists()),
+        unfinished: paths::state_dir().is_some_and(|dir| dir.join("progress").exists()),
     }
 }
 
@@ -91,7 +91,7 @@ fn packages() -> u32 {
 /// Parts of the installation that failed and were not repaired, as `part: reason`.
 pub fn failures() -> Vec<String> {
     paths::state_dir()
-        .and_then(|dir| fs::read_to_string(dir.join("instalacion.tsv")).ok())
+        .and_then(|dir| fs::read_to_string(dir.join("install.tsv")).ok())
         .unwrap_or_default()
         .lines()
         .filter(|line| !line.trim().is_empty())

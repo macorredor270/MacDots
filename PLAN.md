@@ -28,11 +28,11 @@ aspecto genérico. La versión 2.0 conserva **todas las funciones**, con una sol
 
 ## Estructura
 
-Árbol completo, reglas y lenguajes: [docs/ESTRUCTURA.md](docs/ESTRUCTURA.md).
+Árbol completo, reglas y lenguajes: [docs/STRUCTURE.md](docs/STRUCTURE.md).
 
 **Lo que no puede ser Rust ni QML**, porque lo exige otro programa: configuración de Hyprland
 (Lua), traductor de la terminal (zsh), el complemento de Kitty (Python), los temas de GRUB y
-Plymouth, los ganchos de Claude Code y la web. `instalar.sh` y `actualizar.sh` siguen como
+Plymouth, los ganchos de Claude Code y la web. `install.sh` y `update.sh` siguen como
 lanzadores mínimos: los equipos ya instalados los llaman por ese nombre.
 
 ## Funciones: de dónde salen y adónde van
@@ -54,7 +54,7 @@ lanzadores mínimos: los equipos ya instalados los llaman por ese nombre.
 | Órdenes `mac`: capturas, grabar, color, anotar, volumen, limpiar, Claude | `crates/mac` | `crates/mac`: se reaprovecha | 6 |
 | Servidor, moderación, avisador | `server/*.py` | `crates/server` | 7 |
 
-Antes de cada fase se lee el código original de esa fila y se apunta en `docs/PARIDAD.md` cada
+Antes de cada fase se lee el código original de esa fila y se apunta en `docs/PARITY.md` cada
 comportamiento, atajo y ajuste. Una fila se cierra solo cuando todo está comprobado.
 
 ## Reglas de calidad
@@ -91,14 +91,14 @@ Después, al menos una o dos semanas de uso diario tuyo antes de publicarlo.
 - Antes de publicar, etiqueta con la última 1.x.
 - El instalador copia, no mueve, `~/.config/typetest` y la identidad del chat a su sitio nuevo:
   perder esa clave es perder la cuenta. Quien vuelva a 1.x lo encuentra todo.
-- Se mantienen `instalar.sh`, `actualizar.sh`, `estado.json` y `config/comunidad.url`.
+- Se mantienen `instalar.sh` y `actualizar.sh` (llaman a `install.sh` y `update.sh`) y `estado.json`.
 - El servidor en Rust usa la misma API y la misma base de datos. Se prueba con una copia y con las
   mismas pruebas contra los dos servidores; el de Python queda listo para volver. Corrige las
   subidas lentas que hoy pueden ocupar los 2 huecos.
 
 ## Cómo se comprueba
 
-1. CI en verde y `docs/PARIDAD.md` sin filas abiertas de esa fase.
+1. CI en verde y `docs/PARITY.md` sin filas abiertas de esa fase.
 2. Quickshell en una sesión de Hyprland anidada, con capturas, sin tocar tu escritorio.
 3. Memoria (PSS) y CPU en reposo, con el mismo método que AGS (129 MB y 0,37 %).
 4. Bloqueo: dos veces seguidas, contraseña mala, varios monitores, cierre forzado con la pantalla

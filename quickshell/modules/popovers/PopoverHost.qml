@@ -31,6 +31,12 @@ PanelWindow {
     screen: modelData
     visible: opened
 
+    // Only when it opens: going along the bar just swaps the content.
+    onOpenedChanged: {
+        if (opened)
+            appear.restart();
+    }
+
     anchors {
         left: true
         top: true
@@ -65,8 +71,6 @@ PanelWindow {
                 source: root.opened ? Qt.resolvedUrl(root.pages[Popovers.current]) : ""
                 x: Metrics.space4
                 y: Metrics.space4
-
-                onLoaded: appear.restart()
             }
         }
 

@@ -111,7 +111,7 @@ impl PrefBloqueo {
 
 /// El tema tal como irá a /usr/share. Se prepara en tu carpeta, no en /tmp.
 fn preparar(ctx: &Ctx) -> std::io::Result<PathBuf> {
-    let destino = ctx.home.join(".local/state/dotfiles/sddm-tema");
+    let destino = ctx.home.join(".local/state/dotfiles/sddm-theme");
     let _ = fs::remove_dir_all(&destino);
     fs::create_dir_all(&destino)?;
     let origen = ctx.repo.join("extras/sddm/macdots");
@@ -211,7 +211,7 @@ pub fn fase_login(ctx: &mut Ctx) {
         if nueva.trim_end() != actual.trim_end() {
             ctx.run(
                 "cp",
-                &["-n", CONF_PROPIA, "/etc/sddm.conf.antes-de-macdots"],
+                &["-n", CONF_PROPIA, "/etc/sddm.conf.macdots-backup"],
                 true,
             );
             escribir_root(ctx, CONF_PROPIA, &nueva);

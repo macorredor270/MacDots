@@ -11,6 +11,7 @@ use std::process::{Command, Stdio};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use crate::diagnosis::{Informe, reconocer};
+use crate::phases::packages::RamaNvidia;
 
 pub const BINARIOS: [&str; 7] = [
     "fondo",
@@ -151,7 +152,7 @@ pub struct Ctx {
     pub gpu_amd: bool,
     pub gpu_intel: bool,
     pub gpu_hibrida: bool,
-    pub gpu_vieja: bool,
+    pub rama_nvidia: Option<RamaNvidia>,
     pub cpu_amd: bool,
     pub cpu_intel: bool,
     pub aur: bool,
@@ -196,8 +197,9 @@ impl Ctx {
             .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
             .unwrap_or_else(|| format!("{}", epoch()));
         let state = home.join(".local/state/dotfiles");
-        let perfil = state.join("perfil");
+        let perfil = state.join("profile");
         let guardado = fs::read_to_string(&perfil)
+            .or_else(|_| fs::read_to_string(state.join("perfil")))
             .ok()
             .and_then(|s| match s.trim() {
                 "portatil" => Some(true),
@@ -216,12 +218,12 @@ impl Ctx {
             consola: crate::hardware::platform::consola(),
             usb: crate::hardware::platform::usb(),
             fase_actual: String::new(),
-            estado_fallos: home.join(".local/state/macdots/instalacion.tsv"),
+            estado_fallos: home.join(".local/state/macdots/install.tsv"),
             opts,
             backup_dir: home.join(format!(".dotfiles-backup-{stamp}")),
             log: home.join(".dotfiles-install.log"),
-            manifest: state.join("instalado"),
-            applied: state.join("aplicado"),
+            manifest: state.join("installed"),
+            applied: state.join("applied"),
             repo,
             home,
             stamp,
@@ -237,7 +239,7 @@ impl Ctx {
             gpu_amd: false,
             gpu_intel: false,
             gpu_hibrida: false,
-            gpu_vieja: false,
+            rama_nvidia: None,
             cpu_amd: false,
             cpu_intel: false,
             aur: true,
@@ -261,7 +263,7 @@ impl Ctx {
     }
 
     pub fn do_pantallas(&self) -> bool {
-        self.opts.pantallas || !self.home.join(".config/hypr/equipo.lua").exists()
+        self.opts.pantallas || !self.home.join(".config/hypr/machine.lua").exists()
     }
 
     pub fn quiere(&self, fase: &str) -> bool {
@@ -590,7 +592,7 @@ impl Ctx {
             println!("  {l}");
             self.log_line(&l);
         }
-        println!("\n  Cuando lo arregles, vuelve a ejecutar ./instalar.sh (es seguro repetirlo).");
+        println!("\n  Cuando lo arregles, vuelve a ejecutar ./install.sh (es seguro repetirlo).");
     }
 
     // ── enlaces y estado ──────────────────────────────────────────────────
@@ -825,8 +827,8 @@ pub fn print_help() {
     println!(
         "MacDots\n\
 \n\
-  ./instalar.sh      instala todo (repetirlo repara lo que falte)\n\
-  ./actualizar.sh    baja la última versión y la aplica\n\
+  ./install.sh      instala todo (repetirlo repara lo que falte)\n\
+  ./update.sh    baja la última versión y la aplica\n\
   --mantener-kde     con KDE Plasma instalado, no quita sus paquetes (por defecto se sustituye por Hyprland, con copia antes)\n\
   --idioma=XX        es en pt fr de it ru pl tr zh ja ko (por defecto, el del sistema)\n\
 \n\

@@ -1,6 +1,6 @@
 # A tunnel made from the command line: its configuration and its credential live in
 # ./tunel, outside the repository.
-#   docker compose -f compose.yaml -f compose.dominio.yaml --profile publico up -d
+#   docker compose -f compose.yaml -f compose.domain.yaml --profile publico up -d
 services:
   tunel:
     command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run

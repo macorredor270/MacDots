@@ -100,6 +100,7 @@ pub fn fase_servicios(ctx: &mut Ctx) {
         match vm.as_str() {
             "qemu" | "kvm" => habilitar(ctx, "qemu-guest-agent.service"),
             "vmware" => habilitar(ctx, "vmtoolsd.service"),
+            "oracle" => habilitar(ctx, "vboxservice.service"),
             _ => {}
         }
     }
@@ -230,7 +231,7 @@ pub fn fase_sistema(ctx: &mut Ctx) {
     let mut recargar = false;
 
     if command_ok("modinfo", &["tcp_bbr"]) {
-        if instalar_etc(ctx, "etc/sysctl.d/99-rendimiento.conf") {
+        if instalar_etc(ctx, "etc/sysctl.d/99-macdots-performance.conf") {
             let _ = ctx.run("modprobe", &["tcp_bbr"], true);
             let _ = ctx.run("sysctl", &["--system"], true);
         }
@@ -239,7 +240,7 @@ pub fn fase_sistema(ctx: &mut Ctx) {
     }
 
     if ctx.tiene_wifi {
-        instalar_etc(ctx, "etc/NetworkManager/conf.d/99-wifi-rendimiento.conf");
+        instalar_etc(ctx, "etc/NetworkManager/conf.d/99-macdots-wifi.conf");
         crate::hardware::wifi::configurar(ctx);
     } else {
         ctx.nota("sin tarjeta wifi: salto el ajuste de wifi");
@@ -250,7 +251,7 @@ pub fn fase_sistema(ctx: &mut Ctx) {
         && !Path::new("/usr/lib/systemd/zram-generator.conf").exists()
     {
         if instalar_etc(ctx, "etc/systemd/zram-generator.conf") {
-            instalar_etc(ctx, "etc/sysctl.d/99-zram.conf");
+            instalar_etc(ctx, "etc/sysctl.d/99-macdots-zram.conf");
             recargar = true;
         }
     } else {

@@ -26,7 +26,7 @@ PopupWindow {
     Timer {
         id: delay
 
-        interval: 500
+        interval: 300
         onTriggered: root.visible = true
     }
 

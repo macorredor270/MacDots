@@ -58,7 +58,7 @@ PanelWindow {
     Timer {
         id: hide
 
-        interval: 1450
+        interval: 1200
         onTriggered: root.visible = false
     }
 

@@ -1,13 +1,13 @@
 #!/usr/bin/env sh
-# MacDots · lo llama instalar.sh al terminar, con sus mismos argumentos.
+# MacDots · lo llama install.sh al terminar, con sus mismos argumentos.
 # El botón de la barra no puede pedir la contraseña: si queda algo que la necesita
 # (paquetes, inicio de sesión, GRUB), abre una terminal que solo pide eso.
 set -u
 
 dir=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
-hecho=$HOME/.local/state/macdots/sistema-aplicado
+hecho=$HOME/.local/state/macdots/system-applied
 
-sin_clave=$HOME/.local/state/macdots/sin-clave
+sin_clave=$HOME/.local/state/macdots/no-password
 
 # ¿Queda algo que necesite la contraseña?
 falta() {
@@ -47,5 +47,5 @@ echo "> Falta la parte que pide contraseña: escríbela en la terminal que se ab
 # Suelta y sin salidas compartidas: sobrevive al reinicio de la barra.
 env -u MACDOTS_GUI -u MACDOTS_NONINTERACTIVE -u NO_COLOR \
   setsid -f kitty --title MacDots sh -c \
-  '"$1/instalar.sh" --si; echo; printf "Pulsa Enter para cerrar "; read -r _' sh "$dir" \
+  '"$1/install.sh" --si; echo; printf "Pulsa Enter para cerrar "; read -r _' sh "$dir" \
   </dev/null >/dev/null 2>&1

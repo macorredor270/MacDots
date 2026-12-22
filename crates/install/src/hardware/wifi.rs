@@ -54,15 +54,11 @@ pub fn configurar(ctx: &mut Ctx) {
     );
 
     if ctx.opts.simular {
-        println!("  [sim] escribiría /etc/modprobe.d/99-wifi-rendimiento.conf para {drv}");
+        println!("  [sim] escribiría /etc/modprobe.d/macdots-wifi.conf para {drv}");
         return;
     }
 
-    crate::phases::packages::escribir_root(
-        ctx,
-        "/etc/modprobe.d/99-wifi-rendimiento.conf",
-        &contenido,
-    );
+    crate::phases::packages::escribir_root(ctx, "/etc/modprobe.d/macdots-wifi.conf", &contenido);
     if Path::new("/etc/modprobe.d/mt7925e.conf").exists() {
         let _ = ctx.run("rm", &["-f", "/etc/modprobe.d/mt7925e.conf"], true);
         ctx.nota("quito el archivo viejo específico mt7925e.conf");

@@ -12,7 +12,7 @@ use crate::phases::packages::{escribir_root, instalar_pacman, regenerar_initramf
 
 pub const CAPAS: [&str; 5] = ["cortafuegos", "ssh", "nucleo", "llavero", "mitigaciones"];
 
-const SYSCTL: &str = "etc/sysctl.d/99-macdots-seguridad.conf";
+const SYSCTL: &str = "etc/sysctl.d/99-macdots-security.conf";
 const SSHD_DROPIN: &str = "/etc/ssh/sshd_config.d/50-macdots.conf";
 const GRUB_DEFAULT: &str = "/etc/default/grub";
 const KERNEL_CMDLINE: &str = "/etc/kernel/cmdline";
@@ -26,7 +26,7 @@ fn por_defecto(capa: &str) -> bool {
 
 /// Lo elegido en Ajustes: `capa=si|no` por línea.
 fn eleccion_path(home: &Path) -> PathBuf {
-    home.join(".config/macdots/seguridad")
+    home.join(".config/macdots/security")
 }
 
 pub fn elegido(home: &Path, capa: &str) -> bool {
@@ -371,11 +371,10 @@ fn claves_sysctl(texto: &str) -> Vec<(String, String)> {
 }
 
 fn nucleo(ctx: &mut Ctx, activar: bool) -> bool {
+    crate::migrate::sistema(ctx);
     let destino = Path::new("/").join(SYSCTL);
     // Valores que había antes de activar: al desactivar se devuelven al momento.
-    let previos = ctx
-        .home
-        .join(".local/state/macdots/sysctl-antes-de-seguridad");
+    let previos = ctx.home.join(".local/state/macdots/sysctl-before-security");
     if !activar {
         if destino.exists() {
             let _ = ctx.run("rm", &["-f", &destino.to_string_lossy()], true);
@@ -494,7 +493,11 @@ pub fn estado(home: &Path, capa: &str) -> Option<bool> {
     match capa {
         "cortafuegos" => Some(cortafuegos_activo()),
         "ssh" => hay_sshd().then(|| Path::new(SSHD_DROPIN).exists()),
-        "nucleo" => Some(Path::new("/").join(SYSCTL).exists()),
+        "nucleo" => Some(
+            Path::new("/").join(SYSCTL).exists()
+                || macdots_proto::system::previous(SYSCTL)
+                    .is_some_and(|viejo| Path::new("/").join(viejo).exists()),
+        ),
         "llavero" => Some(llavero_activo()),
         "mitigaciones" => Some(!arranque_sin_mitigaciones()),
         _ => None,

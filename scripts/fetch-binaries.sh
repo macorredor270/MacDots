@@ -2,12 +2,12 @@
 # Descarga los binarios ya compilados de la versión actual (si esta copia está
 # justo en una versión publicada), comprueba su SHA-256 y que arrancan.
 # Sale con 0 si quedan listos en target/release; con otro código, hay que compilar.
-#   sh scripts/binarios.sh REPO_DIR
+#   sh scripts/fetch-binaries.sh REPO_DIR
 set -eu
 
 REPO_DIR=${1:?falta la carpeta del proyecto}
 DEST="$REPO_DIR/target/release"
-MARCA="$DEST/.precompilado"
+MARCA="$DEST/.prebuilt"
 URL_BASE=${MACDOTS_BINARIOS_URL:-"https://github.com/macorredor270/MacDots/releases/download"}
 
 [ "${MACDOTS_COMPILAR:-}" = 1 ] && exit 1
@@ -43,7 +43,7 @@ tar -C "$tmp/x" -xzf "$tmp/macdots-x86_64.tar.gz" macdots-install mac macd || ex
 
 mkdir -p "$DEST"
 for b in macdots-install mac macd; do
-  install -m 755 "$tmp/x/$b" "$DEST/$b.nuevo" && mv -f "$DEST/$b.nuevo" "$DEST/$b"
+  install -m 755 "$tmp/x/$b" "$DEST/$b.new" && mv -f "$DEST/$b.new" "$DEST/$b"
 done
 printf '%s\n' "$head" >"$MARCA"
 echo "> Binarios de $tag descargados y verificados (SHA-256): sin compilar."

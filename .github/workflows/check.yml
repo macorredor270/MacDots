@@ -12,6 +12,6 @@ jobs:
       # The version comes from rust-toolchain.toml.
       - run: rustup toolchain install
       - run: cargo xtask check
-      - run: shellcheck -S warning instalar.sh actualizar.sh scripts/*.sh scripts/askpass tests/*.sh
-      - run: sh tests/actualizador.sh
-      - run: zsh tests/traductor.zsh
+      - run: shellcheck -S warning *.sh scripts/*.sh scripts/askpass tests/*.sh
+      - run: sh tests/updater.sh
+      - run: zsh tests/shell-compat.zsh

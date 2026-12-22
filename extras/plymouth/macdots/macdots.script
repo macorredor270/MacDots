@@ -1,5 +1,5 @@
 # MacDots: la M-A-C en 3D mientras arranca, reinicia o apaga.
-# Fotogramas ya generados (f0..f107), a 60 fps.
+# Fotogramas ya generados (f0..f107), a 60 fps; la entrada usa uno de cada dos.
 
 Window.SetBackgroundTopColor(0.031, 0.031, 0.039);
 Window.SetBackgroundBottomColor(0.031, 0.031, 0.039);
@@ -31,10 +31,10 @@ tick = 0;
 fun refresh_callback() {
   n = global.tick;
   global.tick = n + 1;
-  if (n < FRAMES) {
-    logo.SetImage(frames[n]);
+  if (n * 2 < FRAMES) {
+    logo.SetImage(frames[n * 2]);
   } else {
-    p = (n - FRAMES) % CADA;
+    p = (n - FRAMES / 2) % CADA;
     if (p >= ULTIMO) logo.SetImage(frames[STILL + 1 + p - ULTIMO]);
     else if (p == 0) logo.SetImage(frames[STILL]);
   }

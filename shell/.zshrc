@@ -94,7 +94,7 @@ autoload -Uz bashcompinit && bashcompinit
 
 # ── Terminal universal (zsh + bash + fish) ──
 # Antes de los plugins, para que ellos envuelvan también este Enter.
-source ~/.config/macdots/traductor.zsh 2>/dev/null
+source ~/.config/macdots/shell-compat.zsh 2>/dev/null
 # Ctrl+R busca en el historial; una orden que falta sugiere su paquete.
 command -v fzf >/dev/null && source <(fzf --zsh) 2>/dev/null
 source /usr/share/doc/pkgfile/command-not-found.zsh 2>/dev/null

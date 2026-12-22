@@ -371,7 +371,7 @@ fn tema_traducido(tema: &str, textos: &[(String, String)], idioma: &str) -> Stri
 /// lo copia `sudo`.
 fn preparar_tema(ctx: &Ctx) -> std::io::Result<PathBuf> {
     let origen = ctx.repo.join("extras/grub/macdots");
-    let destino = ctx.home.join(".local/state/dotfiles/grub-tema");
+    let destino = ctx.home.join(".local/state/dotfiles/grub-theme");
     let idioma = crate::language::elegido(&ctx.home);
     let textos = crate::language::textos_grub(&ctx.repo, idioma);
     let _ = fs::remove_dir_all(&destino);
@@ -513,7 +513,7 @@ pub fn regenerar(ctx: &mut Ctx, ajustes: Option<&str>) -> bool {
         ctx.run("cp", &[CFG, &copia], true);
     }
     if let Some(nuevo) = ajustes {
-        let original = format!("{DEFAULT}.antes-de-macdots");
+        let original = format!("{DEFAULT}.macdots-backup");
         if !ctx.run("cp", &["-n", DEFAULT, &original], true) {
             return false;
         }

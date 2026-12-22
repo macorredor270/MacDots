@@ -7,8 +7,8 @@ use crate::paths;
 /// The one of the user, or the one that comes with MacDots.
 pub fn url() -> Option<String> {
     [
-        paths::config_dir().map(|dir| dir.join("comunidad.url")),
-        paths::project_dir().map(|dir| dir.join("config/comunidad.url")),
+        paths::config_dir().map(|dir| dir.join("community.url")),
+        paths::project_dir().map(|dir| dir.join("config/community.url")),
     ]
     .into_iter()
     .flatten()

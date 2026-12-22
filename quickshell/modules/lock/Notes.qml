@@ -72,7 +72,7 @@ Column {
         NumberAnimation on contentY {
             id: scroll
 
-            duration: Motion.normal * 2
+            duration: Motion.normal
             easing.type: Motion.easing
             running: false
         }

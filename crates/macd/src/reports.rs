@@ -17,7 +17,7 @@ const MOST: usize = 30;
 
 /// Sent unless the user said no. `mac fallos` and the installer read the same file.
 pub fn event() -> Event {
-    let answer = paths::config_dir().and_then(|dir| fs::read_to_string(dir.join("informes")).ok());
+    let answer = paths::config_dir().and_then(|dir| fs::read_to_string(dir.join("reports")).ok());
     Event::Reports {
         on: answer.is_none_or(|answer| answer.trim() != "no"),
     }
@@ -26,7 +26,7 @@ pub fn event() -> Event {
 pub fn set(on: bool) -> Event {
     let saved = paths::config_dir()
         .ok_or_else(|| "HOME is not set".to_string())
-        .and_then(|dir| files::write(&dir.join("informes"), if on { "si\n" } else { "no\n" }));
+        .and_then(|dir| files::write(&dir.join("reports"), if on { "si\n" } else { "no\n" }));
     match saved {
         Ok(()) => event(),
         Err(message) => Event::Error { message },

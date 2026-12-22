@@ -91,7 +91,7 @@ const PROCESOS: [&str; 13] = [
 
 /// Lo que se ha hecho, para `mac restaurar` y para la verificación final.
 pub fn registro(home: &Path) -> PathBuf {
-    home.join(".local/state/dotfiles/conflictos")
+    home.join(".local/state/dotfiles/conflicts")
 }
 
 pub fn sabores(home: &Path) -> Vec<&'static str> {

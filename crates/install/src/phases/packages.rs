@@ -9,35 +9,53 @@ use std::process::{Command, Stdio};
 
 use crate::context::{Ctx, epoch};
 
+/// Controlador que admite una NVIDIA, según su identificador PCI.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum RamaNvidia {
+    /// Kepler y anteriores: su controlador no tiene GBM y Hyprland no arranca con él.
+    Nouveau,
+    /// Maxwell, Pascal y Volta: la última rama que las lleva es la 580.
+    R580,
+    /// Turing en adelante.
+    Abierto,
+}
+
+pub fn rama_nvidia(dispositivo: u32) -> RamaNvidia {
+    match dispositivo {
+        0..0x1340 => RamaNvidia::Nouveau,
+        0x1340..0x1e00 => RamaNvidia::R580,
+        _ => RamaNvidia::Abierto,
+    }
+}
+
+/// (vendedor, dispositivo) de cada gráfica. De /sys: `lspci` puede no estar aún.
+fn graficas() -> Vec<(u32, u32)> {
+    let hex = |ruta: std::path::PathBuf| {
+        let texto = fs::read_to_string(ruta).ok()?;
+        u32::from_str_radix(texto.trim().trim_start_matches("0x"), 16).ok()
+    };
+    fs::read_dir("/sys/bus/pci/devices")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| hex(e.path().join("class")).is_some_and(|c| c >> 16 == 0x03))
+        .filter_map(|e| Some((hex(e.path().join("vendor"))?, hex(e.path().join("device"))?)))
+        .collect()
+}
+
 pub fn detectar_hardware(ctx: &mut Ctx) {
-    let lspci = Command::new("lspci")
-        .arg("-nn")
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
-        .unwrap_or_default();
-    let gpus: Vec<&str> = lspci
-        .lines()
-        .filter(|l| l.contains("[0300]") || l.contains("[0302]") || l.contains("[0380]"))
-        .collect();
-    let nvidia_lines: Vec<&str> = gpus
-        .iter()
-        .copied()
-        .filter(|l| l.contains("[10de:"))
-        .collect();
-    ctx.gpu_nvidia = !nvidia_lines.is_empty();
-    ctx.gpu_amd = gpus.iter().any(|l| l.contains("[1002:"));
-    ctx.gpu_intel = gpus.iter().any(|l| l.contains("[8086:"));
+    let gpus = graficas();
+    let hay = |vendedor: u32| gpus.iter().any(|(v, _)| *v == vendedor);
+    ctx.gpu_nvidia = hay(0x10de);
+    ctx.gpu_amd = hay(0x1002);
+    ctx.gpu_intel = hay(0x8086);
     ctx.gpu_hibrida = ctx.gpu_nvidia && (ctx.gpu_intel || ctx.gpu_amd);
-    ctx.gpu_vieja = nvidia_lines.iter().any(|l| {
-        l.contains("GeForce GTX 6")
-            || l.contains("GeForce GTX 7")
-            || l.contains("GeForce GTX 9")
-            || l.contains("GeForce GTX 10")
-            || l.contains("GeForce GT ")
-            || l.contains("Quadro K")
-            || l.contains("Quadro M")
-            || l.contains("Quadro P")
-    });
+    // Con dos NVIDIA manda la más nueva: un solo controlador para ambas.
+    ctx.rama_nvidia = gpus
+        .iter()
+        .filter(|(v, _)| *v == 0x10de)
+        .map(|(_, d)| rama_nvidia(*d))
+        .max();
     let cpu = fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
     ctx.cpu_amd = cpu.contains("AuthenticAMD");
     ctx.cpu_intel = cpu.contains("GenuineIntel");
@@ -216,13 +234,6 @@ fn repo_pkg(nombre: &str) -> bool {
     crate::context::command_ok("pacman", &["-Si", nombre])
 }
 
-fn nvidia_kepler() -> bool {
-    let lspci = salida("lspci", &["-nn"]).unwrap_or_default();
-    ["Quadro K", "GTX 6", "GTX 7", "GT 6", "GT 7"]
-        .iter()
-        .any(|m| lspci.contains(m))
-}
-
 /// ¿El paquete instalado ya da el módulo NVIDIA del kernel?
 fn provee_modulo_nvidia(paquete: &str) -> bool {
     let info = salida_env("pacman", &["-Qi", paquete], "LC_ALL", "C").unwrap_or_default();
@@ -241,46 +252,31 @@ fn modulo_nvidia_instalado() -> Option<String> {
         .map(str::to_string)
 }
 
-fn agregar_nvidia(ctx: &mut Ctx, lista: &mut Vec<String>) {
-    let (driver, utils, settings, lib32) = if !ctx.gpu_vieja {
-        (
+/// Devuelve lo que hay que sacar del AUR.
+fn agregar_nvidia(ctx: &mut Ctx, rama: RamaNvidia, lista: &mut Vec<String>) -> Vec<String> {
+    let (driver, utils, settings, lib32) = match rama {
+        RamaNvidia::Abierto => (
             "nvidia-open-dkms",
             "nvidia-utils",
             "nvidia-settings",
             "lib32-nvidia-utils",
-        )
-    } else if nvidia_kepler() {
-        if repo_pkg("nvidia-470xx-dkms") {
-            (
-                "nvidia-470xx-dkms",
-                "nvidia-470xx-utils",
-                "nvidia-470xx-settings",
-                "lib32-nvidia-470xx-utils",
-            )
-        } else {
-            ctx.aviso("NVIDIA Kepler sin rama 470xx: uso nvidia-dkms si existe");
-            (
-                "nvidia-dkms",
-                "nvidia-utils",
-                "nvidia-settings",
-                "lib32-nvidia-utils",
-            )
-        }
-    } else if repo_pkg("nvidia-580xx-dkms") {
-        (
+        ),
+        RamaNvidia::R580 => (
             "nvidia-580xx-dkms",
             "nvidia-580xx-utils",
             "nvidia-580xx-settings",
             "lib32-nvidia-580xx-utils",
-        )
-    } else {
-        ctx.aviso("NVIDIA antiguo sin rama 580xx: uso nvidia-dkms si existe");
-        (
-            "nvidia-dkms",
-            "nvidia-utils",
-            "nvidia-settings",
-            "lib32-nvidia-utils",
-        )
+        ),
+        RamaNvidia::Nouveau => {
+            ctx.nota("NVIDIA antigua (Kepler o anterior): uso nouveau, su controlador no sirve para Hyprland");
+            if let Some(previo) = modulo_nvidia_instalado() {
+                ctx.pendiente(&format!(
+                    "{previo} bloquea nouveau y Hyprland no arranca con él: quítalo y reinicia"
+                ));
+            }
+            lista.extend(["mesa".into(), "vulkan-nouveau".into()]);
+            return Vec::new();
+        }
     };
     let multilib = crate::context::multilib_activo();
     if let Some(previo) = modulo_nvidia_instalado() {
@@ -293,21 +289,10 @@ fn agregar_nvidia(ctx: &mut Ctx, lista: &mut Vec<String>) {
         if multilib {
             lista.push(lib32.into());
         }
-        return;
+        return Vec::new();
     }
 
-    for p in [
-        driver,
-        utils,
-        settings,
-        "libva-nvidia-driver",
-        "egl-wayland",
-    ] {
-        lista.push(p.into());
-    }
-    if multilib {
-        lista.push(lib32.into());
-    }
+    lista.extend(["libva-nvidia-driver".into(), "egl-wayland".into()]);
     if let Ok(rd) = fs::read_dir("/usr/lib/modules") {
         for e in rd.flatten() {
             let pb = e.path().join("pkgbase");
@@ -316,6 +301,16 @@ fn agregar_nvidia(ctx: &mut Ctx, lista: &mut Vec<String>) {
             }
         }
     }
+    let mut propios = vec![driver.to_string(), utils.into(), settings.into()];
+    if multilib {
+        propios.push(lib32.into());
+    }
+    // CachyOS trae la rama 580 en sus repos; en Arch está en el AUR.
+    if rama == RamaNvidia::R580 && !repo_pkg(driver) {
+        return propios;
+    }
+    lista.append(&mut propios);
+    Vec::new()
 }
 
 fn unidad_sistema(nombre: &str) -> bool {
@@ -350,14 +345,14 @@ fn nvidia_dropin() -> &'static str {
 fn configurar_nvidia(ctx: &mut Ctx) {
     let info = salida("modinfo", &["nvidia_drm"]).unwrap_or_default();
     if !info.contains("modeset") {
-        ctx.aviso("nvidia_drm aún no está disponible: reinicia y repite `./instalar.sh`");
+        ctx.aviso("nvidia_drm aún no está disponible: reinicia y repite `./install.sh`");
         ctx.pendiente_reinicio = true;
         return;
     }
 
     let fbdev = info.contains("fbdev");
     let suspension = unidad_sistema("nvidia-suspend.service");
-    let conf = "/etc/modprobe.d/nvidia-dotfiles.conf";
+    let conf = "/etc/modprobe.d/macdots-nvidia.conf";
     escribir_root(ctx, conf, &nvidia_modprobe(suspension, fbdev));
     ctx.ok(&format!(
         "NVIDIA: modeset=1{}{}",
@@ -372,7 +367,7 @@ fn configurar_nvidia(ctx: &mut Ctx) {
     if crate::context::which("mkinitcpio").is_some() {
         escribir_root(
             ctx,
-            "/etc/mkinitcpio.conf.d/99-mac-nvidia.conf",
+            "/etc/mkinitcpio.conf.d/99-macdots-nvidia.conf",
             nvidia_dropin(),
         );
         if regenerar_initramfs(ctx) {
@@ -415,9 +410,6 @@ pub fn fase_paquetes(ctx: &mut Ctx) {
     if !ctx.opts.simular && crate::context::which("pacman").is_none() {
         ctx.fallo("no encuentro pacman: no puedo instalar paquetes");
         return;
-    }
-    if crate::context::which("lspci").is_none() {
-        ctx.aviso("falta lspci: no detecto la GPU (instala pciutils y repite)");
     }
     // Sincronizar y actualizar en una sola orden: si falla, instalar después
     // dejaría una actualización parcial, que Arch no soporta.
@@ -470,16 +462,12 @@ pub fn fase_paquetes(ctx: &mut Ctx) {
             lista.push("thermald".into());
         }
     }
-    if ctx.gpu_nvidia {
-        agregar_nvidia(ctx, &mut lista);
-    }
+    let del_aur = match ctx.rama_nvidia {
+        Some(rama) => agregar_nvidia(ctx, rama, &mut lista),
+        None => Vec::new(),
+    };
     if ctx.gpu_amd {
-        for p in [
-            "mesa",
-            "vulkan-radeon",
-            "libva-mesa-driver",
-            "vulkan-mesa-layers",
-        ] {
+        for p in ["mesa", "vulkan-radeon", "vulkan-mesa-layers"] {
             lista.push(p.into());
         }
         if multilib {
@@ -506,7 +494,8 @@ pub fn fase_paquetes(ctx: &mut Ctx) {
             }
         }
     }
-    if ctx.gpu_hibrida {
+    let privativo = ctx.rama_nvidia > Some(RamaNvidia::Nouveau);
+    if ctx.gpu_hibrida && privativo {
         lista.push("nvidia-prime".into());
         lista.push("switcheroo-control".into());
     }
@@ -536,6 +525,7 @@ pub fn fase_paquetes(ctx: &mut Ctx) {
             }
             "vmware" => lista.push("open-vm-tools".into()),
             "oracle" => lista.push("virtualbox-guest-utils".into()),
+            "microsoft" => lista.push("hyperv".into()),
             _ => {}
         }
     }
@@ -546,14 +536,19 @@ pub fn fase_paquetes(ctx: &mut Ctx) {
     lista.dedup();
     instalar_pacman(ctx, &lista);
 
-    if ctx.gpu_nvidia && !ctx.opts.simular {
+    if ctx.aur {
+        let mut aur = leer_lista(&lista_aur);
+        aur.extend(del_aur);
+        instalar_aur(ctx, aur);
+    }
+    // Después del AUR: el controlador puede venir de ahí.
+    if privativo && !ctx.opts.simular {
         configurar_nvidia(ctx);
     }
+}
 
-    if ctx.aur
-        && let Some(helper) = asegurar_paru(ctx)
-    {
-        let aur = leer_lista(&lista_aur);
+fn instalar_aur(ctx: &mut Ctx, aur: Vec<String>) {
+    if let Some(helper) = asegurar_paru(ctx) {
         let mut faltan = Vec::new();
         for p in aur {
             if crate::context::command_ok("pacman", &["-Qq", &p]) {
@@ -636,11 +631,7 @@ fn descargas_en_paralelo(ctx: &mut Ctx) {
     if let Some(nuevo) = con_paralelo(&conf) {
         let _ = ctx.run(
             "cp",
-            &[
-                "-n",
-                "/etc/pacman.conf",
-                "/etc/pacman.conf.antes-de-macdots",
-            ],
+            &["-n", "/etc/pacman.conf", "/etc/pacman.conf.macdots-backup"],
             true,
         );
         escribir_root(ctx, "/etc/pacman.conf", &nuevo);
@@ -699,7 +690,26 @@ mod tests {
         assert!(super::con_paralelo("[options]\nParallelDownloads = 10\n").is_none());
     }
 
-    use super::{nvidia_dropin, nvidia_modprobe};
+    use super::{RamaNvidia, nvidia_dropin, nvidia_modprobe, rama_nvidia};
+
+    #[test]
+    fn cada_nvidia_con_su_controlador() {
+        for (id, rama) in [
+            (0x1187, RamaNvidia::Nouveau), // GTX 760
+            (0x12b9, RamaNvidia::Nouveau), // Quadro K610M
+            (0x134d, RamaNvidia::R580),    // 940MX
+            (0x1d10, RamaNvidia::R580),    // MX150
+            (0x1c03, RamaNvidia::R580),    // GTX 1060
+            (0x1d81, RamaNvidia::R580),    // TITAN V
+            (0x1e04, RamaNvidia::Abierto), // RTX 2080 Ti
+            (0x1f97, RamaNvidia::Abierto), // MX450
+            (0x2584, RamaNvidia::Abierto), // RTX 3050
+        ] {
+            assert_eq!(rama_nvidia(id), rama, "{id:x}");
+        }
+        assert!(Some(RamaNvidia::R580) > Some(RamaNvidia::Nouveau));
+        assert!(None < Some(RamaNvidia::Nouveau));
+    }
 
     #[test]
     fn nvidia_conf_basica() {

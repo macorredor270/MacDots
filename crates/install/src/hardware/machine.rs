@@ -314,8 +314,8 @@ fn elegir(p: &Pantalla) -> Option<(String, String)> {
 
 fn escribir_equipo(ctx: &mut Ctx, elecciones: &[Eleccion]) {
     let dir = ctx.home.join(".config/hypr");
-    let lua = dir.join("equipo.lua");
-    let conf = dir.join("equipo.conf");
+    let lua = dir.join("machine.lua");
+    let conf = dir.join("machine.conf");
     let cab = format!(
         "generado por instalador el {} en {}; no está en el repo, edítalo a tu gusto",
         fecha(),
@@ -363,7 +363,7 @@ fn escribir_equipo(ctx: &mut Ctx, elecciones: &[Eleccion]) {
     if escrito {
         ctx.apuntar(&lua);
         ctx.apuntar(&conf);
-        ctx.ok("pantallas guardadas en ~/.config/hypr/equipo.lua y equipo.conf");
+        ctx.ok("pantallas guardadas en ~/.config/hypr/machine.lua y machine.conf");
     }
 }
 
@@ -475,14 +475,16 @@ pub fn fase_equipo(ctx: &mut Ctx) {
         crate::phases::packages::detectar_hardware(ctx);
     }
 
-    let lua = ctx.home.join(".config/hypr/equipo.lua");
-    let conf = ctx.home.join(".config/hypr/equipo.conf");
+    let lua = ctx.home.join(".config/hypr/machine.lua");
+    let conf = ctx.home.join(".config/hypr/machine.conf");
     let preguntar =
         io::stdin().is_terminal() && !ctx.opts.simular && !ctx.opts.si && ctx.do_pantallas();
     if ctx.usb.is_some() && !ctx.opts.pantallas {
         ctx.nota("USB: no fijo resoluciones; cada equipo usa la de su pantalla");
     } else if lua.is_file() && conf.is_file() && !ctx.opts.pantallas {
-        ctx.ok("pantallas: equipo.lua y equipo.conf ya existen (borra equipo.lua para cambiarlas)");
+        ctx.ok(
+            "pantallas: machine.lua y machine.conf ya existen (borra machine.lua para cambiarlas)",
+        );
     } else {
         let pantallas = leer_modos();
         match pantallas {

@@ -1,6 +1,6 @@
 # Estructura de MacDots 2.0
 
-Árbol del proyecto. Lo que falta está en [PARIDAD.md](PARIDAD.md).
+Árbol del proyecto. Lo que falta está en [PARITY.md](PARITY.md).
 
 ## Árbol
 
@@ -13,7 +13,8 @@ MacDots/
 ├── Cargo.toml  Cargo.lock         workspace; aquí vive la única versión del proyecto
 ├── rust-toolchain.toml            versión de Rust
 ├── deny.toml                      licencias y avisos de seguridad
-├── instalar.sh  actualizar.sh     lanzadores mínimos (ruta fija)
+├── install.sh  update.sh          instalar y actualizar
+├── instalar.sh  actualizar.sh     los llaman los equipos con 1.x (ruta fija)
 ├── estado.json                    aviso público (ruta fija)
 ├── LICENSE  PLAN.md
 │
@@ -80,7 +81,7 @@ MacDots/
 │   ├── hypr/                      Lua: hyprland.lua carga un archivo por tema
 │   ├── kitty/  rofi/  fastfetch/  bat/  fish/  nano/  gtk-3.0/  gtk-4.0/  qt6ct/
 │   ├── pipewire/  wireplumber/  macdots/
-│   └── starship.toml  mimeapps.list  code-flags.conf  comunidad.url
+│   └── starship.toml  mimeapps.list  code-flags.conf  community.url
 ├── shell/                         → ~/.zshrc y ~/.bashrc    (ruta fija)
 ├── local-share/                   → ~/.local/share  (ruta fija)
 ├── system/etc/                    → /etc: sysctl, NetworkManager, systemd
@@ -90,8 +91,8 @@ MacDots/
 │
 ├── tests/                         lo que cruza varias piezas: actualizador, zsh, vuelta atrás
 └── docs/
-    ├── ESTRUCTURA.md
-    └── PARIDAD.md                 cada función de 1.x y su estado
+    ├── STRUCTURE.md
+    └── PARITY.md                 cada función de 1.x y su estado
 ```
 
 ## Reglas
@@ -111,7 +112,9 @@ MacDots/
 
 Los equipos con 1.x ya apuntan a ellas. Moverlas rompe la actualización:
 
-- `instalar.sh`, `actualizar.sh`, `estado.json`, `config/comunidad.url`.
+- `instalar.sh`, `actualizar.sh`, `estado.json`: los usan los equipos con 1.x.
+- `~/.local/state/macdots/comunidad` y `~/.local/state/fondos`: identidad del chat y fondos, compartidos con 1.x.
+- Los demás nombres de 1.x los pasa a los nuevos `crates/install/src/migrate`.
 - `config/`, `shell/`, `local-share/`: destino de enlaces simbólicos. `~/.zshrc` apunta a
   `shell/.zshrc`; por eso el QML va en `quickshell/` y no en `shell/`.
 - `extras/grub/` y `extras/plymouth/`: el instalador los compara y, si cambian, los reinstala.
@@ -142,4 +145,4 @@ Descartados:
 | `rustfmt`, `clippy`, `cargo test` | Rust |
 | `qmlformat`, `qmllint`, `qmltestrunner` | QML; vienen con Qt |
 | `cargo-deny` | Licencias y vulnerabilidades de las dependencias |
-| `shellcheck` | `instalar.sh`, `actualizar.sh` y las pruebas de shell |
+| `shellcheck` | `install.sh`, `update.sh` y las pruebas de shell |

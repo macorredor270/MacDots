@@ -239,7 +239,7 @@ fn show(image: &Path, screen: &str) -> Result<(), String> {
         "--transition-type",
         "fade",
         "--transition-duration",
-        "0.5",
+        "0.2",
         "--transition-bezier",
         ".22,1,.36,1",
         "--transition-fps",

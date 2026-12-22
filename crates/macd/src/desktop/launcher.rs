@@ -7,7 +7,7 @@ use crate::files;
 const OURS: [&str; 3] = [
     "macdots-chat.desktop",
     "macdots-monitor.desktop",
-    "macdots-fondos.desktop",
+    "macdots-wallpapers.desktop",
 ];
 const MARGIN: u64 = 1000;
 
@@ -53,7 +53,7 @@ mod tests {
             super::pinned("7 kitty.desktop\n9999 macdots-chat.desktop\nnoise\n2 b c.desktop\n");
         assert_eq!(
             text,
-            "1007 macdots-chat.desktop\n1006 macdots-monitor.desktop\n1005 macdots-fondos.desktop\n\
+            "1007 macdots-chat.desktop\n1006 macdots-monitor.desktop\n1005 macdots-wallpapers.desktop\n\
              7 kitty.desktop\n2 b c.desktop\n"
         );
         assert_eq!(super::pinned(&text), text);

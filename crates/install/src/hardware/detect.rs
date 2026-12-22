@@ -98,7 +98,7 @@ fn cpu() -> (String, usize, String, String) {
     (modelo, nucleos, vendor, extra.join(" "))
 }
 
-fn gpu(ctx: &mut Ctx, lspci: &str) -> Vec<String> {
+fn gpu(lspci: &str) -> Vec<String> {
     let mut gpus = Vec::new();
     let lineas: Vec<&str> = lspci.lines().collect();
     let mut i = 0;
@@ -124,22 +124,6 @@ fn gpu(ctx: &mut Ctx, lspci: &str) -> Vec<String> {
         i += 1;
     }
     let nvidia_name = salida("nvidia-smi", &["--query-gpu=name", "--format=csv,noheader"]);
-    ctx.gpu_nvidia = lspci.contains("[10de:");
-    ctx.gpu_amd = lspci.contains("[1002:");
-    ctx.gpu_intel = lspci.contains("[8086:");
-    ctx.gpu_vieja = nvidia_name.contains("GTX 6")
-        || nvidia_name.contains("GTX 7")
-        || nvidia_name.contains("GTX 9")
-        || nvidia_name.contains("GTX 10")
-        || nvidia_name.contains("GT ")
-        || lspci.contains("GeForce GTX 6")
-        || lspci.contains("GeForce GTX 7")
-        || lspci.contains("GeForce GTX 9")
-        || lspci.contains("GeForce GTX 10")
-        || lspci.contains("GeForce GT ")
-        || lspci.contains("Quadro K")
-        || lspci.contains("Quadro M")
-        || lspci.contains("Quadro P");
     if !nvidia_name.is_empty() {
         gpus.push(format!("NVIDIA: {nvidia_name}"));
     }
@@ -422,7 +406,8 @@ pub fn fase_reconocimiento(ctx: &mut Ctx) {
     let (chasis_txt, portatil, fabricante, modelo, placa, bios) = chasis();
     let (cpu_modelo, nucleos, cpu_vendor, cpu_flags) = cpu();
     let lspci = salida("lspci", &["-nnk"]);
-    let gpus = gpu(ctx, &lspci);
+    let gpus = gpu(&lspci);
+    crate::phases::packages::detectar_hardware(ctx);
     let (ram_gb, ram_txt) = memoria();
     let (ssd, discos_txt) = discos();
     let (wifi, red_txt) = red(&lspci);
@@ -450,8 +435,6 @@ pub fn fase_reconocimiento(ctx: &mut Ctx) {
     let escritorio = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
     let aplicado = if ctx.applied.exists() { "sí" } else { "no" };
 
-    ctx.cpu_amd = cpu_vendor.contains("AMD");
-    ctx.cpu_intel = cpu_vendor.contains("Intel");
     ctx.tiene_wifi = wifi;
     ctx.tiene_bluetooth = bt;
     ctx.tiene_ssd = ssd;
@@ -527,7 +510,7 @@ pub fn fase_reconocimiento(ctx: &mut Ctx) {
     ctx.say(&format!("  Pantallas: {}", monitores.join(" · ")));
     ctx.say(&format!("  Batería: {bateria_txt}"));
 
-    let ruta = ctx.home.join(".local/state/dotfiles/reconocimiento.txt");
+    let ruta = ctx.home.join(".local/state/dotfiles/detection.txt");
     if ctx.opts.simular {
         ctx.nota(&format!(
             "[sim] escribiría el informe en {}",

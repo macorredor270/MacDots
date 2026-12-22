@@ -175,7 +175,7 @@ fn acortar_menu(ctx: &mut Ctx) {
     }
     let actual = fs::read_to_string(GRUB_DEFAULT).unwrap_or_default();
     if let Some(nuevo) = menu_mas_rapido(&actual) {
-        let copia = format!("{GRUB_DEFAULT}.antes-de-macdots");
+        let copia = format!("{GRUB_DEFAULT}.macdots-backup");
         if ctx.run("cp", &["-n", GRUB_DEFAULT, &copia], true) {
             escribir_root(ctx, GRUB_DEFAULT, &nuevo);
         }

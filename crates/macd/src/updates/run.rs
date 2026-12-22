@@ -22,7 +22,7 @@ pub fn run() -> Event {
     let mut progress = Progress::new();
     let result = follow(&mut progress);
     if let Err(error) = &result {
-        eprintln!("macd: actualizar.sh: {error}");
+        eprintln!("macd: update.sh: {error}");
     }
     let failed = !matches!(result, Ok(true));
     progress.finish(failed);
@@ -34,7 +34,7 @@ fn follow(progress: &mut Progress) -> io::Result<bool> {
     let project = paths::project_dir().ok_or(io::ErrorKind::NotFound)?;
     let (reader, writer) = io::pipe()?;
     let mut child = Command::new("sh")
-        .arg(project.join("actualizar.sh"))
+        .arg(project.join("update.sh"))
         .current_dir(&project)
         .env("NO_COLOR", "1")
         .env("TERM", "dumb")

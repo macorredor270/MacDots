@@ -39,7 +39,7 @@ pub fn project() -> Result<PathBuf, String> {
         Ok(dir)
     } else {
         Err(format!(
-            "no encuentro la interfaz en {}: entra en la carpeta de MacDots y ejecuta ./instalar.sh",
+            "no encuentro la interfaz en {}: entra en la carpeta de MacDots y ejecuta ./install.sh",
             dir.display()
         ))
     }
