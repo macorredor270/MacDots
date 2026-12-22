@@ -79,6 +79,8 @@ fn quickshell(entry: &str) -> Result<Command, String> {
     let errors = log.try_clone().map_err(|error| error.to_string())?;
     let mut command = Command::new("quickshell");
     command
+        // A crashed one starts again on its own: never a second bar on top.
+        .arg("--no-duplicate")
         .arg("-p")
         .arg(project()?.join(entry))
         .stdin(Stdio::null())
@@ -124,14 +126,21 @@ fn start() -> Result<(), String> {
 }
 
 fn stop() -> Result<(), String> {
-    Command::new("quickshell")
-        .args(["kill", "-p"])
-        .arg(project()?.join("quickshell"))
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map(drop)
-        .map_err(|error| format!("quickshell: {error}"))
+    let project = project()?.join("quickshell");
+    // Each call ends one instance; the limit is for one that keeps coming back.
+    for _ in 0..5 {
+        let status = Command::new("quickshell")
+            .args(["kill", "-p"])
+            .arg(&project)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .map_err(|error| format!("quickshell: {error}"))?;
+        if !status.success() {
+            break;
+        }
+    }
+    Ok(())
 }
 
 fn restart() -> Result<(), String> {
