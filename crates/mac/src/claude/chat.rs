@@ -17,8 +17,10 @@ use super::adjuntos::{contenido, rutas};
 use super::art::{arte, cuadro};
 use super::charts::{epoch, tarjeta};
 use super::edit::{Editor, filas, posiciones};
+use super::formulario::Formulario;
 use super::lista::{Lista, Paso};
 use super::panels::{Pregunta, sugerencias};
+use super::prefs;
 use super::sessions;
 use super::status::{git, tok};
 use super::text::{
@@ -38,7 +40,6 @@ use funciones::{Accion, Espera, leer_historial, mencion, tarea, uuid};
 /// Why the chat loop ends.
 enum Salida {
     Cerrar,
-    Clasico,
     Reanudar(String, String),
 }
 
@@ -105,6 +106,8 @@ struct Bloque {
     uuid: String,
     /// sent while Claude was busy and not taken yet
     pendiente: bool,
+    /// output so far of a command still running
+    parcial: String,
 }
 
 impl Bloque {
@@ -115,6 +118,7 @@ impl Bloque {
             cache: vec![],
             uuid: String::new(),
             pendiente: false,
+            parcial: String::new(),
         }
     }
 
@@ -177,6 +181,12 @@ impl Bloque {
                         out.push(format!("    {DIM}… {quedan} líneas más (ctrl+o)"));
                     }
                 }
+                if salida.is_none() && !self.parcial.is_empty() {
+                    let lineas: Vec<&str> = self.parcial.lines().collect();
+                    for l in &lineas[lineas.len().saturating_sub(8)..] {
+                        out.push(format!("    {DIM}{}", cortar(l, n - 4)));
+                    }
+                }
                 if let Some((ok, s)) = salida {
                     out.extend(lineas_salida(s, *ok, abierto, n - 4));
                 }
@@ -192,6 +202,8 @@ struct Permiso {
     entrada: Value,
     sugerencias: Value,
     desde: Instant,
+    /// set when it is an MCP server asking, not a tool
+    formulario: Option<Formulario>,
 }
 
 struct Chat {
@@ -202,6 +214,10 @@ struct Chat {
     ed: Editor,
     ocupado: bool,
     interrumpido: bool,
+    /// what the engine is doing when it is not just working: retrying, compacting
+    estado: String,
+    /// last time running commands were asked for their output
+    sondeo: Instant,
     releyendo: bool,
     vivo: bool,
     modelo: String,
@@ -245,8 +261,8 @@ struct Chat {
     /// (id, text, status) of Claude's checklist
     tareas: Vec<(String, String, String)>,
     ver_tareas: bool,
-    /// (task id, description, notify on end) of what runs on the side
-    activas: Vec<(String, String, bool)>,
+    /// (task id, description, notify on end, tool call) of what runs on the side
+    activas: Vec<(String, String, bool, String)>,
     archivos: Vec<(String, String)>,
     consulta: Option<String>,
     /// effort level, as an index
@@ -330,7 +346,12 @@ impl Chat {
         let Some(p) = self.permisos.pop_front() else {
             return;
         };
-        let mut r = if permitir {
+        let mut r = if p.formulario.is_some() {
+            match entrada {
+                Some(datos) if permitir => json!({"action": "accept", "content": datos}),
+                _ => json!({"action": "decline"}),
+            }
+        } else if permitir {
             json!({"behavior": "allow", "updatedInput": entrada.unwrap_or(p.entrada)})
         } else {
             json!({"behavior": "deny", "message": "User denied"})
@@ -350,7 +371,29 @@ impl Chat {
 
     fn recibir(&mut self, m: Value) {
         let principal = m["parent_tool_use_id"].is_null();
+        if matches!(
+            m["type"].as_str(),
+            Some("stream_event" | "assistant" | "result")
+        ) && principal
+        {
+            self.estado.clear();
+        }
         match m["type"].as_str().unwrap_or("") {
+            "system" if m["subtype"] == "api_retry" => self.estado = reintento(&m),
+            "system" if m["subtype"] == "compact_boundary" => {
+                let c = &m["compact_metadata"];
+                let antes = tok(c["pre_tokens"].as_u64().unwrap_or(0));
+                let despues = c["post_tokens"]
+                    .as_u64()
+                    .map_or_else(String::new, |t| format!(" → {}", tok(t)));
+                self.aviso(format!("conversación compactada: {antes}{despues} tokens"));
+            }
+            "tool_progress" => {
+                let r = &m["subagent_retry"];
+                if r.is_object() {
+                    self.estado = reintento(r);
+                }
+            }
             "system" if m["subtype"] == "init" => {
                 self.modelo = m["model"].as_str().unwrap_or("").replace("claude-", "");
                 self.modo = m["permissionMode"].as_str().unwrap_or("").into();
@@ -364,6 +407,15 @@ impl Chat {
                 self.tarea_del_motor(&m)
             }
             "system" if m["subtype"] == "status" => {
+                if m["status"] == "compacting" {
+                    self.estado = "compactando la conversación".into();
+                } else if m["status"].is_null() {
+                    self.estado.clear();
+                }
+                if m["compact_result"] == "failed" {
+                    let e = m["compact_error"].as_str().unwrap_or("sin detalle");
+                    self.aviso(format!("no se pudo compactar: {e}"));
+                }
                 if let Some(modo) = m["permissionMode"].as_str() {
                     self.modo = modo.into();
                 }
@@ -521,6 +573,16 @@ impl Chat {
                         entrada: r["input"].clone(),
                         sugerencias: r["permission_suggestions"].clone(),
                         desde: Instant::now(),
+                        formulario: None,
+                    });
+                } else if r["subtype"] == "elicitation" {
+                    self.permisos.push_back(Permiso {
+                        id,
+                        herramienta: String::new(),
+                        entrada: Value::Null,
+                        sugerencias: Value::Null,
+                        desde: Instant::now(),
+                        formulario: Some(Formulario::nuevo(r)),
                     });
                 } else {
                     self.enviar(json!({"type": "control_response",
@@ -723,7 +785,16 @@ impl Chat {
 
         // (title, lines, footer, line to keep visible, answers)
         let permiso = self.permisos.front().map(|p| {
-            if p.herramienta == "AskUserQuestion" {
+            if let Some(f) = &p.formulario {
+                let (titulo, lineas, foco) = f.lineas(w - 4);
+                (
+                    titulo,
+                    lineas,
+                    "↑↓ elegir · ↵ siguiente · esc rechazar",
+                    Some(foco),
+                    vec![],
+                )
+            } else if p.herramienta == "AskUserQuestion" {
                 let (titulo, lineas, foco) = self.pregunta.lineas(&p.entrada, w - 4);
                 (
                     titulo,
@@ -918,13 +989,23 @@ impl Chat {
                 let t = self.inicio_turno.elapsed();
                 let giro = ["·", "✢", "✳", "✶", "✻", "✽", "✻", "✶", "✳", "✢"]
                     [(t.as_millis() / 120 % 10) as usize];
-                format!("{giro} trabajando {}s · esc interrumpir", t.as_secs())
+                let que = if self.estado.is_empty() {
+                    "trabajando"
+                } else {
+                    &self.estado
+                };
+                format!("{giro} {que} {}s · esc interrumpir", t.as_secs())
             } else if self.subir > 0 {
                 format!("↓ {} líneas más · pgdn", self.subir)
             } else {
                 String::new()
             };
             let borde = if self.ocupado { AMBER } else { CORAL };
+            let pie = match (self.ed.vim && self.ed.normal, pie.is_empty()) {
+                (false, _) => pie,
+                (true, true) => "-- NORMAL --".to_string(),
+                (true, false) => format!("-- NORMAL --  {pie}"),
+            };
             caja(&mut out, arriba, x, w, alto_entrada, "", &pie, borde);
             for (i, l) in visibles.iter().enumerate() {
                 let marca = if i + primera == 0 { "❯ " } else { "  " };
@@ -1052,10 +1133,25 @@ impl Chat {
             KeyCode::Char('o') if ctrl && self.permisos.is_empty() => self.visor = Some(usize::MAX),
             // the mode can change while a question is open
             KeyCode::Tab | KeyCode::BackTab
-                if !self.permisos.is_empty()
-                    && self.permisos[0].herramienta != "AskUserQuestion" =>
+                if self.permisos.front().is_some_and(|p| {
+                    p.formulario.is_none() && p.herramienta != "AskUserQuestion"
+                }) =>
             {
                 self.cambiar_modo(siguiente_modo(&self.modo));
+            }
+            _ if self
+                .permisos
+                .front()
+                .is_some_and(|p| p.formulario.is_some()) =>
+            {
+                if k.code == KeyCode::Esc {
+                    self.responder(false, false, None);
+                } else if let Some(p) = self.permisos.front_mut()
+                    && p.desde.elapsed() >= GRACIA
+                    && let Some(datos) = p.formulario.as_mut().and_then(|f| f.tecla(k))
+                {
+                    self.responder(true, false, Some(datos));
+                }
             }
             _ if !self.permisos.is_empty() => {
                 let listo = self
@@ -1085,6 +1181,18 @@ impl Chat {
                     KeyCode::Down => self.opcion = elegida + 1,
                     _ => {}
                 }
+            }
+            // vim takes esc to leave insert mode, and letters while in normal mode
+            KeyCode::Esc
+                if self.ed.vim
+                    && !self.ed.normal
+                    && !self.ocupado
+                    && self.menu_abierto().is_empty() =>
+            {
+                self.ed.tecla(k, self.ancho.saturating_sub(6).max(1));
+            }
+            KeyCode::Char(_) if self.ed.normal && !ctrl && !alt => {
+                self.ed.tecla(k, self.ancho.saturating_sub(6).max(1));
             }
             KeyCode::Up if !self.menu_abierto().is_empty() => {
                 self.menu = self.menu.saturating_sub(1)
@@ -1244,6 +1352,20 @@ enum Msg {
     Shell(String, String, bool),
 }
 
+/// What the spinner says while a request is being tried again.
+fn reintento(m: &Value) -> String {
+    let n = |k: &str| m[k].as_u64().unwrap_or(0);
+    let error = m["error_status"]
+        .as_u64()
+        .map_or_else(String::new, |e| format!(" · error {e}"));
+    format!(
+        "reintentando {}/{} en {}s{error}",
+        n("attempt"),
+        n("max_retries"),
+        n("retry_delay_ms").div_ceil(1000)
+    )
+}
+
 /// Same Tab order as Claude Code's Shift+Tab.
 pub fn siguiente_modo(modo: &str) -> &'static str {
     match modo {
@@ -1372,9 +1494,11 @@ pub fn abrir(inicio: Inicio) -> Result<(), String> {
         entrada,
         bloques: vec![],
         permisos: VecDeque::new(),
-        ed: Editor::default(),
+        ed: Editor::con_vim(prefs::cargar()),
         ocupado: false,
         interrumpido: false,
+        estado: String::new(),
+        sondeo: Instant::now(),
         releyendo: false,
         vivo: true,
         modelo: String::new(),
@@ -1429,7 +1553,7 @@ pub fn abrir(inicio: Inicio) -> Result<(), String> {
         chat.releer(id);
     }
     if restringido {
-        chat.aviso("Carpeta sin confiar: ignoro su configuración (hooks, permisos, MCP). Para confiar en ella, escribe /clasico.");
+        chat.aviso("Carpeta sin confiar: ignoro su configuración (hooks, permisos, MCP). Para confiar en ella, ejecuta claude una vez en una terminal.");
     }
     if !inicio.texto.is_empty() {
         chat.decir(&inicio.texto);
@@ -1465,6 +1589,7 @@ pub fn abrir(inicio: Inicio) -> Result<(), String> {
             let Ok(primero) = rx.recv() else { break };
             // drain the queue first: many stream deltas cost a single frame
             for msg in std::iter::once(primero).chain(rx.try_iter().take(500)) {
+                chat.sondear();
                 match msg {
                     Msg::Claude(v) => chat.recibir(v),
                     Msg::Aparte(v) => chat.recibir_aparte(v),
@@ -1488,7 +1613,16 @@ pub fn abrir(inicio: Inicio) -> Result<(), String> {
                         }
                     }
                     Msg::Tty(Event::Paste(p)) if chat.permisos.is_empty() => chat.ed.pegar(&p),
-                    Msg::Tty(Event::Paste(p)) => chat.pregunta.pegar(&p),
+                    Msg::Tty(Event::Paste(p)) => {
+                        match chat
+                            .permisos
+                            .front_mut()
+                            .and_then(|p| p.formulario.as_mut())
+                        {
+                            Some(f) => f.pegar(&p),
+                            None => chat.pregunta.pegar(&p),
+                        }
+                    }
                     Msg::Shell(orden, salida, ok) => chat.comando_hecho(&orden, &salida, ok),
                     Msg::Tty(Event::Mouse(m)) => match m.kind {
                         MouseEventKind::ScrollUp if chat.visor.is_some() => {
@@ -1518,14 +1652,6 @@ pub fn abrir(inicio: Inicio) -> Result<(), String> {
     }
     use std::os::unix::process::CommandExt;
     match chat.salida {
-        Some(Salida::Clasico) => {
-            let _ = chat.hijo.wait();
-            let mut cmd = Command::new(&claude);
-            if !chat.sesion.is_empty() {
-                cmd.args(["--resume", &chat.sesion]);
-            }
-            Err(format!("{}: {}", claude.display(), cmd.exec()))
-        }
         Some(Salida::Reanudar(id, cwd)) => {
             let _ = chat.hijo.kill();
             let _ = chat.hijo.wait();

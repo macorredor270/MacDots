@@ -9,6 +9,7 @@ use serde_json::Value;
 use super::art::{arte, cuadro};
 use super::chat::{self, Inicio, modo_inicial, nombre_modo, siguiente_modo};
 use super::edit::{Editor, filas, posiciones};
+use super::prefs;
 use super::sessions;
 use super::status::git;
 use super::ui::{
@@ -335,7 +336,8 @@ fn dibujar(
 
 /// None quits. Enter sends the prompt or resumes the focused recent session.
 fn bucle(info: &Info) -> Result<Option<Salida>, String> {
-    let (mut ed, mut modo, mut foco) = (Editor::default(), modo_inicial(), 0usize);
+    let mut ed = Editor::con_vim(prefs::cargar());
+    let (mut modo, mut foco) = (modo_inicial(), 0usize);
     let inicio = Instant::now();
     loop {
         let piedra = (inicio.elapsed().as_secs_f32() / 3.0).clamp(0.02, 1.0);
@@ -375,6 +377,10 @@ fn bucle(info: &Info) -> Result<Option<Salida>, String> {
                     }
                     KeyCode::Tab | KeyCode::BackTab => modo = siguiente_modo(&modo).into(),
                     KeyCode::Esc if foco > 0 => foco = 0,
+                    // vim: esc leaves insert mode instead of clearing
+                    KeyCode::Esc if ed.vim && !ed.normal => {
+                        ed.tecla(k, tw);
+                    }
                     KeyCode::Esc => ed.limpiar(),
                     KeyCode::Char('c') if ctrl => return Ok(None),
                     KeyCode::Char('d') if ctrl && ed.t.is_empty() => return Ok(None),

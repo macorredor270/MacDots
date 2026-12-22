@@ -126,6 +126,7 @@ impl Drop for Pantalla {
 /// One frame in a single write, wrapped in synchronized output so it does not flicker.
 pub fn emitir(frame: &str) {
     let mut e = io::stderr().lock();
+    let frame = super::prefs::tenir(frame, super::prefs::tema());
     let _ = write!(e, "\x1b[?2026h{frame}\x1b[?2026l");
     let _ = e.flush();
 }

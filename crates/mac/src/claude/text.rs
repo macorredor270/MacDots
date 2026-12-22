@@ -2,7 +2,7 @@
 
 use serde_json::Value;
 
-use super::ui::{CORAL, DIM, GREY, ROJO, VERDE, WHITE, cortar};
+use super::ui::{AMBER, CORAL, DIM, GREY, ROJO, VERDE, WHITE, cortar};
 
 const CODIGO: &str = "\x1b[38;2;126;198;200m";
 
@@ -33,17 +33,20 @@ pub fn envolver(s: &str, n: usize) -> Vec<String> {
     out
 }
 
-const NEGRITA: u8 = 1;
-const CURSIVA: u8 = 2;
-const LITERAL: u8 = 4;
-const TACHADO: u8 = 8;
-const ENLACE: u8 = 16;
-const APAGADO: u8 = 32;
+const NEGRITA: u16 = 1;
+const CURSIVA: u16 = 2;
+const LITERAL: u16 = 4;
+const TACHADO: u16 = 8;
+const ENLACE: u16 = 16;
+const APAGADO: u16 = 32;
+const PALABRA: u16 = 64;
+const CADENA: u16 = 128;
+const NUMERO: u16 = 256;
 /// Bold, italic, underline and strike off; the background is left alone.
 const FIN: &str = "\x1b[22;23;24;29m";
 
 /// A character and its style.
-type Letra = (char, u8);
+type Letra = (char, u16);
 
 /// Where the run of exactly `marca` that closes the one opened before `desde` starts.
 fn cierre(c: &[char], desde: usize, marca: &[char]) -> Option<usize> {
@@ -83,7 +86,7 @@ fn enlace(c: &[char], i: usize) -> Option<(&[char], &[char], usize)> {
 }
 
 /// Resolves inline markdown into styled characters.
-fn en_linea(c: &[char], estilo: u8, out: &mut Vec<Letra>) {
+fn en_linea(c: &[char], estilo: u16, out: &mut Vec<Letra>) {
     let mut i = 0;
     while i < c.len() {
         let x = c[i];
@@ -134,7 +137,7 @@ fn en_linea(c: &[char], estilo: u8, out: &mut Vec<Letra>) {
     }
 }
 
-fn letras(s: &str, estilo: u8) -> Vec<Letra> {
+fn letras(s: &str, estilo: u16) -> Vec<Letra> {
     let c: Vec<char> = s.chars().collect();
     let mut out = vec![];
     en_linea(&c, estilo, &mut out);
@@ -167,6 +170,12 @@ fn pintar(v: &[Letra], base: &str) -> String {
             out += FIN;
             out += if e & LITERAL != 0 {
                 CODIGO
+            } else if e & PALABRA != 0 {
+                CORAL
+            } else if e & CADENA != 0 {
+                VERDE
+            } else if e & NUMERO != 0 {
+                AMBER
             } else if e & APAGADO != 0 {
                 DIM
             } else {
@@ -188,6 +197,68 @@ fn pintar(v: &[Letra], base: &str) -> String {
     }
     if actual != 0 {
         out += FIN;
+    }
+    out
+}
+
+const PALABRAS: &str = "as async await break case catch class const continue def del do elif else \
+enum esac except export extends false fi finally fn for from func function if impl import in \
+interface is let local loop match mod mut new nil none not null of or and pass pub return self \
+static struct super switch then this throw trait true try type typeof use var void where while \
+with yield None True False Self Some Ok Err SELECT FROM WHERE INSERT UPDATE DELETE JOIN";
+
+/// The comment mark of a language, or None when it is not one to colour.
+fn comentario(lenguaje: &str) -> Option<&'static str> {
+    Some(match lenguaje.to_lowercase().as_str() {
+        "sh" | "bash" | "zsh" | "shell" | "fish" | "py" | "python" | "toml" | "yaml" | "yml"
+        | "rb" | "ruby" | "dockerfile" | "conf" | "ini" | "make" => "#",
+        "rust" | "rs" | "js" | "javascript" | "ts" | "typescript" | "jsx" | "tsx" | "c" | "h"
+        | "cpp" | "c++" | "java" | "go" | "css" | "scss" | "kotlin" | "swift" | "cs" | "qml"
+        | "json" | "jsonc" | "php" => "//",
+        "sql" | "lua" | "hs" | "haskell" => "--",
+        _ => return None,
+    })
+}
+
+/// Keywords, strings, numbers and line comments of one line of code.
+// shortcut: line by line, so block comments and multiline strings stay plain
+fn resaltar(linea: &str, marca: &str) -> Vec<Letra> {
+    let c: Vec<char> = linea.chars().collect();
+    let marca: Vec<char> = marca.chars().collect();
+    let mut out = Vec::with_capacity(c.len());
+    let mut i = 0;
+    while i < c.len() {
+        let x = c[i];
+        // `#` inside `$#` or `a#b` opens no comment
+        if c[i..].starts_with(&marca) && (marca != ['#'] || i == 0 || c[i - 1].is_whitespace()) {
+            out.extend(c[i..].iter().map(|&y| (y, APAGADO)));
+            break;
+        }
+        let mut fin = i + 1;
+        let mut estilo = 0;
+        if matches!(x, '"' | '\'' | '`') {
+            let mut j = i + 1;
+            while j < c.len() && c[j] != x {
+                j += if c[j] == '\\' { 2 } else { 1 };
+            }
+            // without its pair it is an apostrophe or a lifetime
+            let largo = x == '\'' && marca == ['/', '/'] && j.saturating_sub(i) > 3;
+            if j < c.len() && !largo {
+                (fin, estilo) = (j + 1, CADENA);
+            }
+        } else if x.is_alphanumeric() || x == '_' {
+            while fin < c.len() && (c[fin].is_alphanumeric() || c[fin] == '_') {
+                fin += 1;
+            }
+            let palabra: String = c[i..fin].iter().collect();
+            if x.is_ascii_digit() {
+                estilo = NUMERO;
+            } else if PALABRAS.split(' ').any(|p| p == palabra) {
+                estilo = PALABRA;
+            }
+        }
+        out.extend(c[i..fin].iter().map(|&y| (y, estilo)));
+        i = fin;
     }
     out
 }
@@ -291,6 +362,7 @@ pub fn markdown(texto: &str, n: usize) -> Vec<String> {
     let mut out = vec![];
     // the fence that opened the code block we are in
     let (mut i, mut valla) = (0, None::<&str>);
+    let mut lenguaje = "";
     while i < lineas.len() {
         let l = lineas[i];
         let t = l.trim_start();
@@ -299,17 +371,30 @@ pub fn markdown(texto: &str, n: usize) -> Vec<String> {
                 valla = None;
             } else {
                 // no side bar, so selecting with the mouse copies clean code
-                out.extend(
-                    envolver(l, n.saturating_sub(2))
-                        .into_iter()
-                        .map(|x| format!("  {CODIGO}{x}")),
-                );
+                let ancho = n.saturating_sub(2);
+                if let Some(marca) = comentario(lenguaje) {
+                    let v = resaltar(l, marca);
+                    out.extend(
+                        partir(&v, ancho)
+                            .into_iter()
+                            .map(|x| format!("  {}", pintar(x, WHITE))),
+                    );
+                } else {
+                    out.extend(envolver(l, ancho).into_iter().map(|x| {
+                        let color = match x.chars().next() {
+                            Some('+') if lenguaje == "diff" => VERDE,
+                            Some('-') if lenguaje == "diff" => ROJO,
+                            _ => CODIGO,
+                        };
+                        format!("  {color}{x}")
+                    }));
+                }
             }
         } else if t.starts_with("```") || t.starts_with("~~~") {
             let marca = t.chars().next().unwrap_or('`');
             let largo = t.chars().take_while(|&c| c == marca).count();
             valla = Some(&t[..largo]);
-            let lenguaje = t[largo..].trim();
+            lenguaje = t[largo..].trim();
             if !lenguaje.is_empty() {
                 out.push(format!("{DIM}  {}", cortar(lenguaje, n.saturating_sub(2))));
             }
@@ -493,6 +578,23 @@ mod tests {
                     .collect()
             })
             .collect()
+    }
+
+    #[test]
+    fn highlights_code_by_language() {
+        let l = markdown(
+            "```rust\nlet a = \"x\"; // 1\nfn f<'a>(s: &'a str)\n```",
+            60,
+        );
+        for pieza in [
+            format!("{CORAL}let"),
+            format!("{VERDE}\"x\""),
+            format!("{DIM}// 1"),
+        ] {
+            assert!(l[1].contains(&pieza), "{pieza:?}");
+        }
+        assert!(!l[2].contains(VERDE));
+        assert_eq!(visto(&l)[1], "  let a = \"x\"; // 1");
     }
 
     #[test]

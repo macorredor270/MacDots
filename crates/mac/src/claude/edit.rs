@@ -15,6 +15,11 @@ pub struct Editor {
     cortado: Vec<char>,
     deshacer: Vec<(Vec<char>, usize)>,
     guardado: Vec<char>,
+    pub vim: bool,
+    /// vim's command mode
+    pub normal: bool,
+    /// first key of `dd`, `cw`, `yy`, `gg`
+    orden: Option<char>,
 }
 
 /// (row, column) of every cursor position when `t` is wrapped at `ancho`.
@@ -50,6 +55,13 @@ pub fn filas(t: &[char], cur: usize, ancho: usize) -> (Vec<String>, usize, usize
 }
 
 impl Editor {
+    pub fn con_vim(vim: bool) -> Self {
+        Editor {
+            vim,
+            ..Editor::default()
+        }
+    }
+
     pub fn texto(&self) -> String {
         let mut s: String = self.t.iter().collect();
         for (marca, entero) in &self.pegados {
@@ -62,6 +74,7 @@ impl Editor {
         self.t.clear();
         self.cur = 0;
         self.deshacer.clear();
+        self.normal = false;
     }
 
     pub fn pegar(&mut self, s: &str) {
@@ -147,12 +160,119 @@ impl Editor {
             .unwrap_or(self.t.len())
     }
 
+    fn vim_normal(&mut self, c: char, ancho: usize) {
+        let (ini, fin) = (self.inicio_linea(), self.fin_linea());
+        if let Some(orden) = self.orden.take() {
+            match (orden, c) {
+                ('g', 'g') => self.cur = 0,
+                ('d', 'd') => {
+                    // the whole line goes, with one of its breaks
+                    let hasta = (fin + 1).min(self.t.len());
+                    let desde = if hasta == fin {
+                        ini.saturating_sub(1)
+                    } else {
+                        ini
+                    };
+                    self.cortar(desde, hasta);
+                }
+                ('y', 'y') => self.cortado = self.t[ini..fin].to_vec(),
+                ('d', 'w') => self.cortar(self.cur, self.palabra_siguiente()),
+                ('c', 'w') => {
+                    self.cortar(self.cur, self.palabra_delante());
+                    self.normal = false;
+                }
+                ('c', 'c') => {
+                    self.cortar(ini, fin);
+                    self.normal = false;
+                }
+                _ => {}
+            }
+            return;
+        }
+        match c {
+            'i' => self.normal = false,
+            'a' => (self.cur, self.normal) = ((self.cur + 1).min(fin), false),
+            'I' => (self.cur, self.normal) = (ini, false),
+            'A' => (self.cur, self.normal) = (fin, false),
+            'o' | 'O' => {
+                self.cur = if c == 'o' { fin } else { ini };
+                self.pegar("\n");
+                if c == 'O' {
+                    self.cur -= 1;
+                }
+                self.normal = false;
+            }
+            'h' => self.cur = self.cur.saturating_sub(1).max(ini),
+            'l' => self.cur = (self.cur + 1).min(fin),
+            'j' => self.cur = self.vertical(ancho, 1),
+            'k' => self.cur = self.vertical(ancho, -1),
+            'w' => self.cur = self.palabra_siguiente(),
+            'b' => self.cur = self.palabra_atras(),
+            'e' => {
+                self.cur = (self.cur + 1).min(self.t.len());
+                self.cur = self.palabra_delante().saturating_sub(1);
+            }
+            '0' => self.cur = ini,
+            '^' => {
+                let hueco = self.t[ini..fin].iter().take_while(|c| **c == ' ').count();
+                self.cur = ini + hueco;
+            }
+            '$' => self.cur = fin.saturating_sub(1).max(ini),
+            'G' => self.cur = self.t.len(),
+            'x' => self.cortar(self.cur, (self.cur + 1).min(fin)),
+            'D' => self.cortar(self.cur, fin),
+            'C' => {
+                self.cortar(self.cur, fin);
+                self.normal = false;
+            }
+            'p' => {
+                self.anotar();
+                self.cur = (self.cur + 1).min(fin);
+                self.insertar(self.cortado.clone());
+            }
+            'u' => {
+                if let Some((t, cur)) = self.deshacer.pop() {
+                    (self.t, self.cur) = (t, cur);
+                }
+            }
+            'g' | 'd' | 'c' | 'y' => self.orden = Some(c),
+            _ => {}
+        }
+    }
+
+    /// Start of the next word, as vim's `w`.
+    fn palabra_siguiente(&self) -> usize {
+        let mut n = self.cur;
+        while n < self.t.len() && !self.t[n].is_whitespace() {
+            n += 1;
+        }
+        while n < self.t.len() && self.t[n].is_whitespace() {
+            n += 1;
+        }
+        n
+    }
+
     /// Editing keys only; `ancho` is the visible line width, for up and down.
     /// Returns false for keys that belong to the caller (Enter, Tab, Esc...).
     pub fn tecla(&mut self, k: KeyEvent, ancho: usize) -> bool {
         let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
         let alt = k.modifiers.contains(KeyModifiers::ALT);
         let salto = alt || k.modifiers.contains(KeyModifiers::SHIFT);
+        if self.vim {
+            if k.code == KeyCode::Esc && !self.normal {
+                self.normal = true;
+                self.cur = self.cur.saturating_sub(1).max(self.inicio_linea());
+                return true;
+            }
+            if self.normal
+                && !ctrl
+                && !alt
+                && let KeyCode::Char(c) = k.code
+            {
+                self.vim_normal(c, ancho);
+                return true;
+            }
+        }
         match k.code {
             KeyCode::Enter if salto => self.pegar("\n"),
             KeyCode::Char('j') if ctrl => self.pegar("\n"),
@@ -258,6 +378,24 @@ mod tests {
         e.pegar("uno\ndos");
         e.tecla(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE), 10);
         assert_eq!(e.cur, 3);
+    }
+
+    #[test]
+    fn vim_keys_edit_only_in_normal_mode() {
+        let mut e = Editor {
+            vim: true,
+            ..Editor::default()
+        };
+        e.pegar("uno dos\ntres");
+        e.tecla(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE), 20);
+        for c in "ggdw".chars() {
+            pulsar(&mut e, c, KeyModifiers::NONE);
+        }
+        assert_eq!(e.texto(), "dos\ntres");
+        for c in "ddiya".chars() {
+            pulsar(&mut e, c, KeyModifiers::NONE);
+        }
+        assert_eq!(e.texto(), "yatres");
     }
 
     #[test]

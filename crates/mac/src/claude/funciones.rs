@@ -16,6 +16,8 @@ pub enum Espera {
     Modo(String),
     Rebobinar(String),
     Archivar,
+    /// output of the command run by this tool call
+    Parcial(String),
 }
 
 /// What a choice in a pick list does.
@@ -31,6 +33,7 @@ pub enum Accion {
     Escribir(String),
     Modelo(String),
     Esfuerzo(usize),
+    Tema(usize),
 }
 
 pub const AYUDA: &str = "\
@@ -40,7 +43,7 @@ ctrl+r buscar historial · @ archivo · ! comando · ↑ historial o quitar de l
 ctrl+u/k/w cortar · ctrl+y pegar · ctrl+_ deshacer · ctrl+s apartar · ctrl+g editor
 alt+p modelo · alt+t pensamiento · shift+↑/↓ esfuerzo
 /usage /context /config /effort /mcp /output-style /skill-doctor /list-agents
-/resume /rewind /rename /copy /export /btw /tasks /stop";
+/resume /rewind /rename /copy /export /btw /tasks /stop /theme /vim";
 
 /// Commands a second engine can answer: without arguments they only report.
 const APARTE: [&str; 11] = [
@@ -164,6 +167,8 @@ impl Chat {
                 self.modo = anterior;
                 self.aviso(r["error"].as_str().unwrap_or("modo no disponible"));
             }
+            // a command that just ended has nothing left to read
+            Some(Espera::Parcial(_)) if !ok => {}
             _ if !ok => self.aviso(r["error"].as_str().unwrap_or("error")),
             Some(Espera::Uso) => self.recibir_uso(datos),
             Some(Espera::Contexto) => {
@@ -208,6 +213,16 @@ impl Chat {
                 }
             }
             Some(Espera::Modo(_)) => {}
+            Some(Espera::Parcial(llamada)) => {
+                let salida = limpio(datos["output"].as_str().unwrap_or(""));
+                if let Some(b) = self.bloques.iter_mut().rev().find(
+                    |b| matches!(&b.tipo, Tipo::Herramienta { id, salida: None, .. } if *id == llamada),
+                ) && b.parcial != salida
+                {
+                    b.parcial = salida;
+                    b.cache.clear();
+                }
+            }
             None => {
                 if datos["commands"].is_array() {
                     let pares = |lista: &Value, nombre: &str| -> Vec<(String, String)> {
@@ -253,7 +268,6 @@ impl Chat {
         let resto = resto.trim();
         match orden {
             "/salir" | "/exit" => self.salida = Some(Salida::Cerrar),
-            "/clasico" => self.salida = Some(Salida::Clasico),
             "/plan" => {
                 self.cambiar_modo("plan");
                 if !resto.is_empty() {
@@ -304,6 +318,23 @@ impl Chat {
                 }
             }
             "/?" | "/help" => self.ayuda(),
+            "/theme" if resto.is_empty() => self.elegir_tema(),
+            "/theme" => match prefs::TEMAS.iter().position(|t| t.0 == resto) {
+                Some(i) => self.poner_tema(i),
+                None => self.elegir_tema(),
+            },
+            "/vim" => {
+                self.ed.vim = !self.ed.vim;
+                self.ed.normal = false;
+                if let Err(e) = prefs::guardar(None, self.ed.vim) {
+                    self.aviso(format!("no se pudo guardar: {e}"));
+                }
+                self.aviso(if self.ed.vim {
+                    "modo vim: esc pasa a normal, i vuelve a escribir"
+                } else {
+                    "modo vim desactivado"
+                });
+            }
             _ => return false,
         }
         true
@@ -355,6 +386,49 @@ impl Chat {
             })
             .collect();
         self.lista = Some(Lista::nueva("Esfuerzo", items));
+    }
+
+    fn elegir_tema(&mut self) {
+        let items = prefs::TEMAS
+            .iter()
+            .enumerate()
+            .map(|(i, t)| {
+                let actual = if i == prefs::tema() { "  ●" } else { "" };
+                (format!("{}{actual}", t.0), Accion::Tema(i))
+            })
+            .collect();
+        self.lista = Some(Lista::nueva("Tema", items));
+    }
+
+    fn poner_tema(&mut self, i: usize) {
+        if let Err(e) = prefs::guardar(Some(i), self.ed.vim) {
+            self.aviso(format!("no se pudo guardar: {e}"));
+        }
+        self.aviso(format!("tema: {}", prefs::TEMAS[i].0));
+    }
+
+    /// Asks once a second for the output of the commands still running.
+    pub(super) fn sondear(&mut self) {
+        if self.activas.is_empty() || self.sondeo.elapsed() < Duration::from_secs(1) {
+            return;
+        }
+        self.sondeo = Instant::now();
+        let corriendo: Vec<(String, String)> = self
+            .activas
+            .iter()
+            .filter(|t| {
+                self.bloques.iter().any(
+                    |b| matches!(&b.tipo, Tipo::Herramienta { id, salida: None, .. } if *id == t.3),
+                )
+            })
+            .map(|t| (t.0.clone(), t.3.clone()))
+            .collect();
+        for (tarea, llamada) in corriendo {
+            self.pedir(
+                json!({"subtype": "get_task_output", "task_id": tarea}),
+                Espera::Parcial(llamada),
+            );
+        }
     }
 
     fn tarjeta_propia(&mut self, nombre: &str, mut datos: Value, texto: &str) {
@@ -497,6 +571,7 @@ impl Chat {
             }
             Accion::Modelo(m) => self.poner_modelo(&m),
             Accion::Esfuerzo(i) => self.poner_esfuerzo(ESFUERZOS[i]),
+            Accion::Tema(i) => self.poner_tema(i),
             Accion::Punto(uuid) => {
                 let opcion = |t: &str, chat, codigo| {
                     let uuid = uuid.clone();
@@ -625,7 +700,8 @@ impl Chat {
                 let d = limpio(m["description"].as_str().unwrap_or("tarea"));
                 // a plain foreground command needs no notice when it ends
                 let avisar = m["task_type"] != "local_bash" || m["is_backgrounded"] == true;
-                self.activas.push((id, d, avisar));
+                let llamada = m["tool_use_id"].as_str().unwrap_or("").to_string();
+                self.activas.push((id, d, avisar, llamada));
             }
             "task_progress" => {
                 if let Some(t) = self.activas.iter_mut().find(|t| t.0 == id)
@@ -636,7 +712,7 @@ impl Chat {
             }
             "task_notification" => {
                 if let Some(i) = self.activas.iter().position(|t| t.0 == id) {
-                    let (_, d, avisar) = self.activas.remove(i);
+                    let (_, d, avisar, _) = self.activas.remove(i);
                     let estado = m["status"].as_str().unwrap_or("");
                     if avisar || estado != "completed" {
                         self.aviso(format!("tarea {estado}: {d}"));
