@@ -1,0 +1,72 @@
+# The community server, isolated: no privileges, a read-only disk except for its data and
+# a network without a way out. From the internet only its own tunnel reaches it.
+#   At home:    docker compose -f compose.yaml -f compose.lan.yaml up -d --build
+#   Published:  docker compose --profile publico up -d --build
+# The same name as in 1.x: it goes on with the same volume of data.
+name: macdots-comunidad
+services:
+  comunidad:
+    build:
+      context: ../../..
+      dockerfile: crates/server/deploy/Dockerfile
+    image: macdots-comunidad
+    container_name: macdots-comunidad
+    restart: unless-stopped
+    environment:
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      TRAS_CLOUDFLARE: ${TRAS_CLOUDFLARE:-0}
+    networks: [interna]
+    volumes:
+      - datos:/datos
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 768m
+    pids_limit: 128
+    logging:
+      options: { max-size: 1m, max-file: "2" }
+
+  # The tunnel points to http://comunidad:8787. Its token goes in .env, never in the repository.
+  tunel:
+    profiles: [publico]
+    image: cloudflare/cloudflared:latest
+    container_name: macdots-tunel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    networks: [interna, salida]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+
+  # Takes repeated failures to GitHub. Only with the profile `avisos` and GITHUB_TOKEN in
+  # .env (a fine-grained token with "Issues: write" on the repository).
+  avisador:
+    profiles: [avisos]
+    image: macdots-comunidad
+    container_name: macdots-avisador
+    restart: unless-stopped
+    command: ["macdots-server", "avisador"]
+    depends_on: [comunidad]
+    environment:
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_REPO: ${GITHUB_REPO:-macorredor270/MacDots}
+    networks: [interna, salida]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
+    healthcheck:
+      disable: true
+
+networks:
+  interna:
+    internal: true
+  salida:
+
+volumes:
+  datos:

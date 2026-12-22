@@ -1,0 +1,10 @@
+# A tunnel made from the command line: its configuration and its credential live in
+# ./tunel, outside the repository.
+#   docker compose -f compose.yaml -f compose.dominio.yaml --profile publico up -d
+services:
+  tunel:
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    # Only its owner can read the credential.
+    user: "${DUENO:-1000:1000}"
+    volumes:
+      - ./tunel:/etc/cloudflared:ro

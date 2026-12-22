@@ -24,3 +24,7 @@ unsafe_code = "deny"
 lto = true
 codegen-units = 1
 strip = true
+
+# The proof of work of the chat is too slow without it.
+[profile.dev.package.sha2]
+opt-level = 3
