@@ -6,9 +6,16 @@ jobs:
   check:
     runs-on: ubuntu-latest
     container: archlinux:latest
+    # The installer refuses to run as root, and so do its tests.
+    defaults:
+      run:
+        shell: runuser -u ci -- env HOME=/home/ci bash -e {0}
     steps:
-      - run: pacman -Syu --noconfirm --needed base-devel git rustup cargo-deny quickshell qt6-declarative qt6-svg python zsh shellcheck
+      - shell: bash
+        run: pacman -Syu --noconfirm --needed base-devel git rustup cargo-deny quickshell qt6-declarative qt6-svg python zsh shellcheck
       - uses: actions/checkout@v4
+      - shell: bash
+        run: useradd -m ci && chown -R ci .
       # The version comes from rust-toolchain.toml.
       - run: rustup toolchain install
       - run: cargo xtask check
