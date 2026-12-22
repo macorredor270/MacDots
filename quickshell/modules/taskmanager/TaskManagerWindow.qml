@@ -16,13 +16,18 @@ LazyLoader {
 
         property string tab: "processes"
         // The last minute of each figure.
-        property var cpu: new Array(60).fill(0)
-        property var memory: new Array(60).fill(0)
-        property var gpu: new Array(60).fill(0)
-        property var disk: new Array(60).fill(0)
-        property var network: new Array(60).fill(0)
+        property var cpu: []
+        property var memory: []
+        property var gpu: []
+        property var disk: []
+        property var network: []
+        property var cores: []
         readonly property var usage: Macd.processes
         readonly property var performance: Macd.performance
+
+        function recorded(history: var, value: real): var {
+            return [...history, value].slice(-60);
+        }
 
         function refresh(): void {
             Macd.send("get_processes", {});
@@ -37,15 +42,16 @@ LazyLoader {
         onUsageChanged: {
             if (!usage)
                 return;
-            cpu = [...cpu.slice(1), usage.cpu_percent];
-            memory = [...memory.slice(1), 100 * usage.memory_used / usage.memory_total];
+            cpu = recorded(cpu, usage.cpu_percent);
+            cores = usage.cores.map((value, index) => recorded(cores[index] ?? [], value));
+            memory = recorded(memory, 100 * usage.memory_used / usage.memory_total);
         }
         onPerformanceChanged: {
             if (!performance)
                 return;
-            gpu = [...gpu.slice(1), performance.gpu?.percent ?? 0];
-            disk = [...disk.slice(1), performance.disk_read + performance.disk_write];
-            network = [...network.slice(1), performance.download + performance.upload];
+            gpu = recorded(gpu, performance.gpu?.percent ?? 0);
+            disk = recorded(disk, performance.disk_read + performance.disk_write);
+            network = recorded(network, performance.download + performance.upload);
         }
         Component.onCompleted: Macd.send("get_system", {})
         Component.onDestruction: {
@@ -135,6 +141,7 @@ LazyLoader {
             id: performancePage
 
             PerformanceView {
+                cores: window.cores
                 cpu: window.cpu
                 disk: window.disk
                 gpu: window.gpu

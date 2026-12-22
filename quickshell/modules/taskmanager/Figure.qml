@@ -21,7 +21,8 @@ ColumnLayout {
 
     Label {
         Layout.fillWidth: true
-        font.pixelSize: Typography.small
+        font.features: Typography.tabular
+        font.pixelSize: Typography.heading
         text: root.value
     }
 }

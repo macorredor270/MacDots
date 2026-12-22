@@ -9,6 +9,8 @@ QtObject {
     readonly property int small: 12
     readonly property int body: 13
     readonly property int title: 15
+    readonly property int heading: 18
+    readonly property int display: 30
     readonly property var tabular: ({
             "tnum": 1
         })
