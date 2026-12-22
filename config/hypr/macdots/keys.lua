@@ -3,8 +3,9 @@ local bind = hl.bind
 local function run(cmd) return hl.dsp.exec_cmd(cmd) end
 
 -- Aplicaciones
-bind(mod .. " + Return",   run("kitty"))
-bind("CTRL + ALT + T",     run("kitty"))
+-- Una sola instancia: las ventanas siguientes abren al instante.
+bind(mod .. " + Return",   run("kitty --single-instance"))
+bind("CTRL + ALT + T",     run("kitty --single-instance"))
 bind(mod .. " + E",        run("nautilus"))
 bind(mod .. " + D",        run("rofi -show drun"))
 bind("ALT + SPACE",        run("rofi -show drun"))

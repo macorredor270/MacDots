@@ -3,7 +3,7 @@ use std::{env, fs, io, path::Path, time::UNIX_EPOCH};
 use macdots_proto::{message::Event, paths, settings::Settings};
 use serde_json::{Map, Value};
 
-use crate::{chat, desktop::idle, files};
+use crate::{chat, desktop::idle, files, theme};
 
 mod face;
 mod hyprland;
@@ -38,7 +38,9 @@ fn face_address() -> Option<String> {
 
 /// A session has just started: Hyprland only knows what its own configuration says.
 pub fn start() -> Result<(), String> {
-    hyprland::apply(None, &load()?)
+    let settings = load()?;
+    hyprland::apply(None, &settings)?;
+    theme::terminal(None, &settings)
 }
 
 pub fn set(patch: &Map<String, Value>) -> Event {
@@ -104,6 +106,7 @@ fn save(current: &Settings, mut next: Settings) -> Result<Settings, String> {
     let dir = paths::config_dir().ok_or("HOME is not set")?;
     files::write(&dir.join("settings.json"), &(text + "\n"))?;
     hyprland::apply(Some(current), &next)?;
+    theme::terminal(Some(current), &next)?;
     if (next.idle_off_min, next.idle_lock_min) != (current.idle_off_min, current.idle_lock_min) {
         idle::apply(&next)?;
     }

@@ -1,10 +1,11 @@
-use std::{fs, io::ErrorKind, path::Path, process::Command};
+use std::{fs, io::ErrorKind, path::Path};
 
-use macdots_proto::{message::Event, paths};
+use macdots_proto::{message::Event, paths, settings::Settings};
 
-use crate::{files, hyprland, wallpapers};
+use crate::{files, hyprland, settings, wallpapers};
 
 mod palette;
+mod terminal;
 
 use palette::Palette;
 
@@ -21,13 +22,37 @@ pub fn event() -> Event {
 pub fn change(image: &Path) -> Result<Event, String> {
     let palette = palette::extract(image)?;
     border(&palette)?;
-    kitty(&palette)?;
+    terminal::kitty(&palette, &settings::load()?)?;
     let config = paths::config_home().ok_or("HOME is not set")?;
     files::write(&config.join("rofi/macdots-colors.rasi"), &rofi(&palette))?;
     for (version, css) in [("gtk-3.0", gtk(&palette)), ("gtk-4.0", gtk4(&palette))] {
         write_unless_foreign(&config.join(version).join("gtk.css"), &css)?;
     }
     Ok(answer(Some(image), &palette))
+}
+
+/// The terminal after Settings change; without the previous ones, all of it.
+pub fn terminal(previous: Option<&Settings>, next: &Settings) -> Result<(), String> {
+    let kitty = |s: &Settings| (s.terminal_colors, s.terminal_opacity, s.terminal_font_size);
+    let greeting = |s: &Settings| (s.terminal_colors, s.terminal_greeting, s.terminal_animation);
+    let kitty_changed = previous.is_none_or(|old| kitty(old) != kitty(next));
+    let greeting_changed = previous.is_none_or(|old| greeting(old) != greeting(next));
+    if !(kitty_changed || greeting_changed) {
+        return Ok(());
+    }
+    let palette = current()?.1;
+    if kitty_changed {
+        terminal::kitty(&palette, next)?;
+    }
+    if greeting_changed {
+        terminal::greeting(&palette, next)?;
+    }
+    Ok(())
+}
+
+/// The summary of a new terminal, after a change of wallpaper.
+pub fn greeting() -> Result<(), String> {
+    terminal::greeting(&current()?.1, &settings::load()?)
 }
 
 pub fn apply_border() -> Result<(), String> {
@@ -61,31 +86,6 @@ fn border(palette: &Palette) -> Result<(), String> {
     hyprland::eval(&format!(
         "hl.config({{ general = {{ col = {{ active_border = \"rgb({colour})\" }} }} }})"
     ))
-}
-
-fn kitty(palette: &Palette) -> Result<(), String> {
-    let accent = palette::hex(palette.accent);
-    let surface = palette::hex(palette.surface);
-    let text = palette.accent_text;
-    let file = paths::cache_dir()
-        .ok_or("HOME is not set")?
-        .join("kitty_theme.conf");
-    files::write(
-        &file,
-        &format!(
-            "# Written by MacDots from the wallpaper.\n\
-             background {surface}\ncursor {accent}\ncursor_text_color {text}\n\
-             selection_background {accent}\nselection_foreground {text}\n\
-             active_tab_background {accent}\nactive_tab_foreground {text}\n\
-             url_color {accent}\ncolor4 {accent}\ncolor12 {accent}\n"
-        ),
-    )?;
-    // Open terminals read it again. Fails when there are none, and that is fine.
-    Command::new("pkill")
-        .args(["-USR1", "-x", "kitty"])
-        .status()
-        .map(drop)
-        .map_err(|error| format!("pkill: {error}"))
 }
 
 /// Buttons and focus, and the text over them. The same as in the shell.

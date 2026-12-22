@@ -94,8 +94,10 @@ pub fn answer_requests(input: impl BufRead) -> io::Result<()> {
                     if wallpaper {
                         // One answer per request, and this one has had it.
                         scope.spawn(|| {
-                            if let Err(error) = wallpapers::lock::refresh() {
-                                eprintln!("macd: {error}");
+                            for result in [theme::greeting(), wallpapers::lock::refresh()] {
+                                if let Err(error) = result {
+                                    eprintln!("macd: {error}");
+                                }
                             }
                         });
                     }

@@ -20,7 +20,11 @@ _ff_logo_file() {
 _ff_render() {
   command -v fastfetch >/dev/null || return 0     # equipo sin fastfetch: nada que dibujar
   local l c h w f top=1
-  read -r l c <<< "$(stty size 2>/dev/null)"; l=${l:-24}; c=${c:-80}
+  local gen=${XDG_CACHE_HOME:-$HOME/.cache}/macdots/terminal   # lo que macd tiñe con el fondo de pantalla
+  local -a conf=()
+  [[ -r $gen/fastfetch.jsonc ]] && conf=(-c $gen/fastfetch.jsonc)
+  typeset -g _ff_size=$(stty size 2>/dev/null)
+  read -r l c <<< "$_ff_size"; l=${l:-24}; c=${c:-80}
   (( c < 50 || l < 9 )) && return 0                # ventana demasiado pequeña: no mostrar nada
   if [[ $TERM == xterm-kitty && -r $_ff_img ]]; then
     # 12 filas de alto x 22 cols encajan 1:1 con las 13 líneas de datos (m1ke@cachyos .. Disk)
@@ -31,8 +35,11 @@ _ff_render() {
     if (( h >= 5 && w >= 8 )); then
       f=$(_ff_logo_file $h $w)
       printf '\e_Ga=d,d=I,i=%d,q=2\e\\' $_ff_id   # liberar la imagen anterior
-      printf '\e_Ga=T,U=1,f=100,t=f,i=%d,c=%d,r=%d,q=2;%s\e\\' $_ff_id $w $h "$(print -rn -- ${_ff_img:A} | base64 -w0)"
-      local -a args=(--logo "$f" --logo-type file-raw --logo-width $w --logo-height $h --logo-padding-top $top --logo-padding-left 1 --logo-padding-right 3)
+      local img=${_ff_img:A}
+      [[ -r $gen/loop.esc ]] && img=$gen/00.png      # con ola de color
+      printf '\e_Ga=T,U=1,f=100,t=f,i=%d,c=%d,r=%d,q=2;%s\e\\' $_ff_id $w $h "$(print -rn -- $img | base64 -w0)"
+      [[ -r $gen/loop.esc ]] && print -rn -- "$(<$gen/loop.esc)"
+      local -a args=($conf --logo "$f" --logo-type file-raw --logo-width $w --logo-height $h --logo-padding-top $top --logo-padding-left 1 --logo-padding-right 3)
       if   (( h >= 11 && c >= 82 )); then fastfetch $args
       elif (( h >= 7  && c >= 64 )); then fastfetch $args -s title:separator:os:kernel:cpu:gpu:memory:disk
       else                                fastfetch $args -s title:os:cpu:memory
@@ -42,36 +49,42 @@ _ff_render() {
     fi
   fi
   # Sin kitty o ventana mínima: logo ASCII de MacDots
-  if (( l >= 22 && c >= 90 )); then fastfetch --logo-type file --logo "${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/logo.txt"
-  elif (( l >= 9 )); then fastfetch --logo-type file --logo "${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/logo.txt" --logo-padding-top 0 -s title:separator:os:cpu:memory:disk
+  if (( l >= 22 && c >= 90 )); then fastfetch $conf --logo-type file --logo "${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/logo.txt"
+  elif (( l >= 9 )); then fastfetch $conf --logo-type file --logo "${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/logo.txt" --logo-padding-top 0 -s title:separator:os:cpu:memory:disk
   fi
 }
-if [[ -o interactive && -z "$_ff_shown" ]]; then
+if [[ -o interactive && -z "$_ff_shown" && ! -e ${XDG_CONFIG_HOME:-$HOME/.config}/macdots/no-greeting ]]; then
   typeset -g _ff_shown=1
   unset FASTFETCH_SHOWN
-  # Esperar a que Hyprland termine de dimensionar la ventana
-  _prev=""; for _i in {1..20}; do _cur=$(stty size 2>/dev/null); [[ -n $_cur && $_cur == $_prev ]] && break; _prev=$_cur; sleep 0.05; done
-  unset _prev _cur _i
+  # Sin esperar a Hyprland: si la ventana cambia antes del primer prompt, se repinta entonces.
   _ff_render   # la línea en blanco posterior la pone starship (add_newline)
+  _ff_redraw() {
+    print -n '\e[?2026h\e[H\e[2J\e[3J'   # borrar y pintar en un solo fotograma, sin parpadeo
+    _ff_render
+    print -n '\e[?2026l'
+  }
   # Redibujar al cambiar el tamaño SOLO mientras no hayas ejecutado ningún comando
   # (si ya hay salida de comandos en pantalla no se toca nada: el logo se reajusta con el texto).
   typeset -g _ff_h0=$HISTCMD _ff_busy=0
   TRAPWINCH() {
     (( HISTCMD == _ff_h0 && ! _ff_busy )) || return 0
     [[ -o interactive && -w /dev/tty ]] || return 0
-    (( ${+_ff_ready} )) || return 0                 # antes del primer prompt (arranque): no tocar nada
+    (( ${+_ff_ready} )) || return 0                 # antes del primer prompt lo mira _ff_mark_ready
     _ff_busy=1
     {
       local p q i                                   # esperar a que termine de arrastrarse
       for i in {1..10}; do p=$(stty size 2>/dev/null); sleep 0.04; q=$(stty size 2>/dev/null); [[ $p == $q ]] && break; done
       zle -I 2>/dev/null
-      print -n '\e[H\e[2J\e[3J'
-      _ff_render
+      _ff_redraw
     } >/dev/tty 2>&1
     zle && zle reset-prompt
     _ff_busy=0
   }
-  _ff_mark_ready() { typeset -g _ff_ready=1; precmd_functions=(${precmd_functions:#_ff_mark_ready}) }
+  _ff_mark_ready() {
+    typeset -g _ff_ready=1
+    precmd_functions=(${precmd_functions:#_ff_mark_ready})
+    [[ $(stty size 2>/dev/null) == $_ff_size ]] || _ff_redraw
+  }
   precmd_functions+=(_ff_mark_ready)
 fi
 
@@ -148,14 +161,15 @@ _claude_look() {
   local kitty=$KITTY_WINDOW_ID
   printf '\e]11;#0a0a0a\a'
   if [[ -n $kitty ]]; then
-    kitten @ set-background-opacity 1 2>/dev/null
-    kitten @ set-spacing padding=0 2>/dev/null
+    kitten @ set-background-opacity --match=id:$kitty 1 2>/dev/null
+    kitten @ set-spacing --match=id:$kitty padding=0 2>/dev/null
   fi
   { "$@" } always {
     printf '\e]111\a'
     if [[ -n $kitty ]]; then
-      kitten @ set-background-opacity 0.8 2>/dev/null
-      kitten @ set-spacing padding=default 2>/dev/null
+      # --toggle con el valor actual vuelve a la opacidad elegida en Ajustes
+      kitten @ set-background-opacity --match=id:$kitty --toggle 1 2>/dev/null
+      kitten @ set-spacing --match=id:$kitty padding=default 2>/dev/null
     fi
   }
 }

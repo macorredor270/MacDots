@@ -44,6 +44,13 @@ pub struct Settings {
     pub auto_timezone: bool,
     /// Empty: leave the current profile alone.
     pub power_profile: String,
+    /// The terminal takes its colours from the wallpaper.
+    pub terminal_colors: bool,
+    /// The summary of the computer when a terminal opens, and the wave over its logo.
+    pub terminal_greeting: bool,
+    pub terminal_animation: bool,
+    pub terminal_opacity: f64,
+    pub terminal_font_size: f64,
 }
 
 impl Default for Settings {
@@ -85,6 +92,11 @@ impl Default for Settings {
             lock_notifs: "titulo".into(),
             auto_timezone: true,
             power_profile: String::new(),
+            terminal_colors: true,
+            terminal_greeting: true,
+            terminal_animation: true,
+            terminal_opacity: 0.8,
+            terminal_font_size: 11.5,
         }
     }
 }
@@ -119,6 +131,8 @@ impl Settings {
             (&mut self.idle_lock_min, 0.0, 240.0),
             (&mut self.lock_clock_size, 72.0, 240.0),
             (&mut self.lock_clock_weight, 100.0, 900.0),
+            (&mut self.terminal_opacity, 0.3, 1.0),
+            (&mut self.terminal_font_size, 8.0, 24.0),
         ] {
             *value = value.clamp(min, max);
         }

@@ -31,6 +31,10 @@ LazyLoader {
                     {
                         id: "lock",
                         icon: "lock"
+                    },
+                    {
+                        id: "terminal",
+                        icon: "terminal"
                     }
                 ]
             },

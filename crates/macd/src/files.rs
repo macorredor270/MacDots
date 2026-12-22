@@ -33,3 +33,21 @@ fn replace(path: &Path, text: &str, folder: u32, mode: u32) -> Result<(), String
     };
     attempt().map_err(|error| format!("{}: {error}", path.display()))
 }
+
+/// RFC 4648, with padding.
+pub fn base64(bytes: &[u8]) -> String {
+    const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut text = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for group in bytes.chunks(3) {
+        let byte = |index: usize| u32::from(group.get(index).copied().unwrap_or(0));
+        let bits = byte(0) << 16 | byte(1) << 8 | byte(2);
+        for index in 0..4 {
+            text.push(if index > group.len() {
+                '='
+            } else {
+                char::from(LETTERS[(bits >> (18 - index * 6) & 63) as usize])
+            });
+        }
+    }
+    text
+}
