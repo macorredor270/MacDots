@@ -28,6 +28,8 @@ PanelWindow {
         }
 
         Island {
+            id: left
+
             anchors.left: parent.left
 
             Launcher {}
@@ -39,13 +41,16 @@ PanelWindow {
             Media {}
         }
 
+        // Centred, but it gives way when a side grows into the middle.
         Island {
-            anchors.horizontalCenter: parent.horizontalCenter
+            x: Math.max(left.width + Metrics.space2, Math.min((parent.width - width) / 2, right.x - width - Metrics.space2))
 
             Clock {}
         }
 
         Row {
+            id: right
+
             anchors.right: parent.right
             spacing: Metrics.space2
 
