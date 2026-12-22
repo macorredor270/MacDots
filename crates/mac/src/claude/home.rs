@@ -7,8 +7,8 @@ use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
 use serde_json::Value;
 
 use super::art::{arte, cuadro};
-use super::chat::{self, Inicio};
-use super::edit::Editor;
+use super::chat::{self, Inicio, modo_inicial, nombre_modo, siguiente_modo};
+use super::edit::{Editor, filas, posiciones};
 use super::sessions;
 use super::status::git;
 use super::ui::{
@@ -22,7 +22,7 @@ const CAP: usize = 4; // visible prompt lines
 const RECIENTES: usize = 5;
 
 enum Salida {
-    Prompt(String, bool),
+    Prompt(String, String),
     Sesion(String, String),
 }
 
@@ -118,7 +118,7 @@ fn medidas() -> (usize, usize, usize, usize) {
 fn dibujar(
     t: &[char],
     cursor: usize,
-    plan: bool,
+    modo: &str,
     foco: usize,
     info: &Info,
     piedra: f32,
@@ -127,25 +127,14 @@ fn dibujar(
     let (w, x, lw, rw) = medidas();
     let ancho = rw > 0;
     let tw = lw - 6;
-    let flat: Vec<char> = t.iter().map(|&c| if c == '\n' { '⏎' } else { c }).collect();
-    let mut lineas: Vec<String> = flat.chunks(tw).map(|c| c.iter().collect()).collect();
-    if lineas.is_empty()
-        || (cursor == flat.len() && !flat.is_empty() && flat.len().is_multiple_of(tw))
-    {
-        lineas.push(String::new());
-    }
-    let first = (cursor / tw)
+    let (lineas, fila_cursor, col_cursor) = filas(t, cursor, tw);
+    let first = fila_cursor
         .saturating_sub(CAP - 1)
         .min(lineas.len().saturating_sub(CAP));
     let shown = &lineas[first..(first + CAP).min(lineas.len())];
     let n = if t.is_empty() { 2 } else { shown.len().max(2) };
     let ph = n + 2;
-    let (modo, acento) = if plan {
-        ("Plan", AMBER)
-    } else {
-        ("Build", CORAL)
-    };
-
+    let (modo, acento) = nombre_modo(modo);
     // vertical budget: art, prompt, recents, footer
     let fin = agotado(&info.uso, 0);
     let piedra = if fin.is_some() { piedra } else { 0.0 };
@@ -318,7 +307,11 @@ fn dibujar(
     let ayuda = match fin {
         Some(t) => format!("fosilizado: sin límite de uso  ·  revive en {}", falta(t)),
         None if foco == 0 => {
-            "↵ enviar  ·  tab modo  ·  alt+↵ salto de línea  ·  ctrl+c salir".into()
+            if cols >= 64 {
+                "↵ enviar  ·  tab modo  ·  shift+↵ salto de línea  ·  ctrl+c salir".into()
+            } else {
+                "↵ enviar  ·  tab modo  ·  ctrl+c salir".into()
+            }
         }
         None => "↵ retomar  ·  ↑↓ mover  ·  esc volver al prompt".into(),
     };
@@ -330,8 +323,8 @@ fn dibujar(
     );
 
     if foco == 0 {
-        let fila = (cursor / tw).saturating_sub(first);
-        let col = (x + 4 + cursor % tw).min(cols);
+        let fila = fila_cursor.saturating_sub(first);
+        let col = (x + 4 + col_cursor).min(cols);
         out.push_str(&format!(
             "\x1b[{};{col}H\x1b[?25h",
             arriba + 1 + fila.min(n - 1)
@@ -342,11 +335,11 @@ fn dibujar(
 
 /// None quits. Enter sends the prompt or resumes the focused recent session.
 fn bucle(info: &Info) -> Result<Option<Salida>, String> {
-    let (mut ed, mut plan, mut foco) = (Editor::default(), false, 0usize);
+    let (mut ed, mut modo, mut foco) = (Editor::default(), modo_inicial(), 0usize);
     let inicio = Instant::now();
     loop {
         let piedra = (inicio.elapsed().as_secs_f32() / 3.0).clamp(0.02, 1.0);
-        let (frame, visibles) = dibujar(&ed.t, ed.cur, plan, foco, info, piedra);
+        let (frame, visibles) = dibujar(&ed.t, ed.cur, &modo, foco, info, piedra);
         emitir(&frame);
         // wake up for the next animation frame
         let dibujado = cuadro();
@@ -378,9 +371,9 @@ fn bucle(info: &Info) -> Result<Option<Salida>, String> {
                         return Ok(Some(Salida::Sesion(r.id.clone(), r.cwd.clone())));
                     }
                     KeyCode::Enter if !alt && !k.modifiers.contains(KeyModifiers::SHIFT) => {
-                        return Ok(Some(Salida::Prompt(ed.texto(), plan)));
+                        return Ok(Some(Salida::Prompt(ed.texto(), modo)));
                     }
-                    KeyCode::Tab | KeyCode::BackTab => plan = !plan,
+                    KeyCode::Tab | KeyCode::BackTab => modo = siguiente_modo(&modo).into(),
                     KeyCode::Esc if foco > 0 => foco = 0,
                     KeyCode::Esc => ed.limpiar(),
                     KeyCode::Char('c') if ctrl => return Ok(None),
@@ -392,7 +385,14 @@ fn bucle(info: &Info) -> Result<Option<Salida>, String> {
                     }
                     KeyCode::Up if foco > 0 => foco -= 1,
                     KeyCode::Down if foco > 0 => foco = (foco + 1).min(visibles),
-                    KeyCode::Down if ed.cur / tw >= ed.t.len() / tw && visibles > 0 => foco = 1,
+                    KeyCode::Down
+                        if visibles > 0 && {
+                            let p = posiciones(&ed.t, tw);
+                            p[ed.cur].0 == p[ed.t.len()].0
+                        } =>
+                    {
+                        foco = 1
+                    }
                     _ => {
                         ed.tecla(k, tw);
                     }
@@ -411,14 +411,14 @@ pub fn run() -> Result<(), String> {
     };
     let mut inicio = Inicio {
         texto: String::new(),
-        plan: false,
+        modo: modo_inicial(),
         resumir: None,
     };
     match salida {
         None => return Ok(()),
-        Some(Salida::Prompt(texto, plan)) => {
+        Some(Salida::Prompt(texto, modo)) => {
             inicio.texto = texto;
-            inicio.plan = plan;
+            inicio.modo = modo;
         }
         Some(Salida::Sesion(id, dir)) => {
             std::env::set_current_dir(&dir).map_err(|e| format!("{dir}: {e}"))?;

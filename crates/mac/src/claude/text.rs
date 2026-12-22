@@ -33,7 +33,8 @@ pub fn envolver(s: &str, n: usize) -> Vec<String> {
     out
 }
 
-/// Aligned columns for a markdown table; None when it does not fit and should stay as text.
+/// Aligned columns for a markdown table, wrapping cells that are too wide;
+/// None when there is no room even so.
 fn tabla(filas: &[&str], n: usize) -> Option<Vec<String>> {
     let celdas: Vec<Vec<String>> = filas
         .iter()
@@ -41,7 +42,7 @@ fn tabla(filas: &[&str], n: usize) -> Option<Vec<String>> {
             f.trim()
                 .trim_matches('|')
                 .split('|')
-                .map(|c| c.trim().replace("**", ""))
+                .map(|c| c.trim().replace("**", "").replace('`', ""))
                 .collect::<Vec<_>>()
         })
         .filter(|f| {
@@ -50,7 +51,7 @@ fn tabla(filas: &[&str], n: usize) -> Option<Vec<String>> {
         })
         .collect();
     let columnas = celdas.iter().map(Vec::len).max()?;
-    let anchos: Vec<usize> = (0..columnas)
+    let mut anchos: Vec<usize> = (0..columnas)
         .map(|i| {
             celdas
                 .iter()
@@ -60,28 +61,43 @@ fn tabla(filas: &[&str], n: usize) -> Option<Vec<String>> {
                 .unwrap_or(0)
         })
         .collect();
-    if anchos.iter().sum::<usize>() + 3 * columnas > n {
-        return None;
+    // narrow the widest column until the row fits
+    let mut partida = false;
+    while anchos.iter().sum::<usize>() + 3 * columnas > n {
+        let a = anchos.iter_mut().max()?;
+        if *a <= 6 {
+            return None;
+        }
+        *a -= 1;
+        partida = true;
     }
-    Some(
-        celdas
+    let mut out = vec![];
+    for (i, f) in celdas.iter().enumerate() {
+        let estilo = if i == 0 {
+            format!("\x1b[1m{WHITE}")
+        } else {
+            format!("\x1b[22m{GREY}")
+        };
+        let trozos: Vec<Vec<String>> = anchos
             .iter()
             .enumerate()
-            .map(|(i, f)| {
-                let cuerpo: Vec<String> = anchos
-                    .iter()
-                    .enumerate()
-                    .map(|(j, &a)| format!("{:<a$}", f.get(j).map_or("", String::as_str)))
-                    .collect();
-                let estilo = if i == 0 {
-                    format!("\x1b[1m{WHITE}")
-                } else {
-                    format!("\x1b[22m{GREY}")
-                };
-                format!("{estilo}{}\x1b[22m", cuerpo.join(" │ "))
-            })
-            .collect(),
-    )
+            .map(|(j, &a)| envolver(f.get(j).map_or("", String::as_str), a))
+            .collect();
+        // wrapped rows need a rule to tell them apart
+        if partida && i > 0 {
+            let raya: Vec<String> = anchos.iter().map(|&a| "─".repeat(a)).collect();
+            out.push(format!("{DIM}{}", raya.join("─┼─")));
+        }
+        for k in 0..trozos.iter().map(Vec::len).max().unwrap_or(1) {
+            let cuerpo: Vec<String> = anchos
+                .iter()
+                .zip(&trozos)
+                .map(|(&a, t)| format!("{:<a$}", t.get(k).map_or("", String::as_str)))
+                .collect();
+            out.push(format!("{estilo}{}\x1b[22m", cuerpo.join(" │ ")));
+        }
+    }
+    Some(out)
 }
 
 /// Assistant markdown: code fences, headings, bullets and tables.
@@ -112,7 +128,11 @@ pub fn markdown(texto: &str, n: usize) -> Vec<String> {
             i = fin;
             continue;
         } else if l.starts_with('#') {
-            let t = l.trim_start_matches('#').trim().replace("**", "");
+            let t = l
+                .trim_start_matches('#')
+                .trim()
+                .replace("**", "")
+                .replace('`', "");
             out.extend(
                 envolver(&t, n)
                     .into_iter()
@@ -129,7 +149,7 @@ pub fn markdown(texto: &str, n: usize) -> Vec<String> {
                 None => l.to_string(),
             };
             out.extend(
-                envolver(&t.replace("**", ""), n)
+                envolver(&t.replace("**", "").replace('`', ""), n)
                     .into_iter()
                     .map(|x| format!("{WHITE}{x}")),
             );
@@ -251,6 +271,8 @@ mod tests {
         let t = tabla(&["| a | bb |", "|---|---|", "| ccc | d |"], 40).unwrap();
         assert_eq!(t.len(), 2);
         assert!(t[1].contains("ccc │ d "));
-        assert!(tabla(&["| muy largo muy largo |"], 10).is_none());
+        let ancha = tabla(&["| a | b |", "| uno dos tres | cuatro cinco |"], 20).unwrap();
+        assert!(ancha.len() > 3);
+        assert!(tabla(&["| muy largo muy largo |"], 8).is_none());
     }
 }

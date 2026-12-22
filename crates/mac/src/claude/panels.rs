@@ -8,11 +8,15 @@ use super::text::{envolver, limpio};
 use super::ui::{CORAL, DIM, GREY, WHITE, cortar};
 
 /// Commands handled here rather than by the engine.
-pub const PROPIOS: [(&str, &str); 4] = [
+pub const PROPIOS: [(&str, &str); 8] = [
     ("model", "cambiar de modelo"),
+    ("plan", "modo plan (admite texto detrás)"),
+    ("manual", "preguntar antes de cada permiso"),
+    ("acceptEdits", "aceptar ediciones sin preguntar"),
+    ("auto", "modo automático"),
+    ("bypassPermissions", "saltarse todos los permisos"),
     ("clasico", "abrir esta sesión en la interfaz original"),
     ("salir", "cerrar el chat"),
-    ("gato", "quitar o poner el leopardo"),
 ];
 
 /// (text to insert, description) for what is being typed; empty when no menu applies.

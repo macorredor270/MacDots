@@ -1,7 +1,7 @@
 //! Native chat. The installed `claude` is the engine (stream-json over stdio);
 //! everything on screen is drawn here. Permissions are asked, never assumed.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -9,13 +9,15 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use crossterm::event::{
-    self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
+    self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseEventKind,
 };
 use serde_json::{Value, json};
 
-use super::art::{Estado, MASCOTA, arte, cuadro, mascota};
-use super::charts::tarjeta;
-use super::edit::Editor;
+use super::adjuntos::{contenido, rutas};
+use super::art::{arte, cuadro};
+use super::charts::{epoch, tarjeta};
+use super::edit::{Editor, filas, posiciones};
+use super::lista::{Lista, Paso};
 use super::panels::{Pregunta, sugerencias};
 use super::sessions;
 use super::status::{git, tok};
@@ -26,7 +28,53 @@ use super::ui::{
     AMBER, BASE, CORAL, DIM, GREY, Pantalla, ROJO, Raton, VERDE, WHITE, agotado, at, barra, caja,
     cortar, emitir, falta, nivel, tam, uso,
 };
+use super::vista::Vista;
 use crate::util;
+
+#[path = "funciones.rs"]
+mod funciones;
+use funciones::{AYUDA, Accion, Espera, leer_historial, mencion, tarea, uuid};
+
+/// Why the chat loop ends.
+enum Salida {
+    Cerrar,
+    Clasico,
+    Reanudar(String, String),
+}
+
+/// The five permission modes; anything else in settings means asking.
+pub const MODOS: [&str; 5] = [
+    "default",
+    "acceptEdits",
+    "plan",
+    "bypassPermissions",
+    "auto",
+];
+
+/// The mode the user chose as default in their own settings.
+pub fn modo_inicial() -> String {
+    let ajustes = std::fs::read_to_string(sessions::base().join("settings.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .unwrap_or_default();
+    let m = ajustes["permissions"]["defaultMode"].as_str().unwrap_or("");
+    MODOS
+        .iter()
+        .find(|x| **x == m)
+        .unwrap_or(&MODOS[0])
+        .to_string()
+}
+
+/// (name, colour) of a mode as shown on screen.
+pub fn nombre_modo(modo: &str) -> (&str, &'static str) {
+    match modo {
+        "default" => ("manual", CORAL),
+        "plan" => ("plan", AMBER),
+        "bypassPermissions" => ("bypass", ROJO),
+        "auto" => ("auto", VERDE),
+        otro => (otro, CORAL),
+    }
+}
 
 /// Keys pressed right after a permission box appears were meant for the prompt.
 const GRACIA: Duration = Duration::from_millis(600);
@@ -35,11 +83,16 @@ enum Tipo {
     Usuario,
     Texto,
     Aviso,
+    /// text of the chat's own, rendered as markdown
+    Nota,
+    Pensamiento,
     /// answer of a command the engine ran by itself
     Comando(Value),
     Herramienta {
         id: String,
         salida: Option<(bool, String)>,
+        /// (tool, change) for edits
+        diff: Option<(String, String)>,
     },
 }
 
@@ -48,6 +101,10 @@ struct Bloque {
     texto: String,
     /// Wrapped lines; rebuilt only when the block changes or the width does.
     cache: Vec<String>,
+    /// of a sent message, to cancel or rewind it
+    uuid: String,
+    /// sent while Claude was busy and not taken yet
+    pendiente: bool,
 }
 
 impl Bloque {
@@ -56,6 +113,8 @@ impl Bloque {
             tipo,
             texto,
             cache: vec![],
+            uuid: String::new(),
+            pendiente: false,
         }
     }
 
@@ -64,13 +123,27 @@ impl Bloque {
         match &self.tipo {
             Tipo::Usuario => {
                 for (i, l) in envolver(&self.texto, n - 2).into_iter().enumerate() {
+                    let (marca, color) = if self.pendiente {
+                        (DIM, GREY)
+                    } else {
+                        (CORAL, WHITE)
+                    };
                     out.push(format!(
-                        "{CORAL}{}{WHITE}{l}",
+                        "{marca}{}{color}{l}",
                         if i == 0 { "❯ " } else { "  " }
                     ));
                 }
+                if self.pendiente {
+                    out.push(format!("  {DIM}en cola · ↑ para quitarlo"));
+                }
             }
-            Tipo::Texto => out.extend(
+            Tipo::Pensamiento if !abierto => return vec![],
+            Tipo::Pensamiento => out.extend(
+                envolver(&self.texto, n - 4)
+                    .into_iter()
+                    .map(|x| format!("  {DIM}∴ {x}")),
+            ),
+            Tipo::Texto | Tipo::Nota => out.extend(
                 markdown(&self.texto, n - 2)
                     .into_iter()
                     .map(|x| format!("  {x}")),
@@ -85,7 +158,7 @@ impl Bloque {
                     .into_iter()
                     .map(|x| format!("  {x}")),
             ),
-            Tipo::Herramienta { salida, .. } => {
+            Tipo::Herramienta { salida, diff, .. } => {
                 let (marca, color) = match salida {
                     None => ("○", AMBER),
                     Some((true, _)) => ("●", VERDE),
@@ -95,6 +168,15 @@ impl Bloque {
                     "  {color}{marca} {GREY}{}",
                     cortar(&self.texto, n - 4)
                 ));
+                if let Some((herramienta, cambio)) = diff {
+                    let lineas = colorear(herramienta, cambio, n - 6);
+                    let ver = if abierto { lineas.len() } else { 8 };
+                    let quedan = lineas.len().saturating_sub(ver);
+                    out.extend(lineas.into_iter().take(ver).map(|l| format!("    {l}")));
+                    if quedan > 0 {
+                        out.push(format!("    {DIM}… {quedan} líneas más (ctrl+o)"));
+                    }
+                }
                 if let Some((ok, s)) = salida {
                     out.extend(lineas_salida(s, *ok, abierto, n - 4));
                 }
@@ -135,7 +217,6 @@ struct Chat {
     bajar_permiso: usize,
     /// highlighted answer of the permission box
     opcion: usize,
-    abierto: bool,
     ancho: usize,
     pedidos: u32,
     comandos: Vec<(String, String)>,
@@ -147,17 +228,35 @@ struct Chat {
     en_historia: Option<usize>,
     inicio_turno: Instant,
     animando: bool,
-    /// until a moment after this the leopard keeps typing
-    ultima_tecla: Instant,
     /// when the first message sent the leopard down to the input box
     salto: Option<Instant>,
     /// reset time of a request rejected for lack of plan usage
     rechazado: i64,
+    /// last time esc was pressed, to clear the draft on the second
+    esc: Option<Instant>,
     /// since when the leopard has been turning to stone
     fosil: Option<Instant>,
-    sin_gato: bool,
-    /// screen row, first column and width of the button that hides the leopard
-    boton: Option<(usize, usize, usize)>,
+    tx: mpsc::Sender<Msg>,
+    salida: Option<Salida>,
+    esperas: HashMap<String, Espera>,
+    lista: Option<Lista<Accion>>,
+    /// first line shown by the transcript view, while it is open
+    visor: Option<usize>,
+    /// (id, text, status) of Claude's checklist
+    tareas: Vec<(String, String, String)>,
+    ver_tareas: bool,
+    /// (task id, description, notify on end) of what runs on the side
+    activas: Vec<(String, String, bool)>,
+    archivos: Vec<(String, String)>,
+    consulta: Option<String>,
+    /// effort level, as an index
+    nivel: usize,
+    sin_pensar: bool,
+    vista: Option<Vista>,
+    /// (screen row, block) of the conversation as last drawn
+    zonas: Vec<(usize, usize)>,
+    /// screen rows of the input box
+    zona_entrada: (usize, usize),
 }
 
 impl Chat {
@@ -176,6 +275,14 @@ impl Chat {
         self.enviar(json!({"type": "control_request", "request_id": id, "request": request}));
     }
 
+    fn cambiar_modo(&mut self, modo: &str) {
+        let anterior = std::mem::replace(&mut self.modo, modo.into());
+        self.pedir(
+            json!({"subtype": "set_permission_mode", "mode": modo}),
+            Espera::Modo(anterior),
+        );
+    }
+
     fn decir(&mut self, texto: &str) {
         if self.bloques.is_empty() {
             self.salto = Some(Instant::now());
@@ -185,9 +292,23 @@ impl Chat {
                 .collect();
             eprint!("\x1b]2;{titulo}\x07");
         }
-        self.bloques
-            .push(Bloque::nuevo(Tipo::Usuario, limpio(texto)));
-        self.enviar(json!({"type": "user", "message": {"role": "user", "content": texto}}));
+        let id = uuid();
+        let mut bloque = Bloque::nuevo(Tipo::Usuario, limpio(texto));
+        bloque.uuid = id.clone();
+        bloque.pendiente = self.ocupado;
+        self.bloques.push(bloque);
+        let (contenido, fuera) = contenido(texto);
+        for f in fuera {
+            self.aviso(format!(
+                "imagen no adjuntada (ilegible o demasiado grande): {f}"
+            ));
+        }
+        let imagenes = contenido.as_array().map_or(0, |a| a.len() - 1);
+        if imagenes > 0 {
+            self.aviso(format!("{imagenes} imagen(es) adjunta(s)"));
+        }
+        self.enviar(json!({"type": "user", "uuid": id,
+            "message": {"role": "user", "content": contenido}}));
         if !self.ocupado {
             self.inicio_turno = Instant::now();
         }
@@ -231,18 +352,19 @@ impl Chat {
                 self.modo = m["permissionMode"].as_str().unwrap_or("").into();
                 self.sesion = m["session_id"].as_str().unwrap_or("").into();
             }
+            "system"
+                if m["subtype"]
+                    .as_str()
+                    .is_some_and(|s| s.starts_with("task_")) =>
+            {
+                self.tarea_del_motor(&m)
+            }
             "system" if m["subtype"] == "status" => {
                 if let Some(modo) = m["permissionMode"].as_str() {
                     self.modo = modo.into();
                 }
             }
             "stream_event" if principal => {
-                if matches!(
-                    m["event"]["delta"]["type"].as_str(),
-                    Some("text_delta" | "input_json_delta")
-                ) {
-                    self.ultima_tecla = self.ultima_tecla.max(Instant::now());
-                }
                 let e = &m["event"];
                 if e["type"] == "content_block_start" && e["content_block"]["type"] == "text" {
                     self.bloques.push(Bloque::nuevo(Tipo::Texto, String::new()));
@@ -258,13 +380,6 @@ impl Chat {
                 }
             }
             "assistant" => {
-                let herramienta = m["message"]["content"]
-                    .as_array()
-                    .is_some_and(|c| c.iter().any(|b| b["type"] == "tool_use"));
-                if herramienta && !self.releyendo {
-                    // a command being launched still counts as typing for a moment
-                    self.ultima_tecla = Instant::now() + Duration::from_millis(1200);
-                }
                 let msg = &m["message"];
                 let u = &msg["usage"];
                 let t: u64 = [
@@ -294,13 +409,27 @@ impl Chat {
                 // local messages (slash commands, API errors) never come as stream deltas
                 let local = self.releyendo || msg["model"] == "<synthetic>";
                 for c in msg["content"].as_array().into_iter().flatten() {
+                    if c["type"] == "thinking"
+                        && let Some(t) = c["thinking"].as_str().filter(|t| !t.is_empty())
+                    {
+                        self.bloques
+                            .push(Bloque::nuevo(Tipo::Pensamiento, limpio(t)));
+                    }
                     if c["type"] == "tool_use" {
                         let nombre = c["name"].as_str().unwrap_or("?");
                         let id = c["id"].as_str().unwrap_or("").to_string();
                         let sangria = if principal { "" } else { "↳ " };
                         let texto = format!("{sangria}{}", resumen(nombre, &c["input"]));
+                        tarea(&mut self.tareas, nombre, &c["input"]);
+                        let diff = matches!(nombre, "Edit" | "Write").then(|| {
+                            let t = detalle(nombre, &c["input"]);
+                            // the first line is the path, already in the title
+                            let t = t.split_once('\n').map_or("", |p| p.1);
+                            (nombre.to_string(), t.to_string())
+                        });
+                        let salida = None;
                         self.bloques
-                            .push(Bloque::nuevo(Tipo::Herramienta { id, salida: None }, texto));
+                            .push(Bloque::nuevo(Tipo::Herramienta { id, salida, diff }, texto));
                     } else if local
                         && principal
                         && let Some(t) = c["text"].as_str()
@@ -313,7 +442,23 @@ impl Chat {
                     }
                 }
             }
+            // the engine took a message we sent
+            "user" if m["isReplay"] == true && !self.releyendo => {
+                let id = m["uuid"].as_str().unwrap_or("");
+                if let Some(i) = self
+                    .bloques
+                    .iter()
+                    .position(|b| b.pendiente && b.uuid == id)
+                {
+                    // it moves to where Claude takes it up
+                    let mut b = self.bloques.remove(i);
+                    b.pendiente = false;
+                    b.cache.clear();
+                    self.bloques.push(b);
+                }
+            }
             "user" => {
+                let antes = self.bloques.len();
                 if let Some(t) = m["message"]["content"].as_str() {
                     // tags and markers are Claude Code bookkeeping, not something the user typed
                     if self.releyendo && !t.starts_with('<') && !t.starts_with("[Request") {
@@ -321,6 +466,15 @@ impl Chat {
                     }
                 }
                 for c in m["message"]["content"].as_array().into_iter().flatten() {
+                    // a message sent with images is stored as blocks
+                    if self.releyendo
+                        && c["type"] == "text"
+                        && let Some(t) = c["text"].as_str()
+                        && !t.starts_with('<')
+                        && !t.starts_with("[Request")
+                    {
+                        self.bloques.push(Bloque::nuevo(Tipo::Usuario, limpio(t)));
+                    }
                     if c["type"] != "tool_result" {
                         continue;
                     }
@@ -335,13 +489,18 @@ impl Chat {
                     };
                     let ok = c["is_error"] != true;
                     for b in self.bloques.iter_mut().rev() {
-                        if let Tipo::Herramienta { id, salida } = &mut b.tipo
+                        if let Tipo::Herramienta { id, salida, .. } = &mut b.tipo
                             && c["tool_use_id"] == id.as_str()
                         {
                             *salida = Some((ok, limpio(&texto)));
                             b.cache.clear();
                             break;
                         }
+                    }
+                }
+                if self.releyendo {
+                    for b in &mut self.bloques[antes..] {
+                        b.uuid = m["uuid"].as_str().unwrap_or("").into();
                     }
                 }
             }
@@ -365,26 +524,7 @@ impl Chat {
                 }
             }
             "control_cancel_request" => self.permisos.retain(|p| m["request_id"] != p.id.as_str()),
-            "control_response" if m["response"]["subtype"] == "success" => {
-                let r = &m["response"]["response"];
-                let pares = |lista: &Value, nombre: &str, detalle: &str| -> Vec<(String, String)> {
-                    lista
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .filter_map(|c| {
-                            Some((
-                                limpio(c[nombre].as_str()?),
-                                limpio(c[detalle].as_str().unwrap_or("")),
-                            ))
-                        })
-                        .collect()
-                };
-                if r["commands"].is_array() {
-                    self.comandos = pares(&r["commands"], "name", "description");
-                    self.modelos = pares(&r["models"], "value", "description");
-                }
-            }
+            "control_response" => self.respuesta(&m),
             "system" if m["subtype"] == "commands_changed" => {
                 self.comandos = m["commands"]
                     .as_array()
@@ -398,13 +538,6 @@ impl Chat {
                     })
                     .collect();
             }
-            "control_response" if m["response"]["subtype"] == "error" => {
-                let e = m["response"]["error"]
-                    .as_str()
-                    .unwrap_or("error")
-                    .to_string();
-                self.aviso(e);
-            }
             "rate_limit_event" => {
                 let info = &m["rate_limit_info"];
                 self.rechazado = match info["status"].as_str() {
@@ -414,8 +547,13 @@ impl Chat {
                 self.guardar_uso(&info["unifiedWindows"]);
             }
             "result" => {
-                self.ocupado = false;
+                // queued messages start the next turn by themselves
+                self.ocupado = self.bloques.iter().any(|b| b.pendiente);
                 self.mirar_git();
+                self.pedir(
+                    json!({"subtype": "get_usage", "skip_behaviors": true}),
+                    Espera::Uso { mostrar: false },
+                );
                 let ventana = m["modelUsage"]
                     .as_object()
                     .into_iter()
@@ -452,16 +590,7 @@ impl Chat {
 
     /// Two lines under the input: model and project, then context and plan usage.
     fn pie(&self, out: &mut String, fila: usize, x: usize, w: usize) {
-        let nombre = if self.modo == "default" {
-            "Build"
-        } else {
-            self.modo.as_str()
-        };
-        let (color, nombre) = if self.modo == "plan" {
-            (AMBER, "Plan")
-        } else {
-            (CORAL, nombre)
-        };
+        let (nombre, color) = nombre_modo(&self.modo);
         let modelo = if self.modelo.is_empty() {
             "claude"
         } else {
@@ -568,34 +697,23 @@ impl Chat {
     }
 
     fn dibujar(&mut self) {
+        if let Some(pos) = self.visor {
+            if self.permisos.is_empty() {
+                return self.dibujar_visor(pos);
+            }
+            // a question needs the normal screen
+            self.visor = None;
+        }
         let (cols, rows) = tam();
-        // the leopard takes the right edge once there is a conversation
-        let cabe = cols >= MASCOTA.0 + 48 && rows >= MASCOTA.1 + 8;
-        let lado = if !self.bloques.is_empty() && cabe && !self.sin_gato {
-            MASCOTA.0 + 2
-        } else {
-            0
-        };
-        // a narrow column, centred unless that would run into the leopard
-        let w = cols.saturating_sub(lado + 4).clamp(20, 88);
-        let x = (cols.saturating_sub(w) / 2).min(cols.saturating_sub(lado + w)) + 1;
+        let w = cols.saturating_sub(4).clamp(20, 88);
+        let x = cols.saturating_sub(w) / 2 + 1;
         if self.ancho != w {
             self.ancho = w;
             self.bloques.iter_mut().for_each(|b| b.cache.clear());
         }
         let tw = w - 6;
-        let entrada: String = self
-            .ed
-            .t
-            .iter()
-            .map(|&c| if c == '\n' { '⏎' } else { c })
-            .collect();
-        let chars: Vec<char> = entrada.chars().collect();
-        let mut lineas: Vec<String> = chars.chunks(tw).map(|c| c.iter().collect()).collect();
-        while lineas.len() <= self.ed.cur / tw {
-            lineas.push(String::new());
-        }
-        let primera = (self.ed.cur / tw).saturating_sub(5);
+        let (lineas, fila_cursor, col_cursor) = filas(&self.ed.t, self.ed.cur, tw);
+        let primera = fila_cursor.saturating_sub(5);
         let visibles = &lineas[primera..(primera + 6).min(lineas.len())];
         let alto_entrada = visibles.len() + 2;
 
@@ -628,10 +746,22 @@ impl Chat {
         let alto_permiso = permiso.as_ref().map_or(0, |p| {
             (p.1.len() + fijas + 2).min((rows * 2 / 3).max(fijas + 3))
         });
+        let lista = self
+            .lista
+            .as_ref()
+            .filter(|_| permiso.is_none())
+            .map(|l| (l.titulo.clone(), l.lineas((rows / 2).min(12), w - 4)));
+        let panel = if permiso.is_none() && lista.is_none() {
+            self.panel(w)
+        } else {
+            vec![]
+        };
         let abajo = if alto_permiso > 0 {
             alto_permiso
+        } else if let Some(l) = &lista {
+            l.1.len() + 2
         } else {
-            alto_entrada
+            alto_entrada + panel.len()
         };
         let margen = usize::from(rows > 20);
         // one blank line keeps the conversation off the input box
@@ -639,13 +769,19 @@ impl Chat {
 
         for b in &mut self.bloques {
             if b.cache.is_empty() {
-                b.cache = b.pintar(w, self.abierto);
+                b.cache = b.pintar(w, false);
             }
         }
         let total: usize = self.bloques.iter().map(|b| b.cache.len()).sum();
         self.subir = self.subir.min(total.saturating_sub(alto));
         let desde = total.saturating_sub(alto + self.subir);
-        let mut vista = self.bloques.iter().flat_map(|b| b.cache.iter()).skip(desde);
+        let mut vista = self
+            .bloques
+            .iter()
+            .enumerate()
+            .flat_map(|(n, b)| b.cache.iter().map(move |l| (n, l)))
+            .skip(desde);
+        self.zonas.clear();
 
         let mut out = format!("\x1b[?25l{BASE}");
         let fila = |out: &mut String, f: usize, s: &str| {
@@ -657,11 +793,13 @@ impl Chat {
         // short conversations sit on top of the input, not at the far end of the screen
         let hueco_arriba = alto.saturating_sub(total);
         for i in 0..alto {
-            let linea = if i < hueco_arriba {
-                ""
-            } else {
-                vista.next().map_or("", String::as_str)
-            };
+            let mut linea = "";
+            if i >= hueco_arriba
+                && let Some((n, l)) = vista.next()
+            {
+                self.zonas.push((1 + i, n));
+                linea = l;
+            }
             fila(&mut out, 1 + i, linea);
         }
         let arriba = 2 + alto;
@@ -684,14 +822,14 @@ impl Chat {
         } else {
             vec![]
         };
-        self.animando = !dibujo.is_empty() || lado > 0;
+        self.animando = !dibujo.is_empty();
         if !dibujo.is_empty() {
             let r = 1 + (hueco_arriba.saturating_sub(dibujo.len() + 2)) / 2;
             for (i, (ancho, linea)) in dibujo.iter().enumerate() {
                 at(&mut out, r + i, cols.saturating_sub(*ancho) / 2 + 1, linea);
             }
             let ayuda = fin.map_or_else(
-                || "↵ enviar  ·  / comandos  ·  tab plan  ·  ctrl+o salidas".to_string(),
+                || "↵ enviar  ·  / comandos  ·  tab modo  ·  ? atajos".to_string(),
                 |t| format!("sin límite de uso  ·  revive en {}", falta(t)),
             );
             let n = ayuda.chars().count();
@@ -703,28 +841,6 @@ impl Chat {
                     col,
                     &format!("{DIM}{ayuda}"),
                 );
-            }
-        }
-        self.boton = None;
-        if lado > 0 && paso >= 1.0 {
-            // bottom right, level with the input box; its label goes under the keyboard
-            let y = rows.saturating_sub(MASCOTA.1 + margen);
-            let col = cols - MASCOTA.0;
-            let estado = self.estado();
-            let dibujo = mascota(estado, (paso - 1.0).min(1.0), piedra);
-            for (i, (_, linea)) in dibujo.iter().enumerate() {
-                at(&mut out, y + i, col, linea);
-            }
-            // small and dim, just above the ears
-            let quitar = "✕ quitar";
-            let ancho = quitar.chars().count();
-            let centro = col + (MASCOTA.0 - ancho) / 2;
-            at(&mut out, y - 1, centro, &format!("{DIM}{quitar}"));
-            self.boton = Some((y - 1, centro, ancho));
-            if let Some(t) = fin {
-                let rotulo = format!("revive en {}", falta(t));
-                let centro = col + MASCOTA.0.saturating_sub(rotulo.chars().count()) / 2;
-                at(&mut out, y + MASCOTA.1, centro, &format!("{DIM}{rotulo}"));
             }
         }
         self.pie(&mut out, arriba + abajo, x, w);
@@ -772,7 +888,26 @@ impl Chat {
                     &format!("{marca}{nombre}"),
                 );
             }
+        } else if let Some((titulo, lineas)) = lista {
+            caja(
+                &mut out,
+                arriba,
+                x,
+                w,
+                abajo,
+                &titulo,
+                "↑↓ elegir · ↵ confirmar · esc cerrar",
+                CORAL,
+            );
+            for (i, l) in lineas.iter().enumerate() {
+                at(&mut out, arriba + 1 + i, x + 2, l);
+            }
         } else {
+            for (i, l) in panel.iter().enumerate() {
+                at(&mut out, arriba + i, x + 2, l);
+            }
+            let arriba = arriba + panel.len();
+            self.zona_entrada = (arriba, arriba + alto_entrada);
             let pie = if !self.vivo {
                 "claude se cerró · ctrl+c salir".to_string()
             } else if self.ocupado {
@@ -833,26 +968,75 @@ impl Chat {
                     }
                 }
             }
-            let f = self.ed.cur / tw - primera;
+            let f = fila_cursor - primera;
+            if let Some(v) = &mut self.vista {
+                v.pintar(&mut out, cols);
+            }
             out.push_str(&format!(
                 "\x1b[{};{}H\x1b[?25h",
                 arriba + 1 + f,
-                x + 4 + self.ed.cur % tw
+                x + 4 + col_cursor
             ));
         }
         emitir(&out);
     }
 
-    /// false closes the chat; Some(true) from `clasico` asks for the stock interface.
-    fn tecla(&mut self, k: KeyEvent, clasico: &mut bool) -> bool {
-        let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
-        if ctrl && k.code == KeyCode::Char('c') {
-            if !self.ocupado || !self.vivo {
-                return false;
-            }
-            self.interrumpir();
-            return true;
+    /// Shows the picture named under the pointer. true when the screen changes.
+    fn senalar(&mut self, fila: usize) -> bool {
+        let (a, b) = self.zona_entrada;
+        let texto = if (a..b).contains(&fila) {
+            self.ed.texto()
+        } else {
+            self.zonas
+                .iter()
+                .find(|z| z.0 == fila)
+                .and_then(|z| self.bloques.get(z.1))
+                .map_or_else(String::new, |b| b.texto.clone())
+        };
+        let ruta = rutas(&texto).into_iter().next().map(|r| r.0);
+        if ruta == self.vista.as_ref().map(|v| v.ruta.clone()) {
+            return false;
         }
+        self.vista = ruta.and_then(|r| Vista::cargar(&r));
+        true
+    }
+
+    /// Records the key; the loop ends once `salida` is set.
+    fn tecla(&mut self, k: KeyEvent) {
+        let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+        let alt = k.modifiers.contains(KeyModifiers::ALT);
+        let shift = k.modifiers.contains(KeyModifiers::SHIFT);
+        if ctrl && k.code == KeyCode::Char('c') {
+            if self.visor.is_some() {
+                self.tecla_visor(k);
+            } else if !self.ocupado || !self.vivo {
+                self.salida = Some(Salida::Cerrar);
+            } else {
+                self.interrumpir();
+            }
+            return;
+        }
+        if self.visor.is_some() {
+            return self.tecla_visor(k);
+        }
+        if self.permisos.is_empty()
+            && let Some(l) = &mut self.lista
+        {
+            match l.tecla(k) {
+                Paso::Sigue => {}
+                Paso::Cierra => self.lista = None,
+                Paso::Elige(a) => {
+                    self.lista = None;
+                    self.hacer(a);
+                }
+            }
+            return;
+        }
+        let doble_esc = k.code == KeyCode::Esc
+            && self
+                .esc
+                .replace(Instant::now())
+                .is_some_and(|t| t.elapsed() < Duration::from_millis(800));
         match k.code {
             // a long command scrolls inside its box
             KeyCode::PageUp if !self.permisos.is_empty() => {
@@ -861,9 +1045,13 @@ impl Chat {
             KeyCode::PageDown if !self.permisos.is_empty() => self.bajar_permiso += 5,
             KeyCode::PageUp => self.subir += tam().1 / 2,
             KeyCode::PageDown => self.subir = self.subir.saturating_sub(tam().1 / 2),
-            KeyCode::Char('o') if ctrl => {
-                self.abierto = !self.abierto;
-                self.bloques.iter_mut().for_each(|b| b.cache.clear());
+            KeyCode::Char('o') if ctrl && self.permisos.is_empty() => self.visor = Some(usize::MAX),
+            // the mode can change while a question is open
+            KeyCode::Tab | KeyCode::BackTab
+                if !self.permisos.is_empty()
+                    && self.permisos[0].herramienta != "AskUserQuestion" =>
+            {
+                self.cambiar_modo(siguiente_modo(&self.modo));
             }
             _ if !self.permisos.is_empty() => {
                 let listo = self
@@ -877,7 +1065,7 @@ impl Chat {
                     } else if listo && let Some(respuesta) = self.pregunta.tecla(k, &p.entrada) {
                         self.responder(true, false, Some(respuesta));
                     }
-                    return true;
+                    return;
                 }
                 let respuestas = opciones(&p.sugerencias);
                 let elegida = self.opcion.min(respuestas.len() - 1);
@@ -900,8 +1088,17 @@ impl Chat {
             KeyCode::Down if !self.menu_abierto().is_empty() => self.menu += 1,
             KeyCode::Esc if !self.menu_abierto().is_empty() => self.menu_cerrado = true,
             KeyCode::Tab if !self.menu_abierto().is_empty() => self.completar(),
+            KeyCode::Up if self.ed.t.is_empty() && self.sacar_de_cola() => {}
+            KeyCode::Up if shift => self.esfuerzo(1),
+            KeyCode::Down if shift => self.esfuerzo(-1),
+            KeyCode::Char('p') if alt => self.elegir_modelo(),
+            KeyCode::Char('t') if alt => self.pensamiento(),
+            KeyCode::Char('t') if ctrl => self.ver_tareas = !self.ver_tareas,
+            KeyCode::Char('r') if ctrl => self.buscar_historial(),
+            KeyCode::Char('b') if ctrl => self.a_segundo_plano(),
+            KeyCode::Char('?') if self.ed.t.is_empty() => self.aviso(AYUDA),
             KeyCode::Up
-                if self.ed.cur < self.ancho.saturating_sub(6)
+                if posiciones(&self.ed.t, self.ancho.saturating_sub(6))[self.ed.cur].0 == 0
                     && (self.ed.t.is_empty() || self.en_historia.is_some()) =>
             {
                 let i = self
@@ -915,14 +1112,25 @@ impl Chat {
                 self.recordar(i);
             }
             KeyCode::Esc if self.ocupado => self.interrumpir(),
+            KeyCode::Esc if doble_esc && !self.ed.t.is_empty() => {
+                // up brings the draft back
+                self.historia.push(self.ed.texto());
+                self.ed.limpiar();
+                self.en_historia = None;
+            }
+            KeyCode::Esc if doble_esc && !self.ocupado => self.elegir_punto(),
+            KeyCode::Char('d') if ctrl && self.ed.t.is_empty() => {
+                self.salida = Some(Salida::Cerrar);
+            }
+            KeyCode::Char('l') if ctrl => emitir("\x1b[2J"),
+            KeyCode::Char('g') if ctrl => {
+                if let Some(t) = self.editar(&self.ed.texto()) {
+                    self.ed.limpiar();
+                    self.ed.pegar(t.trim_end());
+                }
+            }
             KeyCode::Tab | KeyCode::BackTab => {
-                let modo = if self.modo == "plan" {
-                    "default"
-                } else {
-                    "plan"
-                };
-                self.modo = modo.into();
-                self.control(json!({"subtype": "set_permission_mode", "mode": modo}));
+                self.cambiar_modo(siguiente_modo(&self.modo));
             }
             KeyCode::Enter
                 if !k
@@ -934,31 +1142,20 @@ impl Chat {
                 }
                 let texto = self.ed.texto();
                 if texto.is_empty() || !self.vivo {
-                    return true;
+                    return;
                 }
                 self.ed.limpiar();
                 self.historia.push(texto.clone());
+                self.recordar_en_disco(&texto);
                 self.en_historia = None;
-                let limpiar = texto == "/clear";
-                match texto.split_once(' ').unwrap_or((&texto, "")) {
-                    ("/salir" | "/exit", _) => return false,
-                    ("/clasico", _) => {
-                        *clasico = true;
-                        return false;
-                    }
-                    ("/gato", _) => self.sin_gato = !self.sin_gato,
-                    ("/model", m) if !m.is_empty() => {
-                        self.modelo = limpio(m);
-                        self.control(json!({"subtype": "set_model", "model": m.trim()}));
-                    }
-                    ("/model" | "/models", _) => {
-                        self.ed.pegar("/model ");
-                        self.menu_cerrado = false;
-                    }
-                    _ => self.decir(&texto),
+                if let Some(orden) = texto.strip_prefix('!') {
+                    self.comando(orden.trim());
+                } else if !self.orden(&texto) {
+                    self.decir(&texto);
                 }
-                if limpiar {
+                if texto == "/clear" {
                     self.bloques.clear();
+                    self.tareas.clear();
                     self.tokens = 0;
                     self.salto = None;
                 }
@@ -969,9 +1166,9 @@ impl Chat {
                 if self.ed.t.len() != antes {
                     (self.menu, self.menu_cerrado, self.en_historia) = (0, false, None);
                 }
+                self.buscar_archivos();
             }
         }
-        true
     }
 
     /// How far the leopard has turned to stone, from 0 to 1.
@@ -980,21 +1177,12 @@ impl Chat {
             .map_or(0.0, |t| (t.elapsed().as_secs_f32() / 3.0).clamp(0.02, 1.0))
     }
 
-    fn estado(&self) -> Estado {
-        if !self.ocupado {
-            Estado::Reposo
-        } else if self.permisos.is_empty()
-            && self.ultima_tecla.elapsed() < Duration::from_millis(900)
-        {
-            Estado::Teclea
-        } else {
-            Estado::Espera
-        }
-    }
-
     fn menu_abierto(&self) -> Vec<(String, String)> {
         if self.menu_cerrado || self.en_historia.is_some() {
             return vec![];
+        }
+        if mencion(&self.ed.t, self.ed.cur).is_some() {
+            return self.archivos.clone();
         }
         let texto: String = self.ed.t.iter().collect();
         sugerencias(&texto, &self.comandos, &self.modelos)
@@ -1005,6 +1193,14 @@ impl Chat {
         let Some((elegido, _)) = menu.get(self.menu.min(menu.len().saturating_sub(1))) else {
             return;
         };
+        if let Some((inicio, _)) = mencion(&self.ed.t, self.ed.cur) {
+            let elegido: Vec<char> = format!("{elegido} ").chars().collect();
+            let fin = inicio + elegido.len();
+            self.ed.t.splice(inicio..self.ed.cur, elegido);
+            self.ed.cur = fin;
+            self.menu = 0;
+            return;
+        }
         // an exact command is already complete
         if self.ed.texto() != *elegido {
             self.ed.limpiar();
@@ -1035,6 +1231,18 @@ enum Msg {
     Claude(Value),
     Fin(String),
     Tty(Event),
+    Shell(String, String, bool),
+}
+
+/// Same Tab order as Claude Code's Shift+Tab.
+pub fn siguiente_modo(modo: &str) -> &'static str {
+    match modo {
+        "default" => "acceptEdits",
+        "acceptEdits" => "plan",
+        "plan" => "bypassPermissions",
+        "bypassPermissions" => "auto",
+        _ => "default",
+    }
 }
 
 /// Claude Code's "don't ask again" suggestions, limited to this session and never a bypass.
@@ -1083,7 +1291,7 @@ fn sin_confianza(cwd: &Path, home: &Path, conocidos: &Value) -> bool {
 
 pub struct Inicio {
     pub texto: String,
-    pub plan: bool,
+    pub modo: String,
     pub resumir: Option<String>,
 }
 
@@ -1098,11 +1306,13 @@ pub fn abrir(inicio: Inicio) -> Result<(), String> {
             "stream-json",
         ])
         .args(["--permission-prompt-tool", "stdio"])
-        // explicit, so a permissive default in settings cannot skip the prompts
-        .args([
-            "--permission-mode",
-            if inicio.plan { "plan" } else { "default" },
-        ])
+        // the user's own default, never one a project brought along
+        .args(["--permission-mode", &inicio.modo])
+        // makes /bypass selectable later without starting in it
+        .arg("--allow-dangerously-skip-permissions")
+        // echoes tell when a queued message is taken
+        .arg("--replay-user-messages")
+        .env("CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -1158,11 +1368,7 @@ pub fn abrir(inicio: Inicio) -> Result<(), String> {
         releyendo: false,
         vivo: true,
         modelo: String::new(),
-        modo: if inicio.plan {
-            "plan".into()
-        } else {
-            "default".into()
-        },
+        modo: inicio.modo.clone(),
         sesion: inicio.resumir.clone().unwrap_or_default(),
         tokens: 0,
         uso: uso(),
@@ -1173,7 +1379,6 @@ pub fn abrir(inicio: Inicio) -> Result<(), String> {
         subir: 0,
         bajar_permiso: 0,
         opcion: 0,
-        abierto: false,
         ancho: 0,
         pedidos: 0,
         comandos: vec![],
@@ -1181,16 +1386,29 @@ pub fn abrir(inicio: Inicio) -> Result<(), String> {
         menu: 0,
         menu_cerrado: false,
         pregunta: Pregunta::default(),
-        historia: vec![],
+        historia: leer_historial(),
         en_historia: None,
         inicio_turno: Instant::now(),
         animando: false,
-        ultima_tecla: Instant::now(),
         salto: None,
         rechazado: 0,
         fosil: None,
-        sin_gato: false,
-        boton: None,
+        esc: None,
+        tx: tx.clone(),
+        salida: None,
+        esperas: HashMap::new(),
+        lista: None,
+        visor: None,
+        tareas: vec![],
+        ver_tareas: true,
+        activas: vec![],
+        archivos: vec![],
+        consulta: None,
+        nivel: 1,
+        sin_pensar: false,
+        vista: None,
+        zonas: vec![],
+        zona_entrada: (0, 0),
     };
     chat.control(json!({"subtype": "initialize"}));
     chat.mirar_git();
@@ -1204,10 +1422,10 @@ pub fn abrir(inicio: Inicio) -> Result<(), String> {
         chat.decir(&inicio.texto);
     }
 
-    let mut clasico = false;
     {
         let _p = Pantalla::abrir("chat")?;
-        let _r = Raton::activar();
+        let raton = Raton::activar();
+        raton.seguir();
         std::thread::spawn(move || {
             // poll so the thread stops reading the terminal once the chat is gone
             loop {
@@ -1250,25 +1468,25 @@ pub fn abrir(inicio: Inicio) -> Result<(), String> {
                     }
                     Msg::Tty(Event::FocusLost) => {}
                     Msg::Tty(Event::Key(k)) if k.kind == KeyEventKind::Press => {
-                        if !chat.tecla(k, &mut clasico) {
+                        chat.tecla(k);
+                        if chat.salida.is_some() {
                             break 'fuera;
                         }
                     }
                     Msg::Tty(Event::Paste(p)) if chat.permisos.is_empty() => chat.ed.pegar(&p),
                     Msg::Tty(Event::Paste(p)) => chat.pregunta.pegar(&p),
+                    Msg::Shell(orden, salida, ok) => chat.comando_hecho(&orden, &salida, ok),
                     Msg::Tty(Event::Mouse(m)) => match m.kind {
+                        MouseEventKind::ScrollUp if chat.visor.is_some() => {
+                            chat.visor = chat.visor.map(|p| p.saturating_sub(3));
+                        }
+                        MouseEventKind::ScrollDown if chat.visor.is_some() => {
+                            chat.visor = chat.visor.map(|p| p.saturating_add(3));
+                        }
+                        // screen rows count from 1 here
+                        MouseEventKind::Moved if chat.senalar(m.row as usize + 1) => {}
                         MouseEventKind::ScrollUp => chat.subir += 3,
                         MouseEventKind::ScrollDown => chat.subir = chat.subir.saturating_sub(3),
-                        MouseEventKind::Down(MouseButton::Left) => {
-                            // mouse cells count from 0, the screen from 1
-                            let (f, c) = (m.row as usize + 1, m.column as usize + 1);
-                            match chat.boton {
-                                Some((bf, bc, n)) if f == bf && (bc..bc + n).contains(&c) => {
-                                    chat.sin_gato = true
-                                }
-                                _ => continue,
-                            }
-                        }
                         _ => continue,
                     },
                     Msg::Tty(_) => {}
@@ -1279,31 +1497,45 @@ pub fn abrir(inicio: Inicio) -> Result<(), String> {
     }
     // closing stdin ends claude; anything still unanswered stays denied
     drop(chat.entrada);
-    if clasico {
-        let _ = chat.hijo.wait();
-        use std::os::unix::process::CommandExt;
-        let mut cmd = Command::new(&claude);
-        if !chat.sesion.is_empty() {
-            cmd.args(["--resume", &chat.sesion]);
+    use std::os::unix::process::CommandExt;
+    match chat.salida {
+        Some(Salida::Clasico) => {
+            let _ = chat.hijo.wait();
+            let mut cmd = Command::new(&claude);
+            if !chat.sesion.is_empty() {
+                cmd.args(["--resume", &chat.sesion]);
+            }
+            Err(format!("{}: {}", claude.display(), cmd.exec()))
         }
-        return Err(format!("{}: {}", claude.display(), cmd.exec()));
+        Some(Salida::Reanudar(id, cwd)) => {
+            let _ = chat.hijo.kill();
+            let _ = chat.hijo.wait();
+            std::env::set_current_dir(&cwd).map_err(|e| format!("{cwd}: {e}"))?;
+            let yo = std::env::current_exe().map_err(|e| e.to_string())?;
+            let e = Command::new(&yo)
+                .args(["claude-chat", "--resume", &id])
+                .exec();
+            Err(format!("{}: {e}", yo.display()))
+        }
+        _ => {
+            let _ = chat.hijo.kill();
+            let _ = chat.hijo.wait();
+            Ok(())
+        }
     }
-    let _ = chat.hijo.kill();
-    let _ = chat.hijo.wait();
-    Ok(())
 }
 
 /// `mac claude-chat [--resume ID] [--plan] [texto]`
 pub fn run(args: &[String]) -> Result<(), String> {
     let mut inicio = Inicio {
         texto: String::new(),
-        plan: false,
+        modo: modo_inicial(),
         resumir: None,
     };
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
-            "--plan" => inicio.plan = true,
+            "--plan" => inicio.modo = "plan".into(),
             "--resume" => inicio.resumir = it.next().cloned(),
             t => inicio.texto = t.to_string(),
         }
@@ -1313,7 +1545,24 @@ pub fn run(args: &[String]) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Editor, opcion_inicial, opciones, reglas_de_sesion, sin_confianza};
+    use super::{
+        Editor, opcion_inicial, opciones, reglas_de_sesion, siguiente_modo, sin_confianza,
+    };
+
+    #[test]
+    fn tab_follows_claude_code_order() {
+        let mut modo = "default";
+        for esperado in [
+            "acceptEdits",
+            "plan",
+            "bypassPermissions",
+            "auto",
+            "default",
+        ] {
+            modo = siguiente_modo(modo);
+            assert_eq!(modo, esperado);
+        }
+    }
 
     #[test]
     fn session_rules_never_reach_disk_or_bypass() {

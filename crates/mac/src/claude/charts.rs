@@ -27,7 +27,7 @@ pub fn tarjeta(m: &Value, texto: &str, n: usize) -> Vec<String> {
 }
 
 /// Seconds since 1970 of a UTC timestamp like `2026-12-22T03:40:00+00:00`.
-fn epoch(t: &str) -> Option<i64> {
+pub(super) fn epoch(t: &str) -> Option<i64> {
     if !(t.ends_with('Z') || t.ends_with("+00:00")) {
         return None;
     }

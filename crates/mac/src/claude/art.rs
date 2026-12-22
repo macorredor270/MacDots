@@ -62,24 +62,6 @@ const DIBUJO: [&str; 48] = [
     "..DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.......",
 ];
 
-/// Its keyboard as (first column, width) of every key, row by row.
-const TECLAS: [&[(usize, usize)]; 3] = [
-    &[
-        (3, 2),
-        (6, 2),
-        (9, 2),
-        (12, 2),
-        (15, 2),
-        (18, 2),
-        (21, 2),
-        (24, 2),
-        (27, 2),
-    ],
-    &[(4, 4), (9, 2), (12, 2), (15, 2), (18, 2), (21, 2), (24, 4)],
-    &[(3, 2), (6, 2), (9, 14), (24, 2), (27, 2)],
-];
-/// Pixel rows of the keyboard.
-const FONDO_TECLADO: usize = 10;
 /// The head inside the big drawing: first column, width and pixel rows from the top.
 const CABEZA: (usize, usize, usize) = (7, 32, 22);
 
@@ -105,15 +87,6 @@ fn color(c: u8) -> Option<Rgb> {
         b'D' => (48, 41, 38),
         _ => return None,
     })
-}
-
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Estado {
-    /// Writing or running something: it taps the box.
-    Teclea,
-    /// Waiting for output or for permission.
-    Espera,
-    Reposo,
 }
 
 /// Animation clock; redraw when it changes.
@@ -184,62 +157,21 @@ fn cerrar_ojos(l: &mut Lienzo) {
     }
 }
 
-/// The small one: the very same head as on the start screen, with its paws on the keyboard.
-fn asomado(f: u128, e: Estado) -> Lienzo {
+/// Just the head, peeking, with one paw on each side.
+fn asomado(f: u128) -> Lienzo {
     let mut l = lienzo();
     mirar(&mut l, f);
     oreja(&mut l, f);
-    if e == Estado::Reposo || f % 45 < 2 {
+    if f % 45 < 2 {
         cerrar_ojos(&mut l);
     }
     let (x, ancho, alto) = CABEZA;
     let mut l: Lienzo = l[..alto].iter().map(|f| f[x..x + ancho].to_vec()).collect();
-    // three dots between the ears
-    if e == Estado::Espera {
-        for i in 0..3 {
-            let activo = (f / 4) % 3 == i as u128;
-            let x = 11 + i * 3;
-            l[1][x..x + 2].fill(if activo { b'a' } else { b'L' });
-        }
-    }
-    // breathing while asleep
-    if e == Estado::Reposo && f / 12 % 2 == 1 {
-        l.remove(alto - 3);
-        l.insert(0, vec![b'.'; ancho]);
-    }
     // one paw lifting at a time while it works
     let pata = [".kkkkkk.", "kwwwwwwk", "kwwkkwwk"];
     for (i, x) in [1, 23].into_iter().enumerate() {
-        let alza = usize::from(e == Estado::Teclea && (f % 4 < 2) == (i == 0));
+        let alza = usize::from((f % 4 < 2) == (i == 0));
         sello(&mut l, x, alto - pata.len() - alza, &pata);
-    }
-    l
-}
-
-/// The keyboard; while typing, two keys picked at random sink and light up.
-fn teclado(f: u128, e: Estado) -> Lienzo {
-    let ancho = CABEZA.1;
-    let mut l = vec![vec![b'.'; ancho]; FONDO_TECLADO];
-    for (y, fila) in l.iter_mut().enumerate() {
-        // narrower at the back than at the front, to match the three-quarter view
-        let m = usize::from(y < FONDO_TECLADO / 2);
-        let borde = y == 0 || y == FONDO_TECLADO - 1;
-        fila[m..ancho - m].fill(if borde { b'h' } else { b'R' });
-        fila[m] = b'h';
-        fila[ancho - 1 - m] = b'h';
-    }
-    let azar = (f as u64 / 2 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15);
-    let total: usize = TECLAS.iter().map(|f| f.len()).sum();
-    let golpes = [(azar >> 40) as usize % total, (azar >> 20) as usize % total];
-    let teclas = TECLAS
-        .iter()
-        .enumerate()
-        .flat_map(|(r, fila)| fila.iter().map(move |t| (1 + r * 3, t)));
-    for (i, (y, &(x, w))) in teclas.enumerate() {
-        let pulsada = e == Estado::Teclea && golpes.contains(&i);
-        let (arriba, abajo) = if pulsada { (b'R', b'a') } else { (b'c', b'm') };
-        l[y][x..x + w].fill(arriba);
-        l[y + 1][x..x + w].fill(abajo);
     }
     l
 }
@@ -306,7 +238,7 @@ pub fn arte(alto: usize, cols: usize, alfa: f32, piedra: f32) -> Vec<(usize, Str
         pintar(&px, alfa)
     } else if alto >= CABEZA.2 / 2 && cols >= CABEZA.1 {
         // not tall enough for all of it: just the head, peeking
-        let mut px = colores(&asomado(cuadro(), Estado::Teclea));
+        let mut px = colores(&asomado(cuadro()));
         fosilizar(&mut px, piedra);
         pintar(&px, alfa)
     } else if alto >= 4 && cols >= 26 {
@@ -326,22 +258,6 @@ pub fn arte(alto: usize, cols: usize, alfa: f32, piedra: f32) -> Vec<(usize, Str
     }
 }
 
-pub const MASCOTA: (usize, usize) = (CABEZA.1, (CABEZA.2 + FONDO_TECLADO) / 2);
-
-/// The small leopard typing beside the conversation.
-pub fn mascota(e: Estado, alfa: f32, piedra: f32) -> Vec<(usize, String)> {
-    escena(cuadro(), e, alfa, piedra)
-}
-
-fn escena(f: u128, e: Estado, alfa: f32, piedra: f32) -> Vec<(usize, String)> {
-    let e = if piedra > 0.0 { Estado::Reposo } else { e };
-    let mut l = asomado(f, e);
-    l.extend(teclado(f, e));
-    let mut px = colores(&l);
-    fosilizar(&mut px, piedra);
-    pintar(&px, alfa)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -358,19 +274,12 @@ mod tests {
         // every frame of the animation stays inside the canvas
         for f in 0..400 {
             leopardo(f);
-            for e in [Estado::Teclea, Estado::Espera, Estado::Reposo] {
-                let m = escena(f, e, 0.5, 0.0);
-                assert_eq!(m.len(), MASCOTA.1);
-                assert!(m.iter().all(|l| l.0 == MASCOTA.0));
-            }
         }
     }
 
     #[test]
     fn typing_moves_and_the_drawing_is_square() {
-        assert_ne!(asomado(0, Estado::Teclea), asomado(2, Estado::Teclea));
-        assert_ne!(teclado(0, Estado::Teclea), teclado(0, Estado::Reposo));
-        assert_ne!(teclado(0, Estado::Teclea), teclado(2, Estado::Teclea));
+        assert_ne!(asomado(0), asomado(2));
         assert!(DIBUJO.iter().all(|f| f.len() == ANCHO));
     }
 

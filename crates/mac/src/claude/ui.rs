@@ -140,9 +140,16 @@ impl Raton {
     }
 }
 
+impl Raton {
+    /// Also reports movement, for previews under the pointer.
+    pub fn seguir(&self) {
+        eprint!("\x1b[?1003h");
+    }
+}
+
 impl Drop for Raton {
     fn drop(&mut self) {
-        eprint!("\x1b[?1006l\x1b[?1000l");
+        eprint!("\x1b[?1003l\x1b[?1006l\x1b[?1000l");
     }
 }
 
