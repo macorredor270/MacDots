@@ -21,6 +21,8 @@ Singleton {
     property var equalizer: null
     // Only while the task manager is open.
     property var processes: null
+    property var performance: null
+    property var startup: null
     property var signalled: null
     property var admin: null
     property var checks: []
@@ -105,6 +107,12 @@ Singleton {
             break;
         case "equalizer":
             equalizer = event;
+            break;
+        case "performance":
+            performance = event;
+            break;
+        case "startup":
+            startup = event;
             break;
         case "processes":
             processes = event;

@@ -9,18 +9,23 @@ Item {
     required property var values
     required property color color
 
+    Rectangle {
+        anchors.fill: parent
+        color: Colors.track
+        opacity: 0.4
+        radius: Metrics.radius / 2
+    }
+
     Repeater {
         model: root.values.length
 
-        Rectangle {
+        Item {
             id: bar
 
             required property int index
             readonly property real slot: root.width / root.values.length
 
-            color: Colors.track
             height: root.height
-            radius: 1
             width: Math.max(1, slot - 2)
             x: index * slot
 

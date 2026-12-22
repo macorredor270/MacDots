@@ -4,7 +4,6 @@ import QtQuick.Layouts
 import Quickshell
 import qs.services
 import qs.theme
-import qs.utils
 import qs.widgets
 
 LazyLoader {
@@ -15,46 +14,43 @@ LazyLoader {
     Modal {
         id: window
 
-        property string sortKey: "cpu"
-        property int selected: 0
-        property string message: ""
-        property var history: new Array(60).fill(0)
+        property string tab: "processes"
+        // The last minute of each figure.
+        property var cpu: new Array(60).fill(0)
+        property var memory: new Array(60).fill(0)
+        property var gpu: new Array(60).fill(0)
+        property var disk: new Array(60).fill(0)
+        property var network: new Array(60).fill(0)
         readonly property var usage: Macd.processes
-        readonly property var signalled: Macd.signalled
-        readonly property var chosen: usage?.processes.find(process => process.pid === selected) ?? null
-        readonly property var shown: {
-            const wanted = search.text.trim().toLowerCase();
-            const list = (usage?.processes ?? []).filter(process => [process.name, process.command, process.user, String(process.pid)].some(text => text.toLowerCase().includes(wanted)));
-            const orders = {
-                cpu: (a, b) => b.cpu - a.cpu || b.memory - a.memory,
-                memory: (a, b) => b.memory - a.memory,
-                pid: (a, b) => a.pid - b.pid,
-                name: (a, b) => a.name.localeCompare(b.name)
-            };
-            return list.sort(orders[sortKey]);
+        readonly property var performance: Macd.performance
+
+        function refresh(): void {
+            Macd.send("get_processes", {});
+            if (tab === "performance")
+                Macd.send("get_performance", {});
         }
 
-        function send(signal: string): void {
-            Macd.send("signal_process", {
-                pid: selected,
-                signal
-            });
-        }
+        preferredHeight: 700
+        preferredWidth: 1100
 
-        preferredHeight: 640
-        preferredWidth: 960
-
-        onSignalledChanged: {
-            if (signalled)
-                message = I18n.tr(signalled.sent ? "tasks.sent" : "tasks.refused", signalled.signal.toUpperCase(), signalled.pid);
-        }
+        onTabChanged: refresh()
         onUsageChanged: {
-            if (usage)
-                history = [...history.slice(1), usage.cpu_percent];
+            if (!usage)
+                return;
+            cpu = [...cpu.slice(1), usage.cpu_percent];
+            memory = [...memory.slice(1), 100 * usage.memory_used / usage.memory_total];
         }
-        Component.onCompleted: search.focusInput()
+        onPerformanceChanged: {
+            if (!performance)
+                return;
+            gpu = [...gpu.slice(1), performance.gpu?.percent ?? 0];
+            disk = [...disk.slice(1), performance.disk_read + performance.disk_write];
+            network = [...network.slice(1), performance.download + performance.upload];
+        }
+        Component.onCompleted: Macd.send("get_system", {})
         Component.onDestruction: {
             Macd.processes = null;
+            Macd.performance = null;
             Macd.signalled = null;
         }
 
@@ -64,7 +60,7 @@ LazyLoader {
             running: true
             triggeredOnStart: true
 
-            onTriggered: Macd.send("get_processes", {})
+            onTriggered: window.refresh()
         }
 
         // The first answer has nothing to compare with.
@@ -72,244 +68,85 @@ LazyLoader {
             interval: 250
             running: true
 
-            onTriggered: Macd.send("get_processes", {})
+            onTriggered: window.refresh()
         }
 
-        ColumnLayout {
+        RowLayout {
             anchors.fill: parent
-            anchors.margins: Metrics.space4
-            spacing: Metrics.space3
-
-            RowLayout {
-                spacing: Metrics.space2
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-
-                    Label {
-                        Layout.fillWidth: true
-                        font.pixelSize: Typography.title
-                        font.weight: Font.DemiBold
-                        text: I18n.tr("tasks.title")
-                    }
-
-                    Label {
-                        color: Colors.textMuted
-                        font.pixelSize: Typography.small
-                        text: I18n.tr("tasks.count", window.usage?.count ?? 0)
-                    }
-                }
-
-                Field {
-                    id: search
-
-                    Layout.preferredWidth: 280
-                    placeholder: I18n.tr("tasks.search")
-
-                    Keys.onDownPressed: list.forceActiveFocus()
-                    onCancelled: Windows.close()
-                }
-
-                IconButton {
-                    icon: "close"
-                    label: I18n.tr("common.close")
-
-                    onClicked: Windows.close()
-                }
-            }
-
-            RowLayout {
-                Layout.fillHeight: false
-                spacing: Metrics.space3
-                uniformCellSizes: true
-
-                Panel {
-                    percent: window.usage?.cpu_percent ?? 0
-                    title: "CPU"
-
-                    Bars {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 48
-                        color: Colors.action
-                        values: window.history
-                    }
-
-                    Bars {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 18
-                        color: Colors.textMuted
-                        values: window.usage?.cores ?? []
-                    }
-                }
-
-                Panel {
-                    percent: window.usage ? 100 * window.usage.memory_used / window.usage.memory_total : 0
-                    title: I18n.tr("system.memory")
-
-                    Meter {
-                        Layout.fillWidth: true
-                        percent: window.usage ? 100 * window.usage.memory_used / window.usage.memory_total : 0
-                    }
-
-                    Item {
-                        Layout.fillHeight: true
-                    }
-
-                    RowLayout {
-                        uniformCellSizes: true
-
-                        Figure {
-                            title: "RAM"
-                            value: `${Units.size(window.usage?.memory_used ?? 0)} / ${Units.size(window.usage?.memory_total ?? 0)}`
-                        }
-
-                        Figure {
-                            title: I18n.tr("tasks.cached")
-                            value: `${Units.size(window.usage?.memory_cached ?? 0)}`
-                        }
-
-                        Figure {
-                            title: I18n.tr("tasks.swap")
-                            value: window.usage?.swap_total ? `${Units.size(window.usage.swap_used)} / ${Units.size(window.usage.swap_total)}` : I18n.tr("tasks.swap.none")
-                        }
-                    }
-                }
-            }
+            spacing: 0
 
             ColumnLayout {
-                spacing: 0
-
-                RowLayout {
-                    Layout.leftMargin: Metrics.space2
-                    Layout.rightMargin: Metrics.space2
-                    spacing: Metrics.space3
-
-                    Repeater {
-                        model: [
-                            {
-                                id: "pid",
-                                text: "PID",
-                                width: 64
-                            },
-                            {
-                                id: "name",
-                                text: I18n.tr("tasks.process")
-                            },
-                            {
-                                text: I18n.tr("tasks.user"),
-                                width: 90
-                            },
-                            {
-                                text: I18n.tr("tasks.state"),
-                                width: 40
-                            },
-                            {
-                                id: "cpu",
-                                text: "CPU %",
-                                width: 70,
-                                end: true
-                            },
-                            {
-                                id: "memory",
-                                text: "RAM",
-                                width: 80,
-                                end: true
-                            }
-                        ]
-
-                        Label {
-                            id: head
-
-                            required property var modelData
-                            readonly property bool sorts: modelData.id !== undefined
-
-                            Accessible.name: text
-                            Accessible.role: sorts ? Accessible.Button : Accessible.StaticText
-                            Accessible.onPressAction: window.sortKey = modelData.id
-                            Layout.fillWidth: !modelData.width
-                            Layout.preferredWidth: modelData.width ?? -1
-                            activeFocusOnTab: sorts
-                            color: activeFocus || sorts && window.sortKey === modelData.id ? Colors.text : Colors.textFaint
-                            font.pixelSize: Typography.caption
-                            horizontalAlignment: modelData.end ? Text.AlignRight : Text.AlignLeft
-                            text: modelData.text
-
-                            Keys.onReturnPressed: window.sortKey = modelData.id
-                            Keys.onSpacePressed: window.sortKey = modelData.id
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                enabled: head.sorts
-
-                                onClicked: window.sortKey = head.modelData.id
-                            }
-                        }
-                    }
-                }
-
-                ListView {
-                    id: list
-
-                    Layout.fillHeight: true
-                    Layout.fillWidth: true
-                    Layout.topMargin: Metrics.space1
-                    activeFocusOnTab: true
-                    boundsBehavior: Flickable.StopAtBounds
-                    clip: true
-
-                    Keys.onReturnPressed: {
-                        window.message = "";
-                        window.selected = window.shown[currentIndex]?.pid ?? 0;
-                    }
-
-                    // Rows stay the same while only their numbers change.
-                    model: ScriptModel {
-                        objectProp: "pid"
-                        values: window.shown
-                    }
-                    delegate: ProcessRow {
-                        required property int index
-                        required property var modelData
-
-                        current: ListView.isCurrentItem && list.activeFocus
-                        process: modelData
-                        selected: window.selected === modelData.pid
-                        width: list.width
-
-                        onClicked: {
-                            window.message = "";
-                            list.currentIndex = index;
-                            window.selected = selected ? 0 : modelData.pid;
-                        }
-                    }
-                }
-            }
-
-            RowLayout {
-                spacing: Metrics.space2
+                Layout.fillHeight: true
+                Layout.margins: Metrics.space3
+                Layout.maximumWidth: 200
+                Layout.minimumWidth: 200
+                spacing: Metrics.space1
 
                 Label {
                     Layout.fillWidth: true
-                    color: Colors.textMuted
-                    font.pixelSize: Typography.small
-                    text: window.message || (window.chosen ? `${window.chosen.name} · PID ${window.chosen.pid}` : I18n.tr("tasks.choose"))
+                    Layout.margins: Metrics.space2
+                    font.pixelSize: Typography.title
+                    font.weight: Font.DemiBold
+                    text: I18n.tr("tasks.title")
+                    wrapMode: Text.Wrap
                 }
 
                 Repeater {
-                    model: ["stop", "cont", "term", "kill"]
+                    model: [["processes", "panel"], ["performance", "pulse"], ["startup", "power"]]
 
-                    TextButton {
-                        required property string modelData
+                    ListRow {
+                        required property var modelData
 
-                        enabled: window.chosen !== null
-                        text: I18n.tr(`tasks.${modelData}`)
+                        Layout.fillWidth: true
+                        icon: modelData[1]
+                        selected: window.tab === modelData[0]
+                        text: I18n.tr(`tasks.tab.${modelData[0]}`)
 
-                        onClicked: window.send(modelData)
+                        onClicked: window.tab = modelData[0]
                     }
                 }
+
+                Item {
+                    Layout.fillHeight: true
+                }
             }
+
+            Rectangle {
+                Layout.fillHeight: true
+                Layout.preferredWidth: 1
+                color: Colors.border
+            }
+
+            Loader {
+                Layout.fillHeight: true
+                Layout.fillWidth: true
+                Layout.margins: Metrics.space4
+                sourceComponent: window.tab === "performance" ? performancePage : window.tab === "startup" ? startupPage : processesPage
+            }
+        }
+
+        Component {
+            id: processesPage
+
+            ProcessesView {}
+        }
+
+        Component {
+            id: performancePage
+
+            PerformanceView {
+                cpu: window.cpu
+                disk: window.disk
+                gpu: window.gpu
+                memory: window.memory
+                network: window.network
+            }
+        }
+
+        Component {
+            id: startupPage
+
+            StartupView {}
         }
     }
 }

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import qs.services
 import qs.theme
 import qs.utils
 import qs.widgets
@@ -7,20 +8,32 @@ import qs.widgets
 Rectangle {
     id: root
 
-    required property var process
+    required property var row
     property bool selected
     property bool current
+    property bool unfolded
+    readonly property string image: Apps.icon(row.app)
 
     signal clicked
+    signal unfoldRequested
 
-    Accessible.description: process.command
-    Accessible.name: process.name
+    Accessible.description: row.detail
+    Accessible.name: row.title
     Accessible.role: Accessible.ListItem
     Accessible.onPressAction: clicked()
     border.color: current ? Colors.borderStrong : "transparent"
     color: selected ? Colors.pressed : mouse.containsMouse ? Colors.hover : "transparent"
-    implicitHeight: 28
+    implicitHeight: 34
     radius: Metrics.radiusSmall
+
+    MouseArea {
+        id: mouse
+
+        anchors.fill: parent
+        hoverEnabled: true
+
+        onClicked: root.clicked()
+    }
 
     RowLayout {
         spacing: Metrics.space3
@@ -31,54 +44,79 @@ Rectangle {
             rightMargin: Metrics.space2
         }
 
-        Cell {
-            Layout.preferredWidth: 64
-            text: root.process.pid
-        }
-
-        Label {
+        RowLayout {
             Layout.fillWidth: true
-            text: mouse.containsMouse && root.process.command ? root.process.command : root.process.name
-        }
+            Layout.leftMargin: root.row.child ? Metrics.space4 * 2 : 0
+            spacing: Metrics.space2
 
-        Cell {
-            Layout.preferredWidth: 90
-            text: root.process.user
-        }
+            Item {
+                Layout.preferredHeight: 20
+                Layout.preferredWidth: 14
+                visible: !root.row.child
 
-        Cell {
-            Layout.preferredWidth: 40
-            text: root.process.state
-        }
+                Icon {
+                    anchors.centerIn: parent
+                    name: root.unfolded ? "chevron-down" : "chevron-right"
+                    size: 12
+                    visible: root.row.count > 1
+                }
 
-        Cell {
-            Layout.preferredWidth: 70
-            color: root.process.cpu >= 50 ? Colors.warning : Colors.text
-            horizontalAlignment: Text.AlignRight
-            text: `${root.process.cpu.toFixed(1)}%`
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    enabled: root.row.count > 1
+
+                    onClicked: root.unfoldRequested()
+                }
+            }
+
+            Item {
+                Layout.preferredHeight: 20
+                Layout.preferredWidth: 20
+                visible: !root.row.child
+
+                Image {
+                    anchors.fill: parent
+                    source: root.image
+                    sourceSize: Qt.size(40, 40)
+                    visible: root.image !== ""
+                }
+
+                Icon {
+                    anchors.centerIn: parent
+                    name: "cpu"
+                    opacity: 0.4
+                    visible: root.image === ""
+                }
+            }
+
+            Label {
+                text: root.row.count > 1 ? `${root.row.title} (${root.row.count})` : root.row.title
+            }
+
+            Label {
+                Layout.fillWidth: true
+                color: Colors.textFaint
+                font.pixelSize: Typography.caption
+                text: mouse.containsMouse ? root.row.detail : ""
+            }
         }
 
         Cell {
             Layout.preferredWidth: 80
-            color: Colors.text
-            horizontalAlignment: Text.AlignRight
-            text: Units.size(root.process.memory)
+            color: root.row.cpu >= 25 ? Colors.warning : Colors.text
+            text: `${root.row.cpu.toFixed(1)}%`
+        }
+
+        Cell {
+            Layout.preferredWidth: 100
+            text: Units.size(root.row.memory)
         }
     }
 
-    MouseArea {
-        id: mouse
-
-        anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
-        hoverEnabled: true
-
-        onClicked: root.clicked()
-    }
-
     component Cell: Label {
-        color: Colors.textMuted
         font.family: Typography.mono
         font.pixelSize: Typography.caption
+        horizontalAlignment: Text.AlignRight
     }
 }
