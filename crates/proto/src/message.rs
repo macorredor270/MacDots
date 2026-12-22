@@ -32,6 +32,19 @@ pub enum Request {
     SetWallpaperFolders {
         folders: Vec<String>,
     },
+    GetMonitors,
+    /// Until the session ends, unless `SaveMonitor` follows.
+    SetMonitor {
+        name: String,
+        mode: String,
+        scale: f64,
+    },
+    /// Keeps the mode and scale it has now.
+    SaveMonitor {
+        name: String,
+    },
+    /// Back to what the Hyprland configuration says.
+    ResetMonitors,
     GetDesktop,
     GetBrightness,
     GetChat,
@@ -76,6 +89,9 @@ pub enum Event {
         folders: Vec<String>,
         paths: Vec<String>,
     },
+    Monitors {
+        monitors: Vec<Monitor>,
+    },
     Desktop {
         night_light: bool,
         idle: bool,
@@ -102,6 +118,19 @@ pub enum Event {
 pub struct Layout {
     pub id: String,
     pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Monitor {
+    pub name: String,
+    pub description: String,
+    /// Like `1920x1080@74.97`.
+    pub mode: String,
+    pub scale: f64,
+    /// The largest first.
+    pub modes: Vec<String>,
+    /// Those that leave whole pixels in the current mode.
+    pub scales: Vec<f64>,
 }
 
 #[cfg(test)]
@@ -132,7 +161,7 @@ mod tests {
 
     #[test]
     fn fixtures_match_the_types() {
-        assert_eq!(round_trip::<Request>("requests"), 15);
-        assert_eq!(round_trip::<Event>("events"), 12);
+        assert_eq!(round_trip::<Request>("requests"), 19);
+        assert_eq!(round_trip::<Event>("events"), 13);
     }
 }

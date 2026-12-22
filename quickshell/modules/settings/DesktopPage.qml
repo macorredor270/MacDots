@@ -10,6 +10,10 @@ Page {
     resets: ["gapsIn", "gapsOut", "rounding", "borderSize", "blur", "blurSize", "blurPasses", "animations", "gameMode"]
     title: I18n.tr("settings.desktop")
 
+    onReset: Macd.send("reset_settings", {
+        keys: resets
+    })
+
     Group {
         title: Macd.language === "en" ? "Language" : `${I18n.tr("settings.language")} · Language`
 

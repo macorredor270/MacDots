@@ -13,6 +13,7 @@ Singleton {
     property string language: "en"
 
     property var layouts: []
+    property var monitors: []
     property string version
 
     // Colours are in `Colors`; here, the image they come from.
@@ -66,6 +67,9 @@ Singleton {
             break;
         case "keyboard_layouts":
             layouts = event.layouts;
+            break;
+        case "monitors":
+            monitors = event.monitors;
             break;
         case "pong":
             version = event.version;

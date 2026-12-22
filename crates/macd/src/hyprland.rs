@@ -16,6 +16,10 @@ pub fn keyboard_layout() -> Result<String, String> {
     Ok(option["str"].as_str().unwrap_or_default().into())
 }
 
+pub fn monitors() -> Result<serde_json::Value, String> {
+    serde_json::from_str(&run(&["monitors", "-j"])?).map_err(|error| error.to_string())
+}
+
 pub fn is_running() -> bool {
     env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some()
 }

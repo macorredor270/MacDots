@@ -24,8 +24,12 @@ LazyLoader {
                     icon: "bar"
                 },
                 {
-                    id: "input",
+                    id: "displays",
                     icon: "display"
+                },
+                {
+                    id: "input",
+                    icon: "keyboard"
                 }
             ]
         },

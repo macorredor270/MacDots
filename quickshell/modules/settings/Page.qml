@@ -11,6 +11,9 @@ ColumnLayout {
     property string about
     // Settings that "restore" takes back to their default value.
     property var resets: []
+    property bool resettable: resets.length > 0
+
+    signal reset
 
     spacing: Metrics.space4
 
@@ -39,11 +42,9 @@ ColumnLayout {
 
         TextButton {
             text: I18n.tr("settings.reset")
-            visible: root.resets.length > 0
+            visible: root.resettable
 
-            onClicked: Macd.send("reset_settings", {
-                keys: root.resets
-            })
+            onClicked: root.reset()
         }
     }
 }

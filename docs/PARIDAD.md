@@ -72,7 +72,9 @@ Una fila se cierra cuando la función está hecha y comprobada.
 | Redes guardadas: olvidar | Pendiente | |
 | Suspender, cerrar sesión, reiniciar y apagar, con confirmación | Hecho | Se dibujan; a mano |
 | Apagar la pantalla y bloquear por inactividad | Hecho | A mano: reinicia hypridle |
-| Pantallas: resolución, escala y vuelta atrás a los 15 s | Pendiente | |
+| Pantallas: resolución, Hz y escala, con vuelta atrás a los 15 s | Hecho; además se guarda, y la escala también vuelve atrás | La escala, sí; la resolución, falta en un monitor real |
+| Pantallas: escribir una resolución exacta | Pendiente | |
+| Pantallas: posición | Como en 1.x, siempre automática | Falta con varios monitores |
 | Luz nocturna, zona horaria, perfil de energía, batería baja | Pendiente | |
 | MAC EQ, seguridad y diagnóstico | Pendiente | |
 | Pantalla de bloqueo y chat en Ajustes | Fases 4 y 5 | |

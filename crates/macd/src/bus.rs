@@ -6,7 +6,9 @@ use std::{
 
 use macdots_proto::message::{Event, Request};
 
-use crate::{chat, desktop, metrics::Sampler, processes, settings, theme, updates, wallpapers};
+use crate::{
+    chat, desktop, metrics::Sampler, monitors, processes, settings, theme, updates, wallpapers,
+};
 
 const FIRST_SAMPLE: Duration = Duration::from_millis(250);
 const SAMPLE_INTERVAL: Duration = Duration::from_secs(2);
@@ -70,6 +72,10 @@ fn answer(request: Request) -> Event {
         Request::GetWallpapers => wallpapers::event(),
         Request::SetWallpaper { path } => wallpapers::set(&path),
         Request::SetWallpaperFolders { folders } => wallpapers::set_folders(&folders),
+        Request::GetMonitors => monitors::event(),
+        Request::SetMonitor { name, mode, scale } => monitors::set(&name, &mode, scale),
+        Request::SaveMonitor { name } => monitors::save(&name),
+        Request::ResetMonitors => monitors::reset(),
         Request::GetDesktop => desktop::event(),
         Request::GetBrightness => desktop::brightness::event(),
         Request::GetChat => chat::event(),

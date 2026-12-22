@@ -1,6 +1,6 @@
 use macdots_proto::settings::Settings;
 
-use crate::{hyprland, theme};
+use crate::{hyprland, monitors, theme};
 
 /// Takes the window settings to Hyprland. `previous` is `None` when the session starts.
 pub fn apply(previous: Option<&Settings>, next: &Settings) -> Result<(), String> {
@@ -15,6 +15,7 @@ pub fn apply(previous: Option<&Settings>, next: &Settings) -> Result<(), String>
     if reload {
         hyprland::reload()?;
         theme::apply_border()?;
+        monitors::apply_saved()?;
     }
     if next.game_mode {
         return hyprland::eval(GAME_MODE);
