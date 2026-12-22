@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=Task Manager
+Name[es]=Administrador de tareas
+Name[en]=Task Manager
+Name[pt]=Gestor de tarefas
+Name[fr]=Gestionnaire des tâches
+Name[de]=Aufgabenverwaltung
+Name[it]=Gestione attività
+Name[ru]=Диспетчер задач
+Name[pl]=Menedżer zadań
+Name[tr]=Görev Yöneticisi
+Name[zh]=任务管理器
+Name[ja]=タスクマネージャー
+Name[ko]=작업 관리자
+Exec=mac shell call windows open tasks
+Icon=macdots-monitor
+Keywords=tareas;procesos;monitor;task;macdots;cpu;ram;
+Categories=System;Monitor;
+Terminal=false

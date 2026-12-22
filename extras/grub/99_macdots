@@ -1,0 +1,149 @@
+#!/bin/sh
+# MacDots: USBs arrancables al final del menú, macOS con OpenCore y la animación
+# MAC al entrar. Lo ejecuta grub-mkconfig. Para quitarlo: borra este archivo y
+# ejecuta `sudo grub-mkconfig -o /boot/grub/grub.cfg`.
+# Sin `set -e`: si algo falla aquí, grub-mkconfig tiene que seguir (lo llaman
+# las actualizaciones del kernel). Ante la duda, no escribe nada y sale bien.
+theme=/boot/grub/themes/macdots
+[ -f "$theme/theme.txt" ] || exit 0
+# Con arranque seguro GRUB no deja cargar módulos sueltos: no se añade nada,
+# salvo con el GRUB de shim (/EFI/cachyos-shim), que ya los lleva dentro.
+if [ ! -f /boot/EFI/cachyos-shim/grubx64.efi ]; then
+  for v in /sys/firmware/efi/efivars/SecureBoot-*; do
+    [ -r "$v" ] && [ "$(od -An -tu1 "$v" 2>/dev/null | awk '{print $NF}')" = 1 ] && exit 0
+  done
+fi
+uuid=$(grub-probe --target=fs_uuid "$theme" 2>/dev/null)
+rel=$(grub-mkrelpath "$theme" 2>/dev/null)
+[ -n "$uuid" ] && [ -n "$rel" ] || exit 0
+
+# ── macOS: solo si hay OpenCore completo, un disco de Apple y nadie lo puso ya ──
+for esp in /boot /boot/efi /efi; do
+  oc=$esp/EFI/OC
+  [ -f "$oc/OpenCore.efi" ] && [ -f "$oc/config.plist" ] || continue
+  lsblk -nro FSTYPE | grep -qE '^(apfs|hfsplus)$' || break
+  grep -qs 'OpenCore\.efi' /etc/grub.d/4* "$(dirname "$theme")/../custom.cfg" && break
+  esp_uuid=$(grub-probe --target=fs_uuid "$oc")
+  cat <<MACOS
+menuentry "macOS (OpenCore)" --class macos --class os {
+  insmod part_gpt
+  insmod fat
+  insmod chain
+  search --no-floppy --fs-uuid --set=root $esp_uuid
+  chainloader /EFI/OC/OpenCore.efi
+}
+MACOS
+  break
+done
+
+# Frases en el idioma elegido: las deja el instalador junto al tema.
+buscar='Buscar más USB…'
+ninguno='No hay ningún USB arrancable'
+if [ -r "$theme/textos" ]; then
+  t=$(sed -n 1p "$theme/textos" | tr -d '"$\\')
+  [ -n "$t" ] && buscar=$t
+  t=$(sed -n 2p "$theme/textos" | tr -d '"$\\')
+  [ -n "$t" ] && ninguno=$t
+fi
+
+# ── USBs: particiones externas con un cargador UEFI real ──
+# Las entradas USB que crea el firmware existen aunque el disco no arranque;
+# aquí solo sale lo que tiene \EFI\BOOT\BOOTX64.EFI.
+internos=$(lsblk -dnro NAME,RM,TRAN | awk '$2 == 0 && $3 != "usb" { print $1 }' |
+  while read -r d; do lsblk -nro UUID "/dev/$d"; done | tr '\n' ' ')
+
+# El mismo bucle sirve arriba y en «Buscar más USB»: GRUB no admite menuentry
+# dentro de una función, así que se escribe dos veces.
+listar_usbs() {
+  cat <<BUCLE
+  set macdots_internos="$internos"
+  set macdots_hay=no
+  for dev in (hd*,*); do
+    if [ -f "\$dev/EFI/BOOT/BOOTX64.EFI" ]; then
+      set uuid=
+      set label=
+      probe --set=uuid --fs-uuid "\$dev"
+      set externo=si
+      for u in \$macdots_internos; do
+        if [ "\$u" = "\$uuid" ]; then set externo=no; fi
+      done
+      if [ "\$externo" = si ]; then
+        probe --set=label --label "\$dev"
+        if [ "\$label" = VTOYEFI ]; then set label=Ventoy; fi
+        if [ -z "\$label" ]; then set label="\$dev"; fi
+        set macdots_hay=si
+        menuentry "USB · \$label" --class usb "\$dev" {
+          set root="\$2"
+          chainloader /EFI/BOOT/BOOTX64.EFI
+        }
+      fi
+    fi
+  done
+BUCLE
+}
+
+cat <<EOF2
+if [ "\$grub_platform" = efi ]; then
+  insmod part_gpt
+  insmod part_msdos
+  insmod fat
+  insmod exfat
+  insmod iso9660
+  insmod probe
+  insmod regexp
+  insmod chain
+EOF2
+listar_usbs
+cat <<EOF2
+
+  # Por si el firmware no había conectado los USB al arrancar.
+  submenu "$buscar" --class usb {
+    insmod connectefi
+    connectefi pciroot
+EOF2
+listar_usbs
+cat <<EOF2
+    if [ "\$macdots_hay" = no ]; then
+      menuentry "$ninguno" --class usb { true; }
+    fi
+  }
+fi
+EOF2
+
+# ── Entrada: la M-A-C girando. En un equipo lento se corta a los 2-3 s ──
+# Si el menú está oculto o sin espera, quien lo puso así quiere arrancar ya.
+[ "$GRUB_TIMEOUT" = 0 ] && exit 0
+case "$GRUB_TIMEOUT_STYLE" in hidden | countdown) exit 0 ;; esac
+frames=$(cd "$theme/intro" 2>/dev/null && ls -- *.jpg | sed 's/\.jpg$//' | tr '\n' ' ') || exit 0
+cat <<EOF3
+if [ "\$grub_platform" = efi ]; then
+  if [ -n "\$gfxmode" ]; then
+    insmod jpeg
+    insmod datehook
+    search --no-floppy --fs-uuid --set=macdots_dev $uuid
+    # Sin esta guarda, un archivo que falte dejaría GRUB esperando una tecla.
+    if [ -f "(\$macdots_dev)$rel/intro/00.jpg" ]; then
+      set macdots_s="\$SECOND"
+      set macdots_t=
+      set macdots_c="\$color_normal"
+      set color_normal=black/black   # sin cursor a la vista
+      clear
+      for f in $frames; do
+        if [ "\$macdots_t" != xxx ]; then
+          background_image -m stretch "(\$macdots_dev)$rel/intro/\$f.jpg"
+          echo -n " "   # GRUB no repinta hasta que se escribe algo
+          if [ "\$SECOND" != "\$macdots_s" ]; then
+            set macdots_s="\$SECOND"
+            set macdots_t="x\$macdots_t"
+          fi
+        fi
+      done
+      set color_normal="\$macdots_c"
+      if [ -z "\$color_normal" ]; then set color_normal=light-gray/black; fi
+      clear
+      background_image
+    fi
+  fi
+fi
+EOF3
+exit 0

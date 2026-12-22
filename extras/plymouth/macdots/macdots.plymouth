@@ -1,0 +1,9 @@
+[Plymouth Theme]
+Name=MacDots
+Description=La M-A-C en 3D de MacDots al arrancar, reiniciar y apagar
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/macdots
+ScriptFile=/usr/share/plymouth/themes/macdots/macdots.script
+ConsoleLogBackgroundColor=0x00000000

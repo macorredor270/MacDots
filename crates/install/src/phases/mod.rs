@@ -1,19 +1,13 @@
-mod backup;
-mod boot;
-mod check;
-mod links;
-mod login;
-mod packages;
-mod system;
-mod verify;
-
-pub const STEPS: &[&str] = &[
-    check::STEP,
-    backup::STEP,
-    packages::STEP,
-    links::STEP,
-    system::STEP,
-    login::STEP,
-    boot::STEP,
-    verify::STEP,
-];
+pub mod backup;
+pub mod boot;
+pub mod conflicts;
+pub mod grub;
+pub mod kde;
+pub mod links;
+pub mod login;
+pub mod packages;
+pub mod reload;
+pub mod security;
+pub mod stability;
+pub mod system;
+pub mod verify;

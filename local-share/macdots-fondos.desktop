@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=Wallpapers
+Name[es]=Fondos de pantalla
+Name[en]=Wallpapers
+Name[pt]=Papéis de parede
+Name[fr]=Fonds d’écran
+Name[de]=Hintergrundbilder
+Name[it]=Sfondi
+Name[ru]=Обои
+Name[pl]=Tapety
+Name[tr]=Duvar kağıtları
+Name[zh]=壁纸
+Name[ja]=壁紙
+Name[ko]=배경화면
+Exec=mac shell call windows open wallpapers
+Icon=macdots-fondos
+Keywords=fondos;wallpaper;macdots;tema;
+Categories=Utility;
+Terminal=false
