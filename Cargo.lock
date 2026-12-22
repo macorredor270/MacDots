@@ -598,7 +598,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "mac"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "crossterm",
  "macdots-proto",
@@ -607,7 +607,7 @@ dependencies = [
 
 [[package]]
 name = "macd"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "argon2",
  "chacha20poly1305",
@@ -621,7 +621,7 @@ dependencies = [
 
 [[package]]
 name = "macdots-install"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "macdots-proto",
  "serde_json",
@@ -629,7 +629,7 @@ dependencies = [
 
 [[package]]
 name = "macdots-proto"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -637,7 +637,7 @@ dependencies = [
 
 [[package]]
 name = "macdots-server"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "axum",
  "futures-util",
@@ -1364,7 +1364,7 @@ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
 
 [[package]]
 name = "xtask"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "serde_json",
 ]
