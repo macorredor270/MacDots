@@ -22,16 +22,16 @@ QtObject {
         }
     }
 
-    // The wallpaper is felt in every surface; grey wallpapers stay neutral.
-    readonly property color ground: monochrome ? tint : Qt.tint(tint, Qt.alpha(accent, 0.1))
-    readonly property color surface: Qt.alpha(ground, opaque ? 0.99 : 0.92)
-    readonly property color card: Qt.alpha(ground, opaque ? 1 : 0.97)
+    // Only the wallpaper's hue, at a fixed low saturation: its dark tones mixed in look muddy.
+    readonly property color ground: monochrome ? tint : Qt.hsla(accent.hslHue, 0.2, 0.07, 1)
+    readonly property color surface: Qt.alpha(ground, opaque ? 0.99 : 0.96)
+    readonly property color card: Qt.alpha(ground, opaque ? 1 : 0.98)
     readonly property color subtle: "#0affffff"
     readonly property color field: "#5c000000"
     readonly property color track: "#1fffffff"
     readonly property color hover: "#12ffffff"
     readonly property color pressed: "#1fffffff"
-    readonly property color border: monochrome ? "#14ffffff" : Qt.alpha(accent, 0.16)
+    readonly property color border: "#17ffffff"
     readonly property color borderStrong: "#38ffffff"
     readonly property color scrim: "#99000000"
 
