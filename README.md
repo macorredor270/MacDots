@@ -70,7 +70,7 @@ El instalador reconoce el equipo y elige controladores y servicios: gráficas AM
 
 ## Privacidad
 
-El chat viene apagado: hasta que lo activas no envía nada. Lo que guarda en tu equipo va cifrado. Para usar tu propio servidor, escribe su dirección en `~/.config/macdots/community.url` y sigue [`compose.yaml`](crates/server/deploy/compose.yaml).
+El chat viene apagado: hasta que lo activas no envía nada. Las claves que guarda en tu equipo se pueden cifrar con contraseña. Para usar tu propio servidor, escribe su dirección en `~/.config/macdots/community.url` y sigue [`compose.yaml`](crates/server/deploy/compose.yaml).
 
 ## Desarrollo
 
