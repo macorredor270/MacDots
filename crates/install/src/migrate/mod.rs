@@ -45,8 +45,16 @@ const RENOMBRADOS: [(&str, &str); 12] = [
     ),
 ];
 
+/// Entrada de menú de 1.x que ahora tiene otro nombre: saldría repetida.
+const LANZADOR_VIEJO: &str = ".local/share/applications/macdots-fondos.desktop";
+
 pub fn fase_migrar(ctx: &mut Ctx) {
     if !ctx.opts.simular {
+        match quitar_lanzador_viejo(&ctx.home) {
+            Ok(true) => ctx.ok("quitada la entrada repetida de «Fondos de pantalla»"),
+            Ok(false) => {}
+            Err(e) => ctx.fallo(&format!("no pude quitar la entrada repetida: {e}")),
+        }
         match copiar_ajustes(&ctx.home) {
             Ok(true) => ctx.ok("ajustes de la versión anterior copiados"),
             Ok(false) => {}
@@ -71,6 +79,18 @@ fn copiar_ajustes(home: &Path) -> Result<bool, String> {
     Ok(copiado)
 }
 
+/// Solo si sigue llamando al shell de 1.x: una que hayas cambiado tú se queda.
+fn quitar_lanzador_viejo(home: &Path) -> Result<bool, String> {
+    let ruta = home.join(LANZADOR_VIEJO);
+    let de_1x = std::fs::read_to_string(&ruta)
+        .is_ok_and(|texto| texto.lines().any(|l| l.starts_with("Exec=ags ")));
+    if !de_1x {
+        return Ok(false);
+    }
+    std::fs::remove_file(&ruta).map_err(|e| format!("{}: {e}", ruta.display()))?;
+    Ok(true)
+}
+
 pub fn sistema(ctx: &mut Ctx) {
     for (antes, ahora) in system::RENAMED {
         let (antes, ahora) = (format!("/{antes}"), format!("/{ahora}"));
@@ -93,6 +113,19 @@ mod tests {
     use std::fs;
 
     use super::*;
+
+    #[test]
+    fn quita_solo_el_lanzador_de_1x() {
+        let home = std::env::temp_dir().join(format!("macdots-lanzador-{}", std::process::id()));
+        let ruta = home.join(LANZADOR_VIEJO);
+        fs::create_dir_all(ruta.parent().unwrap()).unwrap();
+        fs::write(&ruta, "Exec=mio\n").unwrap();
+        assert_eq!(quitar_lanzador_viejo(&home), Ok(false));
+        fs::write(&ruta, "Exec=ags request -i typetest toggle-fondos\n").unwrap();
+        assert_eq!(quitar_lanzador_viejo(&home), Ok(true));
+        assert!(!ruta.exists());
+        fs::remove_dir_all(home).unwrap();
+    }
 
     #[test]
     fn copia_una_vez_y_no_pisa_lo_nuevo() {
