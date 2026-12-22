@@ -1,0 +1,86 @@
+# MacDots
+
+**Un escritorio completo para Arch y CachyOS con Hyprland: se instala con una orden y se actualiza con un botón.**
+
+![Escritorio de MacDots](docs/assets/desktop.jpg)
+
+La barra, los ajustes, el bloqueo y el resto de ventanas son [Quickshell](https://quickshell.org) (QML). Toda la lógica está en Rust.
+
+## Instalar
+
+```sh
+git clone https://github.com/macorredor270/MacDots.git ~/MacDots
+cd ~/MacDots && ./install.sh
+```
+
+Instala los paquetes, enlaza la configuración y prepara el arranque. Guarda antes una copia de lo que había, y repetirlo es seguro.
+
+| Opción | Efecto |
+|---|---|
+| `--simular` | Enseña lo que haría, sin tocar nada |
+| `--idioma=XX` | `es en pt fr de it ru pl tr zh ja ko`; por defecto, el del sistema |
+| `--mantener-kde` | Conserva los paquetes de KDE Plasma |
+
+Puedes clonarlo en cualquier carpeta. Si la mueves, ejecuta `./install.sh` desde el sitio nuevo.
+
+**Actualizar:** con el botón de la barra o escribiendo `actualizar` en una terminal.
+**Volver atrás:** `mac restaurar` recupera el escritorio que tenías antes.
+
+## Qué incluye
+
+- **Barra:** escritorios, reloj, métricas, música, bandeja y avisos, con desplegables.
+- **Ajustes en vivo:** ventanas, pantallas, teclado, sonido, red, energía, seguridad y diagnóstico.
+- **Fondos:** la interfaz, la terminal y GTK toman sus colores.
+- **Bloqueo propio:** en un proceso aparte, así que sigue ahí aunque se cierre la barra.
+- **Chat de la comunidad:** canal general, mensajes directos cifrados de extremo a extremo y archivos.
+- **Arranque:** temas para GRUB, Plymouth y SDDM.
+- **Además:** administrador de tareas, luz nocturna, ecualizador, historial del portapapeles, capturas y grabación.
+
+| | |
+|---|---|
+| ![Ajustes](docs/assets/settings.jpg) | ![Fondos](docs/assets/wallpapers.jpg) |
+| ![Chat](docs/assets/chat.jpg) | ![Bienvenida](docs/assets/welcome.jpg) |
+
+Las capturas son de un escritorio aislado y las personas del chat son inventadas.
+
+## Atajos
+
+| Atajo | Acción |
+|---|---|
+| `Super + Enter` | Terminal |
+| `Super + D` | Aplicaciones |
+| `Super + ,` | Ajustes |
+| `Super + H` | Ayuda, todos los atajos y novedades |
+| `Super + Q` | Cerrar la ventana |
+| `Super + 1…0` | Cambiar de escritorio; con `Shift`, llevar la ventana |
+| `Super + L` | Bloquear |
+| `Super + N` | Avisos |
+| `Super + M` | Chat |
+| `Super + S` | Capturar una región; con `Shift`, la pantalla entera |
+| `Super + Shift + V` | Historial del portapapeles |
+| `Super + Shift + R` | Empezar o terminar una grabación |
+| `Ctrl + Alt + W` | Fondos |
+| `Ctrl + Shift + Esc` | Administrador de tareas |
+
+Los tuyos van en `~/.config/hypr/personal.lua`: las actualizaciones no lo tocan. En la terminal, `mac ayuda` enseña el resto de órdenes.
+
+## Equipos
+
+El instalador reconoce el equipo y elige controladores y servicios: gráficas AMD, Intel y NVIDIA, portátiles con dos gráficas, discos USB y máquinas virtuales. No todo ese hardware está probado; [docs/PARITY.md](docs/PARITY.md) dice qué se ha comprobado.
+
+## Privacidad
+
+El chat viene apagado: hasta que lo activas no envía nada. Lo que guarda en tu equipo va cifrado. Para usar tu propio servidor, escribe su dirección en `~/.config/macdots/community.url` y sigue [`compose.yaml`](crates/server/deploy/compose.yaml).
+
+## Desarrollo
+
+```sh
+cargo xtask check     # formato, clippy, pruebas, licencias, traducciones y QML
+cargo xtask format
+```
+
+La estructura y las reglas están en [docs/STRUCTURE.md](docs/STRUCTURE.md); las decisiones, en [PLAN.md](PLAN.md).
+
+## Licencia
+
+[MIT](LICENSE). Los logos de las distribuciones del menú de GRUB son del tema de iconos Papirus (GPL-3.0); cada marca es de su dueño.

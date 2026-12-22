@@ -16,7 +16,7 @@ MacDots/
 ├── install.sh  update.sh          instalar y actualizar
 ├── instalar.sh  actualizar.sh     los llaman los equipos con 1.x (ruta fija)
 ├── estado.json                    aviso público (ruta fija)
-├── LICENSE  PLAN.md
+├── README.md  LICENSE  PLAN.md  CLAUDE.md
 │
 ├── crates/                        RUST: toda la lógica
 │   ├── proto/                     contrato único entre todos
@@ -92,7 +92,8 @@ MacDots/
 ├── tests/                         lo que cruza varias piezas: actualizador, zsh, vuelta atrás
 └── docs/
     ├── STRUCTURE.md
-    └── PARITY.md                 cada función de 1.x y su estado
+    ├── PARITY.md                 cada función de 1.x y su estado
+    └── assets/                   capturas del README
 ```
 
 ## Reglas
