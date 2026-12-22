@@ -3,18 +3,93 @@ use std::{env, fs, io, path::Path};
 use macdots_proto::{message::Event, paths, settings::Settings};
 use serde_json::{Map, Value};
 
+use crate::{desktop::idle, files};
+
+mod hyprland;
+pub mod keyboard;
+
 const LANGUAGES: [&str; 12] = [
     "es", "en", "pt", "fr", "de", "it", "ru", "pl", "tr", "zh", "ja", "ko",
 ];
 
 pub fn event() -> Event {
-    match load() {
+    answer(load())
+}
+
+fn answer(result: Result<Settings, String>) -> Event {
+    match result {
         Ok(settings) => Event::Settings {
             settings: Box::new(settings),
             language: language(),
         },
         Err(message) => Event::Error { message },
     }
+}
+
+/// A session has just started: Hyprland only knows what its own configuration says.
+pub fn start() -> Result<(), String> {
+    hyprland::apply(None, &load()?)
+}
+
+pub fn set(patch: &Map<String, Value>) -> Event {
+    answer(load().and_then(|current| save(&current, merge(&current, patch)?)))
+}
+
+pub fn reset(keys: &[String]) -> Event {
+    let restore = || {
+        let current = load()?;
+        let defaults = to_map(&Settings::default())?;
+        let patch = keys
+            .iter()
+            .filter_map(|key| Some((key.clone(), defaults.get(key)?.clone())))
+            .collect();
+        save(&current, merge(&current, &patch)?)
+    };
+    answer(restore())
+}
+
+pub fn set_language(id: &str) -> Event {
+    let save = || {
+        let id = known(id).ok_or_else(|| format!("unknown language: {id}"))?;
+        let dir = paths::config_dir().ok_or("HOME is not set")?;
+        files::write(&dir.join("idioma"), &format!("{id}\n"))?;
+        load()
+    };
+    answer(save())
+}
+
+fn merge(current: &Settings, patch: &Map<String, Value>) -> Result<Settings, String> {
+    let mut merged = to_map(current)?;
+    for (key, value) in patch {
+        let old = merged
+            .get_mut(key)
+            .ok_or_else(|| format!("unknown setting: {key}"))?;
+        if std::mem::discriminant(old) != std::mem::discriminant(value) {
+            return Err(format!("wrong value for {key}"));
+        }
+        *old = value.clone();
+    }
+    Settings::from_untrusted(&merged).map_err(|error| error.to_string())
+}
+
+fn to_map(settings: &Settings) -> Result<Map<String, Value>, String> {
+    let value = serde_json::to_value(settings).map_err(|error| error.to_string())?;
+    serde_json::from_value(value).map_err(|error| error.to_string())
+}
+
+/// Saves first: if the desktop rejects a value, the next session still has it.
+fn save(current: &Settings, mut next: Settings) -> Result<Settings, String> {
+    if next.kb_layout != current.kb_layout {
+        next.kb_layout = keyboard::with_latin(&next.kb_layout)?;
+    }
+    let text = serde_json::to_string_pretty(&next).map_err(|error| error.to_string())?;
+    let dir = paths::config_dir().ok_or("HOME is not set")?;
+    files::write(&dir.join("settings.json"), &(text + "\n"))?;
+    hyprland::apply(Some(current), &next)?;
+    if (next.idle_off_min, next.idle_lock_min) != (current.idle_off_min, current.idle_lock_min) {
+        idle::apply(&next)?;
+    }
+    Ok(next)
 }
 
 /// Reads the 2.0 file or, until there is one, the 1.x file.
@@ -53,4 +128,25 @@ fn language() -> String {
 
 fn known(language: &str) -> Option<&'static str> {
     LANGUAGES.into_iter().find(|id| *id == language.trim())
+}
+
+#[cfg(test)]
+mod tests {
+    use macdots_proto::settings::Settings;
+    use serde_json::json;
+
+    use super::merge;
+
+    #[test]
+    fn a_patch_changes_only_its_keys_and_rejects_mistakes() {
+        let current = Settings {
+            gaps_in: 7.0,
+            ..Settings::default()
+        };
+        let patch = |value: serde_json::Value| merge(&current, value.as_object().unwrap());
+        let next = patch(json!({ "gapsOut": 99, "dnd": true })).unwrap();
+        assert_eq!((next.gaps_in, next.gaps_out, next.dnd), (7.0, 28.0, true));
+        assert!(patch(json!({ "gapsOut": "9" })).is_err());
+        assert!(patch(json!({ "nope": 1 })).is_err());
+    }
 }

@@ -4,7 +4,6 @@ import QtQuick.Layouts
 import Quickshell
 import qs.services
 import qs.theme
-import qs.widgets
 
 // Radio with its switch and, when unfolded, the list of what it can see.
 ColumnLayout {

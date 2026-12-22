@@ -17,11 +17,28 @@ Singleton {
     readonly property bool micMuted: source?.audio?.muted ?? false
     readonly property int micPercent: Units.volumeToPercent(source?.audio?.volume ?? 0)
 
+    readonly property var devices: Pipewire.nodes.values.filter(node => node.audio && !node.isStream)
+    readonly property var sinks: devices.filter(node => node.isSink)
+    readonly property var sources: devices.filter(node => !node.isSink)
+    // Applications that are playing something.
+    readonly property var streams: Pipewire.nodes.values.filter(node => node.audio && node.isStream && node.isSink)
+
+    function nameOf(node: PwNode): string {
+        return node.description || node.nickname || node.name;
+    }
+
     function setPercent(value: real): void {
         if (!ready)
             return;
         sink.audio.muted = false;
         sink.audio.volume = Units.percentToVolume(Math.max(0, Math.min(100, value)));
+    }
+
+    function setMicPercent(value: real): void {
+        if (!micReady)
+            return;
+        source.audio.muted = false;
+        source.audio.volume = Units.percentToVolume(Math.max(0, Math.min(100, value)));
     }
 
     function step(delta: int): void {

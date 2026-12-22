@@ -1,6 +1,7 @@
 //! Messages between the shell and `macd`: one JSON object per line.
 
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 use crate::settings::Settings;
 
@@ -10,8 +11,27 @@ pub enum Request {
     Ping,
     GetProcesses,
     GetSettings,
+    /// Only the values that change; the answer is the whole `Settings`.
+    SetSettings {
+        settings: Map<String, Value>,
+    },
+    /// Back to the default value.
+    ResetSettings {
+        keys: Vec<String>,
+    },
+    SetLanguage {
+        language: String,
+    },
+    GetKeyboardLayouts,
     GetPalette,
     GetWallpapers,
+    /// Answers with the new `Palette`.
+    SetWallpaper {
+        path: String,
+    },
+    SetWallpaperFolders {
+        folders: Vec<String>,
+    },
     GetDesktop,
     GetBrightness,
     GetChat,
@@ -40,10 +60,20 @@ pub enum Event {
         settings: Box<Settings>,
         language: String,
     },
+    KeyboardLayouts {
+        layouts: Vec<Layout>,
+    },
+    /// Colours taken from the wallpaper, as `#rrggbb`.
     Palette {
+        wallpaper: Option<String>,
         accent: String,
+        accent_text: String,
+        surface: String,
+        /// The wallpaper has no colour of its own.
+        monochrome: bool,
     },
     Wallpapers {
+        folders: Vec<String>,
         paths: Vec<String>,
     },
     Desktop {
@@ -66,6 +96,12 @@ pub enum Event {
     Error {
         message: String,
     },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Layout {
+    pub id: String,
+    pub name: String,
 }
 
 #[cfg(test)]
@@ -96,7 +132,7 @@ mod tests {
 
     #[test]
     fn fixtures_match_the_types() {
-        assert_eq!(round_trip::<Request>("requests"), 9);
-        assert_eq!(round_trip::<Event>("events"), 11);
+        assert_eq!(round_trip::<Request>("requests"), 15);
+        assert_eq!(round_trip::<Event>("events"), 12);
     }
 }

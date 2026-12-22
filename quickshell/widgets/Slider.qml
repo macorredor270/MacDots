@@ -7,11 +7,12 @@ Item {
 
     required property string label
     property real value
+    property real from: 0
     property real to: 100
     property real step: 5
     // While dragging, the handle follows the pointer and not the value that comes back.
     property real dragged: 0
-    readonly property real shown: Math.max(0, Math.min(1, (mouse.pressed ? dragged : value) / Math.max(to, 0.001)))
+    readonly property real shown: Math.max(0, Math.min(1, ((mouse.pressed ? dragged : value) - from) / Math.max(to - from, 0.001)))
 
     signal moved(value: real)
 
@@ -21,7 +22,7 @@ Item {
     implicitHeight: 18
     opacity: enabled ? 1 : 0.4
 
-    Keys.onLeftPressed: moved(Math.max(0, value - step))
+    Keys.onLeftPressed: moved(Math.max(from, value - step))
     Keys.onRightPressed: moved(Math.min(to, value + step))
 
     Rectangle {
@@ -62,7 +63,7 @@ Item {
         property int wheel: 0
 
         function follow(x: real): void {
-            root.dragged = Math.max(0, Math.min(1, x / width)) * root.to;
+            root.dragged = root.from + Math.max(0, Math.min(1, x / width)) * (root.to - root.from);
             root.moved(root.dragged);
         }
 
@@ -79,7 +80,7 @@ Item {
         onWheel: event => {
             wheel += event.angleDelta.y;
             if (Math.abs(wheel) >= 120) {
-                root.moved(Math.max(0, Math.min(root.to, root.value + (wheel > 0 ? root.step : -root.step))));
+                root.moved(Math.max(root.from, Math.min(root.to, root.value + (wheel > 0 ? root.step : -root.step))));
                 wheel = 0;
             }
         }

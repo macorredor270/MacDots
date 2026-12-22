@@ -100,7 +100,7 @@ ColumnLayout {
                     anchors.centerIn: parent
                     color: {
                         if (day.today)
-                            return Colors.actionText;
+                            return Colors.accentText;
                         return day.modelData.getMonth() === root.shown.getMonth() ? Colors.text : Colors.textFaint;
                     }
                     font.pixelSize: Typography.small

@@ -23,6 +23,22 @@ Column {
     }
 
     ListRow {
+        icon: "image"
+        text: I18n.tr("wallpapers.title")
+        width: parent.width
+
+        onClicked: Windows.show("wallpapers")
+    }
+
+    ListRow {
+        icon: "settings"
+        text: I18n.tr("settings.title")
+        width: parent.width
+
+        onClicked: Windows.show("settings")
+    }
+
+    ListRow {
         icon: "lock"
         text: I18n.tr("menu.lock")
         width: parent.width

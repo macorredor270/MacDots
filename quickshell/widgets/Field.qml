@@ -7,8 +7,7 @@ Rectangle {
 
     property alias placeholder: hint.text
     property alias text: input.text
-    // Some questions are not a secret and must be shown.
-    property bool secret: true
+    property bool secret
     property bool revealed
 
     signal accepted
@@ -34,7 +33,7 @@ Rectangle {
         echoMode: root.secret && !root.revealed ? TextInput.Password : TextInput.Normal
         font.family: Typography.family
         font.pixelSize: Typography.body
-        inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
+        inputMethodHints: root.secret ? Qt.ImhSensitiveData | Qt.ImhNoPredictiveText : Qt.ImhNone
         selectionColor: Colors.accent
 
         Keys.onEscapePressed: root.cancelled()

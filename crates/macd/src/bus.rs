@@ -47,7 +47,7 @@ pub fn answer_requests(input: impl BufRead) -> io::Result<()> {
     Ok(())
 }
 
-fn send(event: &Event) -> io::Result<()> {
+pub fn send(event: &Event) -> io::Result<()> {
     let mut line = serde_json::to_vec(event)?;
     line.push(b'\n');
     let mut output = io::stdout().lock();
@@ -62,8 +62,14 @@ fn answer(request: Request) -> Event {
         },
         Request::GetProcesses => processes::event(),
         Request::GetSettings => settings::event(),
+        Request::SetSettings { settings } => settings::set(&settings),
+        Request::ResetSettings { keys } => settings::reset(&keys),
+        Request::SetLanguage { language } => settings::set_language(&language),
+        Request::GetKeyboardLayouts => settings::keyboard::event(),
         Request::GetPalette => theme::event(),
         Request::GetWallpapers => wallpapers::event(),
+        Request::SetWallpaper { path } => wallpapers::set(&path),
+        Request::SetWallpaperFolders { folders } => wallpapers::set_folders(&folders),
         Request::GetDesktop => desktop::event(),
         Request::GetBrightness => desktop::brightness::event(),
         Request::GetChat => chat::event(),

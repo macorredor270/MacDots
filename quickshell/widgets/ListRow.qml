@@ -9,6 +9,7 @@ Rectangle {
     property string icon
     property string trailingIcon
     property bool marked
+    property bool selected
 
     signal clicked
 
@@ -17,7 +18,7 @@ Rectangle {
     Accessible.onPressAction: clicked()
     activeFocusOnTab: true
     border.color: activeFocus ? Colors.borderStrong : "transparent"
-    color: mouse.pressed ? Colors.pressed : mouse.containsMouse ? Colors.hover : "transparent"
+    color: mouse.pressed ? Colors.pressed : mouse.containsMouse || selected ? Colors.hover : "transparent"
     implicitHeight: 32
     radius: Metrics.radiusSmall
 

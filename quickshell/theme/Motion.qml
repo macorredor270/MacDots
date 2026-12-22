@@ -2,7 +2,8 @@ pragma Singleton
 import QtQuick
 
 QtObject {
-    readonly property int fast: 90
-    readonly property int normal: 160
+    property bool reduced
+    readonly property int fast: reduced ? 0 : 90
+    readonly property int normal: reduced ? 0 : 160
     readonly property int easing: Easing.OutCubic
 }

@@ -60,6 +60,8 @@ PanelWindow {
             }
 
             Bell {}
+
+            Gear {}
         }
     }
 }

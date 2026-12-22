@@ -1,8 +1,8 @@
 use std::{
-    fs,
+    env, fs,
     io::Write,
     path::Path,
-    process::{Command, Stdio},
+    process::{self, Command, Stdio},
 };
 
 use macdots_proto::message::Event;
@@ -17,7 +17,12 @@ fn answers_every_request_and_survives_bad_input() {
         requests += 1;
     }
 
+    // Some requests save files and talk to the desktop: this one has neither.
+    let home = env::temp_dir().join(format!("macd-home-{}", process::id()));
+    fs::create_dir_all(&home).unwrap();
     let mut child = Command::new(env!("CARGO_BIN_EXE_macd"))
+        .env_clear()
+        .env("HOME", &home)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -29,7 +34,10 @@ fn answers_every_request_and_survives_bad_input() {
         .write_all(input.as_bytes())
         .unwrap();
     let output = child.wait_with_output().unwrap();
+    let saved = fs::read_to_string(home.join(".config/macdots/settings.json")).unwrap();
+    fs::remove_dir_all(&home).unwrap();
     assert!(output.status.success());
+    assert!(saved.contains("\"gapsIn\""));
 
     let events: Vec<Event> = String::from_utf8(output.stdout)
         .unwrap()
@@ -39,5 +47,6 @@ fn answers_every_request_and_survives_bad_input() {
         .collect();
     assert_eq!(events.len(), requests + 1);
     let errors = events.iter().filter(|e| matches!(e, Event::Error { .. }));
-    assert_eq!(errors.count(), 1);
+    // The line that is not JSON and the wallpaper that does not exist.
+    assert_eq!(errors.count(), 2);
 }

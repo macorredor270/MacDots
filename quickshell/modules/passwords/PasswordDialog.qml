@@ -86,7 +86,7 @@ PanelWindow {
                 wrapMode: Text.Wrap
             }
 
-            PasswordField {
+            Field {
                 id: field
 
                 Layout.fillWidth: true

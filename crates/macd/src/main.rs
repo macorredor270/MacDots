@@ -3,6 +3,8 @@
 mod bus;
 mod chat;
 mod desktop;
+mod files;
+mod hyprland;
 mod metrics;
 mod processes;
 mod settings;
@@ -12,8 +14,13 @@ mod wallpapers;
 
 use std::io;
 
+use macdots_proto::message::Event;
+
 /// Runs until the shell closes stdin, so it never outlives it.
 fn main() -> io::Result<()> {
     bus::start_metrics()?;
+    if let Err(message) = settings::start() {
+        bus::send(&Event::Error { message })?;
+    }
     bus::answer_requests(io::stdin().lock())
 }

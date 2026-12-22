@@ -7,6 +7,8 @@ import qs.modules.notifications
 import qs.modules.osd
 import qs.modules.passwords
 import qs.modules.popovers
+import qs.modules.settings
+import qs.modules.wallpapers
 import qs.services
 
 ShellRoot {
@@ -26,6 +28,10 @@ ShellRoot {
 
     Osd {}
 
+    SettingsWindow {}
+
+    WallpapersWindow {}
+
     Polkit {}
 
     Askpass {}
@@ -39,9 +45,17 @@ ShellRoot {
     }
 
     IpcHandler {
+        function toggle(name: string): void {
+            Windows.toggle(name);
+        }
+
+        target: "windows"
+    }
+
+    IpcHandler {
         // For the brightness keys, once the new value is set. Not "show": `quickshell ipc` keeps that word.
         function refresh(): void {
-            Macd.send("get_brightness");
+            Macd.send("get_brightness", {});
         }
 
         target: "brightness"

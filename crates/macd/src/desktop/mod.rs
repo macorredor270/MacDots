@@ -1,4 +1,5 @@
 pub mod brightness;
+pub mod idle;
 
 use macdots_proto::message::Event;
 
