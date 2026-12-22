@@ -2,12 +2,15 @@
 name = "mac"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
-description = "Herramientas CLI MAC de macdots: fondos, capturas, portapapeles, formateo y sesiones"
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
 
 [dependencies]
+macdots-proto.workspace = true
 serde_json.workspace = true
-
-[[bin]]
-name = "mac"
-path = "src/main.rs"
+crossterm = "0.28"

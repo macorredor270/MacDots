@@ -8,8 +8,6 @@ rust
 git
 curl
 python
-nodejs
-npm
 jq
 ripgrep
 fd
@@ -32,16 +30,14 @@ hyprlock
 hypridle
 xdg-desktop-portal-hyprland
 xdg-desktop-portal-gtk
-polkit-kde-agent
 qt6-wayland
 swaybg
 
-## Runtime GTK4 / AGS v3 (TypeTest Shell)
-gjs
+## Interfaz: Quickshell (QML) y aplicaciones GTK4
+quickshell
+qt6-svg
 gtk4
-gtk4-layer-shell
 libadwaita
-gobject-introspection
 
 ## Fondos, multimedia y utilidades visuales
 awww
@@ -53,8 +49,6 @@ rofi
 rofi-emoji
 # cifrado de los mensajes directos de la comunidad
 age
-vte4
-mako
 libnotify
 kitty
 fastfetch
@@ -115,6 +109,7 @@ gdk-pixbuf2
 mpv
 zathura
 zathura-pdf-mupdf
+tesseract-data-eng   # lo pide mupdf; sin elegirlo, pacman pone el afrikáans
 zathura-cb
 zathura-djvu
 file-roller

@@ -1,0 +1,101 @@
+//! Files that only MacDots creates in the system, for the installer and `mac restaurar`.
+
+/// Relative to `/`. If they were not there before, restoring sets them aside.
+pub const OWN: [&str; 20] = [
+    "etc/sddm.conf.d/zz-macdots.conf",
+    "etc/grub.d/99_macdots",
+    "etc/mkinitcpio.conf.d/90-macdots-plymouth.conf",
+    "etc/mkinitcpio.conf.d/99-macdots-nvidia.conf",
+    "etc/modprobe.d/macdots-wifi.conf",
+    "etc/modprobe.d/mt7925e.conf",
+    "etc/modprobe.d/macdots-nvidia.conf",
+    "etc/NetworkManager/conf.d/99-macdots-wifi.conf",
+    "etc/sysctl.d/99-macdots-performance.conf",
+    "etc/sysctl.d/99-macdots-security.conf",
+    "etc/sysctl.d/99-macdots-usb.conf",
+    "etc/sysctl.d/99-macdots-zram.conf",
+    "etc/systemd/journald.conf.d/20-macdots-usb.conf",
+    "etc/systemd/zram-generator.conf",
+    "etc/systemd/system/max-performance.service",
+    "etc/systemd/system/scx-sched.service",
+    "etc/systemd/system/display-manager.service",
+    "etc/systemd/system/getty@tty1.service.d",
+    "etc/snapper/configs/root",
+    "etc/ssh/sshd_config.d/50-macdots.conf",
+];
+
+/// Name in 1.x and name now. The copies made by 1.x list the old ones.
+pub const RENAMED: [(&str, &str); 10] = [
+    (
+        "etc/mkinitcpio.conf.d/99-mac-nvidia.conf",
+        "etc/mkinitcpio.conf.d/99-macdots-nvidia.conf",
+    ),
+    (
+        "etc/modprobe.d/99-wifi-rendimiento.conf",
+        "etc/modprobe.d/macdots-wifi.conf",
+    ),
+    (
+        "etc/modprobe.d/nvidia-dotfiles.conf",
+        "etc/modprobe.d/macdots-nvidia.conf",
+    ),
+    (
+        "etc/NetworkManager/conf.d/99-wifi-rendimiento.conf",
+        "etc/NetworkManager/conf.d/99-macdots-wifi.conf",
+    ),
+    (
+        "etc/sysctl.d/99-rendimiento.conf",
+        "etc/sysctl.d/99-macdots-performance.conf",
+    ),
+    (
+        "etc/sysctl.d/99-macdots-seguridad.conf",
+        "etc/sysctl.d/99-macdots-security.conf",
+    ),
+    (
+        "etc/sysctl.d/99-zram.conf",
+        "etc/sysctl.d/99-macdots-zram.conf",
+    ),
+    (
+        "etc/default/grub.antes-de-macdots",
+        "etc/default/grub.macdots-backup",
+    ),
+    (
+        "etc/pacman.conf.antes-de-macdots",
+        "etc/pacman.conf.macdots-backup",
+    ),
+    (
+        "etc/sddm.conf.antes-de-macdots",
+        "etc/sddm.conf.macdots-backup",
+    ),
+];
+
+/// The name a file has now, whichever version wrote it down.
+pub fn current(path: &str) -> &str {
+    RENAMED
+        .iter()
+        .find(|(old, _)| *old == path)
+        .map_or(path, |(_, new)| new)
+}
+
+/// The name it had in 1.x.
+pub fn previous(path: &str) -> Option<&'static str> {
+    RENAMED
+        .iter()
+        .find(|(_, new)| *new == path)
+        .map(|(old, _)| *old)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn both_names_lead_to_the_same_file() {
+        for (old, new) in RENAMED {
+            assert_eq!(current(old), new);
+            assert_eq!(current(new), new);
+            assert_eq!(previous(new), Some(old));
+            assert!(!OWN.contains(&old));
+        }
+        assert_eq!(previous("etc/grub.d/99_macdots"), None);
+    }
+}

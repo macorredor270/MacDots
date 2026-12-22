@@ -5,11 +5,9 @@ configuration {
     matching: "fuzzy";
     sorting-method: "fzf";
     sort: true;
-    disable-history: false;
     steal-focus: true;
-    hover-select: false;
     me-select-entry: "";
     me-accept-entry: "MousePrimary";
 }
 
-@theme "~/.config/rofi/typetest.rasi"
+@theme "macdots.rasi"

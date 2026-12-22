@@ -1,0 +1,1 @@
+{"type": "processes", "cpu_percent": 12, "cores": [10, 14], "memory_used": 4000000000, "memory_total": 16000000000, "memory_cached": 2000000000, "swap_used": 0, "swap_total": 8000000000, "count": 1, "processes": [{"pid": 4242, "name": "firefox", "command": "/usr/lib/firefox/firefox", "user": "ana", "state": "S", "cpu": 3.5, "memory": 500000000}]}

@@ -94,7 +94,7 @@ autoload -Uz bashcompinit && bashcompinit
 
 # ── Terminal universal (zsh + bash + fish) ──
 # Antes de los plugins, para que ellos envuelvan también este Enter.
-source ~/.config/macdots/traductor.zsh 2>/dev/null
+source ~/.config/macdots/shell-compat.zsh 2>/dev/null
 # Ctrl+R busca en el historial; una orden que falta sugiere su paquete.
 command -v fzf >/dev/null && source <(fzf --zsh) 2>/dev/null
 source /usr/share/doc/pkgfile/command-not-found.zsh 2>/dev/null
@@ -143,18 +143,42 @@ command -v starship >/dev/null && eval "$(starship init zsh)"
 command -v zoxide >/dev/null && eval "$(zoxide init zsh --cmd z)"
 
 # ── claude: sin argumentos abre el selector de sesiones (vista previa, ✨ nueva, Ctrl-P solo esta carpeta, Ctrl-A todas); `claude new` abre una nueva.
+# Claude Code: full window, near-black background and one tab per session (tmux -L claude).
+_claude_look() {
+  local kitty=$KITTY_WINDOW_ID
+  printf '\e]11;#0a0a0a\a'
+  if [[ -n $kitty ]]; then
+    kitten @ set-background-opacity 1 2>/dev/null
+    kitten @ set-spacing padding=0 2>/dev/null
+  fi
+  { "$@" } always {
+    printf '\e]111\a'
+    if [[ -n $kitty ]]; then
+      kitten @ set-background-opacity 0.8 2>/dev/null
+      kitten @ set-spacing padding=default 2>/dev/null
+    fi
+  }
+}
 claude() {
-  if [[ $# -eq 0 ]]; then
-    local sel id cwd
-    sel=$(claude-sessions --pick) || return
-    id=${sel%%$'\t'*}
-    cwd=$(print -r -- "$sel" | cut -f2)
-    ( cd "$cwd" 2>/dev/null || true
-      if [[ $id == NEW ]]; then command claude; else command claude --resume "$id"; fi )
-  elif [[ $1 == new ]]; then
-    shift; command claude "$@"
+  # flags, subcommands and pipes: plain Claude Code. Everything else: our Rust screens.
+  case $1 in
+    -*|accept-program|agents|attach|auth|auto-mode|doctor|gateway|help|import|install|kill|logs|mcp|plugin|plugins|purge|respawn|rm|setup-token|stop|ultrareview|update|upgrade)
+      command claude "$@"; return ;;
+  esac
+  if [[ ! -t 0 || ! -t 1 ]]; then command claude "$@"; return; fi
+  [[ $1 == new ]] && shift
+  local -a run tm=(tmux -L claude -f "$HOME/.claude/tmux.conf")
+  if (( $# )); then run=("$HOME/.local/bin/mac" claude-chat "$*"); else run=("$HOME/.claude/scripts/claude-tab"); fi
+  if [[ -n $TMUX ]]; then "${run[@]}"; return; fi
+  # every call opens a new tab; alt+s lists the old sessions
+  # reattach to tabs left behind by a closed terminal; a second terminal gets its own set
+  if [[ $($tm display -p -t '=mac:' '#{session_attached}' 2>/dev/null) == 0 ]]; then
+    $tm new-window -t '=mac:' -c "$PWD" "${(j: :)${(@q)run}}"
+    _claude_look $tm attach -t '=mac'
   else
-    command claude "$@"
+    local name=mac
+    $tm has-session -t '=mac' 2>/dev/null && name=mac-$$
+    _claude_look $tm new-session -s $name -c "$PWD" "${(j: :)${(@q)run}}"
   fi
 }
 
@@ -197,3 +221,32 @@ export PATH=$HOME/.kilo/bin:$PATH
 
 # Ajustes y alias propios de cada equipo, fuera del repositorio.
 [[ -r "$HOME/.zshrc.local" ]] && source "$HOME/.zshrc.local"
+alias zed="zeditor"
+export PATH="$PATH:."
+alias github-cli="gh"
+
+# --- Free LLM API ---
+[ -f "$HOME/.config/freellm/env" ] && source "$HOME/.config/freellm/env"
+
+# Usar Claude Code con OpenRouter (cambia el modelo :free si quieres otro)
+claude-or() {
+  ANTHROPIC_BASE_URL="https://openrouter.ai/api" \
+  ANTHROPIC_AUTH_TOKEN="$OPENROUTER_API_KEY" \
+  ANTHROPIC_API_KEY="" \
+  claude "$@"
+}
+
+# Usar Claude Code con un gateway local tipo Lapwing (rotación automática ante 429)
+claude-gw() {
+  ANTHROPIC_BASE_URL="http://127.0.0.1:8399" \
+  ANTHROPIC_AUTH_TOKEN="local" \
+  ANTHROPIC_API_KEY="" \
+  claude "$@"
+}
+
+# bun completions
+[ -s "/home/m1ke/.bun/_bun" ] && source "/home/m1ke/.bun/_bun"
+
+# bun
+export BUN_INSTALL="$HOME/.bun"
+export PATH="$BUN_INSTALL/bin:$PATH"

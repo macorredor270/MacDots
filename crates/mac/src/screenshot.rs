@@ -63,15 +63,15 @@ pub fn run(args: &[String]) -> Result<(), String> {
         }
     }
 
-    if util::has("wl-copy") {
-        if let Ok(f) = File::open(&file) {
-            let _ = Command::new("wl-copy")
-                .args(["--type", "image/png"])
-                .stdin(Stdio::from(f))
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status();
-        }
+    if util::has("wl-copy")
+        && let Ok(f) = File::open(&file)
+    {
+        let _ = Command::new("wl-copy")
+            .args(["--type", "image/png"])
+            .stdin(Stdio::from(f))
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
     }
     if util::has("notify-send") {
         let _ = Command::new("notify-send")
@@ -93,10 +93,10 @@ fn copy_latest_path() -> Result<(), String> {
             if p.extension().and_then(|e| e.to_str()) != Some("png") {
                 continue;
             }
-            if let Ok(mtime) = entry.metadata().and_then(|m| m.modified()) {
-                if latest.as_ref().map(|(t, _)| mtime > *t).unwrap_or(true) {
-                    latest = Some((mtime, p));
-                }
+            if let Ok(mtime) = entry.metadata().and_then(|m| m.modified())
+                && latest.as_ref().map(|(t, _)| mtime > *t).unwrap_or(true)
+            {
+                latest = Some((mtime, p));
             }
         }
     }
@@ -104,20 +104,19 @@ fn copy_latest_path() -> Result<(), String> {
         return Err("no hay capturas recientes en ~/Pictures/Screenshots".to_string());
     };
     let path_str = file.to_string_lossy().to_string();
-    if util::has("wl-copy") {
-        if let Ok(mut child) = Command::new("wl-copy")
+    if util::has("wl-copy")
+        && let Ok(mut child) = Command::new("wl-copy")
             .args(["-t", "text/plain"])
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
-        {
-            if let Some(mut stdin) = child.stdin.take() {
-                use std::io::Write;
-                let _ = stdin.write_all(path_str.as_bytes());
-            }
-            let _ = child.wait();
+    {
+        if let Some(mut stdin) = child.stdin.take() {
+            use std::io::Write;
+            let _ = stdin.write_all(path_str.as_bytes());
         }
+        let _ = child.wait();
     }
     if util::has("notify-send") {
         let _ = Command::new("notify-send")

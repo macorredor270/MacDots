@@ -1,0 +1,3 @@
+#!/bin/sh
+# For SUDO_ASKPASS, which does not accept arguments.
+exec mac askpass "$1"

@@ -1,5 +1,5 @@
 "$schema" = 'https://starship.rs/config-schema.json'
-# TypeTest · prompt monocromo sobrio alineado con Kitty y Geist.
+# MacDots · prompt monocromo sobrio alineado con Kitty y Geist.
 add_newline = true
 format = "$directory${custom.github}${custom.gitlab}$git_branch$git_status$character"
 right_format = "$status$cmd_duration$time"

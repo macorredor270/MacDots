@@ -1,0 +1,40 @@
+# Each version carries its programs already built: the installer downloads them, checks their
+# SHA-256 and does not have to compile. If anything fails, it compiles.
+name: binaries
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Version that gets the binaries (v2.0.0, for instance)"
+        required: true
+permissions:
+  contents: write
+jobs:
+  build:
+    # glibc 2.35, so they run on any Arch that is up to date.
+    runs-on: ubuntu-22.04
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - run: rustup toolchain install
+      - run: cargo build --release --locked -p mac -p macd -p macdots-install
+      - name: They start
+        run: |
+          ./target/release/mac ayuda >/dev/null
+          ./target/release/macdots-install --help >/dev/null
+      - name: Pack
+        run: |
+          mkdir -p dist
+          tar -C target/release -czf dist/macdots-x86_64.tar.gz macdots-install mac macd
+          cd dist && sha256sum macdots-x86_64.tar.gz > SHA256SUMS && cat SHA256SUMS
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "MacDots ${TAG#v}" --notes ""
+          gh release upload "$TAG" dist/macdots-x86_64.tar.gz dist/SHA256SUMS --clobber

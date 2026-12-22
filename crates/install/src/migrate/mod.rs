@@ -1,0 +1,113 @@
+//! Lo que 1.x guardaba en otro sitio. Se copia: quien vuelva a 1.x lo encuentra todo.
+//! La identidad del chat no hace falta moverla: sigue en `~/.local/state/macdots/comunidad`.
+//! En `/etc` sí se cambia el nombre: con los dos archivos, el viejo seguiría mandando.
+
+use std::path::Path;
+
+use macdots_proto::system;
+
+use crate::context::{Ctx, copiar_con_permisos};
+
+/// Nombre en 1.x y nombre de ahora, dentro de tu carpeta.
+const RENOMBRADOS: [(&str, &str); 12] = [
+    (
+        ".config/typetest/settings.json",
+        ".config/macdots/settings.json",
+    ),
+    (
+        ".config/macdots/comunidad.url",
+        ".config/macdots/community.url",
+    ),
+    (".config/macdots/idioma", ".config/macdots/language"),
+    (".config/macdots/informes", ".config/macdots/reports"),
+    (".config/macdots/seguridad", ".config/macdots/security"),
+    (".config/hypr/equipo.lua", ".config/hypr/machine.lua"),
+    (".config/hypr/equipo.conf", ".config/hypr/machine.conf"),
+    (
+        ".local/state/macdots/contado",
+        ".local/state/macdots/reported",
+    ),
+    (
+        ".local/state/macdots/fallos.pos",
+        ".local/state/macdots/crashes.pos",
+    ),
+    (
+        ".local/state/macdots/sysctl-antes-de-seguridad",
+        ".local/state/macdots/sysctl-before-security",
+    ),
+    (
+        ".local/state/dotfiles/conflictos",
+        ".local/state/dotfiles/conflicts",
+    ),
+    (
+        ".local/state/dotfiles/instalado",
+        ".local/state/dotfiles/installed",
+    ),
+];
+
+pub fn fase_migrar(ctx: &mut Ctx) {
+    if !ctx.opts.simular {
+        match copiar_ajustes(&ctx.home) {
+            Ok(true) => ctx.ok("ajustes de la versión anterior copiados"),
+            Ok(false) => {}
+            Err(e) => ctx.fallo(&format!("no pude copiar los ajustes anteriores: {e}")),
+        }
+    }
+    if ctx.do_sistema {
+        sistema(ctx);
+    }
+}
+
+fn copiar_ajustes(home: &Path) -> Result<bool, String> {
+    let mut copiado = false;
+    for (antes, ahora) in RENOMBRADOS {
+        let (antes, ahora) = (home.join(antes), home.join(ahora));
+        if ahora.exists() || !antes.is_file() {
+            continue;
+        }
+        copiar_con_permisos(&antes, &ahora)?;
+        copiado = true;
+    }
+    Ok(copiado)
+}
+
+pub fn sistema(ctx: &mut Ctx) {
+    for (antes, ahora) in system::RENAMED {
+        let (antes, ahora) = (format!("/{antes}"), format!("/{ahora}"));
+        if !Path::new(&antes).exists() {
+            continue;
+        }
+        let hecho = if Path::new(&ahora).exists() {
+            ctx.run("rm", &["-f", &antes], true)
+        } else {
+            ctx.run("mv", &["-n", &antes, &ahora], true)
+        };
+        if hecho {
+            ctx.ok(&format!("{antes} ahora es {ahora}"));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+
+    #[test]
+    fn copia_una_vez_y_no_pisa_lo_nuevo() {
+        let home = std::env::temp_dir().join(format!("macdots-migrar-{}", std::process::id()));
+        fs::create_dir_all(home.join(".config/typetest")).unwrap();
+        fs::create_dir_all(home.join(".config/hypr")).unwrap();
+        fs::write(home.join(".config/typetest/settings.json"), "1").unwrap();
+        fs::write(home.join(".config/hypr/equipo.lua"), "pantallas").unwrap();
+        assert_eq!(copiar_ajustes(&home), Ok(true));
+        fs::write(home.join(".config/macdots/settings.json"), "2").unwrap();
+        assert_eq!(copiar_ajustes(&home), Ok(false));
+        let leer = |f: &str| fs::read_to_string(home.join(f)).unwrap();
+        assert_eq!(leer(".config/typetest/settings.json"), "1");
+        assert_eq!(leer(".config/macdots/settings.json"), "2");
+        assert_eq!(leer(".config/hypr/machine.lua"), "pantallas");
+        fs::remove_dir_all(home).unwrap();
+    }
+}

@@ -1,17 +1,34 @@
 [workspace]
-members = ["crates/shell-core", "crates/instalador", "crates/mac"]
-resolver = "2"
+members = ["crates/*"]
+resolver = "3"
 
 [workspace.package]
-version = "1.2.0"
-edition = "2021"
+version = "2.0.0-dev"
+edition = "2024"
+rust-version = "1.95"
 license = "MIT"
+repository = "https://github.com/macorredor270/MacDots"
+publish = false
 
 [workspace.dependencies]
+macdots-proto = { path = "crates/proto" }
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+rustix = { version = "1", default-features = false, features = ["fs", "param", "process", "std"] }
+sha2 = "0.11"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
 
 [profile.release]
-opt-level = "s"
 lto = true
 codegen-units = 1
 strip = true
+
+# The proof of work and the password of the chat are too slow without them.
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3

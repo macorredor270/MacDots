@@ -1,0 +1,1 @@
+{"type": "monitors", "monitors": [{"name": "DP-1", "description": "Example 27", "mode": "1920x1080@74.97", "scale": 1.0, "modes": ["1920x1080@74.97", "1280x720@60.00"], "scales": [1.0, 1.25, 1.5, 2.0]}]}

@@ -1,0 +1,461 @@
+//! Native terminal screen shared by the start screen and the session picker.
+//! Draws on stderr so `$(claude-sessions --pick)` can still capture stdout.
+
+use std::io::{self, Write};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use crossterm::cursor;
+use crossterm::event::{
+    DisableBracketedPaste, EnableBracketedPaste, Event, KeyCode, KeyEventKind, KeyModifiers,
+    MouseButton, MouseEventKind,
+};
+use crossterm::execute;
+use crossterm::terminal::{self, EnterAlternateScreen, LeaveAlternateScreen};
+
+use super::sessions::{self, Linea, Sesion};
+
+// Warm dark surfaces with the Claude Code coral as the only accent.
+pub const GREY: &str = "\x1b[38;2;145;136;129m";
+pub const DIM: &str = "\x1b[38;2;102;93;87m";
+pub const WHITE: &str = "\x1b[38;2;240;236;230m";
+pub const CORAL: &str = "\x1b[38;2;217;119;87m";
+pub const AMBER: &str = "\x1b[38;2;229;192;123m";
+pub const VERDE: &str = "\x1b[38;2;126;198;153m";
+pub const ROJO: &str = "\x1b[38;2;224;108;117m";
+pub const BASE: &str = "\x1b[48;2;20;18;17m";
+pub const CARD: &str = "\x1b[48;2;38;32;29m";
+pub const OFF: &str = "\x1b[0m";
+
+pub const TENUE: &str = "\x1b[38;2;74;63;57m";
+
+fn ahora() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64)
+}
+
+/// Plan windows from the usage cache: (label, percent used, reset timestamp).
+pub fn uso() -> Vec<(&'static str, i64, i64)> {
+    let cache: serde_json::Value =
+        std::fs::read_to_string(sessions::base().join("state/usage-cache.json"))
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default();
+    [("5h", "five_hour"), ("7d", "seven_day")]
+        .into_iter()
+        .filter_map(|(label, key)| {
+            let w = cache["rate_limits"].get(key).filter(|w| w.is_object())?;
+            let reset = w["resets_at"].as_f64().unwrap_or(0.0) as i64;
+            let p = if reset > ahora() {
+                w["used_percentage"].as_f64().unwrap_or(0.0) as i64
+            } else {
+                0
+            };
+            Some((label, p, reset))
+        })
+        .collect()
+}
+
+/// When the plan limit comes back, if a window is used up or a request was just rejected.
+pub fn agotado(uso: &[(&str, i64, i64)], rechazado: i64) -> Option<i64> {
+    uso.iter()
+        .filter(|u| u.1 >= 100)
+        .map(|u| u.2)
+        .chain([rechazado])
+        .filter(|&fin| fin > ahora())
+        .max()
+}
+
+/// Time left until `ts`.
+pub fn falta(ts: i64) -> String {
+    let s = (ts - ahora()).max(0);
+    let (d, h, m) = (s / 86400, s % 86400 / 3600, s % 3600 / 60);
+    if d > 0 {
+        format!("{d}d {h}h")
+    } else if h > 0 {
+        format!("{h}h {m:02}m")
+    } else {
+        format!("{m}m")
+    }
+}
+
+pub fn nivel(p: i64) -> &'static str {
+    if p < 50 {
+        VERDE
+    } else if p < 80 {
+        AMBER
+    } else {
+        ROJO
+    }
+}
+
+pub fn barra(p: i64, n: usize) -> String {
+    let llenas = ((p.max(0) as usize) * n).div_ceil(100).min(n);
+    format!(
+        "{}{}{TENUE}{}",
+        nivel(p),
+        "━".repeat(llenas),
+        "─".repeat(n - llenas)
+    )
+}
+
+/// Alternate screen + raw mode; restored on drop, also on panic.
+pub struct Pantalla;
+
+impl Pantalla {
+    pub fn abrir(titulo: &str) -> Result<Self, String> {
+        terminal::enable_raw_mode().map_err(|e| e.to_string())?;
+        let p = Pantalla;
+        let mut e = io::stderr();
+        let _ = write!(e, "\x1b]2;{titulo}\x07");
+        execute!(e, EnterAlternateScreen, EnableBracketedPaste, cursor::Hide)
+            .map_err(|e| e.to_string())?;
+        Ok(p)
+    }
+}
+
+impl Drop for Pantalla {
+    fn drop(&mut self) {
+        let mut e = io::stderr();
+        let _ = execute!(e, cursor::Show, DisableBracketedPaste, LeaveAlternateScreen);
+        let _ = write!(e, "{OFF}");
+        let _ = terminal::disable_raw_mode();
+    }
+}
+
+/// One frame in a single write, wrapped in synchronized output so it does not flicker.
+pub fn emitir(frame: &str) {
+    let mut e = io::stderr().lock();
+    let frame = super::prefs::tenir(frame, super::prefs::tema());
+    let _ = write!(e, "\x1b[?2026h{frame}\x1b[?2026l");
+    let _ = e.flush();
+}
+
+/// Click and wheel only (1000 + SGR); crossterm's capture also asks for every mouse move.
+pub struct Raton;
+
+impl Raton {
+    pub fn activar() -> Self {
+        eprint!("\x1b[?1000h\x1b[?1006h");
+        Raton
+    }
+}
+
+impl Raton {
+    /// Also reports movement, for previews under the pointer.
+    pub fn seguir(&self) {
+        eprint!("\x1b[?1003h");
+    }
+}
+
+impl Drop for Raton {
+    fn drop(&mut self) {
+        eprint!("\x1b[?1003l\x1b[?1006l\x1b[?1000l");
+    }
+}
+
+pub fn at(out: &mut String, row: usize, col: usize, s: &str) {
+    out.push_str(&format!("\x1b[{row};{col}H{BASE}{s}{OFF}{BASE}"));
+}
+
+/// Rounded panel with a title in the top border and an optional footer in the bottom one.
+#[allow(clippy::too_many_arguments)]
+pub fn caja(
+    out: &mut String,
+    row: usize,
+    col: usize,
+    w: usize,
+    h: usize,
+    titulo: &str,
+    pie: &str,
+    color: &str,
+) {
+    if w < 6 || h < 2 {
+        return;
+    }
+    let borde = |izq: char, der: char, txt: &str, tc: &str| {
+        if txt.is_empty() {
+            return format!("{color}{izq}{}{der}", "─".repeat(w - 2));
+        }
+        let t = cortar(txt, w - 6);
+        format!(
+            "{color}{izq}─ {tc}{t}{color} {}{der}",
+            "─".repeat(w - 5 - t.chars().count())
+        )
+    };
+    at(out, row, col, &borde('╭', '╮', titulo, WHITE));
+    for r in 1..h - 1 {
+        at(out, row + r, col, &format!("{color}│"));
+        at(out, row + r, col + w - 1, &format!("{color}│"));
+    }
+    at(out, row + h - 1, col, &borde('╰', '╯', pie, GREY));
+}
+
+pub fn cortar(s: &str, n: usize) -> String {
+    s.chars().take(n).collect()
+}
+
+pub fn tam() -> (usize, usize) {
+    terminal::size().map_or((80, 24), |(c, r)| (c as usize, r as usize))
+}
+
+struct Item {
+    id: String,
+    cwd: String,
+    titulo: String,
+    cuando: String,
+    donde: String,
+    hay: String,
+    sesion: Option<usize>,
+}
+
+fn envolver(t: &str, n: usize) -> Vec<String> {
+    let mut out = vec![];
+    let mut cur = String::new();
+    for w in t.split_whitespace() {
+        if !cur.is_empty() && cur.chars().count() + 1 + w.chars().count() > n {
+            out.push(std::mem::take(&mut cur));
+        }
+        if !cur.is_empty() {
+            cur.push(' ');
+        }
+        cur.push_str(w);
+    }
+    out.push(cur);
+    out
+}
+
+fn lineas_preview(it: &Item, sesiones: &[Sesion], n: usize) -> Vec<String> {
+    let Some(s) = it.sesion else {
+        return vec![
+            format!("\x1b[1m{CORAL}✦ Nueva sesión"),
+            format!("{GREY}Empieza en la carpeta actual."),
+        ];
+    };
+    let mut out = vec![];
+    for l in sessions::preview(&sesiones[s]) {
+        match l {
+            Linea::Titulo(t) => out.push(format!("\x1b[1m{CORAL}{}", cortar(&t, n))),
+            Linea::Meta(t) => out.push(format!("{GREY}{}", cortar(&t, n))),
+            Linea::Quien(u) => {
+                out.push(String::new());
+                out.push(if u {
+                    "\x1b[1;38;2;126;198;153mTú".into()
+                } else {
+                    format!("\x1b[1m{CORAL}Claude")
+                });
+            }
+            Linea::Texto(t) => {
+                out.extend(envolver(&t, n).into_iter().map(|x| format!("{WHITE}{x}")))
+            }
+        }
+    }
+    out
+}
+
+/// Session picker inside an already open `Pantalla`: `(id, cwd)`, id is `NEW` for a new session.
+pub fn elegir(sesiones: &[Sesion], cwd: &str) -> Option<(String, String)> {
+    let _raton = Raton::activar();
+    let mut items = vec![Item {
+        id: "NEW".into(),
+        cwd: cwd.into(),
+        titulo: "+ Nueva sesión".into(),
+        cuando: String::new(),
+        donde: String::new(),
+        hay: "nueva sesión new".into(),
+        sesion: None,
+    }];
+    for (i, s) in sesiones.iter().take(300).enumerate() {
+        let donde = sessions::casa(&s.cwd);
+        items.push(Item {
+            id: s.id.clone(),
+            cwd: s.cwd.clone(),
+            titulo: s.title.clone(),
+            cuando: sessions::hace(s.mtime),
+            hay: format!("{} {}", s.title, donde).to_lowercase(),
+            donde,
+            sesion: Some(i),
+        });
+    }
+    let (mut filtro, mut sel, mut top, mut vista) = (String::new(), 0usize, 0usize, false);
+    let mut previa: (usize, Vec<String>) = (usize::MAX, vec![]);
+
+    loop {
+        let q = filtro.to_lowercase();
+        let vis: Vec<usize> = (0..items.len())
+            .filter(|&i| q.split_whitespace().all(|w| items[i].hay.contains(w)))
+            .collect();
+        sel = sel.min(vis.len().saturating_sub(1));
+        let (cols, rows) = tam();
+        let mx = cols / 12;
+        let w = cols.saturating_sub(2 * mx).max(10);
+        let pv = if vista { rows * 45 / 100 } else { 0 };
+        let list_top = 6;
+        let list_end = rows.saturating_sub(pv).max(list_top + 1);
+        let list_h = list_end - list_top;
+        if sel < top {
+            top = sel;
+        }
+        if sel >= top + list_h {
+            top = sel + 1 - list_h;
+        }
+
+        let mut out = format!("{BASE}\x1b[2J");
+        at(
+            &mut out,
+            2,
+            mx + 1,
+            &format!(
+                "\x1b[1m{WHITE}Sesiones{OFF}{BASE}  {DIM}{}/{}",
+                vis.len(),
+                items.len()
+            ),
+        );
+        at(&mut out, 4, mx + 1, &format!("{CORAL}❯ {WHITE}{filtro}"));
+        let tw = 46.min(w.saturating_sub(4));
+        for k in 0..list_h {
+            let Some(&i) = vis.get(top + k) else { break };
+            let it = &items[i];
+            let marcada = top + k == sel;
+            let meta = if it.sesion.is_some() {
+                format!("{:>10}  {}", it.cuando, it.donde)
+            } else {
+                String::new()
+            };
+            let resto = w.saturating_sub(tw + 4);
+            let mut t = cortar(&it.titulo, tw);
+            if it.titulo.chars().count() > tw {
+                t.pop();
+                t.push('…');
+            }
+            let tc = if it.sesion.is_none() {
+                CORAL
+            } else if marcada {
+                WHITE
+            } else {
+                GREY
+            };
+            let bg = if marcada { CARD } else { BASE };
+            let meta = cortar(&meta, resto);
+            let usado = 2 + tw + 2 + meta.chars().count();
+            let barra = if marcada {
+                format!("{CORAL}▌")
+            } else {
+                " ".into()
+            };
+            at(
+                &mut out,
+                list_top + k,
+                mx + 1,
+                &format!(
+                    "{barra}{bg}{tc} {t:<tw$}  {DIM}{meta}{bg}{}",
+                    " ".repeat(w.saturating_sub(usado))
+                ),
+            );
+        }
+        if vista {
+            at(
+                &mut out,
+                list_end,
+                mx + 1,
+                &format!("{DIM}{}", "─".repeat(w)),
+            );
+            if let Some(&i) = vis.get(sel) {
+                if previa.0 != i {
+                    previa = (i, lineas_preview(&items[i], sesiones, w.saturating_sub(2)));
+                }
+                for (k, l) in previa
+                    .1
+                    .iter()
+                    .take(rows.saturating_sub(list_end + 2))
+                    .enumerate()
+                {
+                    at(&mut out, list_end + 1 + k, mx + 2, l);
+                }
+            }
+        }
+        at(
+            &mut out,
+            rows,
+            mx + 1,
+            &format!("{DIM}↑↓ mover  ·  enter abrir  ·  ctrl+p vista previa  ·  esc cerrar"),
+        );
+        out.push_str(&format!(
+            "\x1b[4;{}H\x1b[?25h",
+            mx + 3 + filtro.chars().count()
+        ));
+        emitir(&out);
+
+        let abrir = |sel: usize| {
+            vis.get(sel)
+                .map(|&i| (items[i].id.clone(), items[i].cwd.clone()))
+        };
+        match crossterm::event::read().ok()? {
+            Event::Key(k) if k.kind == KeyEventKind::Press => {
+                let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+                match k.code {
+                    KeyCode::Esc => return None,
+                    KeyCode::Char('c') if ctrl => return None,
+                    KeyCode::Enter => {
+                        if let Some(r) = abrir(sel) {
+                            return Some(r);
+                        }
+                    }
+                    KeyCode::Up => sel = sel.saturating_sub(1),
+                    KeyCode::Down => sel += 1,
+                    KeyCode::PageUp => sel = sel.saturating_sub(list_h),
+                    KeyCode::PageDown => sel += list_h,
+                    KeyCode::Home => sel = 0,
+                    KeyCode::End => sel = usize::MAX,
+                    KeyCode::Char('p') if ctrl => {
+                        vista = !vista;
+                        previa.0 = usize::MAX;
+                    }
+                    KeyCode::Char('u') if ctrl => filtro.clear(),
+                    KeyCode::Backspace => {
+                        filtro.pop();
+                    }
+                    KeyCode::Char(ch) if !ctrl && !k.modifiers.contains(KeyModifiers::ALT) => {
+                        filtro.push(ch);
+                        sel = 0;
+                        top = 0;
+                    }
+                    _ => {}
+                }
+            }
+            Event::Mouse(m) => match m.kind {
+                MouseEventKind::ScrollDown => sel += 3,
+                MouseEventKind::ScrollUp => sel = sel.saturating_sub(3),
+                MouseEventKind::Down(MouseButton::Left) => {
+                    let fila = m.row as usize + 1;
+                    if (list_top..list_end).contains(&fila) && top + fila - list_top < vis.len() {
+                        let n = top + fila - list_top;
+                        if n == sel {
+                            return abrir(n);
+                        }
+                        sel = n;
+                    }
+                }
+                _ => {}
+            },
+            _ => {}
+        }
+    }
+}
+
+/// `claude-sessions --pick`: full-screen picker.
+pub fn pick(sesiones: &[Sesion], cwd: &str) -> Result<Option<(String, String)>, String> {
+    let _p = Pantalla::abrir("sesiones")?;
+    Ok(elegir(sesiones, cwd))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::envolver;
+
+    #[test]
+    fn wraps_on_word_boundaries() {
+        assert_eq!(envolver("aa bb cc", 5), ["aa bb", "cc"]);
+        assert_eq!(envolver("", 5), [""]);
+    }
+}

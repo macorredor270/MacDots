@@ -1,8 +1,2 @@
 # macdots · paquetes del AUR (instalados con paru o yay sin sudo).
-libastal-io-git
-libastal-git
-libastal-4-git
-aylurs-gtk-shell-git
 bibata-cursor-theme-bin
-libastal-tray-git
-libastal-notifd-git

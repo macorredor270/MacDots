@@ -1,8 +1,0 @@
-# Solo para probar en casa: publica el puerto en la dirección de ESCUCHA.
-services:
-  comunidad:
-    ports:
-      - "${ESCUCHA:-127.0.0.1}:8787:8787"
-    networks: [interna, casa]
-networks:
-  casa:

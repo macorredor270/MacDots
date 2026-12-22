@@ -11,10 +11,11 @@ pub fn which(program: &str) -> Option<PathBuf> {
     let path = env::var_os("PATH")?;
     for dir in env::split_paths(&path) {
         let cand = dir.join(program);
-        if let Ok(md) = fs::metadata(&cand) {
-            if md.is_file() && md.permissions().mode() & 0o111 != 0 {
-                return Some(cand);
-            }
+        if let Ok(md) = fs::metadata(&cand)
+            && md.is_file()
+            && md.permissions().mode() & 0o111 != 0
+        {
+            return Some(cand);
         }
     }
     None
@@ -46,6 +47,12 @@ pub fn output_trim(program: &str, args: &[&str]) -> Option<String> {
     Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
+pub fn notify(titulo: &str, texto: &str) {
+    let _ = Command::new("notify-send")
+        .args(["-a", "MacDots", titulo, texto])
+        .status();
+}
+
 /// Menú de rofi. Devuelve `None` si se cancela o no hay programa.
 pub fn rofi_dmenu(prompt: &str, lines: &[String], extra: &[&str]) -> Option<String> {
     if !has("rofi") {
@@ -73,9 +80,5 @@ pub fn rofi_dmenu(prompt: &str, lines: &[String], extra: &[&str]) -> Option<Stri
     let sel = String::from_utf8_lossy(&out.stdout)
         .trim_end_matches('\n')
         .to_string();
-    if sel.is_empty() {
-        None
-    } else {
-        Some(sel)
-    }
+    if sel.is_empty() { None } else { Some(sel) }
 }

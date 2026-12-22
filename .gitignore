@@ -1,5 +1,21 @@
+# Build
+/target/
 node_modules/
-@girs/
-target/
+/web/dist/
 __pycache__/
-*.pyc
+
+# Created by Quickshell for qmlls, with local paths
+.qmlls.ini
+
+# Secrets and local data
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+
+# Editors
+.idea/
+.vscode/
+*.swp

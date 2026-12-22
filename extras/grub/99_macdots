@@ -110,7 +110,7 @@ cat <<EOF2
 fi
 EOF2
 
-# ── Entrada: la M-A-C girando. En un equipo lento se corta a los 2-3 s ──
+# ── Entrada: la M-A-C girando. En un equipo lento se corta a los 1-2 s ──
 # Si el menú está oculto o sin espera, quien lo puso así quiere arrancar ya.
 [ "$GRUB_TIMEOUT" = 0 ] && exit 0
 case "$GRUB_TIMEOUT_STYLE" in hidden | countdown) exit 0 ;; esac
@@ -129,7 +129,7 @@ if [ "\$grub_platform" = efi ]; then
       set color_normal=black/black   # sin cursor a la vista
       clear
       for f in $frames; do
-        if [ "\$macdots_t" != xxx ]; then
+        if [ "\$macdots_t" != xx ]; then
           background_image -m stretch "(\$macdots_dev)$rel/intro/\$f.jpg"
           echo -n " "   # GRUB no repinta hasta que se escribe algo
           if [ "\$SECOND" != "\$macdots_s" ]; then

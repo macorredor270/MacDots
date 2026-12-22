@@ -1,0 +1,24 @@
+name: check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    # The installer refuses to run as root, and so do its tests.
+    defaults:
+      run:
+        shell: runuser -u ci -- env HOME=/home/ci bash -e {0}
+    steps:
+      - shell: bash
+        run: pacman -Syu --noconfirm --needed base-devel git rustup cargo-deny quickshell qt6-declarative qt6-svg python zsh shellcheck
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: useradd -m ci && chown -R ci .
+      # The version comes from rust-toolchain.toml.
+      - run: rustup toolchain install
+      - run: cargo xtask check
+      - run: shellcheck -S warning *.sh scripts/*.sh scripts/askpass tests/*.sh
+      - run: sh tests/updater.sh
+      - run: zsh tests/shell-compat.zsh

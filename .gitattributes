@@ -1,0 +1,22 @@
+* text=auto eol=lf
+
+# Binary
+*.png   binary
+*.jpg   binary
+*.webp  binary
+*.ico   binary
+*.mp4   binary
+*.pf2   binary
+*.ttf   binary
+*.otf   binary
+*.woff2 binary
+*.qsb   binary
+*.db    binary
+
+# Generated: collapsed in GitHub diffs
+Cargo.lock        linguist-generated
+package-lock.json linguist-generated -diff
+
+# Not counted in the language statistics
+docs/** linguist-documentation
+web/**  linguist-documentation

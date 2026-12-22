@@ -1,6 +1,6 @@
 # MacDots · tema de GRUB. Botones como los de la shell: negros, y blanco el
 # elegido. La M queda a la derecha y ningún texto la pisa.
-# Imágenes, logos y fuentes: scripts/gen_grub_theme.sh
+# Imágenes, logos y fuentes: ya generados en esta carpeta.
 title-text: ""
 desktop-image: "background.png"
 desktop-image-scale-method: "crop"

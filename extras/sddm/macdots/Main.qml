@@ -28,7 +28,7 @@ Rectangle {
     property bool entrando: false
     property bool comprobando: false
 
-    // Fondo: del desenfoque fuerte al final, con un zoom lento (Ken Burns muy sutil).
+    // Fondo: del desenfoque fuerte al final.
     Image {
         id: fondo
         anchors.fill: parent
@@ -46,17 +46,10 @@ Rectangle {
         blurEnabled: true
         blurMax: 48
         blur: 1.0
-        transformOrigin: Item.Center
-        scale: 1.08
         NumberAnimation on blur {
             running: fondo.status === Image.Ready
-            from: 1.0; to: 0.35; duration: 1500
+            from: 1.0; to: 0.35; duration: 250
             easing.type: Easing.OutCubic
-        }
-        NumberAnimation on scale {
-            running: fondo.status === Image.Ready
-            from: 1.08; to: 1.0; duration: 9000
-            easing.type: Easing.OutQuad
         }
     }
     // Oscurecido uniforme, como en el bloqueo: se lee bien sobre cualquier fondo.
@@ -132,7 +125,7 @@ Rectangle {
             running: true
             PauseAnimation { duration: bloque.retraso }
             NumberAnimation {
-                target: bloque; property: "t"; from: 0; to: 1; duration: 900
+                target: bloque; property: "t"; from: 0; to: 1; duration: 220
                 easing.type: Easing.BezierSpline; easing.bezierCurve: root.curva
             }
         }
@@ -175,7 +168,7 @@ Rectangle {
 
         // Hora y fecha
         Sube {
-            retraso: 250
+            retraso: 0
             anchors.horizontalCenter: parent.horizontalCenter
             y: 96 * root.u
             width: reloj.width
@@ -209,7 +202,7 @@ Rectangle {
         // Usuario, contraseña y estado
         Sube {
             id: centro
-            retraso: 520
+            retraso: 40
             anchors.horizontalCenter: parent.horizontalCenter
             y: parent.height - height - 150 * root.u
             width: 300 * root.u
@@ -290,16 +283,16 @@ Rectangle {
                     border.width: 1
                     border.color: root.fallo ? "#b3ff786e" : clave.activeFocus ? "#4dffffff" : "#24ffffff"
                     opacity: root.comprobando ? 0.7 : 1
-                    Behavior on color { ColorAnimation { duration: 160 } }
-                    Behavior on border.color { ColorAnimation { duration: 160 } }
+                    Behavior on color { ColorAnimation { duration: 90 } }
+                    Behavior on border.color { ColorAnimation { duration: 90 } }
                     transform: Translate { id: temblor }
                     SequentialAnimation {
                         id: sacudida
-                        NumberAnimation { target: temblor; property: "x"; to: -14 * root.u; duration: 50 }
-                        NumberAnimation { target: temblor; property: "x"; to: 14 * root.u; duration: 80 }
-                        NumberAnimation { target: temblor; property: "x"; to: -9 * root.u; duration: 80 }
-                        NumberAnimation { target: temblor; property: "x"; to: 5 * root.u; duration: 70 }
-                        NumberAnimation { target: temblor; property: "x"; to: 0; duration: 60 }
+                        NumberAnimation { target: temblor; property: "x"; to: -14 * root.u; duration: 35 }
+                        NumberAnimation { target: temblor; property: "x"; to: 14 * root.u; duration: 45 }
+                        NumberAnimation { target: temblor; property: "x"; to: -9 * root.u; duration: 45 }
+                        NumberAnimation { target: temblor; property: "x"; to: 5 * root.u; duration: 45 }
+                        NumberAnimation { target: temblor; property: "x"; to: 0; duration: 35 }
                     }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
@@ -338,8 +331,8 @@ Rectangle {
                         radius: width / 2
                         color: listo ? "#ffffff" : "#24ffffff"
                         scale: listo ? 1.0 : 0.94
-                        Behavior on color { ColorAnimation { duration: 160 } }
-                        Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                        Behavior on color { ColorAnimation { duration: 90 } }
+                        Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
                         Text {
                             anchors.centerIn: parent
                             text: "→"
@@ -367,7 +360,7 @@ Rectangle {
 
         // Abajo a la izquierda: sesión y teclado, discretos.
         Sube {
-            retraso: 800
+            retraso: 80
             anchors.left: parent.left
             anchors.bottom: parent.bottom
             anchors.leftMargin: 36 * root.u
@@ -430,7 +423,7 @@ Rectangle {
 
         // Abajo a la derecha: energía con confirmación.
         Sube {
-            retraso: 800
+            retraso: 80
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             anchors.rightMargin: 36 * root.u
@@ -504,9 +497,9 @@ Rectangle {
     }
     ParallelAnimation {
         id: salida
-        NumberAnimation { target: escena; property: "opacity"; to: 0; duration: 320; easing.type: Easing.InCubic }
-        NumberAnimation { target: escena; property: "scale"; to: 1.04; duration: 420; easing.type: Easing.InCubic }
-        NumberAnimation { target: telon; property: "opacity"; to: 1; duration: 450; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: escena; property: "opacity"; to: 0; duration: 120; easing.type: Easing.InCubic }
+        NumberAnimation { target: escena; property: "scale"; to: 1.04; duration: 150; easing.type: Easing.InCubic }
+        NumberAnimation { target: telon; property: "opacity"; to: 1; duration: 150; easing.type: Easing.InOutQuad }
     }
 
     Component.onCompleted: clave.forceActiveFocus()
