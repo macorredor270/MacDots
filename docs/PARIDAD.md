@@ -13,7 +13,7 @@ Una fila se cierra cuando la función está hecha y comprobada.
 | Ventanas y aplicaciones de cada escritorio al pasar el ratón | Hecho | A mano |
 | Multimedia: título, clic central, rueda | Hecho | A mano |
 | Multimedia: icono de la aplicación | Hecho | Sí |
-| Multimedia: icono de la web (YouTube, etc.) | Pendiente | |
+| Multimedia: icono de la web (YouTube, etc.) | Hecho, en el desplegable y si no hay carátula | A mano |
 | Hora (12 o 24 h) y fecha | Hecho | 24 h |
 | CPU, temperatura y memoria, con avisos de color | Hecho | Sí |
 | Batería | Hecho, con UPower | Falta un portátil |
@@ -26,7 +26,7 @@ Una fila se cierra cuando la función está hecha y comprobada.
 | Escritorios: clic derecho abre su mapa | Hecho | El mapa, sí; el clic, a mano |
 | Desplegables al pasar por reloj, sistema, sonido y música | Hecho | Sí |
 | Botón de avisos | Hecho | Sí |
-| Mensajes y actualizaciones en ese botón | Fases 5 y 6 | |
+| Mensajes y actualizaciones en ese botón | Hecho | Las actualizaciones, sí; los mensajes, en el chat |
 | Botón de Ajustes | Hecho | Se dibuja; el clic, a mano |
 
 ## Desplegables, avisos, OSD y contraseñas (fase 2)
@@ -45,11 +45,11 @@ Una fila se cierra cuando la función está hecha y comprobada.
 | Wi-Fi: redes ocultas | Hecho, en Ajustes; la clave va por stdin, no como argumento | Con un `nmcli` falso, sí; una red real, a mano |
 | Bluetooth: encender, buscar, emparejar, conectar | Hecho | Falta: no había adaptador |
 | Música: portada, barra, controles, repetir, volumen | Hecho | Se dibuja; los botones, a mano |
-| Música: volumen de navegadores sin MPRIS | Pendiente | |
+| Música: volumen de navegadores sin MPRIS | Hecho, con PipeWire | A mano |
 | Mapa de escritorios 5×2 | Hecho | Se dibuja; el clic, a mano |
-| Menú: aplicaciones y bloquear | Hecho; bloquea con hyprlock hasta la fase 4 | A mano |
+| Menú: aplicaciones y bloquear | Hecho, con el bloqueo propio | A mano |
 | Menú: ajustes y fondos | Hecho | A mano |
-| Menú: tareas y ayuda | Con sus ventanas, fase 4 | |
+| Menú: tareas y ayuda | Hecho | Las ventanas, sí |
 | Avisos: 4 a la vez, 6 s, los críticos se quedan | Hecho | Sí |
 | Avisos: centro, botones, cerrar y borrar todo | Hecho | Se dibuja; los botones, a mano |
 | No molestar | Hecho, lee el ajuste de 1.x | A mano |
@@ -73,19 +73,64 @@ Una fila se cierra cuando la función está hecha y comprobada.
 | Suspender, cerrar sesión, reiniciar y apagar, con confirmación | Hecho | Se dibujan; a mano |
 | Apagar la pantalla y bloquear por inactividad | Hecho | A mano: reinicia hypridle |
 | Pantallas: resolución, Hz y escala, con vuelta atrás a los 15 s | Hecho; además se guarda, y la escala también vuelve atrás | La escala, sí; la resolución, falta en un monitor real |
-| Pantallas: escribir una resolución exacta | Pendiente | |
+| Pantallas: escribir una resolución exacta | Hecho | Aplicar y volver, en una pantalla virtual, sí; un monitor real, a mano |
 | Pantallas: posición | Como en 1.x, siempre automática | Falta con varios monitores |
 | Luz nocturna | Hecho | Encender, apagar y cerrar la barra, sí; el color, a mano |
 | Zona horaria: al encender, al cambiar de red y a mano | Hecho; pregunta a ipapi.co o ipinfo.io, como 1.x | Con órdenes falsas, sí; la contraseña, a mano |
 | Modo de energía | Hecho | Lee el actual; cambiarlo, a mano |
-| En silencioso, bajar el brillo al 50 % | Pendiente | |
-| Instalar el servicio de energía si falta | Fase 6 | |
+| En silencioso, bajar el brillo al 50 % | Hecho | Falta un portátil |
+| Instalar el servicio de energía si falta | Hecho | A mano: aquí ya está instalado |
 | Aviso de batería baja al 20, 10 y 5 % | Hecho | El cálculo, con pruebas; falta un portátil |
-| MAC EQ, seguridad y diagnóstico | Pendiente | |
-| Pantalla de bloqueo y chat en Ajustes | Fases 4 y 5 | |
+| MAC EQ, ahora con bandas en vivo | Hecho | El sonido, en un PipeWire aparte, sí; los altavoces reales, a mano |
+| Seguridad: cada capa pide la contraseña | Hecho | Con un instalador falso: aceptar y cancelar, sí |
+| Diagnóstico | Hecho | Sí |
+| Pantalla de bloqueo y chat en Ajustes | Hecho | Sí |
 | Fondos: buscar, carpetas, miniaturas, aplicar | Hecho | Buscar y aplicar, sí; añadir y quitar carpetas, a mano |
 | Fondo por pantalla, modo de ajuste, subcarpetas, aleatorio | Hecho; comparte estado con 1.x y añade `por-pantalla.json` | Sí, con una segunda pantalla virtual; varios monitores reales, a mano |
 | Poner el fondo al iniciar sesión y al conectar una pantalla | Hecho, al arrancar la interfaz | Sí |
 | Colores a partir del fondo: interfaz, borde y kitty | Hecho | 5 de 6 fondos iguales a 1.x; el otro, a 1/255 |
 | Colores en rofi y GTK | Hecho; un `gtk.css` propio no se toca. Las ventanas GTK abiertas cambian al reabrirse | Sí, con Nautilus, zenity y una ventana GTK 3 |
-| Rofi: apps de MacDots arriba del menú | Pendiente; el buscador ya no lleva textos que traducir | |
+| Rofi: apps de MacDots arriba del menú | Hecho; el buscador ya no lleva textos que traducir | A mano |
+
+## Bloqueo, tareas, bienvenida y asistente (fase 4)
+
+| Función en 1.x | 2.0 | Comprobada |
+|---|---|---|
+| Bloqueo: contraseña, notas, música y apagado | Hecho, en otro proceso; si se cae, `mac` abre hyprlock | Con un PAM de prueba, sí; tu contraseña, varios monitores y suspender, a mano |
+| Inicio de sesión (SDDM) con el mismo aspecto | Hecho | A mano |
+| Foto de perfil: elegir, recortar y guardar | Hecho | Elegir, volver y guardar, sí; arrastrar el recorte, a mano |
+| Administrador de tareas: lista, filtro y señales | Hecho | Lista y terminar un proceso, sí; los botones, a mano |
+| Bienvenida, atajos y novedades | Hecho | Sí |
+| Asistente del primer inicio, 8 pasos | Hecho | Se dibujan todos |
+
+## Chat (fase 5)
+
+| Función en 1.x | 2.0 | Comprobada |
+|---|---|---|
+| Canal, directos cifrados, editar y «escribiendo» | Hecho; los mensajes seguidos llegan en orden | Sí, con dos cuentas y un servidor local |
+| Archivos, fotos y pegar | Hecho | Enviar y descargar, sí; arrastrar, a mano |
+| Bloquear, denunciar y silenciar | Hecho | Bloquear, sí; el resto, a mano |
+| Avisos y caída del servidor | Hecho | Sí |
+| Identicono de quien no tiene foto | Cambia: su inicial | Sí |
+| Markdown | Nuevo; sin colores de sintaxis, fórmulas ni imágenes remotas | Sí |
+| Claves y lecturas cifradas en el equipo, con contraseña | Nuevo; apagado hasta poner una | Sí |
+
+Con el servidor de 1.x, el canal junta las líneas de un mensaje en una: el Markdown de varias
+líneas necesita allí el servidor nuevo. En los directos funciona con los dos.
+
+## Actualizador, instalador y `mac` (fase 6)
+
+| Función en 1.x | 2.0 | Comprobada |
+|---|---|---|
+| Buscar versión y paquetes, actualizar y reiniciar la interfaz | Hecho | Con un proyecto falso, sí |
+| Informes de fallos y máquinas | Hecho | Encender, apagar y consultar, sí |
+| Instalador, migración desde 1.x y vuelta atrás | Hecho | Solo simulado, en carpetas temporales; falta una máquina virtual |
+| Órdenes `mac` | Hecho | Las pruebas del código; capturas y grabación, a mano |
+
+## Servidor (fase 7)
+
+| Función en 1.x | 2.0 | Comprobada |
+|---|---|---|
+| Mismas rutas, base de datos e informes | Hecho | La misma prueba, contra los dos servidores |
+| Moderación y avisador | Hecho | Con un GitHub falso, sí |
+| Imagen de Docker | Hecho | Falta: nunca se ha construido |

@@ -38,44 +38,56 @@ Modal {
                 text: root.title
             }
 
-            Repeater {
-                model: root.groups
+            // On a low screen they do not all fit.
+            Flickable {
+                Layout.fillHeight: true
+                Layout.fillWidth: true
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+                contentHeight: pages.height
 
                 ColumnLayout {
-                    id: group
+                    id: pages
 
-                    required property var modelData
-
-                    spacing: 2
-
-                    Label {
-                        Layout.leftMargin: Metrics.space2
-                        Layout.topMargin: Metrics.space2
-                        color: Colors.textFaint
-                        font.pixelSize: Typography.caption
-                        text: group.modelData.title ? I18n.tr(group.modelData.title) : ""
-                        visible: text !== ""
-                    }
+                    spacing: Metrics.space1
+                    width: parent.width
 
                     Repeater {
-                        model: group.modelData.pages
+                        model: root.groups
 
-                        ListRow {
+                        ColumnLayout {
+                            id: group
+
                             required property var modelData
 
-                            Layout.fillWidth: true
-                            icon: modelData.icon
-                            selected: root.page === modelData.id
-                            text: I18n.tr(`${root.prefix}.${modelData.id}`)
+                            spacing: 2
 
-                            onClicked: root.chosen(modelData.id)
+                            Label {
+                                Layout.leftMargin: Metrics.space2
+                                Layout.topMargin: Metrics.space2
+                                color: Colors.textFaint
+                                font.pixelSize: Typography.caption
+                                text: group.modelData.title ? I18n.tr(group.modelData.title) : ""
+                                visible: text !== ""
+                            }
+
+                            Repeater {
+                                model: group.modelData.pages
+
+                                ListRow {
+                                    required property var modelData
+
+                                    Layout.fillWidth: true
+                                    icon: modelData.icon
+                                    selected: root.page === modelData.id
+                                    text: I18n.tr(`${root.prefix}.${modelData.id}`)
+
+                                    onClicked: root.chosen(modelData.id)
+                                }
+                            }
                         }
                     }
                 }
-            }
-
-            Item {
-                Layout.fillHeight: true
             }
 
             Separator {

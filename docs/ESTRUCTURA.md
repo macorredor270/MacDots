@@ -1,34 +1,25 @@
 # Estructura de MacDots 2.0
 
-Diseño del árbol completo. Cada carpeta se crea en la fase que la necesita (ver
-[PLAN.md](../PLAN.md)); no hay carpetas vacías «para luego».
+Árbol del proyecto. Lo que falta está en [PARIDAD.md](PARIDAD.md).
 
 ## Árbol
 
 ```
 MacDots/
 ├── .cargo/config.toml             alias `cargo xtask`
-├── .github/
-│   ├── workflows/
-│   │   ├── ci.yml                 formato, clippy, pruebas, QML, traducciones, shell
-│   │   ├── install.yml            instalación limpia y actualización desde 1.2.0
-│   │   └── release.yml            binarios, sumas SHA-256 y notas de versión
-│   ├── ISSUE_TEMPLATE/            bug.yml · feature.yml · config.yml
-│   ├── dependabot.yml
-│   └── pull_request_template.md
+├── .github/workflows/             check.yml: lo mismo que `cargo xtask check` · binaries.yml: binarios
 ├── .editorconfig  .gitattributes  .gitignore
-├── .qmlformat.ini  .qmllint.ini
+├── .qmllint.ini
 ├── Cargo.toml  Cargo.lock         workspace; aquí vive la única versión del proyecto
 ├── rust-toolchain.toml            versión de Rust
 ├── deny.toml                      licencias y avisos de seguridad
 ├── instalar.sh  actualizar.sh     lanzadores mínimos (ruta fija)
 ├── estado.json                    aviso público (ruta fija)
-├── README.md  CHANGELOG.md  LICENSE
-├── CONTRIBUTING.md  SECURITY.md  PLAN.md
+├── LICENSE  PLAN.md
 │
 ├── crates/                        RUST: toda la lógica
 │   ├── proto/                     contrato único entre todos
-│   │   ├── src/                   message.rs · settings.rs · paths.rs · chat_api.rs
+│   │   ├── src/                   message.rs · chat.rs · settings.rs · paths.rs · server.rs · chat_api.rs · askpass.rs
 │   │   └── fixtures/              un JSON por mensaje; lo leen las pruebas de Rust y de QML
 │   ├── macd/                      demonio de la shell
 │   │   ├── src/
@@ -36,26 +27,32 @@ MacDots/
 │   │   │   ├── metrics/           cpu, memoria, temperatura, red
 │   │   │   ├── network.rs         redes guardadas, ocultas y conexión actual
 │   │   │   ├── processes.rs       administrador de tareas
+│   │   │   ├── equalizer.rs       MAC EQ
+│   │   │   ├── monitors.rs  hyprland.rs
+│   │   │   ├── admin.rs           seguridad y cambios con contraseña
+│   │   │   ├── diagnostics.rs  reports.rs  welcome.rs
+│   │   │   ├── files.rs  magick.rs
 │   │   │   ├── settings/          leer, validar, guardar
 │   │   │   ├── theme/             paleta a partir del fondo; plantillas de kitty, rofi y GTK
-│   │   │   ├── wallpapers/        escaneo, miniaturas, desenfoque
-│   │   │   ├── desktop/           luz nocturna, inactividad, zona horaria, batería
-│   │   │   ├── chat/              cliente, identidad, cifrado age, archivos
-│   │   │   └── updates/           versión nueva, paquetes, informes de fallos
+│   │   │   ├── wallpapers/        escaneo, fondo por pantalla, imagen del bloqueo
+│   │   │   ├── desktop/           inactividad, zona horaria, brillo, lanzador
+│   │   │   ├── chat/              conexión, claves age, archivos, fotos, Markdown y vault.rs (cifrado local)
+│   │   │   └── updates/           versión nueva, paquetes y progreso
 │   │   └── tests/                 el proceso entero, por stdin y stdout
-│   ├── mac/src/                   orden `mac`: capture, volume, clean, restore, shell, askpass, claude
+│   ├── mac/src/                   orden `mac`: screenshot, record, volume, wallpaper, clean, restore, crashes, rofi, shell, askpass, claude
 │   ├── install/
 │   │   ├── src/
-│   │   │   ├── phases/            check, backup, packages, links, system, login, boot, verify
+│   │   │   ├── phases/            backup, packages, links, system, security, login, boot, grub, verify…
 │   │   │   ├── hardware/          detección, energía, wifi, compatibilidad
 │   │   │   ├── migrate/           de 1.x a 2.0: copia, nunca mueve
 │   │   │   └── progress.rs
 │   │   └── tests/                 instalación simulada en una carpeta temporal
 │   ├── server/
-│   │   ├── src/                   routes/ · store/ · limits.rs · moderation.rs · reports.rs
+│   │   ├── src/                   routes · accounts · messages · files · moderation · limits · reports…
+│   │   ├── deploy/                Dockerfile · compose*.yaml · .env.example
 │   │   ├── migrations/            SQL numerado; parte del esquema de 1.x
 │   │   └── tests/                 las mismas pruebas contra el servidor de Python y el de Rust
-│   └── xtask/src/                 check, i18n, themes, logos, screenshots, bench, release
+│   └── xtask/src/                 check, format, i18n, qml
 │
 ├── quickshell/                    QML: solo pinta
 │   ├── shell.qml                  entrada de la barra y las ventanas
@@ -67,12 +64,12 @@ MacDots/
 │   ├── modules/
 │   │   ├── bar/                   Launcher, Workspaces, Media, Clock, Tray, System, Output
 │   │   ├── popovers/              PopoverHost y su contenido: Calendar, System, Connections, Media…
-│   │   ├── desktop/               sin ventana: NightLight, Timezone
+│   │   ├── desktop/               sin ventana: NightLight, Timezone, Wallpapers, avisos del chat y de versiones
 │   │   ├── notifications/  osd/  passwords/
 │   │   ├── settings/              SettingsWindow, sus filas y *Page: Desktop, Bar, Displays, Input, Sound,
-│   │   │                          Network, Session, About; faltan Lock, Security, Diagnostics, Chat
-│   │   ├── wallpapers/  taskmanager/  welcome/  setup/  updater/
-│   │   ├── chat/                  Sidebar, Messages, Composer, InfoPanel, AvatarCrop
+│   │   │                          Network, Session, Lock, Security, Community, Diagnostics, About
+│   │   ├── wallpapers/  taskmanager/  welcome/  setup/  updater/  photo/
+│   │   ├── chat/                  Sidebar, MessageList, MessageText, Composer, InfoPanel, Unlock…
 │   │   └── lock/                  Password, Clock, Notes, Media, Power
 │   ├── assets/icons/              SVG de la interfaz
 │   └── tests/                     tst_*.qml con qmltestrunner
@@ -88,17 +85,13 @@ MacDots/
 ├── local-share/                   → ~/.local/share  (ruta fija)
 ├── system/etc/                    → /etc: sysctl, NetworkManager, systemd
 ├── packages/                      pacman.txt · aur.txt
-├── extras/                        grub/ · plymouth/ · sddm/ · pipewire/ · claude/
+├── extras/                        grub/ · plymouth/ · sddm/
 ├── samples/                       fondos de muestra
 │
-├── deploy/                        Dockerfile · compose*.yaml · .env.example (servidor)
-├── web/                           página del proyecto (Vite + React), independiente
 ├── tests/                         lo que cruza varias piezas: actualizador, zsh, vuelta atrás
 └── docs/
-    ├── ESTRUCTURA.md  ARQUITECTURA.md  PROTOCOLO.md  INSTALADOR.md  GUIA.md
-    ├── PARIDAD.md                 cada función de 1.x y su estado
-    ├── decisiones/                una página corta por decisión importante
-    └── assets/                    capturas y banner
+    ├── ESTRUCTURA.md
+    └── PARIDAD.md                 cada función de 1.x y su estado
 ```
 
 ## Reglas

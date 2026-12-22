@@ -1,13 +1,8 @@
 //! Development tasks: `cargo xtask <task>`.
 
-mod bench;
 mod check;
 mod i18n;
-mod logos;
 mod qml;
-mod release;
-mod screenshots;
-mod themes;
 
 use std::{
     env,
@@ -17,8 +12,7 @@ use std::{
 
 type Result = std::result::Result<(), String>;
 
-const USAGE: &str =
-    "usage: cargo xtask <check|format|i18n|qml|themes|logos|screenshots|bench|release>";
+const USAGE: &str = "usage: cargo xtask <check|format|i18n|qml>";
 
 fn main() -> ExitCode {
     let result = match env::args().nth(1).as_deref() {
@@ -26,11 +20,6 @@ fn main() -> ExitCode {
         Some("format") => check::format(),
         Some("i18n") => i18n::run(),
         Some("qml") => qml::run(),
-        Some("themes") => themes::run(),
-        Some("logos") => logos::run(),
-        Some("screenshots") => screenshots::run(),
-        Some("bench") => bench::run(),
-        Some("release") => release::run(),
         _ => Err(USAGE.into()),
     };
     match result {

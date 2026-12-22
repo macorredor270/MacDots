@@ -74,6 +74,7 @@ LazyLoader {
             }
         ]
         page: Windows.settingsPage
+        preferredHeight: 680
         prefix: "settings"
         source: Qt.resolvedUrl(`${page[0].toUpperCase()}${page.slice(1)}Page.qml`)
         title: I18n.tr("settings.title")
