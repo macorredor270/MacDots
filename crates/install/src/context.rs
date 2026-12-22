@@ -792,6 +792,12 @@ pub fn command_ok(program: &str, args: &[&str]) -> bool {
         .unwrap_or(false)
 }
 
+/// The kernel was updated and the running one has no modules left until the reboot.
+pub fn falta_reiniciar() -> bool {
+    fs::read_to_string("/proc/sys/kernel/osrelease")
+        .is_ok_and(|v| !Path::new("/usr/lib/modules").join(v.trim()).is_dir())
+}
+
 fn leer_pipe<R: std::io::Read + Send + 'static>(
     pipe: R,
     tx: std::sync::mpsc::Sender<String>,

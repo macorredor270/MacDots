@@ -7,7 +7,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::context::{Ctx, Options, command_ok, which};
+use crate::context::{Ctx, Options, command_ok, falta_reiniciar, which};
 use crate::phases::packages::{escribir_root, instalar_pacman, regenerar_initramfs};
 
 pub const CAPAS: [&str; 5] = ["cortafuegos", "ssh", "nucleo", "llavero", "mitigaciones"];
@@ -254,6 +254,18 @@ fn cortafuegos(ctx: &mut Ctx, activar: bool) -> bool {
         // Abierto pero con límite de intentos: así no te quedas fuera.
         let regla = format!("{}/tcp", puerto_ssh());
         ok &= ctx.run("ufw", &["limit", &regla], true);
+    }
+    if !ya && falta_reiniciar() {
+        // «ufw enable» se desactiva solo si no puede cargar las reglas ahora mismo.
+        ok &= ctx.run(
+            "sed",
+            &["-i", "s/^ENABLED=.*/ENABLED=yes/", "/etc/ufw/ufw.conf"],
+            true,
+        ) && ctx.run("systemctl", &["enable", "ufw"], true);
+        if ok {
+            ctx.nota("el kernel se ha actualizado: el cortafuegos se enciende al reiniciar");
+        }
+        return ok;
     }
     if !ya {
         ok &= ctx.run("ufw", &["--force", "enable"], true);

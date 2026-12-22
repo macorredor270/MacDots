@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use crate::context::{Ctx, command_ok, which};
+use crate::context::{Ctx, command_ok, falta_reiniciar, which};
 
 pub fn fase_shell(ctx: &mut Ctx) {
     if !ctx.quiere("shell") {
@@ -234,6 +234,10 @@ pub fn fase_sistema(ctx: &mut Ctx) {
         if instalar_etc(ctx, "etc/sysctl.d/99-macdots-performance.conf") {
             let _ = ctx.run("modprobe", &["tcp_bbr"], true);
             let _ = ctx.run("sysctl", &["--system"], true);
+        }
+    } else if falta_reiniciar() {
+        if instalar_etc(ctx, "etc/sysctl.d/99-macdots-performance.conf") {
+            ctx.nota("el kernel se ha actualizado: el ajuste de red se aplica al reiniciar");
         }
     } else {
         ctx.aviso("tu kernel no trae tcp_bbr: salto el ajuste de red");
