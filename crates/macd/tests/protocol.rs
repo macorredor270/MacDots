@@ -50,5 +50,5 @@ fn answers_every_request_and_survives_bad_input() {
     assert_eq!(events.len(), requests + 1);
     let errors = events.iter().filter(|e| matches!(e, Event::Error { .. }));
     // Those that need a file, a network or a service that this home does not have.
-    assert_eq!(errors.count(), 12);
+    assert_eq!(errors.count(), 13);
 }

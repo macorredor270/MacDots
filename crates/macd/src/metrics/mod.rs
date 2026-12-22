@@ -1,8 +1,8 @@
 pub mod cpu;
 mod disk;
 pub mod memory;
-mod network;
-mod temperature;
+pub mod network;
+pub mod temperature;
 
 use std::{io, path::PathBuf, time::Instant};
 

@@ -1,6 +1,7 @@
 //! Single definition of everything the MacDots processes say to each other.
 
 pub mod askpass;
+pub mod autostart;
 pub mod chat;
 pub mod chat_api;
 pub mod message;

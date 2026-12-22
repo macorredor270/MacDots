@@ -1,0 +1,1 @@
+{ "type": "performance", "frequency_mhz": 3500, "uptime_seconds": 60, "temperature": 40, "disk_used": 1, "disk_total": 2, "disk_read": 0, "disk_write": 0, "download": 0, "upload": 0, "gpu": { "percent": 3, "memory_used": 1, "memory_total": 2, "temperature": null } }

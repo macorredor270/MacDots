@@ -21,6 +21,14 @@ pub enum Request {
     Ping,
     /// Usage is measured since the previous question: the first answer has none.
     GetProcesses,
+    /// What the performance page shows besides the processes. Rates since the previous question.
+    GetPerformance,
+    GetStartup,
+    /// An application that is not in the list yet is added from the installed ones.
+    SetStartup {
+        id: String,
+        enabled: bool,
+    },
     SignalProcess {
         pid: i32,
         signal: Signal,
@@ -219,6 +227,24 @@ pub enum Event {
         count: u32,
         processes: Vec<ProcessInfo>,
     },
+    /// Sizes in bytes, rates in bytes per second.
+    Performance {
+        frequency_mhz: u32,
+        uptime_seconds: u64,
+        temperature: Option<u8>,
+        disk_used: u64,
+        disk_total: u64,
+        disk_read: u64,
+        disk_write: u64,
+        download: u64,
+        upload: u64,
+        gpu: Option<Gpu>,
+    },
+    Startup {
+        entries: Vec<StartupEntry>,
+        /// Commands of the Hyprland configuration, only to be read.
+        session: Vec<String>,
+    },
     Signalled {
         pid: i32,
         signal: Signal,
@@ -364,6 +390,24 @@ pub enum Event {
     Error {
         message: String,
     },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Gpu {
+    pub percent: u8,
+    pub memory_used: u64,
+    pub memory_total: u64,
+    pub temperature: Option<u8>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StartupEntry {
+    /// File name of the entry.
+    pub id: String,
+    pub name: String,
+    pub command: String,
+    pub icon: String,
+    pub enabled: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -547,7 +591,7 @@ mod tests {
 
     #[test]
     fn fixtures_match_the_types() {
-        assert_eq!(round_trip::<Request>("requests"), 60);
-        assert_eq!(round_trip::<Event>("events"), 29);
+        assert_eq!(round_trip::<Request>("requests"), 63);
+        assert_eq!(round_trip::<Event>("events"), 31);
     }
 }

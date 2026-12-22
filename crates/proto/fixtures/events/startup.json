@@ -1,0 +1,1 @@
+{ "type": "startup", "entries": [{ "id": "app.desktop", "name": "App", "command": "app", "icon": "app", "enabled": true }], "session": ["mac shell start"] }

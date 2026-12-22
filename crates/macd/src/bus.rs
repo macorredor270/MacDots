@@ -9,8 +9,8 @@ use std::{
 use macdots_proto::message::{Event, Request};
 
 use crate::{
-    admin, chat, desktop, diagnostics, equalizer, metrics::Sampler, monitors, network, processes,
-    reports, settings, theme, updates, wallpapers, welcome,
+    admin, chat, desktop, diagnostics, equalizer, metrics::Sampler, monitors, network, performance,
+    processes, reports, settings, startup, theme, updates, wallpapers, welcome,
 };
 
 const FIRST_SAMPLE: Duration = Duration::from_millis(250);
@@ -123,6 +123,9 @@ fn answer(request: Request) -> Event {
             version: env!("CARGO_PKG_VERSION").into(),
         },
         Request::GetProcesses => processes::event(),
+        Request::GetPerformance => performance::event(),
+        Request::GetStartup => startup::event(),
+        Request::SetStartup { id, enabled } => startup::set(&id, enabled),
         Request::SignalProcess { pid, signal } => processes::signal(pid, signal),
         Request::GetSettings => settings::event(),
         Request::SetSettings { settings } => settings::set(&settings),

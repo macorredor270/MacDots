@@ -10,7 +10,7 @@ use std::{
     time::Duration,
 };
 
-use macdots_proto::paths;
+use macdots_proto::{autostart, paths};
 
 use crate::util;
 
@@ -114,7 +114,27 @@ fn load(monitors: &str) -> f64 {
         .fold(0.0, f64::max)
 }
 
+/// Opens what the user wants at login, once per session: the bar may start many times.
+fn autostart() {
+    let Some(runtime) = env::var_os("XDG_RUNTIME_DIR") else {
+        return;
+    };
+    let mark = PathBuf::from(runtime).join("macdots-autostart");
+    if File::create_new(mark).is_err() {
+        return;
+    }
+    for (path, entry) in autostart::entries() {
+        if !entry.enabled {
+            continue;
+        }
+        if let Err(error) = Command::new("gio").arg("launch").arg(&path).status() {
+            eprintln!("mac: {}: {error}", path.display());
+        }
+    }
+}
+
 fn start() -> Result<(), String> {
+    autostart();
     match quickshell("quickshell") {
         Ok(mut command) => Err(format!("quickshell: {}", command.exec())),
         Err(message) => {
