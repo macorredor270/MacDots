@@ -1,0 +1,52 @@
+pragma Singleton
+import QtQuick
+
+QtObject {
+    // Below 5 % the curve would be inaudible, so that stretch is linear.
+    readonly property real quietest: Math.pow(10, -36 / 60)
+
+    function speed(bytesPerSecond: real): string {
+        const units = ["B/s", "KB/s", "MB/s", "GB/s"];
+        let value = bytesPerSecond;
+        let unit = 0;
+        while (value >= 1024 && unit < units.length - 1) {
+            value /= 1024;
+            unit++;
+        }
+        return `${value.toFixed(unit === 3 ? 1 : 0)} ${units[unit]}`;
+    }
+
+    function gigabytes(bytes: real): real {
+        return bytes / 1073741824;
+    }
+
+    // 75 -> 1:15, 3675 -> 1:01:15
+    function duration(seconds: real): string {
+        const total = Math.max(0, Math.floor(seconds));
+        const parts = [Math.floor(total / 60) % 60, total % 60];
+        if (total >= 3600)
+            parts.unshift(Math.floor(total / 3600));
+        return parts.map((part, index) => index === 0 ? String(part) : String(part).padStart(2, "0")).join(":");
+    }
+
+    // PipeWire volume (0-1) to the percentage people see: 5-100 % covers -36 to 0 dB.
+    function volumeToPercent(volume: real): int {
+        if (volume <= 0)
+            return 0;
+        if (volume >= 1)
+            return 100;
+        if (volume < quietest)
+            return Math.max(1, Math.round(volume / quietest * 5));
+        return Math.round(100 + 60 * Math.log10(volume) * 95 / 36);
+    }
+
+    function percentToVolume(percent: real): real {
+        if (percent <= 0)
+            return 0;
+        if (percent >= 100)
+            return 1;
+        if (percent < 5)
+            return percent / 5 * quietest;
+        return Math.pow(10, (percent - 100) * 36 / 95 / 60);
+    }
+}

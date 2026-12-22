@@ -1,0 +1,72 @@
+use std::{
+    io::{self, BufRead, Write},
+    process, thread,
+    time::Duration,
+};
+
+use macdots_proto::message::{Event, Request};
+
+use crate::{chat, desktop, metrics::Sampler, processes, settings, theme, updates, wallpapers};
+
+const FIRST_SAMPLE: Duration = Duration::from_millis(250);
+const SAMPLE_INTERVAL: Duration = Duration::from_secs(2);
+
+/// Sends the metrics from another thread, and only when they change.
+pub fn start_metrics() -> io::Result<()> {
+    let mut sampler = Sampler::new()?;
+    thread::spawn(move || {
+        let mut last = None;
+        let mut wait = FIRST_SAMPLE;
+        loop {
+            thread::sleep(wait);
+            wait = SAMPLE_INTERVAL;
+            let event = sampler.sample().unwrap_or_else(|error| Event::Error {
+                message: format!("metrics: {error}"),
+            });
+            if last.as_ref() != Some(&event) {
+                if let Err(error) = send(&event) {
+                    eprintln!("macd: {error}");
+                    process::exit(1);
+                }
+                last = Some(event);
+            }
+        }
+    });
+    Ok(())
+}
+
+pub fn answer_requests(input: impl BufRead) -> io::Result<()> {
+    for line in input.lines() {
+        send(&match serde_json::from_str(&line?) {
+            Ok(request) => answer(request),
+            Err(error) => Event::Error {
+                message: error.to_string(),
+            },
+        })?;
+    }
+    Ok(())
+}
+
+fn send(event: &Event) -> io::Result<()> {
+    let mut line = serde_json::to_vec(event)?;
+    line.push(b'\n');
+    let mut output = io::stdout().lock();
+    output.write_all(&line)?;
+    output.flush()
+}
+
+fn answer(request: Request) -> Event {
+    match request {
+        Request::Ping => Event::Pong {
+            version: env!("CARGO_PKG_VERSION").into(),
+        },
+        Request::GetProcesses => processes::event(),
+        Request::GetSettings => settings::event(),
+        Request::GetPalette => theme::event(),
+        Request::GetWallpapers => wallpapers::event(),
+        Request::GetDesktop => desktop::event(),
+        Request::GetBrightness => desktop::brightness::event(),
+        Request::GetChat => chat::event(),
+        Request::GetUpdates => updates::event(),
+    }
+}
