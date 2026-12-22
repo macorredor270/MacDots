@@ -17,8 +17,7 @@ LazyLoader {
         property string tab: "processes"
         // The last minute of each figure.
         property var gpu: []
-        property var disk: []
-        property var network: []
+        property var gpuMemory: []
         readonly property var performance: Macd.performance
 
         function recorded(history: var, value: real): var {
@@ -36,11 +35,10 @@ LazyLoader {
 
         onTabChanged: refresh()
         onPerformanceChanged: {
-            if (!performance)
+            if (!performance?.gpu)
                 return;
-            gpu = recorded(gpu, performance.gpu?.percent ?? 0);
-            disk = recorded(disk, performance.disk_read + performance.disk_write);
-            network = recorded(network, performance.download + performance.upload);
+            gpu = recorded(gpu, performance.gpu.percent);
+            gpuMemory = recorded(gpuMemory, 100 * performance.gpu.memory_used / Math.max(1, performance.gpu.memory_total));
         }
         Component.onCompleted: Macd.send("get_system", {})
         Component.onDestruction: {
@@ -130,9 +128,8 @@ LazyLoader {
             id: performancePage
 
             PerformanceView {
-                disk: window.disk
                 gpu: window.gpu
-                network: window.network
+                gpuMemory: window.gpuMemory
             }
         }
 

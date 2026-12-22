@@ -8,10 +8,16 @@ use std::{io, path::PathBuf, time::Instant};
 
 use macdots_proto::message::Event;
 
+fn totals() -> io::Result<[u64; 4]> {
+    let (read, written) = disk::traffic()?;
+    Ok([read, written, network::received()?, network::sent()?])
+}
+
 /// Turns the kernel counters into usage between one sample and the next.
 pub struct Sampler {
     cpu: cpu::Times,
-    received: u64,
+    /// Read, written, received and sent bytes since boot.
+    totals: [u64; 4],
     taken: Instant,
     sensor: Option<PathBuf>,
 }
@@ -20,7 +26,7 @@ impl Sampler {
     pub fn new() -> io::Result<Self> {
         Ok(Self {
             cpu: cpu::read()?,
-            received: network::received()?,
+            totals: totals()?,
             taken: Instant::now(),
             sensor: temperature::find_sensor("/sys/class".as_ref()),
         })
@@ -28,21 +34,27 @@ impl Sampler {
 
     pub fn sample(&mut self) -> io::Result<Event> {
         let cpu = cpu::read()?;
-        let received = network::received()?;
+        let totals = totals()?;
         let taken = Instant::now();
         let (memory_used, memory_total) = memory::read()?;
         let seconds = taken.duration_since(self.taken).as_secs_f64().max(0.05);
+        // A disk or an interface that disappears makes its total go down.
+        let [read, written, received, sent] = std::array::from_fn(|index| {
+            (totals[index].saturating_sub(self.totals[index]) as f64 / seconds) as u64
+        });
         let event = Event::Metrics {
             cpu_percent: cpu.percent_since(&self.cpu),
             temperature: self.sensor.as_deref().and_then(temperature::read),
             memory_used,
             memory_total,
             disk_percent: disk::percent()?,
-            // An interface that disappears makes the total go down.
-            download_per_second: (received.saturating_sub(self.received) as f64 / seconds) as u64,
+            download_per_second: received,
+            upload_per_second: sent,
+            disk_read_per_second: read,
+            disk_write_per_second: written,
         };
         self.cpu = cpu;
-        self.received = received;
+        self.totals = totals;
         self.taken = taken;
         Ok(event)
     }

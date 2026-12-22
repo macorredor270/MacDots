@@ -9,9 +9,15 @@ Singleton {
     id: root
 
     property var metrics: null
-    // The last minute or two, for the graphs.
-    property var cpuHistory: []
-    property var memoryHistory: []
+    // The last two minutes of each figure, one reading every two seconds, for the graphs.
+    property var history: ({
+            cpu: [],
+            memory: [],
+            download: [],
+            upload: [],
+            read: [],
+            write: []
+        })
     property var settings: ({})
     property string language: "en"
     // Picture of the user, or nothing.
@@ -73,8 +79,19 @@ Singleton {
         switch (event.type) {
         case "metrics":
             metrics = event;
-            cpuHistory = [...cpuHistory, event.cpu_percent].slice(-60);
-            memoryHistory = [...memoryHistory, event.memory_used / event.memory_total * 100].slice(-60);
+            const latest = {
+                cpu: event.cpu_percent,
+                memory: 100 * event.memory_used / event.memory_total,
+                download: event.download_per_second,
+                upload: event.upload_per_second,
+                read: event.disk_read_per_second,
+                write: event.disk_write_per_second
+            };
+            // A new object, so that the graphs notice the change.
+            history = Object.keys(latest).reduce((all, name) => {
+                all[name] = [...history[name], latest[name]].slice(-60);
+                return all;
+            }, {});
             break;
         case "settings":
             settings = event.settings;

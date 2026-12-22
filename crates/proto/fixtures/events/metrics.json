@@ -1,1 +1,1 @@
-{ "type": "metrics", "cpu_percent": 12, "temperature": 48, "memory_used": 8589934592, "memory_total": 34359738368, "disk_percent": 55, "download_per_second": 2048 }
+{ "type": "metrics", "cpu_percent": 12, "temperature": 48, "memory_used": 8589934592, "memory_total": 34359738368, "disk_percent": 55, "download_per_second": 2048, "upload_per_second": 512, "disk_read_per_second": 4096, "disk_write_per_second": 0 }

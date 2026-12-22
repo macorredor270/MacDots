@@ -8,10 +8,18 @@ Rectangle {
     id: root
 
     required property var values
+    // A second series over the same scale, as a plain line.
+    property var other: []
     property bool grid: false
-    readonly property int span: 60
+    // How many readings fill the width.
+    property int span: 60
+
+    function points(series: var): var {
+        return series.map((value, index) => Qt.point(1 + (shape.width - (series.length - 1 - index) * shape.width / (span - 1)), shape.height * (1 - Math.max(0, Math.min(100, value)) / 100)));
+    }
 
     border.color: Colors.border
+    clip: true
     color: "transparent"
     radius: Metrics.radiusSmall
 
@@ -28,22 +36,35 @@ Rectangle {
         }
     }
 
+    Repeater {
+        model: root.grid && root.width > 400 ? 5 : 0
+
+        Rectangle {
+            required property int index
+
+            color: Colors.border
+            height: root.height
+            width: 1
+            x: Math.round(root.width * (index + 1) / 6)
+        }
+    }
+
     Shape {
         id: shape
 
-        readonly property var points: root.values.map((value, index) => Qt.point(1 + (width - (root.values.length - 1 - index) * width / (root.span - 1)), height * (1 - Math.max(0, Math.min(100, value)) / 100)))
+        readonly property var line: root.points(root.values)
 
         anchors.fill: parent
         anchors.margins: 1
         preferredRendererType: Shape.CurveRenderer
-        visible: points.length > 1
+        visible: line.length > 1
 
         ShapePath {
             fillColor: Qt.alpha(Colors.action, 0.14)
             strokeColor: "transparent"
 
             PathPolyline {
-                path: shape.points.length < 2 ? [] : [Qt.point(shape.points[0].x, shape.height), ...shape.points, Qt.point(shape.width, shape.height)]
+                path: shape.line.length < 2 ? [] : [Qt.point(shape.line[0].x, shape.height), ...shape.line, Qt.point(shape.width, shape.height)]
             }
         }
 
@@ -54,7 +75,18 @@ Rectangle {
             strokeWidth: 1.5
 
             PathPolyline {
-                path: shape.points
+                path: shape.line
+            }
+        }
+
+        ShapePath {
+            fillColor: "transparent"
+            joinStyle: ShapePath.RoundJoin
+            strokeColor: Colors.textMuted
+            strokeWidth: 1.5
+
+            PathPolyline {
+                path: root.points(root.other)
             }
         }
     }

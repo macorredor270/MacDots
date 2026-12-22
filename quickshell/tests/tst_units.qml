@@ -31,9 +31,17 @@ TestCase {
     function test_ceiling(): void {
         compare(Units.ceiling([]), 10);
         compare(Units.ceiling([3, 8]), 10);
-        compare(Units.ceiling([9, 2]), 25);
+        compare(Units.ceiling([9, 2]), 20);
         compare(Units.ceiling([30]), 50);
         compare(Units.ceiling([60]), 100);
+    }
+
+    function test_speed_ceiling(): void {
+        compare(Units.speedCeiling([]), 10 * 1024);
+        compare(Units.speedCeiling([642]), 10 * 1024);
+        compare(Units.speedCeiling([30 * 1024]), 40 * 1024);
+        compare(Units.speedCeiling([1048576, 0]), 2 * 1048576);
+        compare(Units.speedCeiling([800 * 1024]), 1024 * 1024);
     }
 
     function test_program(): void {

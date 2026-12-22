@@ -214,6 +214,9 @@ pub enum Event {
         memory_total: u64,
         disk_percent: u8,
         download_per_second: u64,
+        upload_per_second: u64,
+        disk_read_per_second: u64,
+        disk_write_per_second: u64,
     },
     /// Memory in bytes.
     Processes {
@@ -234,10 +237,6 @@ pub enum Event {
         temperature: Option<u8>,
         disk_used: u64,
         disk_total: u64,
-        disk_read: u64,
-        disk_write: u64,
-        download: u64,
-        upload: u64,
         gpu: Option<Gpu>,
     },
     Startup {

@@ -24,7 +24,14 @@ QtObject {
     // Top of a percentage graph: the first round step with room over the highest reading.
     function ceiling(values: var): int {
         const high = 1.2 * Math.max(0, ...values);
-        return [10, 25, 50].find(step => high <= step) ?? 100;
+        return [10, 20, 50].find(step => high <= step) ?? 100;
+    }
+
+    // The same for traffic, which has no limit: a step whose half is a round figure too.
+    function speedCeiling(values: var): real {
+        const high = Math.max(10 * 1024, 1.2 * Math.max(0, ...values));
+        const unit = Math.pow(1024, Math.floor(Math.log2(high) / 10));
+        return ([2, 4, 10, 20, 40, 100, 200, 400].find(step => high <= step * unit) ?? 1024) * unit;
     }
 
     function gigabytes(bytes: real): real {

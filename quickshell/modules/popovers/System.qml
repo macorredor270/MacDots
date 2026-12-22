@@ -55,7 +55,7 @@ Column {
     Graph {
         grid: true
         height: 48
-        values: Macd.cpuHistory
+        values: Macd.history.cpu
         width: root.width
     }
 
@@ -68,7 +68,7 @@ Column {
     Graph {
         grid: true
         height: 48
-        values: Macd.memoryHistory
+        values: Macd.history.memory
         width: root.width
     }
 
