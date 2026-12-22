@@ -1,6 +1,7 @@
 import QtQuick
 import qs.services
 import qs.theme
+import qs.utils
 import qs.widgets
 
 Rectangle {
@@ -25,7 +26,7 @@ Rectangle {
         asynchronous: true
         fillMode: Image.PreserveAspectCrop
         // Names can have "#", "%" or "?", which mean something else in an address.
-        source: `file://${root.path.split("/").map(encodeURIComponent).join("/")}`
+        source: Units.address(root.path)
         sourceSize.width: 320
 
         anchors {

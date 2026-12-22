@@ -5,6 +5,7 @@ use serde_json::{Map, Value};
 
 use crate::{desktop::idle, files};
 
+mod face;
 mod hyprland;
 pub mod keyboard;
 
@@ -21,14 +22,14 @@ fn answer(result: Result<Settings, String>) -> Event {
         Ok(settings) => Event::Settings {
             settings: Box::new(settings),
             language: language(),
-            face: face(),
+            face: face_address(),
         },
         Err(message) => Event::Error { message },
     }
 }
 
 /// The same picture that SDDM and GNOME use.
-fn face() -> Option<String> {
+fn face_address() -> Option<String> {
     let path = paths::home()?.join(".face");
     let changed = fs::metadata(&path).ok()?.modified().ok()?;
     let version = changed.duration_since(UNIX_EPOCH).ok()?.as_millis();
@@ -42,6 +43,10 @@ pub fn start() -> Result<(), String> {
 
 pub fn set(patch: &Map<String, Value>) -> Event {
     answer(load().and_then(|current| save(&current, merge(&current, patch)?)))
+}
+
+pub fn set_face(path: &str, x: f64, y: f64, side: f64) -> Event {
+    answer(face::set(Path::new(path), x, y, side).and_then(|()| load()))
 }
 
 pub fn reset(keys: &[String]) -> Event {

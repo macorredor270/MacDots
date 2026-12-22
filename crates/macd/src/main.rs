@@ -1,15 +1,19 @@
 //! Shell daemon: one JSON request per line on stdin, one JSON event per line on stdout.
 
+mod admin;
 mod bus;
 mod chat;
 mod desktop;
+mod diagnostics;
 mod equalizer;
 mod files;
 mod hyprland;
+mod magick;
 mod metrics;
 mod monitors;
 mod network;
 mod processes;
+mod reports;
 mod settings;
 mod theme;
 mod updates;

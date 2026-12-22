@@ -7,8 +7,8 @@ use std::{
 use macdots_proto::message::{Event, Request};
 
 use crate::{
-    chat, desktop, equalizer, metrics::Sampler, monitors, network, processes, settings, theme,
-    updates, wallpapers,
+    admin, chat, desktop, diagnostics, equalizer, metrics::Sampler, monitors, network, processes,
+    reports, settings, theme, updates, wallpapers,
 };
 
 const FIRST_SAMPLE: Duration = Duration::from_millis(250);
@@ -42,9 +42,16 @@ pub fn answer_requests(input: impl BufRead) -> io::Result<()> {
     thread::scope(|scope| {
         for line in input.lines() {
             match serde_json::from_str(&line?) {
-                // They wait for the network or for a password: the rest cannot wait for them.
+                // They wait for the network, a password or other programs: the rest cannot wait.
                 Ok(
-                    request @ (Request::SyncTimezone { .. } | Request::JoinHiddenNetwork { .. }),
+                    request @ (Request::SyncTimezone { .. }
+                    | Request::JoinHiddenNetwork { .. }
+                    | Request::SetSecurity { .. }
+                    | Request::InstallPowerProfiles
+                    | Request::StyleLogin
+                    | Request::SetFace { .. }
+                    | Request::GetDiagnostics
+                    | Request::GetMachines),
                 ) => {
                     scope.spawn(|| {
                         if let Err(error) = send(&answer(request)) {
@@ -122,6 +129,16 @@ fn answer(request: Request) -> Event {
         Request::SetEqualizer { on } => equalizer::set_enabled(on),
         Request::SetEqualizerProfile { profile } => equalizer::set_profile(profile),
         Request::SetEqualizerGains { gains, keep } => equalizer::set_gains(gains, keep),
+        Request::SetFace { path, x, y, side } => settings::set_face(&path, x, y, side),
+        Request::GetAdmin => admin::event(false),
+        Request::SetSecurity { layer, on } => admin::set_security(layer, on),
+        Request::InstallPowerProfiles => admin::install_power_profiles(),
+        Request::StyleLogin => admin::style_login(),
+        Request::GetDiagnostics => diagnostics::event(),
+        Request::GetReports => reports::event(),
+        Request::SetReports { on } => reports::set(on),
+        Request::GetMachines => reports::machines(),
+        Request::DimForSaving { on } => desktop::brightness::dim(on),
         Request::GetChat => chat::event(),
         Request::GetUpdates => updates::event(),
     }

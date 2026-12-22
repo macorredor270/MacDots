@@ -16,6 +16,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "macdots-window"
     color: Colors.scrim
+    visible: !Files.choosing
     exclusionMode: ExclusionMode.Ignore
     screen: Windows.screen
 

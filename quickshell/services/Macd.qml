@@ -22,6 +22,11 @@ Singleton {
     // Only while the task manager is open.
     property var processes: null
     property var signalled: null
+    property var admin: null
+    property var checks: []
+    property bool reports: true
+    // `{ machines }` once asked; null inside if the server does not answer.
+    property var machines: null
     property string version
 
     // Colours are in `Colors`; here, the image they come from.
@@ -107,6 +112,18 @@ Singleton {
             break;
         case "monitors":
             monitors = event.monitors;
+            break;
+        case "admin":
+            admin = event;
+            break;
+        case "diagnostics":
+            checks = event.checks;
+            break;
+        case "reports":
+            reports = event.on;
+            break;
+        case "machines":
+            machines = event;
             break;
         case "pong":
             version = event.version;

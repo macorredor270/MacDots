@@ -5,6 +5,11 @@ QtObject {
     // Below 5 % the curve would be inaudible, so that stretch is linear.
     readonly property real quietest: Math.pow(10, -36 / 60)
 
+    // For the source of an image; a name can have `#` or `?`.
+    function address(path: string): string {
+        return path ? `file://${path.split("/").map(encodeURIComponent).join("/")}` : "";
+    }
+
     function speed(bytesPerSecond: real): string {
         const units = ["B/s", "KB/s", "MB/s", "GB/s"];
         let value = bytesPerSecond;

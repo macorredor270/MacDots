@@ -13,6 +13,7 @@ Page {
     // Waiting for a second click, because it closes everything that is open.
     property string asking: ""
     property bool searching
+    readonly property bool profiles: Admin.state?.power_profiles ?? true
     readonly property var timezone: Macd.timezone
     readonly property var commands: ({
             suspend: ["systemctl", "suspend"],
@@ -30,7 +31,10 @@ Page {
     title: I18n.tr("settings.session")
 
     onTimezoneChanged: searching = false
-    Component.onCompleted: Macd.send("get_timezone", {})
+    Component.onCompleted: {
+        Macd.send("get_timezone", {});
+        Admin.refresh();
+    }
 
     Group {
         title: I18n.tr("session.title")
@@ -80,7 +84,22 @@ Page {
 
     Group {
         SettingRow {
+            about: Admin.result("power") || I18n.tr("power.install")
             title: I18n.tr("power.title")
+            visible: !root.profiles
+
+            TextButton {
+                enabled: !Admin.working
+                text: I18n.tr("common.install")
+
+                onClicked: Admin.run("power", "install_power_profiles", {})
+            }
+        }
+
+        SettingRow {
+            about: I18n.tr(["power.saver.about", "power.balanced.about", "power.performance.about"][PowerProfiles.profile])
+            title: I18n.tr("power.title")
+            visible: root.profiles
 
             Repeater {
                 model: [
@@ -105,7 +124,12 @@ Page {
                     primary: PowerProfiles.profile === modelData.profile
                     text: I18n.tr(modelData.text)
 
-                    onClicked: PowerProfiles.profile = modelData.profile
+                    onClicked: {
+                        PowerProfiles.profile = modelData.profile;
+                        Macd.send("dim_for_saving", {
+                            on: modelData.profile === PowerProfile.PowerSaver
+                        });
+                    }
                 }
             }
         }

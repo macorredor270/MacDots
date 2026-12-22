@@ -6,6 +6,7 @@ import qs.modules.desktop
 import qs.modules.notifications
 import qs.modules.osd
 import qs.modules.passwords
+import qs.modules.photo
 import qs.modules.popovers
 import qs.modules.settings
 import qs.modules.taskmanager
@@ -35,11 +36,15 @@ ShellRoot {
 
     Wallpapers {}
 
+    CrashReports {}
+
     SettingsWindow {}
 
     WallpapersWindow {}
 
     TaskManagerWindow {}
+
+    PhotoWindow {}
 
     Polkit {}
 

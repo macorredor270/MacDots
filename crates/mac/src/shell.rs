@@ -10,6 +10,8 @@ use std::{
     time::Duration,
 };
 
+use macdots_proto::paths;
+
 use crate::util;
 
 const USAGE: &str =
@@ -32,10 +34,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
 
 /// The installer keeps this link pointing at the project.
 pub fn project() -> Result<PathBuf, String> {
-    let dir = match env::var_os("MACDOTS_REPO") {
-        Some(dir) => PathBuf::from(dir),
-        None => util::home()?.join(".local/share/macdots"),
-    };
+    let dir = paths::project_dir().ok_or("HOME is not set")?;
     if dir.join("quickshell/shell.qml").is_file() {
         Ok(dir)
     } else {
@@ -47,7 +46,7 @@ pub fn project() -> Result<PathBuf, String> {
 }
 
 pub fn log_file() -> Result<PathBuf, String> {
-    Ok(util::home()?.join(".local/state/macdots/shell.log"))
+    paths::shell_log().ok_or_else(|| "HOME is not set".into())
 }
 
 pub fn call(arguments: &[String]) -> Result<(), String> {

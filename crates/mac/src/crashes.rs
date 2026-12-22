@@ -8,6 +8,8 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use macdots_proto::server;
+
 use crate::util::{home, output_trim};
 
 const MAXIMO_POR_RONDA: usize = 5;
@@ -69,26 +71,6 @@ pub fn anonimizar(texto: &str, home: &str, usuario: &str, equipo: &str) -> Strin
         }
     }
     t
-}
-
-fn servidor(home: &Path) -> Option<String> {
-    let repo = crate::shell::project().ok()?;
-    [
-        home.join(".config/macdots/comunidad.url"),
-        repo.join("config/comunidad.url"),
-    ]
-    .iter()
-    .filter_map(|p| fs::read_to_string(p).ok())
-    .flat_map(|t| {
-        t.lines()
-            .map(str::trim)
-            .map(String::from)
-            .collect::<Vec<_>>()
-    })
-    .find(|l| {
-        (l.starts_with("https://") || l.starts_with("http://")) && !l.contains(char::is_whitespace)
-    })
-    .map(|l| l.trim_end_matches('/').to_string())
 }
 
 /// Identificador anónimo y estable: resumen de /etc/machine-id con sal propia.
@@ -205,7 +187,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         guardar_marca();
         return Ok(());
     }
-    let Some(url) = servidor(&home) else {
+    let Some(url) = server::url() else {
         guardar_marca();
         return Ok(());
     };

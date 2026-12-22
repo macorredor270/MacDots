@@ -100,6 +100,32 @@ pub enum Request {
         gains: Gains,
         keep: bool,
     },
+    /// The part of `side` pixels that starts at `x`, `y`, all from 0 to 1. Answers with `Settings`.
+    SetFace {
+        path: String,
+        x: f64,
+        y: f64,
+        side: f64,
+    },
+    GetAdmin,
+    /// This one and the next two ask for the password and answer with `Admin`.
+    SetSecurity {
+        layer: Layer,
+        on: bool,
+    },
+    InstallPowerProfiles,
+    /// SDDM with the look of the lock screen.
+    StyleLogin,
+    GetDiagnostics,
+    GetReports,
+    SetReports {
+        on: bool,
+    },
+    GetMachines,
+    /// Down to 50 % when saving power, and back afterwards if nobody touched it.
+    DimForSaving {
+        on: bool,
+    },
     GetChat,
     GetUpdates,
 }
@@ -184,6 +210,24 @@ pub enum Event {
     Brightness {
         percent: Option<u8>,
     },
+    Admin {
+        /// `None`: it is not installed. One that is missing is unknown.
+        layers: BTreeMap<Layer, Option<bool>>,
+        /// Those of the processor change on restarting.
+        mitigations_now: Option<bool>,
+        power_profiles: bool,
+        failed: bool,
+    },
+    Diagnostics {
+        checks: Vec<Check>,
+    },
+    Reports {
+        on: bool,
+    },
+    /// Where MacDots has been installed. `None`: the server does not answer.
+    Machines {
+        machines: Option<Vec<Machine>>,
+    },
     Chat {
         enabled: bool,
     },
@@ -225,6 +269,41 @@ pub enum Signal {
     Cont,
     Term,
     Kill,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Layer {
+    Firewall,
+    Ssh,
+    Kernel,
+    Keyring,
+    Mitigations,
+}
+
+/// The sentence is `diagnostics.ID.TEXT`, with these values.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Check {
+    pub id: String,
+    pub level: Level,
+    pub text: String,
+    pub values: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Level {
+    Ok,
+    Warning,
+    Error,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Machine {
+    pub model: String,
+    pub installs: u32,
+    /// Those that ended without failures.
+    pub clean: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -313,7 +392,7 @@ mod tests {
 
     #[test]
     fn fixtures_match_the_types() {
-        assert_eq!(round_trip::<Request>("requests"), 34);
-        assert_eq!(round_trip::<Event>("events"), 17);
+        assert_eq!(round_trip::<Request>("requests"), 44);
+        assert_eq!(round_trip::<Event>("events"), 21);
     }
 }

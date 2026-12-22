@@ -36,6 +36,19 @@ TestCase {
         compare(Units.decibels(-6), "−6.0");
     }
 
+    function test_address(): void {
+        compare(Units.address("/a b/c#1.png"), "file:///a%20b/c%231.png");
+        compare(Units.address(""), "");
+    }
+
+    function test_square(): void {
+        // Twice as wide as high: the square takes half the width.
+        const part = Square.part(2, 1);
+        compare(part, Qt.size(0.5, 1));
+        compare(Square.inside(Qt.point(0.1, 0.9), part), Qt.point(0.25, 0.5));
+        compare(Square.inside(Qt.point(0.6, 0.6), Square.part(2, 2)), Qt.point(0.6, 0.6));
+    }
+
     function test_duration(): void {
         compare(Units.duration(0), "0:00");
         compare(Units.duration(75.9), "1:15");

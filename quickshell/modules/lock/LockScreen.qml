@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Quickshell
 import qs.services
 import qs.theme
+import qs.utils
 import qs.widgets
 
 FocusScope {
@@ -52,7 +53,7 @@ FocusScope {
         asynchronous: true
         fillMode: Image.PreserveAspectCrop
         opacity: status === Image.Ready ? 1 : 0
-        source: Macd.lockPicture ? `file://${Macd.lockPicture.split("/").map(encodeURIComponent).join("/")}` : ""
+        source: Units.address(Macd.lockPicture)
         sourceSize.width: width
 
         Behavior on opacity {

@@ -7,6 +7,7 @@ Rectangle {
     required property string text
     property string meta
     property string icon
+    property string fontFamily: Typography.family
     property string trailingIcon
     property bool marked
     property bool selected
@@ -55,6 +56,7 @@ Rectangle {
         Label {
             anchors.verticalCenter: parent.verticalCenter
             color: root.marked || root.icon !== "" || mouse.containsMouse ? Colors.text : Colors.textMuted
+            font.family: root.fontFamily
             text: root.text
             width: Math.min(implicitWidth, parent.width - x)
         }

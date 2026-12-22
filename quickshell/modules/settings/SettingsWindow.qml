@@ -29,6 +29,10 @@ LazyLoader {
                 {
                     id: "input",
                     icon: "keyboard"
+                },
+                {
+                    id: "lock",
+                    icon: "lock"
                 }
             ]
         },
@@ -51,6 +55,14 @@ LazyLoader {
                 {
                     id: "session",
                     icon: "power"
+                },
+                {
+                    id: "security",
+                    icon: "shield"
+                },
+                {
+                    id: "diagnostics",
+                    icon: "pulse"
                 },
                 {
                     id: "about",

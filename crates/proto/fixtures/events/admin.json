@@ -1,0 +1,1 @@
+{"type": "admin", "layers": {"firewall": true, "ssh": null, "mitigations": false}, "mitigations_now": false, "power_profiles": true, "failed": false}

@@ -4,4 +4,5 @@ pub mod askpass;
 pub mod chat_api;
 pub mod message;
 pub mod paths;
+pub mod server;
 pub mod settings;

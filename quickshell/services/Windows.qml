@@ -10,6 +10,23 @@ Singleton {
     // Kept while the shell runs, to reopen where it was.
     property string settingsPage: "desktop"
 
+    property string photo
+    property string previous
+
+    function choosePhoto(): void {
+        Files.choose(I18n.tr("lock.face.choose"), Files.images, path => {
+            photo = path;
+            previous = current;
+            show("photo");
+        });
+    }
+
+    // To the window that opened this one.
+    function back(): void {
+        current = previous;
+        previous = "";
+    }
+
     function show(name: string): void {
         Popovers.close();
         screen = Screens.focused;
