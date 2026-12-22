@@ -28,6 +28,14 @@ TestCase {
         compare(Units.batteryLevel(12, 10), 0);
     }
 
+    function test_ceiling(): void {
+        compare(Units.ceiling([]), 10);
+        compare(Units.ceiling([3, 8]), 10);
+        compare(Units.ceiling([9, 2]), 25);
+        compare(Units.ceiling([30]), 50);
+        compare(Units.ceiling([60]), 100);
+    }
+
     function test_program(): void {
         compare(Units.program("mac shell start"), "mac");
         compare(Units.program("/usr/bin/kitty --single-instance"), "kitty");

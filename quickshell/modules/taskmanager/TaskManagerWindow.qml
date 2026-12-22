@@ -16,13 +16,9 @@ LazyLoader {
 
         property string tab: "processes"
         // The last minute of each figure.
-        property var cpu: []
-        property var memory: []
         property var gpu: []
         property var disk: []
         property var network: []
-        property var cores: []
-        readonly property var usage: Macd.processes
         readonly property var performance: Macd.performance
 
         function recorded(history: var, value: real): var {
@@ -39,13 +35,6 @@ LazyLoader {
         preferredWidth: 1000
 
         onTabChanged: refresh()
-        onUsageChanged: {
-            if (!usage)
-                return;
-            cpu = recorded(cpu, usage.cpu_percent);
-            cores = usage.cores.map((value, index) => recorded(cores[index] ?? [], value));
-            memory = recorded(memory, 100 * usage.memory_used / usage.memory_total);
-        }
         onPerformanceChanged: {
             if (!performance)
                 return;
@@ -141,11 +130,8 @@ LazyLoader {
             id: performancePage
 
             PerformanceView {
-                cores: window.cores
-                cpu: window.cpu
                 disk: window.disk
                 gpu: window.gpu
-                memory: window.memory
                 network: window.network
             }
         }

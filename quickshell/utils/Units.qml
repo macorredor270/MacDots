@@ -21,6 +21,12 @@ QtObject {
         return `${value.toFixed(unit === 3 ? 1 : 0)} ${units[unit]}`;
     }
 
+    // Top of a percentage graph: the first round step with room over the highest reading.
+    function ceiling(values: var): int {
+        const high = 1.2 * Math.max(0, ...values);
+        return [10, 25, 50].find(step => high <= step) ?? 100;
+    }
+
     function gigabytes(bytes: real): real {
         return bytes / 1073741824;
     }

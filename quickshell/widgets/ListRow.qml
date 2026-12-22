@@ -60,7 +60,7 @@ Rectangle {
 
         Label {
             anchors.verticalCenter: parent.verticalCenter
-            color: root.marked || root.icon !== "" || mouse.containsMouse ? Colors.text : Colors.textMuted
+            color: root.marked || root.selected || root.icon !== "" || mouse.containsMouse ? Colors.text : Colors.textMuted
             font.family: root.fontFamily
             text: root.text
             width: Math.min(implicitWidth, parent.width - x)

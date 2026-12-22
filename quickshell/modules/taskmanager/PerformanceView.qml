@@ -6,13 +6,10 @@ import qs.theme
 import qs.utils
 import qs.widgets
 
-// The resources on the left, the chosen one in full on the right.
+// The resources listed on the left, the chosen one in full on the right.
 RowLayout {
     id: root
 
-    required property var cores
-    required property var cpu
-    required property var memory
     required property var gpu
     required property var disk
     required property var network
@@ -25,63 +22,69 @@ RowLayout {
         return total > 0 ? 100 * used / total : 0;
     }
 
-    // Traffic has no ceiling: its graph is measured against its own busiest moment.
-    function peak(values: var): real {
-        return Math.max(1024 * 1024, ...values);
+    // A percentage is drawn against the nearest round step, so that a quiet one can be read.
+    function fitted(values: var): var {
+        const top = Units.ceiling(values);
+        return {
+            graph: values.map(value => 100 * value / top),
+            top: `${top}%`
+        };
     }
 
-    function scaled(values: var): var {
-        const top = peak(values);
-        return values.map(value => 100 * value / top);
+    // Traffic has no ceiling: its graph is measured against its own busiest moment.
+    function traffic(values: var): var {
+        const top = Math.max(1024 * 1024, ...values);
+        return {
+            graph: values.map(value => 100 * value / top),
+            top: Units.speed(top)
+        };
     }
 
     readonly property var parts: {
         const tr = key => I18n.tr(`tasks.perf.${key}`);
-        const list = [
-            {
+        const degrees = value => value ? `${value} °C` : "—";
+        const list = [Object.assign({
                 id: "cpu",
                 title: "CPU",
                 model: Macd.system?.processor ?? "",
                 value: `${Math.round(usage?.cpu_percent ?? 0)}%`,
-                graph: cpu,
-                figures: [[tr("speed"), now?.frequency_mhz ? `${(now.frequency_mhz / 1000).toFixed(2)} GHz` : "—"], [tr("threads"), String(usage?.cores.length ?? 0)], [I18n.tr("tasks.tab.processes"), String(usage?.count ?? 0)], [tr("uptime"), Units.duration(now?.uptime_seconds ?? 0)], [tr("temperature"), now?.temperature ? `${now.temperature} °C` : "—"]]
-            },
-            {
+                // The metrics of the bar, one every two seconds: the graph is full from the start.
+                span: "2 min",
+                figures: [[tr("speed"), now?.frequency_mhz ? `${(now.frequency_mhz / 1000).toFixed(2)} GHz` : "—"], [tr("temperature"), degrees(now?.temperature)], [I18n.tr("tasks.tab.processes"), String(usage?.count ?? 0)], [tr("uptime"), Units.duration(now?.uptime_seconds ?? 0)]]
+            }, fitted(Macd.cpuHistory)), Object.assign({
                 id: "memory",
                 title: I18n.tr("system.memory"),
                 model: Units.size(usage?.memory_total ?? 0),
                 value: `${Math.round(percent(usage?.memory_used ?? 0, usage?.memory_total ?? 0))}%`,
-                graph: memory,
+                span: "2 min",
                 figures: [[tr("used"), Units.size(usage?.memory_used ?? 0)], [tr("available"), Units.size((usage?.memory_total ?? 0) - (usage?.memory_used ?? 0))], [I18n.tr("tasks.cached"), Units.size(usage?.memory_cached ?? 0)], [I18n.tr("tasks.swap"), usage?.swap_total ? `${Units.size(usage.swap_used)} / ${Units.size(usage.swap_total)}` : I18n.tr("tasks.swap.none")]]
-            },
-            {
-                id: "disk",
-                title: tr("disk"),
-                model: `${Units.size(now?.disk_used ?? 0)} / ${Units.size(now?.disk_total ?? 0)}`,
-                value: Units.speed((now?.disk_read ?? 0) + (now?.disk_write ?? 0)),
-                top: Units.speed(peak(disk)),
-                graph: scaled(disk),
-                figures: [[tr("read"), Units.speed(now?.disk_read ?? 0)], [tr("write"), Units.speed(now?.disk_write ?? 0)], [tr("available"), Units.size((now?.disk_total ?? 0) - (now?.disk_used ?? 0))]]
-            },
-            {
-                id: "network",
-                title: tr("network"),
-                model: "",
-                value: Units.speed((now?.download ?? 0) + (now?.upload ?? 0)),
-                top: Units.speed(peak(network)),
-                graph: scaled(network),
-                figures: [[tr("download"), Units.speed(now?.download ?? 0)], [tr("upload"), Units.speed(now?.upload ?? 0)]]
-            }
-        ];
+            }, fitted(Macd.memoryHistory))];
         if (now?.gpu)
-            list.push({
+            list.push(Object.assign({
                 id: "gpu",
                 title: "GPU",
                 model: Macd.system?.graphics ?? "",
                 value: `${now.gpu.percent}%`,
-                graph: gpu,
-                figures: [[I18n.tr("system.memory"), `${Units.size(now.gpu.memory_used)} / ${Units.size(now.gpu.memory_total)}`], [tr("temperature"), now.gpu.temperature ? `${now.gpu.temperature} °C` : "—"]]
-            });
+                span: "60 s",
+                figures: [[I18n.tr("system.memory"), `${Units.size(now.gpu.memory_used)} / ${Units.size(now.gpu.memory_total)}`], [tr("temperature"), degrees(now.gpu.temperature)]]
+            }, fitted(gpu)));
+        list.push(Object.assign({
+            id: "disk",
+            title: tr("disk"),
+            model: `${Units.size(now?.disk_used ?? 0)} / ${Units.size(now?.disk_total ?? 0)}`,
+            value: Units.speed((now?.disk_read ?? 0) + (now?.disk_write ?? 0)),
+            // In the list, how full it is says more than the traffic of this second.
+            short: `${Math.round(percent(now?.disk_used ?? 0, now?.disk_total ?? 0))}%`,
+            span: "60 s",
+            figures: [[tr("read"), Units.speed(now?.disk_read ?? 0)], [tr("write"), Units.speed(now?.disk_write ?? 0)], [tr("available"), Units.size((now?.disk_total ?? 0) - (now?.disk_used ?? 0))]]
+        }, traffic(disk)), Object.assign({
+            id: "network",
+            title: tr("network"),
+            model: "",
+            value: Units.speed((now?.download ?? 0) + (now?.upload ?? 0)),
+            span: "60 s",
+            figures: [[tr("download"), Units.speed(now?.download ?? 0)], [tr("upload"), Units.speed(now?.upload ?? 0)]]
+        }, traffic(network)));
         return list;
     }
     readonly property var current: parts.find(resource => resource.id === chosen) ?? parts[0]
@@ -90,67 +93,35 @@ RowLayout {
 
     ColumnLayout {
         Layout.alignment: Qt.AlignTop
-        Layout.maximumWidth: 190
-        Layout.minimumWidth: 190
-        spacing: Metrics.space2
+        Layout.maximumWidth: 180
+        Layout.minimumWidth: 180
+        spacing: 2
 
-        // Counted, so that a new reading does not rebuild the cards and lose the focus.
+        // Counted, so that a new reading does not rebuild the rows and lose the focus.
         Repeater {
             model: root.parts.length
 
-            Rectangle {
-                id: card
+            ListRow {
+                id: item
 
                 required property int index
                 readonly property var resource: root.parts[index] ?? null
 
-                Accessible.name: resource?.title ?? ""
-                Accessible.role: Accessible.Button
-                Accessible.onPressAction: root.chosen = resource.id
                 Layout.fillWidth: true
-                activeFocusOnTab: true
-                border.color: activeFocus ? Colors.borderStrong : "transparent"
-                color: root.chosen === resource?.id ? Colors.hover : "transparent"
-                implicitHeight: 86
-                radius: Metrics.radius
+                markable: false
+                meta: resource?.short ?? resource?.value ?? ""
+                selected: root.chosen === resource?.id
+                text: resource?.title ?? ""
 
-                Keys.onReturnPressed: root.chosen = resource.id
-                Keys.onSpacePressed: root.chosen = resource.id
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-
-                    onClicked: root.chosen = card.resource.id
-                }
-
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: Metrics.space2
-                    spacing: Metrics.space1
-
-                    RowLayout {
-                        Label {
-                            Layout.fillWidth: true
-                            text: card.resource?.title ?? ""
-                        }
-
-                        Label {
-                            color: Colors.textMuted
-                            font.family: Typography.mono
-                            font.pixelSize: Typography.caption
-                            text: card.resource?.value ?? ""
-                        }
-                    }
-
-                    Graph {
-                        Layout.fillHeight: true
-                        Layout.fillWidth: true
-                        values: card.resource?.graph ?? []
-                    }
-                }
+                onClicked: root.chosen = item.resource.id
             }
         }
+    }
+
+    Rectangle {
+        Layout.fillHeight: true
+        Layout.preferredWidth: 1
+        color: Colors.border
     }
 
     ColumnLayout {
@@ -188,14 +159,24 @@ RowLayout {
             }
         }
 
-        ColumnLayout {
-            spacing: Metrics.space1
+        RowLayout {
+            spacing: Metrics.space2
 
-            Label {
-                Layout.alignment: Qt.AlignRight
-                color: Colors.textFaint
-                font.pixelSize: Typography.caption
-                text: root.current.top ?? "100%"
+            ColumnLayout {
+                Layout.fillHeight: true
+                Layout.fillWidth: false
+
+                Axis {
+                    text: root.current.top
+                }
+
+                Item {
+                    Layout.fillHeight: true
+                }
+
+                Axis {
+                    text: "0"
+                }
             }
 
             Graph {
@@ -204,60 +185,57 @@ RowLayout {
                 grid: true
                 values: root.current.graph
             }
-
-            RowLayout {
-                Label {
-                    Layout.fillWidth: true
-                    color: Colors.textFaint
-                    font.pixelSize: Typography.caption
-                    text: "60 s"
-                }
-
-                Label {
-                    color: Colors.textFaint
-                    font.pixelSize: Typography.caption
-                    text: "0"
-                }
-            }
         }
 
-        // One graph per thread of the processor.
-        GridLayout {
-            columnSpacing: Metrics.space2
-            columns: root.cores.length <= 12 ? 6 : root.cores.length <= 32 ? 8 : 16
-            rowSpacing: Metrics.space2
+        Axis {
+            Layout.leftMargin: 56 + Metrics.space2
+            horizontalAlignment: Text.AlignLeft
+            text: root.current.span
+        }
+
+        // What each thread of the processor is doing right now.
+        RowLayout {
+            spacing: Metrics.space1
             visible: root.chosen === "cpu"
 
-            Repeater {
-                model: root.cores.length
+            Axis {
+                Layout.alignment: Qt.AlignBottom
+                Layout.preferredWidth: 56 + Metrics.space1
+                text: `${I18n.tr("tasks.perf.threads")} (${root.usage?.cores.length ?? 0})`
+            }
 
-                Graph {
+            Repeater {
+                model: root.usage?.cores.length ?? 0
+
+                Rectangle {
                     id: thread
 
                     required property int index
-                    readonly property var history: root.cores[index] ?? []
+                    readonly property int load: root.usage?.cores[index] ?? 0
 
+                    Accessible.name: `${index + 1}: ${load}%`
+                    Accessible.role: Accessible.Indicator
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 48
+                    Layout.preferredHeight: 40
                     Layout.preferredWidth: 1
-                    values: history
+                    color: Colors.track
+                    radius: 2
 
-                    Label {
-                        anchors.left: parent.left
-                        anchors.margins: Metrics.space1
-                        anchors.top: parent.top
-                        color: Colors.textMuted
-                        font.features: Typography.tabular
-                        font.pixelSize: Typography.caption
-                        text: `${Math.round(thread.history[thread.history.length - 1] ?? 0)}%`
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        color: Colors.action
+                        height: Math.max(2, parent.height * thread.load / 100)
+                        radius: 2
+                        width: parent.width
                     }
                 }
             }
         }
 
         GridLayout {
+            Layout.leftMargin: 56 + Metrics.space2
             columnSpacing: Metrics.space4
-            columns: 3
+            columns: 2
             rowSpacing: Metrics.space3
 
             Repeater {
@@ -273,5 +251,12 @@ RowLayout {
                 }
             }
         }
+    }
+
+    component Axis: Label {
+        Layout.preferredWidth: 56
+        color: Colors.textFaint
+        font.pixelSize: Typography.caption
+        horizontalAlignment: Text.AlignRight
     }
 }
