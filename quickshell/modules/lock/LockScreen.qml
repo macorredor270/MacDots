@@ -116,6 +116,8 @@ FocusScope {
             Layout.fillHeight: true
             Layout.fillWidth: true
             Layout.margins: Metrics.space4
+            // Kept for the count and the button that clears it.
+            Layout.minimumHeight: root.main && root.session.notes.length ? 64 : 0
 
             Notes {
                 anchors.centerIn: parent

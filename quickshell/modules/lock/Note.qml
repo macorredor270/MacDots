@@ -13,8 +13,8 @@ Rectangle {
 
     signal dismissed
 
-    border.color: "#24ffffff"
-    color: "#66000000"
+    border.color: "#33ffffff"
+    color: "#b3101014"
     height: layout.implicitHeight + Metrics.space3 * 2
     opacity: Math.max(0.15, 1 - Math.abs(x) / 260)
     radius: Metrics.radiusCard
@@ -72,8 +72,9 @@ Rectangle {
 
             IconButton {
                 icon: "close"
-                iconSize: 12
-                implicitHeight: 20
+                iconSize: 14
+                implicitHeight: 28
+                implicitWidth: 28
                 label: I18n.tr("lock.notes.dismiss")
 
                 onClicked: root.dismissed()

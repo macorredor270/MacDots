@@ -13,6 +13,20 @@ Column {
     readonly property string shows: Macd.settings.lockNotifs ?? "titulo"
     readonly property var notes: shows === "nada" ? [] : root.session.notes
 
+    // Not even one card: only how many there are, instead of drawing over the password.
+    readonly property bool cramped: list.row > 0 && available < list.row + 40
+
+    // Gone from here at once; the bar, when there is one to ask, forgets it too.
+    function dismiss(id: int): void {
+        session.notes = session.notes.filter(note => note.id !== id);
+        call("dismiss", String(id));
+    }
+
+    function clear(): void {
+        session.notes = [];
+        call("clear");
+    }
+
     function call(...command): void {
         if (!root.session.preview)
             Quickshell.execDetached(["mac", "shell", "call", "notifications", ...command]);
@@ -23,7 +37,7 @@ Column {
     Label {
         anchors.horizontalCenter: parent.horizontalCenter
         text: root.notes.length === 1 ? I18n.tr("lock.notes.one") : I18n.tr("lock.notes.many", root.notes.length)
-        visible: root.shows === "numero" && root.notes.length > 0
+        visible: (root.shows === "numero" || root.cramped) && root.notes.length > 0
     }
 
     ListView {
@@ -41,7 +55,8 @@ Column {
 
         boundsBehavior: Flickable.StopAtBounds
         clip: true
-        height: Math.min(contentHeight, row * fitting - spacing)
+        height: root.cramped ? 0 : Math.min(contentHeight, row * fitting - spacing)
+        opacity: root.cramped ? 0 : 1
         spacing: Metrics.space2
         visible: count > 0 && ["titulo", "todo"].includes(root.shows)
         width: parent.width
@@ -65,7 +80,7 @@ Column {
                 note: cell.modelData
                 width: parent.width
 
-                onDismissed: root.call("dismiss", String(cell.modelData.id))
+                onDismissed: root.dismiss(cell.modelData.id)
             }
         }
 
@@ -85,7 +100,7 @@ Column {
 
         TextButton {
             text: list.hidden > 0 ? I18n.tr("lock.notes.more", list.hidden) : I18n.tr("lock.notes.top")
-            visible: list.hidden > 0 || list.contentY > 1
+            visible: !root.cramped && (list.hidden > 0 || list.contentY > 1)
 
             onClicked: list.page()
         }
@@ -93,7 +108,7 @@ Column {
         TextButton {
             text: I18n.tr("notifications.clear")
 
-            onClicked: root.call("clear")
+            onClicked: root.clear()
         }
     }
 }
