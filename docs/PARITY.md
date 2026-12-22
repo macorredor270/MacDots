@@ -20,7 +20,7 @@ Una fila se cierra cuando la función está hecha y comprobada.
 | Volumen: misma curva, rueda y silencio | Hecho | La curva, sí; rueda y clic, a mano |
 | Velocidad de descarga | Hecho | Sí |
 | Icono de Wi-Fi atenuado si está apagado | Hecho | A mano |
-| Bandeja: abrir, menú, clic central | Hecho | A mano |
+| Bandeja: abrir, menú, clic central | Hecho, con menú propio | A mano; los clics del menú nuevo, sin probar |
 | Mostrar u ocultar cada dato según los ajustes | Hecho, lee el `settings.json` de 1.x | Lectura, sí |
 | Logo: clic abre el menú, clic derecho Rofi | Hecho | El menú, sí; los clics, a mano |
 | Escritorios: clic derecho abre su mapa | Hecho | El mapa, sí; el clic, a mano |
@@ -97,9 +97,12 @@ Una fila se cierra cuando la función está hecha y comprobada.
 | Función en 1.x | 2.0 | Comprobada |
 |---|---|---|
 | Bloqueo: contraseña, notas, música y apagado | Hecho, en otro proceso; si se cae, `mac` abre hyprlock | Con un PAM de prueba, sí; tu contraseña, varios monitores y suspender, a mano |
+| Bloqueo: reproductor que se despliega al pulsar el título | Nuevo en 2.0 | Vista previa |
 | Inicio de sesión (SDDM) con el mismo aspecto | Hecho | A mano |
 | Foto de perfil: elegir, recortar y guardar | Hecho | Elegir, volver y guardar, sí; arrastrar el recorte, a mano |
-| Administrador de tareas: lista, filtro y señales | Hecho | Lista y terminar un proceso, sí; los botones, a mano |
+| Administrador de tareas: lista, filtro y señales | Hecho, agrupado por aplicación | Las vistas, con capturas; los botones, a mano |
+| Administrador: rendimiento en vivo (CPU, memoria, disco, red, GPU) | Nuevo en 2.0 | Con NVIDIA; AMD sin probar |
+| Administrador: aplicaciones de arranque; `mac shell start` ejecuta `~/.config/autostart` una vez por sesión | Nuevo en 2.0 | Activar y desactivar, con un HOME temporal; falta un inicio de sesión real |
 | Bienvenida, atajos y novedades | Hecho | Sí |
 | Asistente del primer inicio, 8 pasos | Hecho | Se dibujan todos |
 
