@@ -504,6 +504,17 @@ fn es_kde(r: &str) -> bool {
     })
 }
 
+/// Lo que MacDots puso en el sistema después de la copia.
+fn archivos_nuevos(lista: &str) -> Vec<&str> {
+    let apuntados: Vec<&str> = lista.lines().map(system::current).collect();
+    // Las copias de 1.x no los apuntaban todos: si aún no había MacDots, lo que lleva su nombre es nuevo.
+    let sin_macdots = apuntados.contains(&"etc/sddm.conf.d/zz-macdots.conf");
+    system::OWN
+        .into_iter()
+        .filter(|f| apuntados.contains(f) || (sin_macdots && f.contains("macdots")))
+        .collect()
+}
+
 fn restaurar_sistema(home: &Path, copia: &Copia, guardado: &Path) -> Result<(), String> {
     let Some(sis) = &copia.sistema else {
         println!("· esta copia no tiene archivos de sistema: me salto /etc y /boot");
@@ -511,11 +522,7 @@ fn restaurar_sistema(home: &Path, copia: &Copia, guardado: &Path) -> Result<(), 
     };
     let ficha = format!(".local/state/dotfiles/copia-{}", copia.fecha);
     let nuevos = leer_tar(&copia.tar, &format!("{ficha}/sistema-nuevo.txt"));
-    let nuevos: Vec<&str> = nuevos
-        .lines()
-        .map(system::current)
-        .filter(|l| system::OWN.contains(l))
-        .collect();
+    let nuevos = archivos_nuevos(&nuevos);
 
     // Servicios que solo pone MacDots.
     for u in ["max-performance.service", "scx-sched.service"] {
@@ -790,6 +797,17 @@ pub fn run(args: &[String]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn copia_de_1x_sin_apuntar_todo() {
+        let rendimiento = "etc/sysctl.d/99-macdots-performance.conf";
+        let limpia = archivos_nuevos("etc/sddm.conf.d/zz-macdots.conf\n");
+        assert!(limpia.contains(&rendimiento));
+        // Podría ser tuyo: solo si está apuntado.
+        assert!(!limpia.contains(&"etc/systemd/zram-generator.conf"));
+        // Copia hecha con MacDots ya puesto: el archivo es de entonces.
+        assert!(!archivos_nuevos("etc/snapper/configs/root\n").contains(&rendimiento));
+    }
 
     #[test]
     fn raices() {

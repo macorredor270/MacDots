@@ -124,7 +124,7 @@ líneas necesita allí el servidor nuevo. En los directos funciona con los dos.
 |---|---|---|
 | Buscar versión y paquetes, actualizar y reiniciar la interfaz | Hecho | Con un proyecto falso, sí |
 | Informes de fallos y máquinas | Hecho | Encender, apagar y consultar, sí |
-| Instalador, migración desde 1.x y vuelta atrás | Hecho | Solo simulado, en carpetas temporales; falta una máquina virtual |
+| Instalador, migración desde 1.x y vuelta atrás | Hecho | En máquinas virtuales: instalación limpia, actualización real desde 1.x y `mac restaurar original --sistema` |
 | Órdenes `mac` | Hecho | Las pruebas del código; capturas y grabación, a mano |
 
 ## Servidor (fase 7)
