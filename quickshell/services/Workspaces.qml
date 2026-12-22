@@ -13,6 +13,13 @@ Singleton {
         return Hyprland.workspaces.values.find(workspace => workspace.id === id)?.toplevels.values ?? [];
     }
 
+    // Class of the window of each process that has one.
+    readonly property var windowClasses: new Map(Hyprland.toplevels.values.map(window => [window.lastIpcObject.pid, window.lastIpcObject.class]))
+
+    function refreshWindows(): void {
+        Hyprland.refreshToplevels();
+    }
+
     function describe(id: int): string {
         const list = windows(id);
         if (list.length === 0)

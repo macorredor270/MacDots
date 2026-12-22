@@ -35,8 +35,8 @@ LazyLoader {
                 Macd.send("get_performance", {});
         }
 
-        preferredHeight: 700
-        preferredWidth: 1100
+        preferredHeight: 660
+        preferredWidth: 1000
 
         onTabChanged: refresh()
         onUsageChanged: {
@@ -84,8 +84,8 @@ LazyLoader {
             ColumnLayout {
                 Layout.fillHeight: true
                 Layout.margins: Metrics.space3
-                Layout.maximumWidth: 200
-                Layout.minimumWidth: 200
+                Layout.maximumWidth: 196
+                Layout.minimumWidth: 196
                 spacing: Metrics.space1
 
                 Label {

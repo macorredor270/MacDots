@@ -2,6 +2,13 @@ pragma Singleton
 import Quickshell
 
 Singleton {
+    // Name an application gives itself, or "".
+    function title(name: string): string {
+        if (DesktopEntries.applications.values.length === 0)
+            return "";
+        return DesktopEntries.heuristicLookup(name)?.name ?? "";
+    }
+
     // Image of an application, or "" if the system has none.
     function icon(name: string): string {
         // Applications are read in the background: this repeats the lookup once they are there.
