@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
     process::{Command, Stdio},
     thread,
-    time::{Duration, UNIX_EPOCH},
+    time::{Duration, Instant, UNIX_EPOCH},
 };
 
 use macdots_proto::{
@@ -19,6 +19,7 @@ pub mod lock;
 
 const EXTENSIONS: [&str; 6] = ["png", "jpg", "jpeg", "webp", "gif", "bmp"];
 const MAX_DEPTH: usize = 32;
+const START_LIMIT: Duration = Duration::from_secs(2);
 /// Not in 1.x, which has the same image everywhere.
 const SCREENS: &str = "por-pantalla.json";
 
@@ -286,7 +287,9 @@ fn start_awww() -> Result<(), String> {
         .stderr(Stdio::null())
         .status()
         .map_err(|error| format!("awww-daemon: {error}"))?;
-    for _ in 0..40 {
+    // By the clock: with the socket of a dead daemon, each question takes half a second.
+    let start = Instant::now();
+    while start.elapsed() < START_LIMIT {
         thread::sleep(Duration::from_millis(50));
         if ready()? {
             return Ok(());

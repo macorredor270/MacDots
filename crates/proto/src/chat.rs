@@ -27,6 +27,8 @@ pub struct Chat {
     pub mutes: BTreeMap<String, u64>,
     /// `age` is there, so direct messages work.
     pub encryption: bool,
+    /// What stays on the disk asks for a password.
+    pub protected: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -34,6 +36,8 @@ pub struct Chat {
 pub enum Status {
     #[default]
     Off,
+    /// The password of what is on the disk is missing.
+    Locked,
     NoServer,
     Connecting,
     Connected,
@@ -64,11 +68,44 @@ pub struct Message {
     /// Empty: the channel.
     pub to: String,
     pub text: String,
+    /// The same text, with its Markdown read.
+    pub blocks: Vec<Block>,
     /// It was encrypted for another key.
     pub unreadable: bool,
     pub file: Option<Attachment>,
     /// Never: 0.
     pub edited: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Block {
+    /// How many quotes it is inside of.
+    pub quote: u8,
+    /// How many lists.
+    pub indent: u8,
+    /// What goes before the first block of an element of a list.
+    pub marker: String,
+    #[serde(flatten)]
+    pub kind: BlockKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum BlockKind {
+    /// Rich text of Qt. A heading goes from 1 to 6; 0 is normal text.
+    Text {
+        html: String,
+        heading: u8,
+    },
+    Code {
+        language: String,
+        text: String,
+    },
+    /// The first row is the header; the cells are rich text.
+    Table {
+        rows: Vec<Vec<String>>,
+    },
+    Rule,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

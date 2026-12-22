@@ -69,6 +69,15 @@ Page {
     }
 
     Group {
+        title: I18n.tr("chat.protect.title")
+        visible: Chat.enabled
+
+        ChatPassword {
+            Layout.fillWidth: true
+        }
+    }
+
+    Group {
         title: I18n.tr("chat.rules")
 
         Label {

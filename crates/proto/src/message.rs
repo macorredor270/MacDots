@@ -176,6 +176,15 @@ pub enum Request {
     TypingChat {
         to: String,
     },
+    UnlockChat {
+        password: String,
+    },
+    /// Encrypts what stays on the disk; without a new password it is no longer encrypted.
+    ProtectChat {
+        /// Empty if it had none.
+        current: String,
+        password: String,
+    },
     /// Until those seconds since 1970, 0 for ever, nothing to hear it again. Answers with `Chat`.
     MuteChat {
         conversation: String,
@@ -538,7 +547,7 @@ mod tests {
 
     #[test]
     fn fixtures_match_the_types() {
-        assert_eq!(round_trip::<Request>("requests"), 58);
+        assert_eq!(round_trip::<Request>("requests"), 60);
         assert_eq!(round_trip::<Event>("events"), 29);
     }
 }

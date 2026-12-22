@@ -1,9 +1,9 @@
-//! Requests to the community server. `curl` reads the key from a file: arguments are public.
+//! Requests to the community server. `curl` reads the key from its input: arguments are public.
 
 use std::{
     io::Write,
     path::Path,
-    process::{Command, Stdio},
+    process::{Child, Command, Stdio},
 };
 
 use macdots_proto::{chat::Notice, server};
@@ -27,17 +27,12 @@ pub enum Body<'a> {
 }
 
 pub fn call(method: &str, route: &str, body: &Body) -> Result<Value, Refusal> {
-    let mut command = curl().ok_or_else(Refusal::default)?;
+    let mut command = curl();
     command.args(["-X", method]);
     match body {
         Body::Empty => {}
         Body::Json(_) => {
-            command.args([
-                "-H",
-                "Content-Type: application/json",
-                "--data-binary",
-                "@-",
-            ]);
+            command.args(["-H", "Content-Type: application/json"]);
         }
         Body::File(path, sealed) => {
             command.args(["-H", "Content-Type: application/octet-stream"]);
@@ -53,7 +48,7 @@ pub fn call(method: &str, route: &str, body: &Body) -> Result<Value, Refusal> {
         _ => &["--max-time", "30"],
     };
     let input = match body {
-        Body::Json(json) => json.to_string(),
+        Body::Json(json) => format!("data-raw = {}\n", quoted(&json.to_string())),
         _ => String::new(),
     };
     let answer = run(command.args(limits), route, &input).ok_or_else(Refusal::default)?;
@@ -62,7 +57,7 @@ pub fn call(method: &str, route: &str, body: &Body) -> Result<Value, Refusal> {
 
 /// Leaves the answer in a file.
 pub fn download(route: &str, target: &Path, most: u64) -> Result<(), Refusal> {
-    let mut command = curl().ok_or_else(Refusal::default)?;
+    let mut command = curl();
     command
         .args(["--speed-limit", "1000", "--speed-time", "30"])
         .arg("--max-filesize")
@@ -74,40 +69,46 @@ pub fn download(route: &str, target: &Path, most: u64) -> Result<(), Refusal> {
 }
 
 /// The events of the server, which never end.
-pub fn listen() -> Option<Command> {
-    let mut command = curl()?;
+pub fn listen() -> Option<Child> {
+    let mut command = curl();
     command
         .args(["-N", "--keepalive-time", "15"])
         .args(["-w", "\nHTTP %{http_code}\n"])
-        .arg(format!("{}/eventos", server::url()?))
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
-    Some(command)
+        .arg(format!("{}/eventos", server::url()?));
+    start(&mut command, "")
 }
 
-fn curl() -> Option<Command> {
+fn curl() -> Command {
     let mut command = Command::new("curl");
-    let header = keys::header()
+    command
+        .args(["-sS", "--connect-timeout", "8", "-K", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    command
+}
+
+fn start(command: &mut Command, options: &str) -> Option<Child> {
+    let account = keys::account()
         .inspect_err(|error| eprintln!("macd: chat: {error}"))
         .ok()?;
-    command
-        .args(["-sS", "--connect-timeout", "8", "-H"])
-        .arg(format!("@{}", header.display()));
-    Some(command)
+    let mut child = command.spawn().ok()?;
+    let config = format!("header = \"Authorization: Bearer {account}\"\n{options}");
+    // It can end without reading it: its code tells.
+    let _ = child.stdin.take()?.write_all(config.as_bytes());
+    Some(child)
+}
+
+/// As a value of its configuration.
+fn quoted(text: &str) -> String {
+    format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
 fn run(command: &mut Command, route: &str, input: &str) -> Option<String> {
-    let mut child = command
+    command
         .args(["-w", "\n%{http_code}"])
-        .arg(server::url()? + route)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
-    // It can end without reading it: its code tells.
-    let _ = child.stdin.take()?.write_all(input.as_bytes());
+        .arg(server::url()? + route);
+    let child = start(command, input)?;
     let output = child.wait_with_output().ok()?;
     // A refusal halfway through an upload also has a code.
     Some(String::from_utf8_lossy(&output.stdout).into_owned())

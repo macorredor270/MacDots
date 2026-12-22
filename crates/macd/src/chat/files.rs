@@ -79,15 +79,18 @@ pub fn paste(to: &str) -> Result<bool, Option<Notice>> {
         }
         return Ok(!paths.is_empty());
     }
-    if !has("image/png") {
+    let Some(kind) = ["png", "jpeg", "webp", "gif"]
+        .into_iter()
+        .find(|kind| has(&format!("image/{kind}")))
+    else {
         return Ok(false);
-    }
-    let picture = read(&["--type", "image/png"]).ok_or(None)?;
+    };
+    let picture = read(&["--type", &format!("image/{kind}")]).ok_or(None)?;
     let name = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |time| time.as_secs());
     let dir = temporary("pegado").ok_or(None)?;
-    let path = dir.join(format!("imagen-{name}.png"));
+    let path = dir.join(format!("imagen-{name}.{kind}"));
     let sent = fs::create_dir(&dir)
         .and_then(|()| fs::write(&path, picture))
         .map_err(|error| {
@@ -187,7 +190,7 @@ fn safe(name: &str) -> String {
     if name.is_empty() { "archivo" } else { name }.into()
 }
 
-fn temporary(kind: &str) -> Option<PathBuf> {
+pub fn temporary(kind: &str) -> Option<PathBuf> {
     static COUNT: AtomicU32 = AtomicU32::new(0);
     let count = COUNT.fetch_add(1, Ordering::Relaxed);
     Some(

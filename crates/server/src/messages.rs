@@ -10,7 +10,7 @@ use crate::{
     community::{Community, now},
     limits, note,
     refusal::{Answer, refuse, refuse_for},
-    text::clean,
+    text::clean_lines,
 };
 
 pub const AGE_HEADER: &str = "-----BEGIN AGE ENCRYPTED FILE-----";
@@ -61,7 +61,7 @@ impl Content {
                 None => refuse(400, "un directo debe ir cifrado"),
             };
         }
-        let text = clean(&data["texto"], limits::TEXT);
+        let text = clean_lines(&data["texto"], limits::TEXT);
         if text.is_empty() {
             return refuse(400, "mensaje vacío");
         }

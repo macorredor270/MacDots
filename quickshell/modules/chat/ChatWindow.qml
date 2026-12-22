@@ -12,7 +12,7 @@ LazyLoader {
     FloatingWindow {
         id: window
 
-        function escape(): void {
+        function back(): void {
             if (Chat.editing)
                 Chat.editing = null;
             else if (fullscreen)
@@ -42,7 +42,7 @@ LazyLoader {
                 if (event.key === Qt.Key_F11)
                     window.fullscreen = !window.fullscreen;
                 else if (event.key === Qt.Key_Escape)
-                    window.escape();
+                    window.back();
                 else
                     return;
                 event.accepted = true;
@@ -116,6 +116,11 @@ LazyLoader {
                     Layout.minimumWidth: 230
                     visible: Chat.panel !== null
                 }
+            }
+
+            Unlock {
+                anchors.fill: parent
+                visible: Chat.info.status === "locked"
             }
 
             DropArea {

@@ -180,6 +180,7 @@ Singleton {
         onRunningChanged: {
             if (!running) {
                 root.metrics = null;
+                Chat.lost();
                 restart.start();
             }
         }

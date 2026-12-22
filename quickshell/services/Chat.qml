@@ -30,7 +30,8 @@ Singleton {
             outdated: false,
             unread: {},
             mutes: {},
-            encryption: false
+            encryption: false,
+            protected: false
         })
     property var messages: []
     // `{ uid: { to, until } }`
@@ -43,11 +44,15 @@ Singleton {
     // Number of the message whose file is on its way.
     property int downloading
     property bool opening
+    // Working out the key from the password takes a moment.
+    property bool unlocking
 
     readonly property bool enabled: Macd.settings.community ?? false
     readonly property bool connected: info.status === "connected"
     readonly property string me: info.me ?? ""
-    readonly property var people: Object.fromEntries(info.people.map(person => [person.uid, person]))
+    readonly property var people: Object.assign({}, ...info.people.map(person => ({
+                [person.uid]: person
+            })))
     readonly property int unread: Object.values(info.unread).reduce((sum, count) => sum + count, 0)
     readonly property bool broken: info.status === "down"
     // Last message of each conversation, newest first.
@@ -66,7 +71,7 @@ Singleton {
     }
 
     signal arrived(message: var)
-    signal unsent(text: string)
+    signal unsent(conversation: string, text: string)
     signal nothingToPaste
 
     function conversationOf(message: var): string {
@@ -88,7 +93,17 @@ Singleton {
     function preview(message: var): string {
         if (message.unreadable)
             return I18n.tr("chat.unreadable");
-        return message.file ? message.file.name : message.text.replace(/\s+/g, " ");
+        if (message.file)
+            return message.file.name;
+        const symbols = {
+            lt: "<",
+            gt: ">",
+            quot: "\"",
+            nbsp: " ",
+            amp: "&"
+        };
+        const text = message.blocks.map(block => (block.html ?? block.rows?.[0].join(" ") ?? "").replace(/<br>/g, " ").replace(/<[^>]*>/g, "").replace(/&(\w+);/g, (_, name) => symbols[name]) || (block.text ?? "")).join(" ");
+        return text.replace(/\s+/g, " ").trim();
     }
 
     function muted(conversation: string): bool {
@@ -129,7 +144,10 @@ Singleton {
                 to: conversation,
                 text
             });
-        unsentText = text;
+        sent.push({
+            conversation,
+            text
+        });
         editing = null;
     }
 
@@ -145,6 +163,22 @@ Singleton {
         sending++;
         Macd.send("paste_chat", {
             to: conversation
+        });
+    }
+
+    function unlock(password: string): void {
+        unlocking = true;
+        Macd.send("unlock_chat", {
+            password
+        });
+    }
+
+    // Without a new password it is no longer encrypted.
+    function protect(current: string, password: string): void {
+        unlocking = true;
+        Macd.send("protect_chat", {
+            current,
+            password
         });
     }
 
@@ -206,15 +240,23 @@ Singleton {
             else if (event.ok)
                 tell(I18n.tr("chat.saved", event.path), false);
         }
+        if (event.action === "unlock" || event.action === "protect")
+            unlocking = false;
+        // The daemon answers them in the order they were sent.
+        const text = event.action === "send" || event.action === "edit" ? sent.shift() : null;
         if (event.ok) {
             if (event.action === "report")
                 tell(I18n.tr("chat.reported"), false);
+            else if (event.action === "protect")
+                tell(I18n.tr("chat.protect.done"), false);
+            else if (event.action === "unlock")
+                notice = "";
             return;
         }
         if (event.notice)
             tell(I18n.tr(`chat.notice.${event.notice.text}`, ...event.notice.values), true);
-        if (event.action === "send" || event.action === "edit")
-            unsent(unsentText);
+        if (text)
+            unsent(text.conversation, text.text);
         else if (event.action === "paste" && !event.notice)
             nothingToPaste();
     }
@@ -266,7 +308,20 @@ Singleton {
         return Object.keys(typing).filter(uid => uid !== me && (typing[uid].to === "" ? "" : uid) === conversation);
     }
 
-    property string unsentText
+    // Written and not answered yet.
+    property var sent: []
+
+    // The daemon stopped: nothing that was waiting will be answered.
+    function lost(): void {
+        for (const {
+            conversation,
+            text
+        } of sent.splice(0))
+            unsent(conversation, text);
+        sending = 0;
+        downloading = 0;
+        unlocking = false;
+    }
 
     onViewingChanged: Macd.send("view_chat", {
         conversation: viewing
@@ -303,6 +358,12 @@ Singleton {
         repeat: true
         running: Object.keys(root.typing).length > 0
 
-        onTriggered: root.typing = Object.fromEntries(Object.entries(root.typing).filter(entry => entry[1].until > Date.now()))
+        onTriggered: {
+            const typing = Object.assign({}, root.typing);
+            for (const uid in typing)
+                if (typing[uid].until <= Date.now())
+                    delete typing[uid];
+            root.typing = typing;
+        }
     }
 }

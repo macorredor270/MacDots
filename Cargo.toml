@@ -25,6 +25,10 @@ lto = true
 codegen-units = 1
 strip = true
 
-# The proof of work of the chat is too slow without it.
+# The proof of work and the password of the chat are too slow without them.
 [profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
 opt-level = 3

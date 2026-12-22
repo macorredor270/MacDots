@@ -9,6 +9,9 @@ ColumnLayout {
     id: root
 
     readonly property var writers: Chat.writers(Chat.conversation)
+    // What is written stays in its conversation: a private text never ends in the channel.
+    property var drafts: ({})
+    property string conversation: Chat.conversation
     readonly property int spare: Chat.maxText - input.length
 
     function focusInput(): void {
@@ -59,10 +62,19 @@ ColumnLayout {
             input.paste();
         }
 
+        function onConversationChanged(): void {
+            root.drafts[root.conversation] = input.text;
+            root.conversation = Chat.conversation;
+            input.text = root.drafts[root.conversation] ?? "";
+            input.cursorPosition = input.length;
+        }
+
         // Whoever has already started another one does not lose it.
-        function onUnsent(text: string): void {
-            if (!input.length)
-                input.text = text;
+        function onUnsent(conversation: string, text: string): void {
+            if (conversation !== root.conversation)
+                root.drafts[conversation] = [root.drafts[conversation], text].filter(Boolean).join("\n");
+            else
+                input.insert(input.length, (input.length ? "\n" : "") + text);
         }
 
         target: Chat
@@ -151,7 +163,9 @@ ColumnLayout {
 
                     Keys.onPressed: event => {
                         const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
-                        if (enter && !(event.modifiers & Qt.ShiftModifier)) {
+                        // Inside a block of code it starts another line.
+                        const code = (text.slice(0, cursorPosition).match(/^```/gm)?.length ?? 0) % 2 === 1;
+                        if (enter && !code && !(event.modifiers & Qt.ShiftModifier)) {
                             event.accepted = true;
                             root.submit();
                         } else if (event.key === Qt.Key_Up && !length) {

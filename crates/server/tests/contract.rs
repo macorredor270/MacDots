@@ -351,7 +351,7 @@ fn the_general_channel() {
     assert_eq!(hello["yo"]["uid"], *beto.uid);
     assert_eq!(hello["espera"], 0);
 
-    let message = server.say(&ana, "  hello \n world ").json()["mensaje"].clone();
+    let message = server.say(&ana, "  hello world \n ").json()["mensaje"].clone();
     assert_eq!(message["texto"], "hello world");
     assert_eq!(events.next("mensaje")["mensaje"], message);
     assert_eq!(server.say(&ana, "hello world").code, 429);
@@ -359,7 +359,7 @@ fn the_general_channel() {
 
     let route = format!("/mensajes/{}", message["n"]);
     let edit = |who: &Person, text: &str| server.ask(who, "PUT", &route, &json!({ "texto": text }));
-    assert_eq!(edit(&ana, " hello world ").json()["mensaje"]["editado"], 0);
+    assert_eq!(edit(&ana, "hello world  ").json()["mensaje"]["editado"], 0);
     assert_eq!(edit(&beto, "mine").code, 404);
     assert_eq!(edit(&ana, " ").code, 400);
     assert_eq!(edit(&ana, "bye").json()["mensaje"]["texto"], "bye");

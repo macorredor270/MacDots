@@ -111,7 +111,7 @@ Card {
                     TextButton {
                         required property NotificationAction modelData
 
-                        text: modelData.text
+                        text: modelData?.text ?? ""
 
                         onClicked: modelData.invoke()
                     }

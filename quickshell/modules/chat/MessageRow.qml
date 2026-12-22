@@ -110,13 +110,15 @@ Item {
                     }
 
                     Label {
-                        Layout.maximumWidth: root.most
-                        color: root.message.unreadable ? Colors.textFaint : Colors.text
-                        elide: Text.ElideNone
+                        color: Colors.textFaint
                         font.weight: Font.Normal
-                        text: root.message.unreadable ? I18n.tr("chat.unreadable") : root.message.text
-                        visible: text !== "" && !root.file
-                        wrapMode: Text.Wrap
+                        text: I18n.tr("chat.unreadable")
+                        visible: root.message.unreadable && !root.file
+                    }
+
+                    MessageText {
+                        blocks: root.message.blocks
+                        most: root.most
                     }
 
                     Image {

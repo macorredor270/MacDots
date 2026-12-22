@@ -1,6 +1,8 @@
 use std::{
     io::{self, BufRead, Write},
-    process, thread,
+    process,
+    sync::mpsc,
+    thread,
     time::Duration,
 };
 
@@ -40,6 +42,14 @@ pub fn start_metrics() -> io::Result<()> {
 
 pub fn answer_requests(input: impl BufRead) -> io::Result<()> {
     thread::scope(|scope| {
+        let (writer, written) = mpsc::channel();
+        scope.spawn(move || {
+            for request in written {
+                if let Err(error) = send(&answer(request)) {
+                    eprintln!("macd: {error}");
+                }
+            }
+        });
         for line in input.lines() {
             match serde_json::from_str(&line?) {
                 // They wait for the network, a password or other programs: the rest cannot wait.
@@ -54,20 +64,24 @@ pub fn answer_requests(input: impl BufRead) -> io::Result<()> {
                     | Request::GetMachines
                     | Request::GetUpdates
                     | Request::StartUpdate
-                    | Request::SendChat { .. }
-                    | Request::EditChat { .. }
                     | Request::SendChatFile { .. }
                     | Request::PasteChat { .. }
                     | Request::DownloadChat { .. }
                     | Request::BlockChat { .. }
                     | Request::ReportChat { .. }
-                    | Request::TypingChat { .. }),
+                    | Request::TypingChat { .. }
+                    | Request::UnlockChat { .. }
+                    | Request::ProtectChat { .. }),
                 ) => {
                     scope.spawn(|| {
                         if let Err(error) = send(&answer(request)) {
                             eprintln!("macd: {error}");
                         }
                     });
+                }
+                // Two messages in a row must arrive in that order.
+                Ok(request @ (Request::SendChat { .. } | Request::EditChat { .. })) => {
+                    writer.send(request).map_err(io::Error::other)?;
                 }
                 Ok(request) => {
                     let wallpaper = matches!(
@@ -159,6 +173,8 @@ fn answer(request: Request) -> Event {
         Request::BlockChat { uid, on } => chat::block(&uid, on),
         Request::ReportChat { number } => chat::report(number),
         Request::TypingChat { to } => chat::typing(&to),
+        Request::UnlockChat { password } => chat::unlock(&password),
+        Request::ProtectChat { current, password } => chat::protect(&current, &password),
         Request::MuteChat {
             conversation,
             until,

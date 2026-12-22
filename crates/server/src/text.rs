@@ -15,6 +15,25 @@ pub fn clean(value: &Value, most: usize) -> String {
     words.join(" ").chars().take(most).collect()
 }
 
+/// Several lines, as they were written: spaces at the start are part of the code.
+pub fn clean_lines(value: &Value, most: usize) -> String {
+    static HIDDEN: LazyLock<Regex> = LazyLock::new(|| regex(r"[\p{C}--\t]"));
+    let mut text = String::new();
+    let mut empty = 0;
+    for line in value.as_str().unwrap_or_default().lines() {
+        let line = HIDDEN.replace_all(line, "");
+        let line = line.trim_end();
+        empty = if line.is_empty() { empty + 1 } else { 0 };
+        // Nobody fills the screen of the others with nothing.
+        if empty < 2 && !(text.is_empty() && line.is_empty()) {
+            text.push_str(line);
+            text.push('\n');
+        }
+    }
+    let text: String = text.trim().chars().take(most).collect();
+    text.trim_end().into()
+}
+
 /// Without folders, and never hidden.
 pub fn file_name(name: &str) -> String {
     let name = clean(&name.into(), 200).replace('\\', "/");
@@ -49,13 +68,21 @@ pub fn regex(pattern: &str) -> Regex {
 mod tests {
     use serde_json::json;
 
-    use super::{clean, file_name};
+    use super::{clean, clean_lines, file_name};
 
     #[test]
     fn leaves_one_visible_line() {
         assert_eq!(clean(&json!("  mi\u{202e}ke\n\ta\u{0} "), 16), "mike a");
         assert_eq!(clean(&json!("ñandú"), 3), "ñan");
         assert_eq!(clean(&json!(["x"]), 9), "");
+    }
+
+    #[test]
+    fn keeps_the_lines_of_a_message() {
+        let text = json!("\n\n```\r\n  a  \n\tb\u{202e}\n\n\n\n```\n\n");
+        assert_eq!(clean_lines(&text, 99), "```\n  a\n\tb\n\n```");
+        assert_eq!(clean_lines(&json!(" \n\t\n"), 99), "");
+        assert_eq!(clean_lines(&json!("ab\ncd"), 3), "ab");
     }
 
     #[test]

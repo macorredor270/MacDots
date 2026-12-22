@@ -23,7 +23,9 @@ Scope {
         for (const [action, text] of [["default", "chat.show"], ["open", "chat.show"], ["hour", "chat.mute.hour"], ["always", "chat.mute"]])
             command.push(`--action=${action}=${I18n.tr(text)}`);
         // From someone else: nothing in it can be read as markup.
-        const body = Chat.preview(message).replace(/</g, "‹").replace(/>/g, "›").replace(/&/g, "&amp;");
+        // It is left in the history of notifications, which is not encrypted.
+        const text = conversation && Chat.info.protected ? I18n.tr("chat.direct.new") : Chat.preview(message);
+        const body = text.replace(/</g, "‹").replace(/>/g, "›").replace(/&/g, "&amp;");
         command.push("--", conversation ? nick : `${nick} · general`, body);
         old?.stop();
         current[conversation] = waiting.createObject(root, {

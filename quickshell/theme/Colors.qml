@@ -27,6 +27,10 @@ QtObject {
     readonly property color action: monochrome ? "#ededed" : accent
     readonly property color actionText: monochrome ? "#0a0a0a" : accentText
 
+    readonly property color link: monochrome ? "#8ab4f8" : accent
+    // Behind the code inside a sentence, which cannot be transparent.
+    readonly property color code: "#2c2c33"
+
     readonly property color positive: "#46a758"
     readonly property color warning: "#f5a623"
     readonly property color critical: "#ff6166"

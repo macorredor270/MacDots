@@ -18,6 +18,8 @@ use macdots_proto::{
 };
 use serde_json::{Value, json};
 
+use rustix::process::{DumpableBehavior, set_dumpable_behavior};
+
 use super::{
     done,
     http::{self, Body, Refusal},
@@ -25,6 +27,7 @@ use super::{
     pictures::{self, Picture},
     refused,
     state::{self, clean, lock, push, push_event, uid},
+    vault,
 };
 use crate::settings;
 
@@ -55,6 +58,10 @@ static ORDERS: OnceLock<Sender<Order>> = OnceLock::new();
 static PICTURES: OnceLock<Sender<Picture>> = OnceLock::new();
 
 pub fn start() {
+    // The other programs of the user cannot read the keys in its memory.
+    if let Err(error) = set_dumpable_behavior(DumpableBehavior::NotDumpable) {
+        eprintln!("macd: prctl: {error}");
+    }
     let (sender, orders) = mpsc::channel();
     let (pictures, wanted) = mpsc::channel();
     if ORDERS.set(sender).is_err() || PICTURES.set(pictures).is_err() {
@@ -99,7 +106,17 @@ struct Link {
 }
 
 fn run(orders: &Receiver<Order>) {
-    let wanted = || settings::load().is_ok_and(|settings| settings.community);
+    let wanted = || {
+        let on = settings::load().is_ok_and(|settings| settings.community);
+        let locked = on && vault::locked();
+        let status = lock().status;
+        if locked {
+            set_status(Status::Locked);
+        } else if status == Status::Locked {
+            set_status(Status::Off);
+        }
+        on && !locked
+    };
     let mut link = Link::default();
     let mut on = wanted();
     let mut connect = Some(Instant::now() + START);
@@ -188,8 +205,7 @@ impl Link {
         push();
         let generation = self.generation;
         self.code = 0;
-        let child = http::listen().and_then(|mut command| command.spawn().ok());
-        let Some(mut child) = child else {
+        let Some(mut child) = http::listen() else {
             order(Order::End(generation));
             return;
         };

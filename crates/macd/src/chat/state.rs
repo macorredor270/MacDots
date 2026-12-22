@@ -3,7 +3,6 @@
 use std::{
     cmp::Reverse,
     collections::{BTreeMap, HashMap},
-    fs,
     path::{Path, PathBuf},
     sync::{LazyLock, Mutex, MutexGuard, PoisonError},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -16,8 +15,8 @@ use macdots_proto::{
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
-use super::keys;
-use crate::{bus, files};
+use super::{markdown, vault};
+use crate::bus;
 
 const MAX_MESSAGES: usize = 400;
 
@@ -72,17 +71,21 @@ pub fn push_event(event: &Event) {
 }
 
 fn load<T: DeserializeOwned + Default>(name: &str) -> T {
-    keys::dir()
+    vault::read(name)
         .ok()
-        .and_then(|dir| fs::read_to_string(dir.join(name)).ok())
+        .flatten()
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default()
 }
 
 fn save(name: &str, value: &impl Serialize) {
+    // What it holds then is not what there was.
+    if vault::locked() {
+        return;
+    }
     let saved = serde_json::to_string(value)
         .map_err(|error| error.to_string())
-        .and_then(|text| files::write_private(&keys::dir()?.join(name), &text));
+        .and_then(|text| vault::write(name, &text));
     if let Err(error) = saved {
         eprintln!("macd: chat: {error}");
     }
@@ -110,11 +113,18 @@ impl State {
             unread: self.unread(),
             mutes: self.mutes.clone(),
             encryption: self.encryption,
+            protected: vault::protected(),
         })
     }
 
     pub fn wait(&mut self, seconds: u64) {
         self.waiting = (seconds > 0).then(|| Instant::now() + Duration::from_secs(seconds));
+    }
+
+    /// Now that it can be read.
+    pub fn reload(&mut self) {
+        self.read = load("leido.json");
+        self.mutes = load("silencio.json");
     }
 
     /// Without the account, nothing of it stays.
@@ -257,7 +267,13 @@ pub fn message(value: &Value, open: impl Fn(&str) -> Option<String>) -> Option<M
             (None, _) => unreadable = true,
         }
     }
+    let blocks = if file.is_some() || unreadable {
+        Vec::new()
+    } else {
+        markdown::blocks(&text)
+    };
     Some(Message {
+        blocks,
         number: value["n"].as_u64()?,
         time: value["t"].as_u64().unwrap_or(0),
         from,

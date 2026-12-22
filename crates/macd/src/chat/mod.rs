@@ -4,8 +4,10 @@ mod files;
 mod http;
 mod keys;
 mod link;
+mod markdown;
 mod pictures;
 mod state;
+mod vault;
 
 use std::{path::Path, thread};
 
@@ -125,6 +127,55 @@ pub fn typing(to: &str) -> Event {
     let told = connected().and_then(|()| post("/escribiendo", &Body::Json(&body)));
     // Nobody needs to know that this failed.
     done("typing", told.map(|_| None).map_err(|_| None))
+}
+
+pub fn unlock(password: &str) -> Event {
+    done(
+        "unlock",
+        vault::unlock(password)
+            .map_err(saving)
+            .and_then(right)
+            .map(opened),
+    )
+}
+
+pub fn protect(current: &str, password: &str) -> Event {
+    let protect = || {
+        if vault::protected() {
+            right(vault::is_password(current).map_err(saving)?)?;
+            if vault::locked() {
+                vault::unlock(current).map_err(saving)?;
+            }
+        }
+        if password.is_empty() {
+            return vault::unprotect().map_err(saving);
+        }
+        if password.chars().count() < vault::SHORTEST {
+            return Err(Some(notice("short", &[&vault::SHORTEST.to_string()])));
+        }
+        vault::protect(password).map_err(saving)
+    };
+    done("protect", protect().map(opened))
+}
+
+fn right(password: bool) -> Answer<()> {
+    if password {
+        Ok(())
+    } else {
+        Err(Some(notice("password", &[])))
+    }
+}
+
+fn saving(error: String) -> Option<Notice> {
+    eprintln!("macd: chat: {error}");
+    Some(notice("save", &[]))
+}
+
+fn opened((): ()) -> Option<String> {
+    lock().reload();
+    push();
+    link::order(Order::Settings);
+    None
 }
 
 type Answer<T> = Result<T, Option<Notice>>;

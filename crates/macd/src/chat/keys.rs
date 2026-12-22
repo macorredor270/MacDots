@@ -1,8 +1,8 @@
 //! What identifies the user and what only the user can read. Files of 1.x.
 
 use std::{
-    fs::{self, DirBuilder, File},
-    io::{Read, Write},
+    fs::{self, DirBuilder},
+    io::Write,
     os::unix::fs::DirBuilderExt,
     path::{Path, PathBuf},
     process::{Command, Stdio},
@@ -12,6 +12,7 @@ use std::{
 use macdots_proto::paths;
 use sha2::{Digest, Sha256};
 
+use super::vault;
 use crate::files;
 
 /// A server cannot keep the computer busy for ever.
@@ -39,33 +40,17 @@ fn private(dir: &Path) -> Result<(), String> {
         .map_err(|error| format!("{}: {error}", dir.display()))
 }
 
-/// The header with the key of the account, which is created the first time.
-pub fn header() -> Result<PathBuf, String> {
-    let dir = dir()?;
-    let path = dir.join("clave");
+/// The key of the account, which is created the first time.
+pub fn account() -> Result<String, String> {
     let hexadecimal =
         |text: &String| text.len() == 64 && text.bytes().all(|c| c.is_ascii_hexdigit());
-    let saved = fs::read_to_string(&path).map(|text| text.trim().to_string());
-    let key = match saved.ok().filter(hexadecimal) {
-        Some(key) => key,
-        None => {
-            let key = random().map_err(|error| format!("/dev/urandom: {error}"))?;
-            files::write_private(&path, &format!("{key}\n"))?;
-            key
-        }
-    };
-    let header = dir.join("cabecera");
-    let text = format!("Authorization: Bearer {key}\n");
-    if fs::read_to_string(&header).ok().as_deref() != Some(&text) {
-        files::write_private(&header, &text)?;
+    let saved = vault::read("clave")?.map(|text| text.trim().to_string());
+    if let Some(key) = saved.filter(hexadecimal) {
+        return Ok(key);
     }
-    Ok(header)
-}
-
-fn random() -> std::io::Result<String> {
-    let mut bytes = [0; 32];
-    File::open("/dev/urandom")?.read_exact(&mut bytes)?;
-    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+    let key = vault::hex(&vault::random::<32>()?);
+    vault::write("clave", &format!("{key}\n"))?;
+    Ok(key)
 }
 
 pub fn has_age() -> bool {
@@ -78,35 +63,44 @@ pub fn public() -> Option<String> {
     if let Some(key) = KEY.get() {
         return Some(key.clone());
     }
-    let path = identity()?;
-    if !path.exists() {
-        // The ones against quantum computers take 2000 characters. Older versions have no such option.
-        let made = [&["-pq=false", "-o"][..], &["-o"]].iter().any(|options| {
-            let mut command = Command::new("age-keygen");
-            command.args(*options).arg(&path);
-            output(&mut command, "").is_some()
-        });
-        if !made {
-            return None;
+    let identity = match identity() {
+        Some(identity) => identity,
+        None => {
+            // The ones against quantum computers take 2000 characters. Older versions have no such option.
+            let made = [&["-pq=false"][..], &[]].iter().find_map(|options| {
+                let made = output(Command::new("age-keygen").args(*options), "");
+                made.filter(|text| text.contains("AGE-SECRET-KEY-"))
+            })?;
+            vault::write("age.txt", &made)
+                .inspect_err(|error| eprintln!("macd: chat: {error}"))
+                .ok()?;
+            made
         }
-    }
-    let key = output(Command::new("age-keygen").arg("-y").arg(&path), "")?;
+    };
+    let key = output(Command::new("age-keygen").arg("-y"), &identity)?;
     Some(KEY.get_or_init(|| key.trim().into()).clone())
 }
 
-fn identity() -> Option<PathBuf> {
-    Some(dir().ok()?.join("age.txt"))
+/// Nothing if there is none; one that cannot be read is not replaced.
+fn identity() -> Option<String> {
+    vault::read("age.txt")
+        .inspect_err(|error| eprintln!("macd: chat: {error}"))
+        .ok()?
 }
 
 pub fn seal(text: &str, keys: &[String]) -> Option<String> {
     output(age(keys).arg("-a"), text)
 }
 
+/// The identity goes through its input and never to the disk, so what is encrypted goes in a file.
 pub fn open(sealed: &str) -> Option<String> {
-    output(
-        Command::new("age").args(["-d", "-i"]).arg(identity()?),
-        sealed,
-    )
+    let path = super::files::temporary("sobre")?;
+    let opened = files::write_private(&path, sealed)
+        .ok()
+        .and_then(|()| output(decrypt().arg(&path), &identity()?));
+    // If it was not created, there is nothing to remove.
+    let _ = fs::remove_file(&path);
+    opened
 }
 
 pub fn seal_file(source: &Path, target: &Path, keys: &[String]) -> Option<()> {
@@ -114,9 +108,13 @@ pub fn seal_file(source: &Path, target: &Path, keys: &[String]) -> Option<()> {
 }
 
 pub fn open_file(source: &Path, target: &Path) -> Option<()> {
+    output(decrypt().arg("-o").arg(target).arg(source), &identity()?).map(drop)
+}
+
+fn decrypt() -> Command {
     let mut command = Command::new("age");
-    command.args(["-d", "-i"]).arg(identity()?).arg("-o");
-    output(command.arg(target).arg(source), "").map(drop)
+    command.args(["-d", "-i", "-"]);
+    command
 }
 
 fn age(keys: &[String]) -> Command {
