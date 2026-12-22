@@ -3,6 +3,7 @@
 mod bus;
 mod chat;
 mod desktop;
+mod equalizer;
 mod files;
 mod hyprland;
 mod metrics;

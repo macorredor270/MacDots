@@ -16,6 +16,7 @@ Singleton {
     property var monitors: []
     property var timezone: null
     property var networks: null
+    property var equalizer: null
     property string version
 
     // Colours are in `Colors`; here, the image they come from.
@@ -79,6 +80,9 @@ Singleton {
             break;
         case "networks":
             networks = event;
+            break;
+        case "equalizer":
+            equalizer = event;
             break;
         case "timezone":
             timezone = event;

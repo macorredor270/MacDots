@@ -7,8 +7,8 @@ use std::{
 use macdots_proto::message::{Event, Request};
 
 use crate::{
-    chat, desktop, metrics::Sampler, monitors, network, processes, settings, theme, updates,
-    wallpapers,
+    chat, desktop, equalizer, metrics::Sampler, monitors, network, processes, settings, theme,
+    updates, wallpapers,
 };
 
 const FIRST_SAMPLE: Duration = Duration::from_millis(250);
@@ -99,6 +99,10 @@ fn answer(request: Request) -> Event {
         Request::GetTimezone => desktop::timezone::event(),
         Request::SyncTimezone { manual } => desktop::timezone::sync(manual),
         Request::GetBrightness => desktop::brightness::event(),
+        Request::GetEqualizer => equalizer::event(),
+        Request::SetEqualizer { on } => equalizer::set_enabled(on),
+        Request::SetEqualizerProfile { profile } => equalizer::set_profile(profile),
+        Request::SetEqualizerGains { gains, keep } => equalizer::set_gains(gains, keep),
         Request::GetChat => chat::event(),
         Request::GetUpdates => updates::event(),
     }

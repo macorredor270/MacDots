@@ -7,6 +7,11 @@ use serde_json::{Map, Value};
 
 use crate::settings::Settings;
 
+/// Of the equalizer: 60, 95 and 250 Hz, 1, 3.2 and 10 kHz.
+pub const BANDS: usize = 6;
+/// Decibels of each band.
+pub type Gains = [f64; BANDS];
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Request {
@@ -75,6 +80,18 @@ pub enum Request {
         manual: bool,
     },
     GetBrightness,
+    GetEqualizer,
+    SetEqualizer {
+        on: bool,
+    },
+    SetEqualizerProfile {
+        profile: Profile,
+    },
+    /// Changes the custom profile. Without `keep` it is only heard: a drag sends many.
+    SetEqualizerGains {
+        gains: Gains,
+        keep: bool,
+    },
     GetChat,
     GetUpdates,
 }
@@ -143,6 +160,15 @@ pub enum Event {
     Chat {
         enabled: bool,
     },
+    Equalizer {
+        on: bool,
+        profile: Profile,
+        gains: Gains,
+        /// Decibels taken from everything so that nothing clips.
+        preamp: f64,
+        /// Decibels from 20 Hz to 20 kHz, at equal steps of a logarithmic scale.
+        curve: Vec<f64>,
+    },
     Updates {
         latest: Option<String>,
         packages: u32,
@@ -178,6 +204,17 @@ pub enum Fit {
     Fill,
     Fit,
     Center,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Profile {
+    Musical,
+    Flat,
+    Bass,
+    Voice,
+    Game,
+    Custom,
 }
 
 /// The connection that carries the traffic.
@@ -228,7 +265,7 @@ mod tests {
 
     #[test]
     fn fixtures_match_the_types() {
-        assert_eq!(round_trip::<Request>("requests"), 27);
-        assert_eq!(round_trip::<Event>("events"), 14);
+        assert_eq!(round_trip::<Request>("requests"), 31);
+        assert_eq!(round_trip::<Event>("events"), 15);
     }
 }

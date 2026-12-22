@@ -21,6 +21,14 @@ TestCase {
         compare(Units.batteryLevel(12, 10), 0);
     }
 
+    function test_equalizer(): void {
+        compare(Units.frequency(95), "95");
+        compare(Units.frequency(3200), "3.2k");
+        compare(Units.decibels(2.5), "+2.5");
+        compare(Units.decibels(-0.04), "0.0");
+        compare(Units.decibels(-6), "−6.0");
+    }
+
     function test_duration(): void {
         compare(Units.duration(0), "0:00");
         compare(Units.duration(75.9), "1:15");

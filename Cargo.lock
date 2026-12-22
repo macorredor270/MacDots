@@ -50,6 +50,7 @@ version = "2.0.0-dev"
 dependencies = [
  "macdots-proto",
  "rustix",
+ "serde",
  "serde_json",
 ]
 

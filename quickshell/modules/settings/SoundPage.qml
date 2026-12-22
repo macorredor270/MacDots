@@ -81,6 +81,8 @@ Page {
         }
     }
 
+    EqualizerGroup {}
+
     Group {
         title: I18n.tr("sound.input")
 

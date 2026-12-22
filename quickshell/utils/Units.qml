@@ -20,6 +20,17 @@ QtObject {
         return bytes / 1073741824;
     }
 
+    // 60 -> 60, 3200 -> 3.2k
+    function frequency(hertz: real): string {
+        return hertz < 1000 ? String(hertz) : `${hertz / 1000}k`;
+    }
+
+    // With its sign, and a real minus so that it takes the same width.
+    function decibels(value: real): string {
+        const text = Math.abs(value).toFixed(1);
+        return Number(text) === 0 ? "0.0" : (value > 0 ? "+" : "−") + text;
+    }
+
     // 75 -> 1:15, 3675 -> 1:01:15
     function duration(seconds: real): string {
         const total = Math.max(0, Math.floor(seconds));

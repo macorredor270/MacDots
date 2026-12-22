@@ -17,11 +17,13 @@ Singleton {
     readonly property bool micMuted: source?.audio?.muted ?? false
     readonly property int micPercent: Units.volumeToPercent(source?.audio?.volume ?? 0)
 
-    readonly property var devices: Pipewire.nodes.values.filter(node => node.audio && !node.isStream)
+    // The equalizer puts itself in the way: it is neither an output to choose nor an application.
+    readonly property var nodes: Pipewire.nodes.values.filter(node => node.audio && !node.name.startsWith("mac_eq"))
+    readonly property var devices: nodes.filter(node => !node.isStream)
     readonly property var sinks: devices.filter(node => node.isSink)
     readonly property var sources: devices.filter(node => !node.isSink)
     // Applications that are playing something.
-    readonly property var streams: Pipewire.nodes.values.filter(node => node.audio && node.isStream && node.isSink)
+    readonly property var streams: nodes.filter(node => node.isStream && node.isSink)
 
     function nameOf(node: PwNode): string {
         return node.description || node.nickname || node.name;
