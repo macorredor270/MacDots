@@ -5,7 +5,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use crate::context::{Ctx, which};
+use crate::context::{Ctx, command_ok, which};
 use crate::phases::packages::{escribir_root, instalar_pacman};
 
 const GRUB_DEFAULT: &str = "/etc/default/grub";
@@ -77,11 +77,12 @@ pub fn mb_libres(ruta: &str) -> Option<u64> {
         .ok()
 }
 
-fn instantaneas(ctx: &mut Ctx, grub: bool) {
+/// Devuelve `true` si el menú de GRUB tiene que enterarse: el vigilante es nuevo.
+fn instantaneas(ctx: &mut Ctx, grub: bool) -> bool {
     let mounts = fs::read_to_string("/proc/mounts").unwrap_or_default();
     if tipo_raiz(&mounts) != Some("btrfs") {
         ctx.nota("la raíz no es btrfs: no hay instantáneas (no es un error)");
-        return;
+        return false;
     }
     let mut paquetes = vec!["snapper".to_string(), "snap-pac".to_string()];
     if grub {
@@ -90,7 +91,7 @@ fn instantaneas(ctx: &mut Ctx, grub: bool) {
     instalar_pacman(ctx, &paquetes);
     if !ctx.opts.simular && which("snapper").is_none() {
         ctx.fallo("no se instaló snapper: el sistema queda sin instantáneas");
-        return;
+        return false;
     }
 
     if Path::new("/etc/snapper/configs/root").exists() {
@@ -102,9 +103,11 @@ fn instantaneas(ctx: &mut Ctx, grub: bool) {
         escribir_root(ctx, "/etc/conf.d/snapper", &registrar_config(&actual));
     } else if !ctx.run("snapper", &["-c", "root", "create-config", "/"], true) {
         ctx.fallo("no pude crear la configuración de snapper");
-        return;
+        return false;
     }
 
+    // Ya activo, rehace él solo el menú con cada instantánea.
+    let vigilaba = command_ok("systemctl", &["is-enabled", "grub-btrfsd.service"]);
     for unidad in ["snapper-cleanup.timer", "grub-btrfsd.service"] {
         if unidad == "grub-btrfsd.service" && !grub {
             continue;
@@ -113,6 +116,7 @@ fn instantaneas(ctx: &mut Ctx, grub: bool) {
             ctx.ok(&format!("{unidad} activo"));
         }
     }
+    grub && !vigilaba
 }
 
 /// Fragmentos que deja `fsck` tras una reparación: ocupan sitio en /boot, que
@@ -168,18 +172,22 @@ fn hay_otro_sistema(grub_cfg: &str) -> bool {
     })
 }
 
-fn acortar_menu(ctx: &mut Ctx) {
+/// Devuelve `true` si ha cambiado los ajustes de GRUB.
+fn acortar_menu(ctx: &mut Ctx) -> bool {
     if fs::read_to_string("/boot/grub/grub.cfg").is_ok_and(|c| hay_otro_sistema(&c)) {
         ctx.nota("hay otro sistema en el menú de arranque: dejo la espera como está");
-        return;
+        return false;
     }
     let actual = fs::read_to_string(GRUB_DEFAULT).unwrap_or_default();
-    if let Some(nuevo) = menu_mas_rapido(&actual) {
-        let copia = format!("{GRUB_DEFAULT}.macdots-backup");
-        if ctx.run("cp", &["-n", GRUB_DEFAULT, &copia], true) {
-            escribir_root(ctx, GRUB_DEFAULT, &nuevo);
-        }
+    let Some(nuevo) = menu_mas_rapido(&actual) else {
+        return false;
+    };
+    let copia = format!("{GRUB_DEFAULT}.macdots-backup");
+    if !ctx.run("cp", &["-n", GRUB_DEFAULT, &copia], true) {
+        return false;
     }
+    escribir_root(ctx, GRUB_DEFAULT, &nuevo);
+    true
 }
 
 pub fn fase_estabilidad(ctx: &mut Ctx) {
@@ -193,9 +201,12 @@ pub fn fase_estabilidad(ctx: &mut Ctx) {
     ctx.fase("Estabilidad");
     let grub = Path::new("/boot/grub").is_dir() && which("grub-mkconfig").is_some();
     apartar_restos(ctx);
-    instantaneas(ctx, grub);
+    let vigilante_nuevo = instantaneas(ctx, grub);
     if grub {
-        acortar_menu(ctx);
+        // Rehacer el menú tarda: solo si hay algo que contarle.
+        if !(acortar_menu(ctx) | vigilante_nuevo) {
+            return;
+        }
         if ctx.run("grub-mkconfig", &["-o", "/boot/grub/grub.cfg"], true) {
             ctx.ok("menú de arranque actualizado (con las instantáneas)");
         } else {

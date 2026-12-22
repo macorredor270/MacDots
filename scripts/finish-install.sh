@@ -9,17 +9,27 @@ hecho=$HOME/.local/state/macdots/system-applied
 
 sin_clave=$HOME/.local/state/macdots/no-password
 
-# ¿Queda algo que necesite la contraseña?
-falta() {
-  [ -n "$(sed 's/#.*//' "$dir/packages/pacman.txt" | xargs pacman -T 2>/dev/null)" ] ||
-    [ ! -f "$hecho" ] ||
+# ¿Cambió algo del sistema desde la última instalación completa?
+sistema_cambiado() {
+  [ ! -f "$hecho" ] ||
     ! git -C "$dir" diff --quiet "$(cat "$hecho")" HEAD -- \
       packages extras system crates/install i18n/grub.jsonl assets/mac-logo.png 2>/dev/null
 }
-if [ "${1:-}" = --falta ]; then
-  falta
-  exit
-fi
+# ¿Queda algo que necesite la contraseña?
+falta() {
+  [ -n "$(sed 's/#.*//' "$dir/packages/pacman.txt" | xargs pacman -T 2>/dev/null)" ] ||
+    sistema_cambiado
+}
+case "${1:-}" in
+  --falta)
+    falta
+    exit
+    ;;
+  --sistema)
+    sistema_cambiado
+    exit
+    ;;
+esac
 
 # Se canceló la contraseña: el sistema no quedó al día.
 if [ -f "$sin_clave" ]; then

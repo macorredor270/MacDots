@@ -186,6 +186,38 @@ completar MACDOTS_GUI=1
 comprobar "si canceló la contraseña, sigue pendiente" abre
 comprobar "install.sh lo llama al terminar" contiene "$raiz/install.sh" 'scripts/finish-install.sh'
 
+echo "sin versión nueva, solo los paquetes"
+preparar paquetes
+mkdir -p "$dev/scripts" "$caso/bin"
+cp "$raiz/scripts/finish-install.sh" "$dev/scripts/"
+git -C "$dev" add -A
+autor -C "$dev" commit -qm guiones
+git -C "$equipo" pull -q
+printf '#!/bin/sh\necho "$@" >>"%s/pacman"\n' "$caso" >"$caso/bin/pacman"
+printf '#!/bin/sh\n[ "$1" = -A ] && shift\nexec "$@"\n' >"$caso/bin/sudo"
+chmod +x "$caso/bin/"*
+git -C "$equipo" rev-parse HEAD >"$HOME/.local/state/macdots/system-applied"
+rm -f "$HOME/.local/state/macdots/progress"
+correr() { # argumentos de update.sh
+  rm -f "$caso/instalado" "$caso/pacman"
+  env PATH="$caso/bin:$PATH" "$equipo/update.sh" "$@" >"$caso/salida" 2>&1
+}
+instala() { test -f "$caso/instalado"; }
+no_instala() { ! instala; }
+correr
+comprobar "actualiza los paquetes" contiene "$caso/pacman" -Syu
+comprobar "sin ejecutar el instalador" no_instala
+correr --si
+comprobar "con opciones, el instalador entero" instala
+touch "$HOME/.local/state/macdots/progress"
+correr
+comprobar "con una instalación a medias, el instalador" instala
+rm "$HOME/.local/state/macdots/progress"
+printf 'tres\n' >"$dev/config.txt"
+autor -C "$dev" commit -qam v3
+correr
+comprobar "con versión nueva, el instalador" instala
+
 [ "$fallos" = 0 ] && echo "actualizador: todo bien" && exit 0
 echo "actualizador: $fallos comprobaciones fallan"
 exit 1

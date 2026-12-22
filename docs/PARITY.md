@@ -126,7 +126,7 @@ líneas necesita allí el servidor nuevo. En los directos funciona con los dos.
 
 | Función en 1.x | 2.0 | Comprobada |
 |---|---|---|
-| Buscar versión y paquetes, actualizar y reiniciar la interfaz | Hecho | Con un proyecto falso, sí |
+| Buscar versión y paquetes, actualizar y reiniciar la interfaz | Hecho | Con un proyecto falso, sí. Sin versión nueva solo actualiza los paquetes (`pacman -Syu`) |
 | Informes de fallos y máquinas | Hecho | Encender, apagar y consultar, sí |
 | Instalador, migración desde 1.x y vuelta atrás | Hecho | En máquinas virtuales: instalación limpia, actualización real desde 1.x y `mac restaurar original --sistema` |
 | Órdenes `mac` | Hecho | Las pruebas del código; capturas y grabación, a mano |

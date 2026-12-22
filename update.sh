@@ -95,6 +95,29 @@ descargar() {
   fi
 }
 
+# ¿Está MacDots instalado del todo? Ni una instalación a medias ni sistema sin aplicar.
+instalado_del_todo() {
+  [ ! -f "$HOME/.local/state/macdots/progress" ] &&
+    [ -f "$dir/scripts/finish-install.sh" ] && command -v pacman >/dev/null 2>&1 &&
+    ! sh "$dir/scripts/finish-install.sh" --sistema
+}
+
+# Lo único pendiente: ni se recompila ni se toca el arranque.
+solo_paquetes() {
+  printf '\n> Paquetes\n'
+  # La ventana no tiene terminal donde escribir la contraseña.
+  if [ -n "${MACDOTS_GUI:-}" ] && [ -n "${SUDO_ASKPASS:-}" ]; then
+    set -- sudo -A
+  else
+    set -- sudo
+  fi
+  if ! "$@" pacman -Syu --noconfirm; then
+    echo "  FALLO  no pude actualizar los paquetes"
+    return 1
+  fi
+  echo "  OK     paquetes al día"
+}
+
 # Todo dentro de funciones: la actualización puede cambiar este mismo archivo.
 main() {
   self=$0
@@ -108,9 +131,15 @@ main() {
   dir=$(CDPATH='' cd -- "$(dirname -- "$self")" && pwd)
 
   if [ -e "$dir/.git" ] && command -v git >/dev/null 2>&1; then
+    antes=$(g rev-parse HEAD 2>/dev/null)
     descargar
     # También si la descarga se quedó a medias: exec no dispara ningún trap.
     recarga_reanudada
+    # Sin versión nueva ni opciones: solo lo que la ventana anuncia.
+    if [ "$#" = 0 ] && [ "$(g rev-parse HEAD 2>/dev/null)" = "$antes" ] && instalado_del_todo; then
+      solo_paquetes
+      exit
+    fi
   fi
   exec "$dir/install.sh" "$@"
 }
