@@ -34,6 +34,7 @@ MacDots/
 │   │   ├── src/
 │   │   │   ├── main.rs  bus.rs    arranque · entrada y salida por líneas
 │   │   │   ├── metrics/           cpu, memoria, temperatura, red
+│   │   │   ├── network.rs         redes guardadas, ocultas y conexión actual
 │   │   │   ├── processes.rs       administrador de tareas
 │   │   │   ├── settings/          leer, validar, guardar
 │   │   │   ├── theme/             paleta a partir del fondo; plantillas de kitty, rofi y GTK

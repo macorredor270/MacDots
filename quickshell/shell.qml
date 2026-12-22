@@ -33,6 +33,8 @@ ShellRoot {
 
     Timezone {}
 
+    Wallpapers {}
+
     SettingsWindow {}
 
     WallpapersWindow {}

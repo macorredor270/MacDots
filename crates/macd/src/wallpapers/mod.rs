@@ -1,5 +1,6 @@
 use std::{
-    collections::HashSet,
+    collections::{BTreeMap, HashSet},
+    ffi::OsStr,
     fs,
     path::{Path, PathBuf},
     process::{Command, Stdio},
@@ -7,43 +8,70 @@ use std::{
     time::{Duration, UNIX_EPOCH},
 };
 
-use macdots_proto::{message::Event, paths};
+use macdots_proto::{
+    message::{Event, Fit},
+    paths,
+};
 
-use crate::{files, theme};
+use crate::{files, monitors, theme};
 
 const EXTENSIONS: [&str; 6] = ["png", "jpg", "jpeg", "webp", "gif", "bmp"];
 const MAX_DEPTH: usize = 32;
+/// Not in 1.x, which has the same image everywhere.
+const SCREENS: &str = "por-pantalla.json";
 
 pub fn event() -> Event {
     match folders() {
         Ok(folders) => Event::Wallpapers {
-            paths: scan(&folders, state("subcarpetas").as_deref() == Some("si")),
+            paths: scan(&folders, subfolders()),
             folders,
+            subfolders: subfolders(),
+            fit: fit(),
         },
         Err(message) => Event::Error { message },
     }
 }
 
 pub fn set_folders(folders: &[String]) -> Event {
-    let save = || {
+    let change = || {
         if let Some(bad) = folders
             .iter()
             .find(|folder| folder.contains(['\n', '\r']) || !Path::new(folder).is_dir())
         {
             return Err(format!("not a folder: {bad}"));
         }
-        let dir = paths::wallpaper_state_dir().ok_or("HOME is not set")?;
         let lines: String = folders.iter().map(|folder| format!("{folder}\n")).collect();
-        files::write(&dir.join("carpetas"), &lines)
+        save("carpetas", &lines)
     };
-    match save() {
+    match change() {
         Ok(()) => event(),
         Err(message) => Event::Error { message },
     }
 }
 
-/// Puts the image on every screen and takes its colours to the desktop.
-pub fn set(path: &str) -> Event {
+pub fn set_subfolders(on: bool) -> Event {
+    let text = if on { "si\n" } else { "no\n" };
+    save("subcarpetas", text).map_or_else(|message| Event::Error { message }, |()| event())
+}
+
+pub fn set_fit(fit: Fit) -> Event {
+    let change = || {
+        let name = match fit {
+            Fit::Fill => "rellenar",
+            Fit::Fit => "ajustar",
+            Fit::Center => "centrar",
+        };
+        save("modo", &format!("{name}\n"))?;
+        for (screen, image) in wanted()? {
+            show(&image, &screen)?;
+        }
+        Ok(())
+    };
+    change().map_or_else(|message| Event::Error { message }, |()| event())
+}
+
+/// Puts the image on one screen or on all, and takes its colours to the desktop.
+pub fn set(path: &str, screen: Option<&str>) -> Event {
     let put = || {
         let image = Path::new(path);
         if path.contains(['\n', '\r']) || !image.is_absolute() || !is_wallpaper(image) {
@@ -52,10 +80,38 @@ pub fn set(path: &str) -> Event {
         if !image.is_file() {
             return Err(format!("does not exist: {path}"));
         }
-        show(image)?;
-        let dir = paths::wallpaper_state_dir().ok_or("HOME is not set")?;
-        files::write(&dir.join("actual"), &format!("{path}\n"))?;
-        theme::change(image)
+        let Some(screen) = screen else {
+            show(image, "")?;
+            save_screens(&BTreeMap::new())?;
+            save("actual", &format!("{path}\n"))?;
+            return theme::change(image);
+        };
+        if !monitors::names()?.iter().any(|name| name == screen) {
+            return Err(format!("no such screen: {screen}"));
+        }
+        show(image, screen)?;
+        let mut screens = screens();
+        screens.insert(screen.into(), path.into());
+        save_screens(&screens)?;
+        Ok(theme::event())
+    };
+    put().unwrap_or_else(|message| Event::Error { message })
+}
+
+/// Touches only the screens that show something else, so nothing blinks.
+pub fn restore() -> Event {
+    let put = || {
+        let wanted = wanted()?;
+        if !wanted.is_empty() {
+            start_awww()?;
+            let shown = awww(&["query".as_ref()])?;
+            for (screen, image) in wanted {
+                if !shows(&shown, &screen, &image) {
+                    show(&image, &screen)?;
+                }
+            }
+        }
+        Ok(theme::event())
     };
     put().unwrap_or_else(|message| Event::Error { message })
 }
@@ -64,6 +120,60 @@ pub fn current() -> Option<PathBuf> {
     state("actual")
         .map(PathBuf::from)
         .filter(|path| path.is_file())
+}
+
+/// Screens with an image of their own that still exists.
+pub fn screens() -> BTreeMap<String, String> {
+    let saved = paths::wallpaper_state_dir()
+        .and_then(|dir| fs::read_to_string(dir.join(SCREENS)).ok())
+        .and_then(|text| serde_json::from_str::<BTreeMap<String, String>>(&text).ok());
+    let mut screens = saved.unwrap_or_default();
+    screens.retain(|_, path| Path::new(path).is_file());
+    screens
+}
+
+/// The image of each connected screen.
+fn wanted() -> Result<Vec<(String, PathBuf)>, String> {
+    let (common, mut own) = (current(), screens());
+    Ok(monitors::names()?
+        .into_iter()
+        .filter_map(|name| {
+            let image = own.remove(&name).map(PathBuf::from).or(common.clone())?;
+            Some((name, image))
+        })
+        .collect())
+}
+
+/// Lines like `: DP-1: 1920x1080, scale: 1, currently displaying: image: /a.png`.
+fn shows(query: &str, screen: &str, image: &Path) -> bool {
+    query.lines().any(|line| {
+        line.trim_start_matches([':', ' '])
+            .strip_prefix(screen)
+            .and_then(|rest| rest.strip_prefix(':')?.split_once("displaying: image: "))
+            .is_some_and(|(_, shown)| Path::new(shown) == image)
+    })
+}
+
+fn fit() -> Fit {
+    match state("modo").as_deref() {
+        Some("ajustar") => Fit::Fit,
+        Some("centrar") => Fit::Center,
+        _ => Fit::Fill,
+    }
+}
+
+fn save_screens(screens: &BTreeMap<String, String>) -> Result<(), String> {
+    let text = serde_json::to_string_pretty(screens).map_err(|error| error.to_string())?;
+    save(SCREENS, &(text + "\n"))
+}
+
+fn save(name: &str, text: &str) -> Result<(), String> {
+    let dir = paths::wallpaper_state_dir().ok_or("HOME is not set")?;
+    files::write(&dir.join(name), text)
+}
+
+fn subfolders() -> bool {
+    state("subcarpetas").as_deref() == Some("si")
 }
 
 fn state(name: &str) -> Option<String> {
@@ -89,29 +199,45 @@ fn folders() -> Result<Vec<String>, String> {
     Ok(vec![pictures.display().to_string()])
 }
 
-fn show(image: &Path) -> Result<(), String> {
+/// Without a name, on every screen.
+fn show(image: &Path, screen: &str) -> Result<(), String> {
     start_awww()?;
-    let resize = match state("modo").as_deref() {
-        Some("ajustar") => "fit",
-        Some("centrar") => "no",
-        _ => "crop",
+    let resize = match fit() {
+        Fit::Fill => "crop",
+        Fit::Fit => "fit",
+        Fit::Center => "no",
     };
+    let mut arguments: Vec<&OsStr> = [
+        "img",
+        "--outputs",
+        screen,
+        "--resize",
+        resize,
+        "--fill-color",
+        "101010",
+        "--transition-type",
+        "fade",
+        "--transition-duration",
+        "0.5",
+        "--transition-bezier",
+        ".22,1,.36,1",
+        "--transition-fps",
+        "60",
+        "--",
+    ]
+    .map(OsStr::new)
+    .into();
+    arguments.push(image.as_os_str());
+    awww(&arguments).map(drop)
+}
+
+fn awww(arguments: &[&OsStr]) -> Result<String, String> {
     let output = Command::new("awww")
-        .arg("img")
-        .args(["--resize", resize, "--fill-color", "101010"])
-        .args(["--transition-type", "fade", "--transition-duration", "0.5"])
-        .args([
-            "--transition-bezier",
-            ".22,1,.36,1",
-            "--transition-fps",
-            "60",
-        ])
-        .arg("--")
-        .arg(image)
+        .args(arguments)
         .output()
         .map_err(|error| format!("awww: {error}"))?;
     if output.status.success() {
-        Ok(())
+        Ok(String::from_utf8_lossy(&output.stdout).into())
     } else {
         Err(format!(
             "awww: {}",
@@ -208,6 +334,15 @@ fn scan(folders: &[String], recursive: bool) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use std::{env, fs, os::unix::fs::symlink, process};
+
+    #[test]
+    fn reads_what_a_screen_shows() {
+        let query = ": DP-1: 1920x1080, scale: 1, currently displaying: image: /a b.png\n\
+                     : DP-10: 1920x1080, scale: 1, currently displaying: color: 000000";
+        assert!(super::shows(query, "DP-1", "/a b.png".as_ref()));
+        assert!(!super::shows(query, "DP-1", "/a".as_ref()));
+        assert!(!super::shows(query, "DP-10", "/a b.png".as_ref()));
+    }
 
     #[test]
     fn finds_each_image_once() {

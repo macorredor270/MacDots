@@ -42,7 +42,7 @@ Una fila se cierra cuando la función está hecha y comprobada.
 | Volumen y silencio en el desplegable | Hecho | El deslizador, con pruebas; cambiar el sonido, a mano |
 | Wi-Fi: encender, lista, conectar y desconectar | Hecho | La lista, sí; el resto, a mano |
 | Wi-Fi: formulario de contraseña | Hecho | Se dibuja y se cancela; conectar, a mano |
-| Wi-Fi: redes ocultas | Pendiente: 1.x pasaba la clave como argumento | |
+| Wi-Fi: redes ocultas | Hecho, en Ajustes; la clave va por stdin, no como argumento | Con un `nmcli` falso, sí; una red real, a mano |
 | Bluetooth: encender, buscar, emparejar, conectar | Hecho | Falta: no había adaptador |
 | Música: portada, barra, controles, repetir, volumen | Hecho | Se dibuja; los botones, a mano |
 | Música: volumen de navegadores sin MPRIS | Pendiente | |
@@ -69,7 +69,7 @@ Una fila se cierra cuando la función está hecha y comprobada.
 | Distribución de teclado con buscador, ratón y panel táctil | Hecho | Se dibujan; a mano |
 | Mezclador por aplicación, salida y entrada | Hecho | La lista, sí; cambiar, a mano |
 | Red y Bluetooth en Ajustes | Hecho | La lista de Wi-Fi, sí |
-| Redes guardadas: olvidar | Pendiente | |
+| Redes guardadas: olvidar (con confirmación) y conectar sola; datos de la conexión actual | Hecho | Olvidar, con un `nmcli` falso, sí; una red real, a mano |
 | Suspender, cerrar sesión, reiniciar y apagar, con confirmación | Hecho | Se dibujan; a mano |
 | Apagar la pantalla y bloquear por inactividad | Hecho | A mano: reinicia hypridle |
 | Pantallas: resolución, Hz y escala, con vuelta atrás a los 15 s | Hecho; además se guarda, y la escala también vuelve atrás | La escala, sí; la resolución, falta en un monitor real |
@@ -84,7 +84,7 @@ Una fila se cierra cuando la función está hecha y comprobada.
 | MAC EQ, seguridad y diagnóstico | Pendiente | |
 | Pantalla de bloqueo y chat en Ajustes | Fases 4 y 5 | |
 | Fondos: buscar, carpetas, miniaturas, aplicar | Hecho | Buscar y aplicar, sí; añadir y quitar carpetas, a mano |
-| Fondo por pantalla, modo de ajuste, subcarpetas, aleatorio | Pendiente; respeta lo elegido en 1.x, menos la pantalla | |
-| Poner el fondo al iniciar sesión | Fase 6, con la configuración de Hyprland | |
+| Fondo por pantalla, modo de ajuste, subcarpetas, aleatorio | Hecho; comparte estado con 1.x y añade `por-pantalla.json` | Sí, con una segunda pantalla virtual; varios monitores reales, a mano |
+| Poner el fondo al iniciar sesión y al conectar una pantalla | Hecho, al arrancar la interfaz | Sí |
 | Colores a partir del fondo: interfaz, borde y kitty | Hecho | 5 de 6 fondos iguales a 1.x; el otro, a 1/255 |
 | Colores en rofi y GTK | Pendiente | |

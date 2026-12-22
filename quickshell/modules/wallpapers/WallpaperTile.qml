@@ -8,24 +8,18 @@ Rectangle {
 
     required property string path
     required property string name
-    readonly property bool current: Macd.wallpaper === path
+    required property bool current
+    // The one the arrow keys are on.
+    property bool selected
 
-    function choose(): void {
-        Macd.send("set_wallpaper", {
-            path
-        });
-    }
+    signal chosen
 
     Accessible.name: name
     Accessible.role: Accessible.Button
-    Accessible.onPressAction: choose()
-    activeFocusOnTab: true
-    border.color: current ? Colors.action : activeFocus ? Colors.borderStrong : Colors.border
-    color: mouse.containsMouse ? Colors.hover : Colors.subtle
+    Accessible.onPressAction: chosen()
+    border.color: selected ? Colors.text : current ? Colors.action : Colors.border
+    color: mouse.containsMouse || selected ? Colors.hover : Colors.subtle
     radius: Metrics.radius
-
-    Keys.onReturnPressed: choose()
-    Keys.onSpacePressed: choose()
 
     Image {
         asynchronous: true
@@ -80,6 +74,6 @@ Rectangle {
         cursorShape: Qt.PointingHandCursor
         hoverEnabled: true
 
-        onClicked: root.choose()
+        onClicked: root.chosen()
     }
 }

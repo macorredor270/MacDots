@@ -7,6 +7,7 @@ mod files;
 mod hyprland;
 mod metrics;
 mod monitors;
+mod network;
 mod processes;
 mod settings;
 mod theme;

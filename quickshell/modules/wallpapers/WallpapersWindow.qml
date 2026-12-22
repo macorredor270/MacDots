@@ -11,9 +11,19 @@ LazyLoader {
     id: root
 
     property string folder: ""
+    // Empty: all of them.
+    property string target: ""
+    readonly property string current: Macd.wallpaperScreens[target] ?? Macd.wallpaper
 
     function nameOf(path: string): string {
         return path.slice(path.lastIndexOf("/") + 1);
+    }
+
+    function choose(path: string): void {
+        Macd.send("set_wallpaper", {
+            path,
+            screen: target || null
+        });
     }
 
     function setFolders(folders: var): void {
@@ -64,13 +74,24 @@ LazyLoader {
                     Layout.fillWidth: true
                     placeholder: I18n.tr("wallpapers.search")
 
+                    Keys.onDownPressed: grid.forceActiveFocus()
                     onAccepted: {
-                        if (window.shown.length > 0)
-                            Macd.send("set_wallpaper", {
-                                path: window.shown[0]
-                            });
+                        if (text && window.shown.length > 0)
+                            root.choose(window.shown[0]);
                     }
                     onCancelled: Windows.close()
+                }
+
+                TextButton {
+                    enabled: window.shown.some(path => path !== root.current)
+                    implicitHeight: search.implicitHeight
+                    text: I18n.tr("wallpapers.random")
+
+                    // Among those in view, so the folder and the search count.
+                    onClicked: {
+                        const others = window.shown.filter(path => path !== root.current);
+                        root.choose(others[Math.floor(Math.random() * others.length)]);
+                    }
                 }
 
                 TextButton {
@@ -120,24 +141,37 @@ LazyLoader {
                 }
             }
 
-            Label {
-                color: Colors.textMuted
-                text: I18n.tr("wallpapers.empty")
-                visible: window.shown.length === 0
-            }
-
             GridView {
                 id: grid
 
+                readonly property int columns: Math.max(2, Math.floor(width / 270))
+
                 Layout.fillHeight: true
                 Layout.fillWidth: true
+                activeFocusOnTab: true
                 boundsBehavior: Flickable.StopAtBounds
                 cellHeight: Math.round(cellWidth * 0.62) + 24
-                cellWidth: Math.floor(width / Math.max(2, Math.floor(width / 270)))
+                cellWidth: Math.floor(width / columns)
                 clip: true
                 model: window.shown
 
+                Keys.onReturnPressed: root.choose(window.shown[currentIndex])
+                Keys.onUpPressed: event => {
+                    if (currentIndex < columns)
+                        search.focusInput();
+                    else
+                        event.accepted = false;
+                }
+                // Opens where the current one is.
+                onModelChanged: {
+                    currentIndex = Math.max(0, window.shown.indexOf(root.current));
+                    positionViewAtIndex(currentIndex, GridView.Center);
+                }
+
                 delegate: Item {
+                    id: cell
+
+                    required property int index
                     required property string modelData
 
                     height: grid.cellHeight
@@ -146,8 +180,75 @@ LazyLoader {
                     WallpaperTile {
                         anchors.fill: parent
                         anchors.margins: Metrics.space1
-                        name: root.nameOf(parent.modelData)
-                        path: parent.modelData
+                        current: cell.modelData === root.current
+                        name: root.nameOf(cell.modelData).replace(/\.\w+$/, "")
+                        path: cell.modelData
+                        selected: grid.activeFocus && cell.GridView.isCurrentItem
+
+                        onChosen: root.choose(cell.modelData)
+                    }
+                }
+
+                Label {
+                    anchors.centerIn: parent
+                    color: Colors.textMuted
+                    text: I18n.tr("wallpapers.empty")
+                    visible: grid.count === 0
+                }
+            }
+
+            Separator {
+                Layout.fillWidth: true
+            }
+
+            RowLayout {
+                spacing: Metrics.space2
+
+                Repeater {
+                    model: Quickshell.screens.length > 1 ? ["", ...Quickshell.screens.map(screen => screen.name)] : []
+
+                    TextButton {
+                        required property string modelData
+
+                        primary: root.target === modelData
+                        text: modelData || I18n.tr("wallpapers.allScreens")
+
+                        onClicked: root.target = modelData
+                    }
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                Label {
+                    color: Colors.textMuted
+                    font.pixelSize: Typography.small
+                    text: I18n.tr("wallpapers.subfolders")
+                }
+
+                Switch {
+                    Layout.rightMargin: Metrics.space2
+                    checked: Macd.wallpaperSubfolders
+                    label: I18n.tr("wallpapers.subfolders")
+
+                    onToggled: on => Macd.send("set_wallpaper_subfolders", {
+                            on
+                        })
+                }
+
+                Repeater {
+                    model: ["fill", "fit", "center"]
+
+                    TextButton {
+                        required property string modelData
+
+                        primary: Macd.wallpaperFit === modelData
+                        text: I18n.tr(`wallpapers.fit.${modelData}`)
+
+                        onClicked: Macd.send("set_wallpaper_fit", {
+                            fit: modelData
+                        })
                     }
                 }
             }

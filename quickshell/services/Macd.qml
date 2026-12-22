@@ -15,11 +15,16 @@ Singleton {
     property var layouts: []
     property var monitors: []
     property var timezone: null
+    property var networks: null
     property string version
 
     // Colours are in `Colors`; here, the image they come from.
     property string wallpaper
+    // Screens that have a different one, by name.
+    property var wallpaperScreens: ({})
     property var wallpapers: []
+    property string wallpaperFit: "fill"
+    property bool wallpaperSubfolders
     property var wallpaperFolders: []
 
     signal brightness(percent: int)
@@ -57,6 +62,7 @@ Singleton {
             break;
         case "palette":
             wallpaper = event.wallpaper ?? "";
+            wallpaperScreens = event.screens;
             Colors.tint = event.surface;
             Colors.accent = event.accent;
             Colors.accentText = event.accent_text;
@@ -65,9 +71,14 @@ Singleton {
         case "wallpapers":
             wallpapers = event.paths;
             wallpaperFolders = event.folders;
+            wallpaperFit = event.fit;
+            wallpaperSubfolders = event.subfolders;
             break;
         case "keyboard_layouts":
             layouts = event.layouts;
+            break;
+        case "networks":
+            networks = event;
             break;
         case "timezone":
             timezone = event;

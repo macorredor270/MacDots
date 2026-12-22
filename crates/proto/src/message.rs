@@ -1,5 +1,7 @@
 //! Messages between the shell and `macd`: one JSON object per line.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -25,9 +27,18 @@ pub enum Request {
     GetKeyboardLayouts,
     GetPalette,
     GetWallpapers,
-    /// Answers with the new `Palette`.
+    /// Answers with the new `Palette`. Without a screen, on all of them.
     SetWallpaper {
         path: String,
+        screen: Option<String>,
+    },
+    /// Puts back what each screen should have: at the start and when one is plugged in.
+    RestoreWallpapers,
+    SetWallpaperFit {
+        fit: Fit,
+    },
+    SetWallpaperSubfolders {
+        on: bool,
     },
     SetWallpaperFolders {
         folders: Vec<String>,
@@ -45,6 +56,18 @@ pub enum Request {
     },
     /// Back to what the Hyprland configuration says.
     ResetMonitors,
+    GetNetworks,
+    ForgetNetwork {
+        uuid: String,
+    },
+    SetNetworkAutoconnect {
+        uuid: String,
+        on: bool,
+    },
+    JoinHiddenNetwork {
+        name: String,
+        password: String,
+    },
     GetTimezone,
     /// Finds out where the computer is from its IP address. Not `manual`: only if Settings
     /// allows it, and without asking again for what was refused.
@@ -84,6 +107,8 @@ pub enum Event {
     /// Colours taken from the wallpaper, as `#rrggbb`.
     Palette {
         wallpaper: Option<String>,
+        /// Screens that have a different one.
+        screens: BTreeMap<String, String>,
         accent: String,
         accent_text: String,
         surface: String,
@@ -93,6 +118,14 @@ pub enum Event {
     Wallpapers {
         folders: Vec<String>,
         paths: Vec<String>,
+        subfolders: bool,
+        fit: Fit,
+    },
+    Networks {
+        connection: Option<Connection>,
+        saved: Vec<SavedNetwork>,
+        /// What was asked could not be done.
+        failed: bool,
     },
     Monitors {
         monitors: Vec<Monitor>,
@@ -139,6 +172,34 @@ pub struct Monitor {
     pub scales: Vec<f64>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Fit {
+    Fill,
+    Fit,
+    Center,
+}
+
+/// The connection that carries the traffic.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Connection {
+    pub name: String,
+    pub wifi: bool,
+    pub address: Option<String>,
+    pub gateway: Option<String>,
+    pub dns: Vec<String>,
+    /// Band and speed.
+    pub link: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SavedNetwork {
+    pub uuid: String,
+    pub name: String,
+    pub autoconnect: bool,
+    pub active: bool,
+}
+
 #[cfg(test)]
 mod tests {
     use std::{fs, path::Path};
@@ -167,7 +228,7 @@ mod tests {
 
     #[test]
     fn fixtures_match_the_types() {
-        assert_eq!(round_trip::<Request>("requests"), 20);
-        assert_eq!(round_trip::<Event>("events"), 13);
+        assert_eq!(round_trip::<Request>("requests"), 27);
+        assert_eq!(round_trip::<Event>("events"), 14);
     }
 }

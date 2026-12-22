@@ -7,7 +7,8 @@ use std::{
 use macdots_proto::message::{Event, Request};
 
 use crate::{
-    chat, desktop, metrics::Sampler, monitors, processes, settings, theme, updates, wallpapers,
+    chat, desktop, metrics::Sampler, monitors, network, processes, settings, theme, updates,
+    wallpapers,
 };
 
 const FIRST_SAMPLE: Duration = Duration::from_millis(250);
@@ -41,8 +42,10 @@ pub fn answer_requests(input: impl BufRead) -> io::Result<()> {
     thread::scope(|scope| {
         for line in input.lines() {
             match serde_json::from_str(&line?) {
-                // It waits for the network and for a password: the rest cannot wait for it.
-                Ok(request @ Request::SyncTimezone { .. }) => {
+                // They wait for the network or for a password: the rest cannot wait for them.
+                Ok(
+                    request @ (Request::SyncTimezone { .. } | Request::JoinHiddenNetwork { .. }),
+                ) => {
                     scope.spawn(|| {
                         if let Err(error) = send(&answer(request)) {
                             eprintln!("macd: {error}");
@@ -80,12 +83,19 @@ fn answer(request: Request) -> Event {
         Request::GetKeyboardLayouts => settings::keyboard::event(),
         Request::GetPalette => theme::event(),
         Request::GetWallpapers => wallpapers::event(),
-        Request::SetWallpaper { path } => wallpapers::set(&path),
+        Request::SetWallpaper { path, screen } => wallpapers::set(&path, screen.as_deref()),
+        Request::RestoreWallpapers => wallpapers::restore(),
+        Request::SetWallpaperFit { fit } => wallpapers::set_fit(fit),
+        Request::SetWallpaperSubfolders { on } => wallpapers::set_subfolders(on),
         Request::SetWallpaperFolders { folders } => wallpapers::set_folders(&folders),
         Request::GetMonitors => monitors::event(),
         Request::SetMonitor { name, mode, scale } => monitors::set(&name, &mode, scale),
         Request::SaveMonitor { name } => monitors::save(&name),
         Request::ResetMonitors => monitors::reset(),
+        Request::GetNetworks => network::event(),
+        Request::ForgetNetwork { uuid } => network::forget(&uuid),
+        Request::SetNetworkAutoconnect { uuid, on } => network::set_autoconnect(&uuid, on),
+        Request::JoinHiddenNetwork { name, password } => network::join_hidden(&name, &password),
         Request::GetTimezone => desktop::timezone::event(),
         Request::SyncTimezone { manual } => desktop::timezone::sync(manual),
         Request::GetBrightness => desktop::brightness::event(),

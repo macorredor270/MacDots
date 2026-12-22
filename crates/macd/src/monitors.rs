@@ -88,6 +88,13 @@ pub fn apply_saved() -> Result<(), String> {
     Ok(())
 }
 
+pub fn names() -> Result<Vec<String>, String> {
+    Ok(connected()?
+        .into_iter()
+        .map(|monitor| monitor.name)
+        .collect())
+}
+
 fn answer(result: Result<Vec<Monitor>, String>) -> Event {
     match result {
         Ok(monitors) => Event::Monitors { monitors },

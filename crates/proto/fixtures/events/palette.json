@@ -1,1 +1,1 @@
-{"type":"palette","wallpaper":"/a.png","accent":"#5aa9e6","accent_text":"#0a0a0a","surface":"#101014","monochrome":false}
+{"type": "palette", "wallpaper": "/a.png", "screens": {"DP-1": "/b.png"}, "accent": "#5aa9e6", "accent_text": "#0a0a0a", "surface": "#101014", "monochrome": false}

@@ -37,6 +37,7 @@ fn current() -> Result<(Option<std::path::PathBuf>, Palette), String> {
 fn answer(wallpaper: Option<&Path>, palette: &Palette) -> Event {
     Event::Palette {
         wallpaper: wallpaper.map(|path| path.display().to_string()),
+        screens: wallpapers::screens(),
         accent: palette::hex(palette.accent),
         accent_text: palette.accent_text.into(),
         surface: palette::hex(palette.surface),
