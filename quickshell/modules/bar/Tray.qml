@@ -27,6 +27,15 @@ Island {
                     Popovers.openTray(button, button.screen, modelData);
             }
             onScrolled: up => modelData.scroll(up ? 120 : -120, false)
+            // Its menu leaves with the pointer too, even if it never reached the card.
+            onPointedChanged: {
+                if (Popovers.current !== "tray" || Popovers.trayItem !== modelData)
+                    return;
+                if (pointed)
+                    Popovers.overBar = true;
+                else
+                    Popovers.leave();
+            }
 
             Image {
                 anchors.verticalCenter: parent.verticalCenter

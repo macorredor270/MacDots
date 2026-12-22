@@ -124,7 +124,7 @@ Singleton {
     Timer {
         id: closeTimer
 
-        interval: 140
+        interval: 100
         onTriggered: {
             if (!root.overBar && !root.overCard && !root.pinned)
                 root.close();

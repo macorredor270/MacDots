@@ -17,6 +17,7 @@ Rectangle {
     property int padding: Metrics.space2
     readonly property ShellScreen screen: QsWindow.window?.screen ?? null
     readonly property bool active: popover !== "" && Popovers.isOpen(root)
+    readonly property alias pointed: mouse.containsMouse
 
     signal clicked(button: int)
     signal scrolled(up: bool)
