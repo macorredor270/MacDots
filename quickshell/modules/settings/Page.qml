@@ -9,6 +9,8 @@ ColumnLayout {
 
     required property string title
     property string about
+    // Icon beside the title, for the pages that introduce the desktop.
+    property string logo
     // Settings that "restore" takes back to their default value.
     property var resets: []
     property bool resettable: resets.length > 0
@@ -19,6 +21,13 @@ ColumnLayout {
 
     RowLayout {
         Layout.rightMargin: Metrics.space4 * 2
+
+        Icon {
+            Layout.rightMargin: Metrics.space3
+            name: root.logo
+            size: 40
+            visible: root.logo !== ""
+        }
 
         ColumnLayout {
             Layout.fillWidth: true

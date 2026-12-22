@@ -31,7 +31,9 @@ Page {
         open(`/issues/new?title=${encodeURIComponent("Installation failures")}&body=${encodeURIComponent(anonymous(body))}`);
     }
 
-    title: I18n.tr("settings.about")
+    about: [I18n.tr("welcome.about.text"), Macd.version].filter(Boolean).join(" · ")
+    logo: "mac"
+    title: "MacDots"
 
     Component.onCompleted: {
         Macd.send("ping", {});
@@ -90,13 +92,11 @@ Page {
         }
 
         SettingRow {
-            about: root.repository
             title: I18n.tr("about.repository")
 
-            TextButton {
-                text: I18n.tr("about.open")
-
-                onClicked: root.open("")
+            Label {
+                color: Colors.textMuted
+                text: root.repository
             }
         }
 
@@ -111,25 +111,19 @@ Page {
         }
     }
 
-    Group {
-        SettingRow {
-            title: I18n.tr("about.star.text")
+    RowLayout {
+        spacing: Metrics.space2
 
-            TextButton {
-                text: I18n.tr("about.star")
+        TextButton {
+            text: I18n.tr("about.open")
 
-                onClicked: root.open("")
-            }
+            onClicked: root.open("")
         }
 
-        SettingRow {
-            title: I18n.tr("about.report")
+        TextButton {
+            text: I18n.tr("about.report")
 
-            TextButton {
-                text: I18n.tr("common.open")
-
-                onClicked: root.open("/issues/new")
-            }
+            onClicked: root.open("/issues/new")
         }
     }
 }
