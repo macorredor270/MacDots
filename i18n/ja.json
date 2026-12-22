@@ -472,6 +472,7 @@
   "updates.checking": "確認中...",
   "updates.copy": "ログをコピー",
   "updates.current": "最新の状態です",
+  "updates.current.about": "ダウンロードするものも、保留中のパッケージもありません。",
   "updates.done": "更新が完了しました",
   "updates.downloading": "新しいバージョンをダウンロード中",
   "updates.empty": "更新の各ステップがここに表示されます",

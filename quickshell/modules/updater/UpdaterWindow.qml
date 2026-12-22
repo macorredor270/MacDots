@@ -25,6 +25,8 @@ LazyLoader {
                 return I18n.tr("updates.totals", Updates.totals.ok, Updates.totals.warnings, Updates.totals.failures);
             if (Updates.news?.unfinished)
                 return I18n.tr("updates.unfinished.about");
+            if (Updates.upToDate)
+                return I18n.tr("updates.current.about");
             return Updates.packages ? I18n.tr("updates.packages", Updates.packages) : I18n.tr("updates.about");
         }
 
@@ -183,6 +185,7 @@ LazyLoader {
                     enabled: !Updates.running
                     primary: true
                     text: I18n.tr("updates.start")
+                    visible: !Updates.upToDate
 
                     onClicked: Updates.start()
                 }

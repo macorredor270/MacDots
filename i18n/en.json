@@ -472,6 +472,7 @@
   "updates.checking": "Checking...",
   "updates.copy": "Copy log",
   "updates.current": "You are up to date",
+  "updates.current.about": "Nothing to download and no packages waiting.",
   "updates.done": "Update finished",
   "updates.downloading": "Downloading the new version",
   "updates.empty": "Each step of the update will appear here",

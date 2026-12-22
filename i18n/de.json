@@ -472,6 +472,7 @@
   "updates.checking": "Wird geprüft...",
   "updates.copy": "Protokoll kopieren",
   "updates.current": "Alles aktuell",
+  "updates.current.about": "Nichts herunterzuladen und keine Pakete ausstehend.",
   "updates.done": "Aktualisierung abgeschlossen",
   "updates.downloading": "Neue Version wird geladen",
   "updates.empty": "Hier siehst du jeden Schritt der Aktualisierung",

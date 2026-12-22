@@ -472,6 +472,7 @@
   "updates.checking": "확인 중...",
   "updates.copy": "로그 복사",
   "updates.current": "최신 상태입니다",
+  "updates.current.about": "내려받을 것도 대기 중인 패키지도 없습니다.",
   "updates.done": "업데이트 완료",
   "updates.downloading": "새 버전 다운로드 중",
   "updates.empty": "업데이트의 각 단계가 여기에 표시됩니다",

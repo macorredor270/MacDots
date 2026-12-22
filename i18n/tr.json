@@ -472,6 +472,7 @@
   "updates.checking": "Denetleniyor...",
   "updates.copy": "Günlüğü kopyala",
   "updates.current": "Güncelsin",
+  "updates.current.about": "İndirilecek bir şey de bekleyen paket de yok.",
   "updates.done": "Güncelleme tamamlandı",
   "updates.downloading": "Yeni sürüm indiriliyor",
   "updates.empty": "Güncellemenin her adımı burada görünecek",

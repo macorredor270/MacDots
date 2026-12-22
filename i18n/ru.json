@@ -472,6 +472,7 @@
   "updates.checking": "Проверка...",
   "updates.copy": "Копировать журнал",
   "updates.current": "У вас последняя версия",
+  "updates.current.about": "Нечего скачивать, и нет ожидающих пакетов.",
   "updates.done": "Обновление завершено",
   "updates.downloading": "Загрузка новой версии",
   "updates.empty": "Здесь будет виден каждый шаг обновления",

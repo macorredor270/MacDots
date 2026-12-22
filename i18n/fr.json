@@ -472,6 +472,7 @@
   "updates.checking": "Vérification...",
   "updates.copy": "Copier le journal",
   "updates.current": "Vous êtes à jour",
+  "updates.current.about": "Rien à télécharger et aucun paquet en attente.",
   "updates.done": "Mise à jour terminée",
   "updates.downloading": "Téléchargement de la nouvelle version",
   "updates.empty": "Chaque étape de la mise à jour s'affichera ici",

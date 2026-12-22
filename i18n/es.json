@@ -472,6 +472,7 @@
   "updates.checking": "Comprobando...",
   "updates.copy": "Copiar registro",
   "updates.current": "Estás al día",
+  "updates.current.about": "No hay nada que descargar ni paquetes pendientes.",
   "updates.done": "Actualización terminada",
   "updates.downloading": "Descargando la versión nueva",
   "updates.empty": "Aquí verás cada paso de la actualización",

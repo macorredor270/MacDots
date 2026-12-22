@@ -16,6 +16,7 @@ Singleton {
     readonly property int packages: news?.packages ?? 0
     readonly property int pending: packages + (latest ? 1 : 0)
     readonly property var totals: progress?.totals ?? null
+    readonly property bool upToDate: (news?.reachable ?? false) && !pending && !news.unfinished
     readonly property real percent: !progress ? 0 : !running ? 100 : Math.min(95, progress.steps.length / expectedSteps * 100)
     readonly property string headline: {
         if (running)

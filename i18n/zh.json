@@ -472,6 +472,7 @@
   "updates.checking": "检查中...",
   "updates.copy": "复制日志",
   "updates.current": "已是最新",
+  "updates.current.about": "没有可下载的内容，也没有待更新的软件包。",
   "updates.done": "更新完成",
   "updates.downloading": "正在下载新版本",
   "updates.empty": "更新的每一步都会显示在这里",
