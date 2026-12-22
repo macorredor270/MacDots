@@ -34,6 +34,7 @@ Rectangle {
 
         anchors.centerIn: parent
         color: root.primary ? Colors.actionText : Colors.text
+        width: Math.min(implicitWidth, root.width - Metrics.space3 * 2)
         font.pixelSize: Typography.small
     }
 
