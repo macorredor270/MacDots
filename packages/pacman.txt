@@ -109,6 +109,7 @@ gdk-pixbuf2
 mpv
 zathura
 zathura-pdf-mupdf
+tesseract-data-eng   # lo pide mupdf; sin elegirlo, pacman pone el afrikáans
 zathura-cb
 zathura-djvu
 file-roller

@@ -452,6 +452,10 @@ pub fn fase_paquetes(ctx: &mut Ctx) {
         ));
         return;
     }
+    // Unattended, pacman would pick jack2; one that is already there stays, they conflict.
+    if !crate::context::command_ok("pacman", &["-T", "jack"]) {
+        lista.push("pipewire-jack".into());
+    }
     let multilib = crate::context::multilib_activo();
     if !ctx.es_vm {
         if ctx.cpu_amd {
