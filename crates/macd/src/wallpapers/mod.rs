@@ -111,7 +111,8 @@ pub fn restore() -> Event {
                 }
             }
         }
-        Ok(theme::event())
+        // 1.x or a new install may have left other colours in the programs.
+        current().map_or_else(|| Ok(theme::event()), |image| theme::change(&image))
     };
     put().unwrap_or_else(|message| Event::Error { message })
 }

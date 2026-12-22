@@ -6,7 +6,12 @@ pub fn home() -> Option<PathBuf> {
 
 /// `$XDG_CONFIG_HOME/macdots`, or `~/.config/macdots`.
 pub fn config_dir() -> Option<PathBuf> {
-    Some(xdg("XDG_CONFIG_HOME", ".config")?.join("macdots"))
+    Some(config_home()?.join("macdots"))
+}
+
+/// Where the other programs keep theirs.
+pub fn config_home() -> Option<PathBuf> {
+    xdg("XDG_CONFIG_HOME", ".config")
 }
 
 /// Shared with 1.x and its `fondo` command, so both see the same wallpaper.

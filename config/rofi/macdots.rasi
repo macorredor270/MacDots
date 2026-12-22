@@ -1,0 +1,115 @@
+* {
+    surface:       #101014f0;
+    accent:        #5aa9e6;
+}
+
+// Here and not below: `highlight` takes no variables, so macd writes it too.
+element-text {
+    highlight: bold #5aa9e6;
+}
+
+// Written by macd with the colours of the wallpaper.
+?import "macdots-colors.rasi"
+
+* {
+    field:         #0000005c;
+    hover:         #ffffff12;
+    border-soft:   #ffffff17;
+    border-strong: #ffffff38;
+    text:          #ededed;
+    text-muted:    #a0a0a6;
+    text-faint:    #6c6c74;
+
+    font: "Inter 11.5";
+    background-color: transparent;
+    text-color: @text-muted;
+    margin: 0;
+    padding: 0;
+    spacing: 0;
+}
+
+window {
+    transparency: "real";
+    location: center;
+    width: 600px;
+    padding: 12px;
+    background-color: @surface;
+    border: 1px solid;
+    border-color: @border-soft;
+    border-radius: 14px;
+}
+
+mainbox {
+    spacing: 10px;
+    children: [ "inputbar", "listview" ];
+}
+
+inputbar {
+    padding: 11px 14px;
+    spacing: 12px;
+    background-color: @field;
+    border: 1px solid;
+    border-color: @border-soft;
+    border-radius: 9px;
+    children: [ "textbox-search", "entry", "num-filtered-rows" ];
+}
+
+// Symbols instead of words: nothing to translate.
+textbox-search {
+    str: "";
+    expand: false;
+    font: "JetBrainsMono Nerd Font Propo 11.5";
+    text-color: @text-faint;
+    vertical-align: 0.5;
+}
+
+entry {
+    text-color: @text;
+    cursor-color: @accent;
+    vertical-align: 0.5;
+}
+
+num-filtered-rows {
+    expand: false;
+    text-color: @text-faint;
+    vertical-align: 0.5;
+}
+
+listview {
+    columns: 1;
+    lines: 8;
+    spacing: 2px;
+    cycle: true;
+    scrollbar: false;
+    // When it resizes itself, rofi leaves one row without drawing.
+    fixed-height: true;
+}
+
+element {
+    padding: 9px 12px;
+    spacing: 12px;
+    border: 1px solid;
+    border-color: transparent;
+    border-radius: 9px;
+}
+
+element normal.active,
+element alternate.active {
+    text-color: @text;
+}
+
+element selected {
+    background-color: @hover;
+    text-color: @text;
+    border-color: @border-strong;
+}
+
+element-icon {
+    size: 24px;
+    vertical-align: 0.5;
+}
+
+element-text {
+    text-color: inherit;
+    vertical-align: 0.5;
+}
