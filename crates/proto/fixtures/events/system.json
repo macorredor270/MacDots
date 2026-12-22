@@ -1,0 +1,1 @@
+{"type": "system", "os": "Arch Linux", "kernel": "7.3.9", "compositor": "Hyprland 0.57.2", "processor": "AMD Ryzen 5 5600", "graphics": "GeForce RTX 3050", "memory": 33500000000, "commit": "abc1234", "project": "/home/ana/MacDots", "changes": ["abc1234 · feat: uno"], "failures": ["login: no pude copiar"]}

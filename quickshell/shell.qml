@@ -9,8 +9,11 @@ import qs.modules.passwords
 import qs.modules.photo
 import qs.modules.popovers
 import qs.modules.settings
+import qs.modules.setup
 import qs.modules.taskmanager
+import qs.modules.updater
 import qs.modules.wallpapers
+import qs.modules.welcome
 import qs.services
 
 ShellRoot {
@@ -38,6 +41,10 @@ ShellRoot {
 
     CrashReports {}
 
+    UpdateCheck {}
+
+    Start {}
+
     SettingsWindow {}
 
     WallpapersWindow {}
@@ -45,6 +52,12 @@ ShellRoot {
     TaskManagerWindow {}
 
     PhotoWindow {}
+
+    UpdaterWindow {}
+
+    WelcomeWindow {}
+
+    SetupWindow {}
 
     Polkit {}
 

@@ -97,6 +97,17 @@ actualizar
 termina_bien
 comprobar "guarda el conflicto en un parche" sh -c 'cat "$1"/*/mis-cambios.patch | grep -q principal' _ "$HOME/.macdots-apartados"
 
+echo "copia que no salió de ese repositorio"
+preparar ajena
+rm -rf "$equipo/.git"
+git init -q -b main "$equipo"
+git -C "$equipo" remote add origin "$dev"
+git -C "$equipo" add -A
+autor -C "$equipo" commit -qm ajena
+actualizar
+comprobar "no la cambia por otra" sh -c '[ "$(git -C "$1" log -1 --format=%s)" = ajena ]' _ "$equipo"
+comprobar "ejecuta el instalador" test -f "$caso/instalado"
+
 echo "sin conexión"
 preparar sinred
 git -C "$equipo" remote set-url origin "$caso/no-existe"

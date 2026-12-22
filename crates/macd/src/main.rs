@@ -18,6 +18,7 @@ mod settings;
 mod theme;
 mod updates;
 mod wallpapers;
+mod welcome;
 
 use std::{env, io};
 

@@ -37,6 +37,7 @@ ColumnLayout {
                 font.pixelSize: Typography.small
                 text: root.about
                 visible: text !== ""
+                wrapMode: Text.Wrap
             }
         }
 

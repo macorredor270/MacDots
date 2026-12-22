@@ -1,0 +1,1 @@
+{"type": "update_progress", "running": true, "failed": false, "changed": false, "steps": [{"title": "Paquetes", "state": "warning", "done": 3, "notes": [{"text": "falta uno", "bad": false}]}], "activity": "actualizando el sistema", "totals": {"ok": 3, "warnings": 1, "failures": 0}, "lines": ["  AVISO  falta uno"]}

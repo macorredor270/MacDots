@@ -126,8 +126,18 @@ pub enum Request {
     DimForSaving {
         on: bool,
     },
-    GetChat,
+    /// The server and the packages, so it takes a while.
     GetUpdates,
+    /// Sends `UpdateProgress` with each line; the answer is the last one.
+    StartUpdate,
+    /// Only at the start: it counts as having seen it.
+    GetWelcome,
+    /// With `setup`, the assistant is over.
+    MarkWelcome {
+        setup: bool,
+    },
+    GetSystem,
+    GetChat,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -241,9 +251,42 @@ pub enum Event {
         curve: Vec<f64>,
     },
     Updates {
+        current: String,
+        /// The new version, if there is one.
         latest: Option<String>,
+        reachable: bool,
+        /// Those of the system that have a newer version.
         packages: u32,
-        crash_reports: u32,
+        /// The last one was interrupted.
+        unfinished: bool,
+    },
+    UpdateProgress {
+        running: bool,
+        failed: bool,
+        /// There is another version: the shell has to restart.
+        changed: bool,
+        steps: Vec<Step>,
+        activity: String,
+        totals: Option<Totals>,
+        /// Those written since the previous one.
+        lines: Vec<String>,
+    },
+    Welcome {
+        open: Option<Opening>,
+    },
+    System {
+        os: String,
+        kernel: String,
+        compositor: String,
+        processor: String,
+        graphics: String,
+        memory: u64,
+        commit: String,
+        project: String,
+        /// The latest of MacDots, the newest first.
+        changes: Vec<String>,
+        /// What the installer could not do.
+        failures: Vec<String>,
     },
     Error {
         message: String,
@@ -296,6 +339,45 @@ pub enum Level {
     Ok,
     Warning,
     Error,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Opening {
+    Setup,
+    News,
+    Help,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Step {
+    /// Empty: the download.
+    pub title: String,
+    pub state: StepState,
+    pub done: u32,
+    pub notes: Vec<Note>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StepState {
+    Running,
+    Done,
+    Warning,
+    Failed,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Note {
+    pub text: String,
+    pub bad: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Totals {
+    pub ok: u32,
+    pub warnings: u32,
+    pub failures: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -392,7 +474,7 @@ mod tests {
 
     #[test]
     fn fixtures_match_the_types() {
-        assert_eq!(round_trip::<Request>("requests"), 44);
-        assert_eq!(round_trip::<Event>("events"), 21);
+        assert_eq!(round_trip::<Request>("requests"), 48);
+        assert_eq!(round_trip::<Event>("events"), 24);
     }
 }

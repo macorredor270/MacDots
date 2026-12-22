@@ -10,14 +10,18 @@ Singleton {
     // Kept while the shell runs, to reopen where it was.
     property string settingsPage: "desktop"
 
+    property string welcomePage: "home"
+    property int setupStep
+
     property string photo
     property string previous
 
     function choosePhoto(): void {
         Files.choose(I18n.tr("lock.face.choose"), Files.images, path => {
+            const opener = current;
             photo = path;
-            previous = current;
             show("photo");
+            previous = opener;
         });
     }
 
@@ -30,6 +34,7 @@ Singleton {
     function show(name: string): void {
         Popovers.close();
         screen = Screens.focused;
+        previous = "";
         current = name;
     }
 
@@ -40,6 +45,11 @@ Singleton {
     function showSettings(page: string): void {
         settingsPage = page;
         show("settings");
+    }
+
+    function showWelcome(page: string): void {
+        welcomePage = page;
+        show("welcome");
     }
 
     function toggleSettings(page: string): void {

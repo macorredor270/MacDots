@@ -42,6 +42,11 @@ descargar() {
     echo "> Tu copia va por delante de GitHub: no hay nada que descargar."
     return
   fi
+  # Una copia que no salió de ese repositorio: seguirlo cambiaría el proyecto entero.
+  if ! g merge-base HEAD "$nuevo" >/dev/null; then
+    echo "> Tu copia no viene de ese repositorio: la aplico tal cual."
+    return
+  fi
   # Tus commits no se pierden: quedan en una rama y la copia sigue a GitHub.
   if ! g merge-base --is-ancestor HEAD "$nuevo"; then
     rama=respaldo-$(date +%Y%m%d-%H%M%S)

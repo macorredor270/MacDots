@@ -8,7 +8,7 @@ use macdots_proto::message::{Event, Request};
 
 use crate::{
     admin, chat, desktop, diagnostics, equalizer, metrics::Sampler, monitors, network, processes,
-    reports, settings, theme, updates, wallpapers,
+    reports, settings, theme, updates, wallpapers, welcome,
 };
 
 const FIRST_SAMPLE: Duration = Duration::from_millis(250);
@@ -51,7 +51,9 @@ pub fn answer_requests(input: impl BufRead) -> io::Result<()> {
                     | Request::StyleLogin
                     | Request::SetFace { .. }
                     | Request::GetDiagnostics
-                    | Request::GetMachines),
+                    | Request::GetMachines
+                    | Request::GetUpdates
+                    | Request::StartUpdate),
                 ) => {
                     scope.spawn(|| {
                         if let Err(error) = send(&answer(request)) {
@@ -141,5 +143,9 @@ fn answer(request: Request) -> Event {
         Request::DimForSaving { on } => desktop::brightness::dim(on),
         Request::GetChat => chat::event(),
         Request::GetUpdates => updates::event(),
+        Request::StartUpdate => updates::run(),
+        Request::GetWelcome => welcome::event(),
+        Request::MarkWelcome { setup } => welcome::seen(setup),
+        Request::GetSystem => welcome::system(),
     }
 }

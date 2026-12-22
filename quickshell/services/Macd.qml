@@ -28,6 +28,11 @@ Singleton {
     // `{ machines }` once asked; null inside if the server does not answer.
     property var machines: null
     property string version
+    property var updates: null
+    // The update that is running, or how the last one ended.
+    property var updateProgress: null
+    property var welcome: null
+    property var system: null
 
     // Colours are in `Colors`; here, the image they come from.
     property string wallpaper
@@ -124,6 +129,18 @@ Singleton {
             break;
         case "machines":
             machines = event;
+            break;
+        case "updates":
+            updates = event;
+            break;
+        case "update_progress":
+            updateProgress = event;
+            break;
+        case "welcome":
+            welcome = event;
+            break;
+        case "system":
+            system = event;
             break;
         case "pong":
             version = event.version;

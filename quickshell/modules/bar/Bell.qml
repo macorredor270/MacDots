@@ -7,7 +7,7 @@ Island {
 
         Stat {
             icon: "bell"
-            text: Notifications.all.length || ""
+            text: Notifications.all.length + Updates.pending || ""
         }
     }
 }

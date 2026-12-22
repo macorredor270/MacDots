@@ -4,13 +4,15 @@ import Quickshell.Wayland
 import qs.services
 import qs.theme
 
-// Centred window over a dimmed desktop. Escape or a click outside closes it.
+// Centred window over a dimmed desktop. Escape or a click outside goes back.
 PanelWindow {
     id: root
 
     default property alias content: card.data
     property int preferredWidth: 900
     property int preferredHeight: 600
+    // A click outside must not lose something half done.
+    property bool closesOutside: true
 
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
     WlrLayershell.layer: WlrLayer.Overlay
@@ -30,7 +32,9 @@ PanelWindow {
     MouseArea {
         anchors.fill: parent
 
-        onClicked: Windows.close()
+        enabled: root.closesOutside
+
+        onClicked: Windows.back()
     }
 
     FocusScope {
@@ -39,7 +43,7 @@ PanelWindow {
         height: Math.min(root.preferredHeight, root.height - Metrics.space4 * 4)
         width: Math.min(root.preferredWidth, root.width - Metrics.space4 * 2)
 
-        Keys.onEscapePressed: Windows.close()
+        Keys.onEscapePressed: Windows.back()
 
         Card {
             id: card

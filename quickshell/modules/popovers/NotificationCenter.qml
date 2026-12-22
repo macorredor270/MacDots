@@ -26,10 +26,48 @@ ColumnLayout {
         }
     }
 
+    Rectangle {
+        id: card
+
+        Layout.fillWidth: true
+        border.color: Colors.border
+        color: Colors.subtle
+        implicitHeight: update.implicitHeight + Metrics.space3 * 2
+        radius: Metrics.radius
+        visible: Updates.pending > 0 || Updates.running
+
+        ColumnLayout {
+            id: update
+
+            anchors.fill: parent
+            anchors.margins: Metrics.space3
+            spacing: Metrics.space2
+
+            Label {
+                Layout.fillWidth: true
+                text: Updates.latest || Updates.running ? Updates.headline : I18n.tr("updates.pending")
+            }
+
+            Label {
+                Layout.fillWidth: true
+                color: Colors.textMuted
+                font.pixelSize: Typography.small
+                text: I18n.tr("updates.packages", Updates.packages)
+                visible: Updates.packages > 0
+            }
+
+            TextButton {
+                text: I18n.tr("updates.open")
+
+                onClicked: Windows.show("updater")
+            }
+        }
+    }
+
     Label {
         color: Colors.textMuted
         text: I18n.tr("notifications.empty")
-        visible: Notifications.all.length === 0
+        visible: Notifications.all.length === 0 && !card.visible
     }
 
     ListView {
