@@ -5,7 +5,10 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::settings::Settings;
+use crate::{
+    chat::{Chat, Message as ChatMessage, Notice},
+    settings::Settings,
+};
 
 /// Of the equalizer: 60, 95 and 250 Hz, 1, 3.2 and 10 kHz.
 pub const BANDS: usize = 6;
@@ -138,6 +141,46 @@ pub enum Request {
     },
     GetSystem,
     GetChat,
+    /// The conversation on screen; none with the window closed.
+    ViewChat {
+        conversation: Option<String>,
+    },
+    /// This one and the next ones answer with `ChatDone`.
+    SendChat {
+        to: String,
+        text: String,
+    },
+    EditChat {
+        number: u64,
+        text: String,
+    },
+    SendChatFile {
+        to: String,
+        path: String,
+    },
+    /// The files or the picture of the clipboard.
+    PasteChat {
+        to: String,
+    },
+    /// Answers with where it was left.
+    DownloadChat {
+        number: u64,
+    },
+    BlockChat {
+        uid: String,
+        on: bool,
+    },
+    ReportChat {
+        number: u64,
+    },
+    TypingChat {
+        to: String,
+    },
+    /// Until those seconds since 1970, 0 for ever, nothing to hear it again. Answers with `Chat`.
+    MuteChat {
+        conversation: String,
+        until: Option<u64>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -238,8 +281,29 @@ pub enum Event {
     Machines {
         machines: Option<Vec<Machine>>,
     },
-    Chat {
-        enabled: bool,
+    Chat(Chat),
+    /// All of them, when it connects.
+    ChatMessages {
+        messages: Vec<ChatMessage>,
+    },
+    /// A new one, or another version of one that was there.
+    ChatMessage {
+        message: ChatMessage,
+        new: bool,
+    },
+    ChatRemoved {
+        numbers: Vec<u64>,
+    },
+    ChatTyping {
+        uid: String,
+        to: String,
+    },
+    /// How a request ended. The server can also refuse the account (`connect`).
+    ChatDone {
+        action: String,
+        ok: bool,
+        notice: Option<Notice>,
+        path: Option<String>,
     },
     Equalizer {
         on: bool,
@@ -474,7 +538,7 @@ mod tests {
 
     #[test]
     fn fixtures_match_the_types() {
-        assert_eq!(round_trip::<Request>("requests"), 48);
-        assert_eq!(round_trip::<Event>("events"), 24);
+        assert_eq!(round_trip::<Request>("requests"), 58);
+        assert_eq!(round_trip::<Event>("events"), 29);
     }
 }

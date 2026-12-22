@@ -31,10 +31,15 @@ fn main() -> io::Result<()> {
         return bus::answer_requests(io::stdin().lock());
     }
     bus::start_metrics()?;
-    for result in [settings::start(), monitors::apply_saved()] {
+    for result in [
+        settings::start(),
+        monitors::apply_saved(),
+        desktop::launcher::pin(),
+    ] {
         if let Err(message) = result {
             bus::send(&Event::Error { message })?;
         }
     }
+    chat::start();
     bus::answer_requests(io::stdin().lock())
 }

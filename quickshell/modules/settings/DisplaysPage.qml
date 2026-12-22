@@ -74,6 +74,35 @@ Page {
                 text: I18n.tr("displays.mode")
             }
 
+            SettingRow {
+                about: I18n.tr("displays.exact.about", Displays.minSize, Displays.maxSize)
+                title: I18n.tr("displays.exact")
+
+                Field {
+                    id: exact
+
+                    readonly property string mode: Displays.parse(text, monitor.modelData.modes)
+
+                    function apply(): void {
+                        if (mode && mode !== monitor.modelData.mode)
+                            Displays.change(monitor.modelData.name, mode, monitor.modelData.scale);
+                    }
+
+                    implicitWidth: 170
+                    placeholder: "1920x1080@60"
+
+                    onAccepted: apply()
+                    onCancelled: Windows.close()
+                }
+
+                TextButton {
+                    enabled: exact.mode !== ""
+                    text: I18n.tr("common.apply")
+
+                    onClicked: exact.apply()
+                }
+            }
+
             ListView {
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.min(contentHeight, 192)

@@ -31,7 +31,18 @@ Singleton {
         previous = "";
     }
 
+    // A window like those of the applications: the others have to leave.
+    function showChat(conversation: string): void {
+        Popovers.close();
+        close();
+        Chat.open(conversation);
+    }
+
     function show(name: string): void {
+        if (name === "chat") {
+            showChat("");
+            return;
+        }
         Popovers.close();
         screen = Screens.focused;
         previous = "";
@@ -60,7 +71,9 @@ Singleton {
     }
 
     function toggle(name: string): void {
-        if (current === name)
+        if (name === "chat" && Chat.shown)
+            Chat.close();
+        else if (current === name)
             close();
         else
             show(name);

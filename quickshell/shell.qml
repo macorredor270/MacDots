@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.modules.bar
+import qs.modules.chat
 import qs.modules.desktop
 import qs.modules.notifications
 import qs.modules.osd
@@ -43,6 +44,8 @@ ShellRoot {
 
     UpdateCheck {}
 
+    ChatNotices {}
+
     Start {}
 
     SettingsWindow {}
@@ -54,6 +57,8 @@ ShellRoot {
     PhotoWindow {}
 
     UpdaterWindow {}
+
+    ChatWindow {}
 
     WelcomeWindow {}
 

@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Services.Mpris
+import Quickshell.Services.Pipewire
 import qs.services
 import qs.theme
 import qs.utils
@@ -13,8 +14,23 @@ ColumnLayout {
     readonly property MprisPlayer player: Players.current
     readonly property bool timed: (player?.lengthSupported && player.positionSupported && player.length > 0) ?? false
 
+    // Some browsers do not let MPRIS touch the volume, but PipeWire has their sound.
+    readonly property PwNode stream: {
+        const name = (player?.desktopEntry || player?.identity || "").toLowerCase();
+        if (!name || player.volumeSupported)
+            return null;
+        return Audio.streams.find(stream => {
+            const own = stream.name.toLowerCase();
+            return own && (own.includes(name) || name.includes(own));
+        }) ?? null;
+    }
+
     spacing: Metrics.space3
     width: 320
+
+    PwObjectTracker {
+        objects: root.stream ? [root.stream] : []
+    }
 
     // MPRIS does not announce the position while it advances.
     Timer {
@@ -72,12 +88,24 @@ ColumnLayout {
             Image {
                 id: art
 
+                // The picture of the track; otherwise the one of the web that plays it, or of the application.
+                readonly property string site: String(root.player?.metadata["xesam:url"] ?? "").match(/^https?:\/\/[^\/?#@]+(?=[\/?#]|$)/i)?.[0] ?? ""
+                readonly property var sources: [root.player?.trackArtUrl ?? "", ...(site ? [`${site}/apple-touch-icon.png`, `${site}/favicon.ico`] : []), Players.icon].filter(source => source)
+                readonly property string wanted: sources.join("\n")
+                property int attempt
+
                 anchors.fill: parent
                 anchors.margins: 1
                 asynchronous: true
                 fillMode: Image.PreserveAspectCrop
-                source: root.player ? root.player.trackArtUrl : ""
+                source: sources[attempt] ?? ""
                 sourceSize: Qt.size(128, 128)
+
+                onStatusChanged: {
+                    if (status === Image.Error)
+                        Qt.callLater(() => attempt++);
+                }
+                onWantedChanged: attempt = 0
             }
         }
 
@@ -224,7 +252,7 @@ ColumnLayout {
 
     RowLayout {
         spacing: Metrics.space2
-        visible: root.player?.volumeSupported ?? false
+        visible: (root.player?.volumeSupported ?? false) || (root.stream?.ready ?? false)
 
         Icon {
             name: "vol"
@@ -233,11 +261,16 @@ ColumnLayout {
 
         Slider {
             Layout.fillWidth: true
-            enabled: root.player?.canControl ?? false
+            enabled: root.stream !== null || (root.player?.canControl ?? false)
             label: I18n.tr("audio.volume")
-            value: (root.player?.volume ?? 0) * 100
+            value: root.stream ? Units.volumeToPercent(root.stream.audio?.volume ?? 0) : (root.player?.volume ?? 0) * 100
 
-            onMoved: value => root.player.volume = value / 100
+            onMoved: value => {
+                if (root.stream)
+                    root.stream.audio.volume = Units.percentToVolume(value);
+                else
+                    root.player.volume = value / 100;
+            }
         }
     }
 }

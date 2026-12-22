@@ -3,7 +3,7 @@ use std::{env, fs, io, path::Path, time::UNIX_EPOCH};
 use macdots_proto::{message::Event, paths, settings::Settings};
 use serde_json::{Map, Value};
 
-use crate::{desktop::idle, files};
+use crate::{chat, desktop::idle, files};
 
 mod face;
 mod hyprland;
@@ -46,7 +46,11 @@ pub fn set(patch: &Map<String, Value>) -> Event {
 }
 
 pub fn set_face(path: &str, x: f64, y: f64, side: f64) -> Event {
-    answer(face::set(Path::new(path), x, y, side).and_then(|()| load()))
+    let saved = face::set(Path::new(path), x, y, side);
+    if saved.is_ok() {
+        chat::face_changed();
+    }
+    answer(saved.and_then(|()| load()))
 }
 
 pub fn reset(keys: &[String]) -> Event {
@@ -102,6 +106,11 @@ fn save(current: &Settings, mut next: Settings) -> Result<Settings, String> {
     hyprland::apply(Some(current), &next)?;
     if (next.idle_off_min, next.idle_lock_min) != (current.idle_off_min, current.idle_lock_min) {
         idle::apply(&next)?;
+    }
+    if (next.community, &next.nick, &next.frase)
+        != (current.community, &current.nick, &current.frase)
+    {
+        chat::settings_changed();
     }
     Ok(next)
 }

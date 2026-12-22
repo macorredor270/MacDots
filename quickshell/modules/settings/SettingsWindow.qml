@@ -59,6 +59,10 @@ LazyLoader {
                         icon: "shield"
                     },
                     {
+                        id: "community",
+                        icon: "chat"
+                    },
+                    {
                         id: "diagnostics",
                         icon: "pulse"
                     },

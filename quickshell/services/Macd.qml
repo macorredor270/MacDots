@@ -145,6 +145,14 @@ Singleton {
         case "pong":
             version = event.version;
             break;
+        case "chat":
+        case "chat_messages":
+        case "chat_message":
+        case "chat_removed":
+        case "chat_typing":
+        case "chat_done":
+            Chat.receive(event);
+            break;
         case "error":
             console.error("macd:", event.message);
             break;

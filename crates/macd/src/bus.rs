@@ -53,7 +53,15 @@ pub fn answer_requests(input: impl BufRead) -> io::Result<()> {
                     | Request::GetDiagnostics
                     | Request::GetMachines
                     | Request::GetUpdates
-                    | Request::StartUpdate),
+                    | Request::StartUpdate
+                    | Request::SendChat { .. }
+                    | Request::EditChat { .. }
+                    | Request::SendChatFile { .. }
+                    | Request::PasteChat { .. }
+                    | Request::DownloadChat { .. }
+                    | Request::BlockChat { .. }
+                    | Request::ReportChat { .. }
+                    | Request::TypingChat { .. }),
                 ) => {
                     scope.spawn(|| {
                         if let Err(error) = send(&answer(request)) {
@@ -142,6 +150,19 @@ fn answer(request: Request) -> Event {
         Request::GetMachines => reports::machines(),
         Request::DimForSaving { on } => desktop::brightness::dim(on),
         Request::GetChat => chat::event(),
+        Request::ViewChat { conversation } => chat::view(conversation),
+        Request::SendChat { to, text } => chat::send(&to, &text),
+        Request::EditChat { number, text } => chat::edit(number, &text),
+        Request::SendChatFile { to, path } => chat::send_file(&to, &path),
+        Request::PasteChat { to } => chat::paste(&to),
+        Request::DownloadChat { number } => chat::download(number),
+        Request::BlockChat { uid, on } => chat::block(&uid, on),
+        Request::ReportChat { number } => chat::report(number),
+        Request::TypingChat { to } => chat::typing(&to),
+        Request::MuteChat {
+            conversation,
+            until,
+        } => chat::mute(conversation, until),
         Request::GetUpdates => updates::event(),
         Request::StartUpdate => updates::run(),
         Request::GetWelcome => welcome::event(),
