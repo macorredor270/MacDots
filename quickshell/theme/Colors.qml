@@ -10,14 +10,28 @@ QtObject {
     // Almost solid surfaces.
     property bool opaque
 
-    readonly property color surface: Qt.alpha(tint, opaque ? 0.99 : 0.94)
-    readonly property color card: Qt.alpha(tint, opaque ? 1 : 0.98)
+    // A new wallpaper takes the colours over instead of switching them.
+    Behavior on tint {
+        ColorAnimation {
+            duration: Motion.reduced ? 0 : 400
+        }
+    }
+    Behavior on accent {
+        ColorAnimation {
+            duration: Motion.reduced ? 0 : 400
+        }
+    }
+
+    // The wallpaper is felt in every surface; grey wallpapers stay neutral.
+    readonly property color ground: monochrome ? tint : Qt.tint(tint, Qt.alpha(accent, 0.1))
+    readonly property color surface: Qt.alpha(ground, opaque ? 0.99 : 0.92)
+    readonly property color card: Qt.alpha(ground, opaque ? 1 : 0.97)
     readonly property color subtle: "#0affffff"
     readonly property color field: "#5c000000"
     readonly property color track: "#1fffffff"
     readonly property color hover: "#12ffffff"
     readonly property color pressed: "#1fffffff"
-    readonly property color border: "#17ffffff"
+    readonly property color border: monochrome ? "#14ffffff" : Qt.alpha(accent, 0.16)
     readonly property color borderStrong: "#38ffffff"
     readonly property color scrim: "#99000000"
 

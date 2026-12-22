@@ -30,7 +30,8 @@ Singleton {
     }
 
     function body(note: Notification): string {
-        return note.body.replace(/<[^>]*>/g, "");
+        // The home folder says nothing and takes a whole line.
+        return note.body.replace(/<[^>]*>/g, "").split(`${Quickshell.env("HOME")}/`).join("~/");
     }
 
     function dismiss(id: int): void {

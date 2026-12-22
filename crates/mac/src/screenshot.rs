@@ -75,10 +75,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
     }
     if util::has("notify-send") {
         let _ = Command::new("notify-send")
-            .arg("-i")
+            .args(["-a", "MacDots", "-i"])
             .arg(&file)
             .arg("Captura guardada")
-            .arg(&file)
+            .arg(file.file_name().unwrap_or_default())
             .status();
     }
     Ok(())

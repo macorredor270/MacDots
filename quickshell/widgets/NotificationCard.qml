@@ -43,12 +43,13 @@ Card {
 
         Image {
             Layout.alignment: Qt.AlignTop
-            Layout.preferredHeight: 36
-            Layout.preferredWidth: 36
+            Layout.preferredHeight: 48
+            Layout.preferredWidth: 48
             asynchronous: true
-            fillMode: Image.PreserveAspectFit
+            clip: true
+            fillMode: Image.PreserveAspectCrop
             source: root.picture
-            sourceSize: Qt.size(72, 72)
+            sourceSize.height: 96
             visible: root.picture !== ""
         }
 

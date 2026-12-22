@@ -54,7 +54,7 @@ Row {
                 id: dot
 
                 anchors.verticalCenter: parent.verticalCenter
-                color: button.current ? Colors.text : button.occupied ? Colors.textMuted : Colors.textFaint
+                color: button.current ? Colors.action : button.occupied ? Colors.textMuted : Colors.textFaint
                 height: 6
                 radius: 3
                 width: button.current ? 20 : 6
