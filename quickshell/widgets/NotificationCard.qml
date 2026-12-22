@@ -10,18 +10,20 @@ Card {
     id: root
 
     required property Notification note
-    readonly property bool critical: note.urgency === NotificationUrgency.Critical
-    readonly property var actions: note.actions.filter(action => action.identifier !== "default" && action.text)
+    readonly property bool critical: note?.urgency === NotificationUrgency.Critical
+    readonly property var actions: (note?.actions ?? []).filter(action => action.identifier !== "default" && action.text)
     readonly property string picture: {
         // An icon by its name, which may be missing from the theme.
-        const named = note.image.match(/^image:\/\/icon\/([^/?]+)$/);
+        if (!note)
+            return "";
+        const named = note?.image.match(/^image:\/\/icon\/([^/?]+)$/);
         if (named)
             return Quickshell.iconPath(named[1], true);
-        if (note.image)
-            return note.image;
-        if (/^(\/|file:)/.test(note.appIcon))
-            return note.appIcon.replace(/^\//, "file:///");
-        return note.appIcon ? Quickshell.iconPath(note.appIcon, true) : "";
+        if (note?.image)
+            return note?.image;
+        if (/^(\/|file:)/.test(note?.appIcon))
+            return note?.appIcon.replace(/^\//, "file:///");
+        return note?.appIcon ? Quickshell.iconPath(note?.appIcon, true) : "";
     }
 
     border.color: critical ? Colors.critical : Colors.border
@@ -60,14 +62,14 @@ Card {
                     Layout.maximumWidth: 180
                     color: Colors.textFaint
                     font.pixelSize: Typography.caption
-                    text: root.note.appName || I18n.tr("notifications.system")
+                    text: root.note?.appName || I18n.tr("notifications.system")
                 }
 
                 Label {
                     Layout.fillWidth: true
                     color: Colors.textFaint
                     font.pixelSize: Typography.caption
-                    text: Notifications.arrival(root.note)
+                    text: root.note ? Notifications.arrival(root.note) : ""
                 }
 
                 IconButton {
@@ -84,7 +86,7 @@ Card {
                 Layout.fillWidth: true
                 font.weight: Font.DemiBold
                 maximumLineCount: 2
-                text: root.note.summary
+                text: root.note?.summary ?? ""
                 wrapMode: Text.Wrap
             }
 
@@ -94,7 +96,7 @@ Card {
                 font.pixelSize: Typography.small
                 font.weight: Font.Normal
                 maximumLineCount: 4
-                text: Notifications.body(root.note)
+                text: root.note ? Notifications.body(root.note) : ""
                 visible: text !== ""
                 wrapMode: Text.Wrap
             }

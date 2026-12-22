@@ -23,6 +23,8 @@ const LINKS: [&str; 4] = [
 ];
 const SESSION: [&str; 2] = ["hypridle", "wl-paste"];
 const OUTDATED_QT: &str = "Quickshell was built against Qt";
+/// Said on every computer without them: nothing is broken.
+const HARMLESS: [&str; 2] = ["UPower", "Failed to register with host portal"];
 
 pub fn event() -> Event {
     let checks: [fn() -> Vec<Check>; 8] = [
@@ -186,6 +188,16 @@ fn read_lossy(path: &Path) -> Option<String> {
 
 /// The mismatch of Qt has a check of its own: it is solved by updating a package.
 fn read_log(text: &str) -> (bool, usize) {
+    // The log keeps older sessions: only what happened since the bar last started counts.
+    let start = text
+        .match_indices("Launching config:")
+        .filter(|(at, _)| {
+            let line = text[*at..].lines().next().unwrap_or_default();
+            line.contains("shell.qml")
+        })
+        .last()
+        .map_or(0, |(at, _)| at);
+    let text = &text[start..];
     let warnings = text
         .lines()
         .filter(|line| {
@@ -194,6 +206,7 @@ fn read_log(text: &str) -> (bool, usize) {
                 .any(|mark| line.contains(mark))
         })
         .filter(|line| !line.contains(OUTDATED_QT))
+        .filter(|line| !HARMLESS.iter().any(|known| line.contains(known)))
         .count();
     (text.contains(OUTDATED_QT), warnings)
 }
@@ -221,5 +234,7 @@ mod tests {
                    \x1b[31m ERROR\x1b[0m qml: macd: no\n";
         assert_eq!(super::read_log(log), (true, 1));
         assert_eq!(super::read_log("  INFO: x\n"), (false, 0));
+        let old = " ERROR old\n INFO: Launching config: \"q/shell.qml\"\n WARN quickshell.dbus: UPower\n";
+        assert_eq!(super::read_log(old), (false, 0));
     }
 }

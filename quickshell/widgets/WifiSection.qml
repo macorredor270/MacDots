@@ -31,10 +31,10 @@ ColumnLayout {
             ListRow {
                 required property WifiNetwork modelData
 
-                marked: modelData.connected
-                meta: modelData.stateChanging ? I18n.tr("wifi.connecting") : `${Math.round(modelData.signalStrength * 100)}%`
-                text: modelData.name
-                trailingIcon: Wifi.needsPassword(modelData) ? "lock" : ""
+                marked: modelData?.connected ?? false
+                meta: modelData?.stateChanging ? I18n.tr("wifi.connecting") : `${Math.round((modelData?.signalStrength ?? 0) * 100)}%`
+                text: modelData?.name ?? ""
+                trailingIcon: modelData && Wifi.needsPassword(modelData) ? "lock" : ""
                 width: ListView.view.width
 
                 onClicked: Wifi.toggle(modelData)
