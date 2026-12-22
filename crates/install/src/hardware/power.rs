@@ -21,7 +21,7 @@ pub fn servicio() -> &'static str {
     }
 }
 
-/// `instalador energia instalar`: lo usa Ajustes cuando falta el demonio.
+/// `macdots-install energia instalar`: lo usa Ajustes cuando falta el demonio.
 pub fn cli(args: &[String]) -> i32 {
     let mut ctx = match Ctx::new(Options {
         si: true,
@@ -49,7 +49,7 @@ pub fn cli(args: &[String]) -> i32 {
             i32::from(!ok)
         }
         _ => {
-            eprintln!("uso: instalador energia instalar");
+            eprintln!("uso: macdots-install energia instalar");
             2
         }
     }

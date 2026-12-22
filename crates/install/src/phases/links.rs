@@ -7,6 +7,9 @@ use std::path::{Path, PathBuf};
 
 use crate::context::{BINARIOS, Ctx, copiar_con_permisos, which};
 
+/// Lo que se compila y se copia a `~/.local/bin`: la interfaz los llama por su nombre.
+const PROGRAMAS: [&str; 3] = ["mac", "macd", "macdots-install"];
+
 fn walk_files(dir: &Path, out: &mut Vec<PathBuf>) {
     let rd = match fs::read_dir(dir) {
         Ok(r) => r,
@@ -217,6 +220,7 @@ pub fn fase_enlaces(ctx: &mut Ctx) {
     let fijo = ctx.home.join(".local/share/macdots");
     enlazar(ctx, &ctx.repo.clone(), &fijo);
 
+    crate::migrate::ajustes(ctx);
     retirar_huerfanos(ctx);
     instalar_binarios(ctx);
     enlazar_claude(ctx);
@@ -233,28 +237,6 @@ pub fn fase_enlaces(ctx: &mut Ctx) {
     }
 
     retirar_avatar_generado(ctx);
-
-    if !ctx.opts.simular {
-        let wallpapers = archivos(&ctx.repo.join("wallpapers"));
-        for f in wallpapers {
-            let ext = f
-                .extension()
-                .and_then(|e| e.to_str())
-                .unwrap_or("")
-                .to_lowercase();
-            if !["png", "jpg", "jpeg", "webp"].contains(&ext.as_str()) {
-                continue;
-            }
-            let Some(name) = f.file_name() else { continue };
-            let dst = ctx.home.join("Pictures/wallpapers").join(name);
-            if dst.exists() {
-                continue;
-            }
-            if copiar_con_permisos(&f, &dst).is_ok() {
-                ctx.apuntar(&dst);
-            }
-        }
-    }
 
     let samples = ctx.repo.join("samples");
     if samples.is_dir() {
@@ -300,8 +282,8 @@ pub fn fase_enlaces(ctx: &mut Ctx) {
 }
 
 pub fn instalar_binarios(ctx: &mut Ctx) {
-    let built_mac = ctx.repo.join("target/release/mac");
-    let built_core = ctx.repo.join("target/release/shell-core");
+    let compilados = PROGRAMAS.map(|p| ctx.repo.join("target/release").join(p));
+    let estan = compilados.iter().all(|p| p.is_file());
     // Binarios de la release ya verificados para este mismo commit: no se compila.
     let head = std::process::Command::new("git")
         .arg("-C")
@@ -312,8 +294,7 @@ pub fn instalar_binarios(ctx: &mut Ctx) {
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
         .unwrap_or_default();
     let precompilado = !head.is_empty()
-        && built_mac.is_file()
-        && built_core.is_file()
+        && estan
         && fs::read_to_string(ctx.repo.join("target/release/.precompilado"))
             .is_ok_and(|m| m.trim() == head)
         // Con cambios locales en el código Rust hay que compilar.
@@ -325,7 +306,7 @@ pub fn instalar_binarios(ctx: &mut Ctx) {
             .is_ok_and(|s| s.success());
     if precompilado {
         ctx.ok("binarios de la versión publicada (verificados): sin compilar");
-    } else if which("cargo").is_some() || !built_mac.is_file() || !built_core.is_file() {
+    } else if which("cargo").is_some() || !estan {
         if ctx.opts.simular {
             ctx.nota("[sim] compilaría workspace Rust con cargo build --release --workspace");
             return;
@@ -349,37 +330,39 @@ pub fn instalar_binarios(ctx: &mut Ctx) {
             false,
         ) {
             ctx.compilacion_fallida = true;
-            ctx.fallo("no pude compilar el workspace Rust (mac + shell-core); revisa cargo");
+            ctx.fallo(
+                "no pude compilar el workspace Rust (mac, macd y macdots-install); revisa cargo",
+            );
             return;
         }
     }
-    if !built_mac.is_file() {
-        ctx.fallo("falta target/release/mac");
-        return;
-    }
-
-    let dst = ctx.home.join(".local/bin/mac");
-    let mismo = fs::read(&built_mac)
-        .ok()
-        .zip(fs::read(&dst).ok())
-        .map(|(a, b)| a == b)
-        .unwrap_or(false);
-    if !mismo {
+    let bin = ctx.home.join(".local/bin");
+    for (nombre, compilado) in PROGRAMAS.iter().zip(&compilados) {
+        if !compilado.is_file() {
+            ctx.fallo(&format!("falta target/release/{nombre}"));
+            return;
+        }
+        let dst = bin.join(nombre);
+        let nuevo = fs::read(compilado).ok();
+        if nuevo.is_some() && nuevo == fs::read(&dst).ok() {
+            continue;
+        }
         if ctx.opts.simular {
             println!("  [sim] instalar {}", dst.display());
-        } else {
-            let copiado = sustituir(ctx, &dst, |tmp| {
-                copiar_con_permisos(&built_mac, tmp).map_err(std::io::Error::other)
-            });
-            if !copiado {
-                return;
-            }
-            ctx.apuntar(&dst);
+            continue;
         }
+        let copiado = sustituir(ctx, &dst, |tmp| {
+            copiar_con_permisos(compilado, tmp).map_err(std::io::Error::other)
+        });
+        if !copiado {
+            return;
+        }
+        ctx.apuntar(&dst);
     }
 
+    let dst = bin.join("mac");
     for nombre in BINARIOS {
-        let enlace = ctx.home.join(".local/bin").join(nombre);
+        let enlace = bin.join(nombre);
         if fs::symlink_metadata(&enlace)
             .map(|m| m.file_type().is_symlink())
             .unwrap_or(false)
@@ -395,15 +378,6 @@ pub fn instalar_binarios(ctx: &mut Ctx) {
             continue;
         }
         ctx.apuntar(&enlace);
-    }
-
-    if !ctx.repo.join("node_modules").is_dir() && ctx.repo.join("package.json").is_file() {
-        if which("npm").is_some() {
-            let repo_s = ctx.repo.to_string_lossy().to_string();
-            ctx.run("npm", &["install", "--prefix", repo_s.as_str()], false);
-        } else {
-            ctx.aviso("falta npm para instalar las dependencias TypeScript de TypeTest");
-        }
     }
 }
 
@@ -510,7 +484,12 @@ fn huerfanos_del_repo(repo: &Path, bases: &[PathBuf]) -> Vec<PathBuf> {
     for base in bases {
         walk_links(base, 6, &mut links);
     }
-    links.retain(|l| !l.exists() && fs::read_link(l).is_ok_and(|t| t.starts_with(repo)));
+    links.retain(|l| {
+        // El nombre de este dice qué ecualizador se eligió en 1.x: lo lee macd.
+        !l.ends_with("mac-eq.conf")
+            && !l.exists()
+            && fs::read_link(l).is_ok_and(|t| t.starts_with(repo))
+    });
     links
 }
 

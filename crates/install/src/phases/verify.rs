@@ -35,11 +35,9 @@ pub fn fase_verificar(ctx: &mut Ctx) {
         "hyprland",
         "hyprlock",
         "hypridle",
-        "ags",
+        "quickshell",
         "rofi",
         "kitty",
-        "mako",
-        "swaybg",
         "awww",
         "playerctl",
         "ffmpeg",
@@ -141,17 +139,11 @@ pub fn fase_verificar(ctx: &mut Ctx) {
         ctx.aviso("falta ~/.local/bin/mac: vuelve a ejecutar el instalador");
     }
 
-    let shell_core = ctx.repo.join("target/release/shell-core");
-    if shell_core.is_file() {
-        ctx.ok("backend Rust de TypeTest (shell-core) compilado");
+    if ctx.home.join(".local/bin/macd").is_file() && ctx.repo.join("quickshell/shell.qml").is_file()
+    {
+        ctx.ok("interfaz (Quickshell) y su demonio (macd) instalados");
     } else {
-        ctx.aviso("falta target/release/shell-core: ejecuta `cargo build --release --workspace`");
-    }
-
-    if ctx.repo.join("app.tsx").is_file() && ctx.repo.join("node_modules").is_dir() {
-        ctx.ok("shell TypeScript de TypeTest (app.tsx + node_modules) lista");
-    } else {
-        ctx.aviso("faltan dependencias de TypeTest: ejecuta `npm install` en el repositorio");
+        ctx.aviso("falta ~/.local/bin/macd: vuelve a ejecutar el instalador");
     }
 
     if ctx.opts.claude && ctx.repo.join("extras/claude").is_dir() {

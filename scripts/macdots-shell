@@ -1,0 +1,3 @@
+#!/bin/sh
+# The updater of 1.x restarts the interface by this name.
+exec "$HOME/.local/bin/mac" shell start

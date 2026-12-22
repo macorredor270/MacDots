@@ -11,14 +11,14 @@ const TEMA: &str = "/usr/share/sddm/themes/macdots";
 const CONF: &str = "/etc/sddm.conf.d/zz-macdots.conf";
 const CONF_PROPIA: &str = "/etc/sddm.conf";
 
-/// Claves de i18n/ui.jsonl que usa el tema.
+/// Textos del tema y su clave en `i18n/<idioma>.json`.
 const TEXTOS: [(&str, &str); 6] = [
-    ("textPassword", "Contraseña"),
-    ("textWrong", "Contraseña incorrecta"),
-    ("textCaps", "Bloq Mayús activado"),
-    ("textSuspend", "Suspender"),
-    ("textReboot", "Reiniciar"),
-    ("textPowerOff", "Apagar"),
+    ("textPassword", "password.label"),
+    ("textWrong", "password.wrong"),
+    ("textCaps", "lock.caps"),
+    ("textSuspend", "session.suspend"),
+    ("textReboot", "session.reboot"),
+    ("textPowerOff", "session.off"),
 ];
 
 /// Gestor de inicio habilitado («sddm», «gdm»…), por su enlace de systemd.
@@ -38,13 +38,13 @@ pub fn entra_sin_login() -> bool {
 }
 
 fn theme_conf(repo: &Path, idioma: &str) -> String {
-    let textos = crate::language::textos(repo, "i18n/ui.jsonl", idioma);
+    let textos = fs::read_to_string(repo.join(format!("i18n/{idioma}.json")))
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .unwrap_or_default();
     let mut out = format!("[General]\nbackground=background.jpg\nlogo=logo.png\nidioma={idioma}\n");
-    for (clave, es) in TEXTOS {
-        let propio = textos
-            .iter()
-            .find(|(k, _)| k == es)
-            .map_or(es, |(_, v)| v.as_str());
+    for (clave, id) in TEXTOS {
+        let propio = textos[id].as_str().unwrap_or_default();
         out.push_str(&format!(
             "{clave}=\"{}\"\n",
             propio.replace(['"', '\\'], "")
@@ -64,7 +64,7 @@ struct PrefBloqueo {
 impl PrefBloqueo {
     fn leer(home: &Path) -> Self {
         let json: serde_json::Value =
-            fs::read_to_string(home.join(".config/typetest/settings.json"))
+            fs::read_to_string(home.join(".config/macdots/settings.json"))
                 .ok()
                 .and_then(|t| serde_json::from_str(&t).ok())
                 .unwrap_or_default();
@@ -83,13 +83,7 @@ impl PrefBloqueo {
         // Fondo propio; si no, el del escritorio difuminado que usa el bloqueo.
         let propio =
             Some(PathBuf::from(texto("lockWallpaper"))).filter(|p| p.is_absolute() && p.is_file());
-        let difuminado = fs::read_dir(home.join(".cache/typetest-lock"))
-            .into_iter()
-            .flatten()
-            .flatten()
-            .filter(|e| e.path().is_file())
-            .max_by_key(|e| e.metadata().and_then(|m| m.modified()).ok())
-            .map(|e| e.path());
+        let difuminado = Some(home.join(".cache/macdots/lock.jpg")).filter(|p| p.is_file());
         let fuente: String = texto("lockFont")
             .chars()
             .filter(|c| c.is_alphanumeric() || " ._-".contains(*c))
@@ -161,7 +155,7 @@ fn con_tema(conf: &str) -> String {
     lineas.join("\n") + "\n"
 }
 
-/// `instalador sddm`: vuelve a copiar el tema con lo elegido en Ajustes.
+/// `macdots-install sddm`: vuelve a copiar el tema con lo elegido en Ajustes.
 pub fn cli() -> i32 {
     let opts = crate::context::Options {
         si: true,
@@ -236,6 +230,7 @@ mod tests {
         for idioma in crate::language::IDIOMAS {
             let conf = theme_conf(&repo, idioma);
             assert_eq!(conf.lines().count(), 4 + TEXTOS.len(), "{idioma}");
+            assert!(!conf.contains("\"\""), "{idioma}");
             assert_eq!(conf.contains("\"Apagar\""), idioma == "es", "{idioma}");
         }
         assert_eq!(

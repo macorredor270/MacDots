@@ -350,7 +350,7 @@ fn nvidia_dropin() -> &'static str {
 fn configurar_nvidia(ctx: &mut Ctx) {
     let info = salida("modinfo", &["nvidia_drm"]).unwrap_or_default();
     if !info.contains("modeset") {
-        ctx.aviso("nvidia_drm aún no está disponible: reinicia y repite `instalador instalar`");
+        ctx.aviso("nvidia_drm aún no está disponible: reinicia y repite `./instalar.sh`");
         ctx.pendiente_reinicio = true;
         return;
     }

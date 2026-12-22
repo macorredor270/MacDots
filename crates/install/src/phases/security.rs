@@ -1,6 +1,6 @@
 //! Seguridad: cortafuegos, SSH endurecido, protección del núcleo, llavero y
 //! mitigaciones de CPU. Cada capa se puede quitar o poner desde Ajustes →
-//! Seguridad (`instalador seguridad activar|desactivar CAPA`); el instalador
+//! Seguridad (`macdots-install seguridad activar|desactivar CAPA`); el instalador
 //! respeta lo que se eligió allí. Por defecto: todo puesto salvo las
 //! mitigaciones de CPU, que cuestan rendimiento.
 
@@ -520,7 +520,7 @@ pub fn fase_seguridad(ctx: &mut Ctx) {
     }
 }
 
-/// `instalador seguridad estado | activar CAPA | desactivar CAPA`
+/// `macdots-install seguridad estado | activar CAPA | desactivar CAPA`
 pub fn cli(args: &[String]) -> i32 {
     let mut ctx = match Ctx::new(Options {
         si: true,

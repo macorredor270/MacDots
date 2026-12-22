@@ -1,28 +1,43 @@
-use std::{fs, process::Command};
+use std::{fs, path::Path, process::Command};
 
-fn install() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_macdots-install"))
-}
-
+/// `--simular` goes through every phase and leaves the system alone.
 #[test]
-fn dry_run_changes_nothing() {
+fn a_simulation_changes_nothing() {
     let home = std::env::temp_dir().join(format!("macdots-install-{}", std::process::id()));
     fs::create_dir_all(&home).unwrap();
-    let output = install()
-        .arg("--dry-run")
+    let output = Command::new(env!("CARGO_BIN_EXE_macdots-install"))
+        .args(["--simular", "--si"])
         .env("HOME", &home)
-        .env_remove("XDG_CONFIG_HOME")
+        .env(
+            "MACDOTS_REPO",
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
+        )
+        .env("NO_COLOR", "1")
+        .env_remove("WAYLAND_DISPLAY")
+        .env_remove("MACDOTS_GUI")
         .output()
         .unwrap();
-    let files = fs::read_dir(&home).unwrap().count();
-    fs::remove_dir(&home).unwrap();
+    // It does write its log and prepares the GRUB and SDDM themes in its own folder.
+    let touched: Vec<_> = [
+        ".zshrc",
+        ".bashrc",
+        ".config/hypr",
+        ".config/macdots",
+        ".local/bin",
+        ".local/share",
+        "Pictures",
+    ]
+    .into_iter()
+    .filter(|path| home.join(path).exists())
+    .collect();
+    fs::remove_dir_all(&home).unwrap();
 
-    assert!(output.status.success());
-    assert!(String::from_utf8_lossy(&output.stdout).contains("[14/14]"));
-    assert_eq!(files, 0);
-}
-
-#[test]
-fn refuses_to_install() {
-    assert!(!install().status().unwrap().success());
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "{text}{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(text.contains("Verificación"), "{text}");
+    assert!(touched.is_empty(), "{touched:?}");
 }

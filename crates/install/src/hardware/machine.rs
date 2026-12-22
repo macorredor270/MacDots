@@ -4,8 +4,9 @@
 use std::fs;
 use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
+use macdots_proto::message::{Event, Request};
 use serde_json::Value;
 
 use crate::context::{Ctx, copiar_con_permisos};
@@ -588,16 +589,9 @@ pub fn fase_equipo(ctx: &mut Ctx) {
         }
     }
 
-    // Fondos: pregenerar blur del lockscreen de TypeTest y restaurar escritorio si hay sesión.
+    // Fondo inicial, y el del escritorio si hay sesión.
     if !ctx.opts.simular {
         fondo_inicial(ctx);
-        let blur_script = ctx.repo.join("scripts/blur_lock_wall.py");
-        if blur_script.is_file() && crate::context::which("python3").is_some() {
-            let script_s = blur_script.to_string_lossy().to_string();
-            if ctx.run("python3", &[&script_s], false) {
-                ctx.ok("fondo desenfocado del lockscreen preparado");
-            }
-        }
         let fondo = ctx.home.join(".local/bin/fondo");
         if fondo.exists() && std::env::var_os("WAYLAND_DISPLAY").is_some() {
             let fondo_s = fondo.to_string_lossy().to_string();
@@ -615,25 +609,44 @@ pub fn fase_equipo(ctx: &mut Ctx) {
             .join(".config/wireplumber/wireplumber.conf.d/51-jieli-soft-mixer.conf"),
     );
 
-    // EQ universal de PipeWire («MAC EQ»): se acopla automáticamente a la salida activa de cualquier PC.
-    enlazar_eq(ctx);
-    if ctx.run(
-        "systemctl",
-        &["--user", "enable", "--now", "filter-chain.service"],
-        false,
-    ) {
-        ctx.ok("EQ universal «MAC EQ» activo (PipeWire filter-chain)");
+    activar_eq(ctx);
+}
+
+/// La primera vez: después manda lo elegido en Ajustes. macd conserva el perfil de 1.x.
+fn activar_eq(ctx: &mut Ctx) {
+    if ctx.home.join(".config/macdots/equalizer.json").exists() {
+        return;
+    }
+    if ctx.opts.simular {
+        ctx.nota("[sim] activaría el ecualizador MAC EQ");
+        return;
+    }
+    match pedir_eq(&ctx.home.join(".local/bin/macd")) {
+        Ok(()) => ctx.ok("ecualizador MAC EQ activo"),
+        Err(e) => ctx.aviso(&format!("no pude activar el ecualizador: {e}")),
     }
 }
 
-/// Enlaza el EQ sin pisar el perfil que hayas elegido en Ajustes.
-pub fn enlazar_eq(ctx: &mut Ctx) {
-    let destino = ctx
-        .home
-        .join(".config/pipewire/filter-chain.conf.d/mac-eq.conf");
-    let elegido = fs::read_link(&destino)
-        .is_ok_and(|t| t.is_file() && t.to_string_lossy().contains("extras/pipewire/perfiles/"));
-    if !elegido {
-        crate::phases::links::enlazar(ctx, &ctx.repo.join("extras/pipewire/mac-eq.conf"), &destino);
+fn pedir_eq(macd: &Path) -> Result<(), String> {
+    let mut proceso = Command::new(macd)
+        .arg("--quiet")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("macd: {e}"))?;
+    let peticion = Request::SetEqualizer { on: true };
+    let texto = serde_json::to_string(&peticion).map_err(|e| e.to_string())?;
+    // Al soltar la entrada, macd contesta y termina.
+    if let Some(mut entrada) = proceso.stdin.take() {
+        writeln!(entrada, "{texto}").map_err(|e| format!("macd: {e}"))?;
+    }
+    let salida = proceso
+        .wait_with_output()
+        .map_err(|e| format!("macd: {e}"))?;
+    let respuesta = String::from_utf8_lossy(&salida.stdout);
+    match serde_json::from_str(respuesta.lines().next().unwrap_or_default()) {
+        Ok(Event::Equalizer { on: true, .. }) => Ok(()),
+        Ok(Event::Error { message }) => Err(message),
+        _ => Err("macd no contestó".into()),
     }
 }

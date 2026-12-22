@@ -385,7 +385,7 @@ fn paquetes() -> String {
         "hyprland",
         "hyprlock",
         "hypridle",
-        "ags",
+        "quickshell",
         "playerctl",
         "ffmpeg",
         "rofi",

@@ -1,0 +1,17 @@
+name: check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - run: pacman -Syu --noconfirm --needed base-devel git rustup cargo-deny quickshell qt6-declarative qt6-svg python zsh shellcheck
+      - uses: actions/checkout@v4
+      # The version comes from rust-toolchain.toml.
+      - run: rustup toolchain install
+      - run: cargo xtask check
+      - run: shellcheck -S warning instalar.sh actualizar.sh scripts/*.sh scripts/askpass tests/*.sh
+      - run: sh tests/actualizador.sh
+      - run: zsh tests/traductor.zsh

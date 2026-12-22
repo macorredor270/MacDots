@@ -263,10 +263,10 @@ fn mandar(ctx: &Ctx, resultado: &str) -> bool {
     ok
 }
 
-/// `instalador compat enviar`: tras actualizar, la barra cuenta este equipo en la versión nueva.
+/// `macdots-install compat enviar`: tras actualizar, la barra cuenta este equipo en la versión nueva.
 pub fn cli(args: &[String]) -> i32 {
     if args.first().map(String::as_str) != Some("enviar") {
-        eprintln!("uso: instalador compat enviar");
+        eprintln!("uso: macdots-install compat enviar");
         return 2;
     }
     let ctx = match Ctx::new(crate::context::Options {

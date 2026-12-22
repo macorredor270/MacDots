@@ -1,5 +1,5 @@
 # MacDots: la M-A-C en 3D mientras arranca, reinicia o apaga.
-# Fotogramas: scripts/gen_boot_theme.py (f0..f107), a 60 fps.
+# Fotogramas ya generados (f0..f107), a 60 fps.
 
 Window.SetBackgroundTopColor(0.031, 0.031, 0.039);
 Window.SetBackgroundBottomColor(0.031, 0.031, 0.039);

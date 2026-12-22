@@ -4,7 +4,7 @@ use std::env;
 use std::fs;
 use std::path::Path;
 
-/// Mismo orden que las columnas de i18n/*.jsonl y que LANGS en src/i18n.ts.
+/// Mismo orden que las columnas de i18n/grub.jsonl.
 pub const IDIOMAS: [&str; 12] = [
     "es", "en", "pt", "fr", "de", "it", "ru", "pl", "tr", "zh", "ja", "ko",
 ];
