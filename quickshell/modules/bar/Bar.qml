@@ -28,7 +28,7 @@ PanelWindow {
         }
 
         Island {
-            id: left
+            id: leftSide
 
             anchors.left: parent.left
 
@@ -43,13 +43,13 @@ PanelWindow {
 
         // Centred, but it gives way when a side grows into the middle.
         Island {
-            x: Math.max(left.width + Metrics.space2, Math.min((parent.width - width) / 2, right.x - width - Metrics.space2))
+            x: Math.max(leftSide.width + Metrics.space2, Math.min((parent.width - width) / 2, rightSide.x - width - Metrics.space2))
 
             Clock {}
         }
 
         Row {
-            id: right
+            id: rightSide
 
             anchors.right: parent.right
             spacing: Metrics.space2

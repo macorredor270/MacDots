@@ -32,7 +32,7 @@ Island {
                 anchors.verticalCenter: parent.verticalCenter
                 fillMode: Image.PreserveAspectFit
                 height: Metrics.icon
-                source: button.modelData?.icon ?? ""
+                source: button.modelData ? button.modelData.icon : ""
                 sourceSize: Qt.size(Metrics.icon * 2, Metrics.icon * 2)
                 width: Metrics.icon
             }
