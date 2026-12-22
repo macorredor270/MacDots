@@ -234,7 +234,8 @@ mod tests {
                    \x1b[31m ERROR\x1b[0m qml: macd: no\n";
         assert_eq!(super::read_log(log), (true, 1));
         assert_eq!(super::read_log("  INFO: x\n"), (false, 0));
-        let old = " ERROR old\n INFO: Launching config: \"q/shell.qml\"\n WARN quickshell.dbus: UPower\n";
+        let old =
+            " ERROR old\n INFO: Launching config: \"q/shell.qml\"\n WARN quickshell.dbus: UPower\n";
         assert_eq!(super::read_log(old), (false, 0));
     }
 }
