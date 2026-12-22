@@ -7,7 +7,8 @@ SettingRow {
 
     required property string key
 
-    about: I18n.tr(`settings.${key}.about`)
+    // Only the settings whose name is not enough have one.
+    about: I18n.tr(`settings.${key}.about`) === `settings.${key}.about` ? "" : I18n.tr(`settings.${key}.about`)
     title: I18n.tr(`settings.${key}`)
 
     Switch {

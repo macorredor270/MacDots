@@ -31,6 +31,12 @@ QtObject {
         return `${(bytes / Math.pow(1024, unit)).toFixed(unit > 2 ? 1 : 0)} ${units[unit]}`;
     }
 
+    // The program a startup command is about: `sh -c '…; exec x'` runs x, `wl-paste --watch x` feeds x.
+    function program(command: string): string {
+        const found = command.match(/--watch (\S+)/) ?? command.match(/^sh -c .*\bexec (\S+)/) ?? command.match(/^(\S+)/);
+        return found?.[1].replace(/['"]+$/, "").split("/").pop() ?? "";
+    }
+
     // 60 -> 60, 3200 -> 3.2k
     function frequency(hertz: real): string {
         return hertz < 1000 ? String(hertz) : `${hertz / 1000}k`;

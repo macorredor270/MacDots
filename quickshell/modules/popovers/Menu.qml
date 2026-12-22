@@ -11,7 +11,7 @@ Column {
         Quickshell.execDetached(command);
     }
 
-    width: 200
+    width: 260
 
     ListRow {
         focus: true

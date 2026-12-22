@@ -33,7 +33,6 @@ Page {
         return I18n.tr(machines.machines.length ? "reports.machines.about" : "reports.machines.empty");
     }
 
-    about: I18n.tr("settings.diagnostics.about")
     title: I18n.tr("settings.diagnostics")
 
     onChecksChanged: running = false

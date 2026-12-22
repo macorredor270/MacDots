@@ -22,80 +22,22 @@ Page {
             Updates.check();
     }
 
-    RowLayout {
-        spacing: Metrics.space3
+    Group {
+        ColumnLayout {
+            spacing: 0
 
-        Repeater {
-            model: [
-                {
-                    window: "settings",
-                    icon: "settings",
-                    title: "settings.title",
-                    keys: "Super + ,"
-                },
-                {
-                    window: "wallpapers",
-                    icon: "image",
-                    title: "wallpapers.title",
-                    keys: "Ctrl + Alt + W"
-                },
-                {
-                    window: "tasks",
-                    icon: "pulse",
-                    title: "tasks.title",
-                    keys: "Ctrl + Shift + Esc"
-                }
-            ]
+            Repeater {
+                model: [["settings", "settings", "settings.title", "Super + ,"], ["wallpapers", "image", "wallpapers.title", "Ctrl + Alt + W"], ["tasks", "pulse", "tasks.title", "Ctrl + Shift + Esc"]]
 
-            Card {
-                id: access
+                ListRow {
+                    required property var modelData
 
-                required property var modelData
+                    Layout.fillWidth: true
+                    icon: modelData[1]
+                    meta: modelData[3]
+                    text: I18n.tr(modelData[2])
 
-                Accessible.name: I18n.tr(modelData.title)
-                Accessible.role: Accessible.Button
-                Accessible.onPressAction: Windows.show(modelData.window)
-                Layout.fillWidth: true
-                Layout.preferredHeight: 116
-                Layout.preferredWidth: 1
-                activeFocusOnTab: true
-                border.color: activeFocus || pointer.containsMouse ? Colors.borderStrong : Colors.border
-                color: pointer.pressed ? Colors.pressed : pointer.containsMouse ? Colors.hover : Colors.subtle
-
-                Keys.onReturnPressed: Windows.show(modelData.window)
-                Keys.onSpacePressed: Windows.show(modelData.window)
-
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: Metrics.space4
-                    spacing: Metrics.space2
-
-                    Icon {
-                        name: access.modelData.icon
-                        size: 22
-                    }
-
-                    Label {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        font.weight: Font.DemiBold
-                        text: I18n.tr(access.modelData.title)
-                        verticalAlignment: Text.AlignBottom
-                    }
-
-                    Keycap {
-                        text: access.modelData.keys
-                    }
-                }
-
-                MouseArea {
-                    id: pointer
-
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    hoverEnabled: true
-
-                    onClicked: Windows.show(access.modelData.window)
+                    onClicked: Windows.show(modelData[0])
                 }
             }
         }

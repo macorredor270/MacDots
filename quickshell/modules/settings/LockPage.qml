@@ -11,7 +11,6 @@ Page {
 
     readonly property string background: Macd.settings.lockWallpaper || Macd.lockPicture
 
-    about: I18n.tr("settings.lock.about")
     resets: ["lockWallpaper", "lockFont", "lockClockSize", "lockClockWeight", "lockNotifs"]
     title: I18n.tr("settings.lock")
 
@@ -123,7 +122,6 @@ Page {
         FontRow {}
 
         SliderRow {
-            explained: false
             from: 72
             key: "lockClockSize"
             step: 4

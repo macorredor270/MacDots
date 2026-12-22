@@ -41,7 +41,7 @@ Column {
 
     ListRow {
         focus: true
-        dotted: false
+        markable: false
         enabled: !root.inFront
         icon: "desktop"
         opacity: enabled ? 1 : 0.5
@@ -87,7 +87,7 @@ Column {
             ListRow {
                 id: row
 
-                dotted: false
+                markable: false
                 enabled: entry.modelData?.enabled ?? false
                 marked: entry.modelData?.checkState === Qt.Checked
                 opacity: enabled ? 1 : 0.5

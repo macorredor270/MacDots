@@ -30,8 +30,11 @@ LazyLoader {
             return Updates.packages ? I18n.tr("updates.packages", Updates.packages) : I18n.tr("updates.about");
         }
 
-        preferredHeight: 600
-        preferredWidth: 820
+        // Nothing to list until an update runs.
+        readonly property bool idle: Updates.progress === null
+
+        preferredHeight: idle ? 160 : 600
+        preferredWidth: idle ? 520 : 820
 
         Component.onCompleted: {
             if (!Updates.progress)
@@ -60,6 +63,7 @@ LazyLoader {
                     color: Colors.textMuted
                     font.pixelSize: Typography.small
                     text: window.detail()
+                    wrapMode: Text.Wrap
                 }
             }
 
@@ -83,6 +87,7 @@ LazyLoader {
 
             RowLayout {
                 spacing: Metrics.space2
+                visible: !window.idle
 
                 TextButton {
                     primary: !window.logging
@@ -116,16 +121,7 @@ LazyLoader {
                 border.color: Colors.border
                 color: Colors.subtle
                 radius: Metrics.radius
-
-                Label {
-                    anchors.centerIn: parent
-                    color: Colors.textFaint
-                    horizontalAlignment: Text.AlignHCenter
-                    text: I18n.tr("updates.empty")
-                    visible: Updates.progress === null
-                    width: parent.width - Metrics.space4 * 2
-                    wrapMode: Text.Wrap
-                }
+                visible: !window.idle
 
                 ListView {
                     anchors.fill: parent
@@ -165,6 +161,11 @@ LazyLoader {
                     onModelChanged: Qt.callLater(positionViewAtEnd)
                     onVisibleChanged: positionViewAtEnd()
                 }
+            }
+
+            Item {
+                Layout.fillHeight: true
+                visible: window.idle
             }
 
             RowLayout {

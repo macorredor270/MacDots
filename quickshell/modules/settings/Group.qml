@@ -32,7 +32,7 @@ ColumnLayout {
 
             anchors.fill: parent
             anchors.margins: Metrics.space3
-            spacing: Metrics.space4
+            spacing: Metrics.space3
         }
     }
 }

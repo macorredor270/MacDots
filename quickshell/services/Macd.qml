@@ -9,6 +9,9 @@ Singleton {
     id: root
 
     property var metrics: null
+    // The last minute or two, for the graphs.
+    property var cpuHistory: []
+    property var memoryHistory: []
     property var settings: ({})
     property string language: "en"
     // Picture of the user, or nothing.
@@ -70,6 +73,8 @@ Singleton {
         switch (event.type) {
         case "metrics":
             metrics = event;
+            cpuHistory = [...cpuHistory, event.cpu_percent].slice(-60);
+            memoryHistory = [...memoryHistory, event.memory_used / event.memory_total * 100].slice(-60);
             break;
         case "settings":
             settings = event.settings;

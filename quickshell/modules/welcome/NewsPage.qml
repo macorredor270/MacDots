@@ -52,7 +52,8 @@ Page {
 
                 Layout.fillWidth: true
                 color: Colors.textMuted
-                text: modelData
+                // "1a2b3c4 · fix(bar): text" reads as "Text".
+                text: modelData.replace(/^[0-9a-f]+ · (\w+(\([^)]*\))?!?: )?/, "").replace(/^./, first => first.toUpperCase())
                 wrapMode: Text.Wrap
             }
         }

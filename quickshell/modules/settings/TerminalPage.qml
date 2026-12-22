@@ -4,7 +4,6 @@ import qs.services
 Page {
     id: root
 
-    about: I18n.tr("settings.terminal.about")
     resets: ["terminalColors", "terminalOpacity", "terminalFontSize", "terminalGreeting", "terminalAnimation"]
     title: I18n.tr("settings.terminal")
 
@@ -20,7 +19,6 @@ Page {
         }
 
         SliderRow {
-            explained: false
             format: value => `${Math.round(value * 100)} %`
             from: 0.3
             key: "terminalOpacity"
@@ -29,7 +27,6 @@ Page {
         }
 
         SliderRow {
-            explained: false
             format: value => `${value} pt`
             from: 8
             key: "terminalFontSize"

@@ -27,7 +27,6 @@ Page {
         Quickshell.execDetached(commands[action]);
     }
 
-    about: I18n.tr("settings.session.about")
     title: I18n.tr("settings.session")
 
     onTimezoneChanged: searching = false
@@ -179,7 +178,6 @@ Page {
         title: I18n.tr("settings.idle")
 
         SliderRow {
-            explained: false
             format: value => value ? `${value} min` : I18n.tr("settings.never")
             key: "idleOffMin"
             step: 5
@@ -187,7 +185,6 @@ Page {
         }
 
         SliderRow {
-            explained: false
             format: value => value ? `${value} min` : I18n.tr("settings.never")
             key: "idleLockMin"
             step: 5

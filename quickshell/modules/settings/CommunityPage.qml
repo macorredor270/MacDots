@@ -6,7 +6,6 @@ import qs.theme
 import qs.widgets
 
 Page {
-    about: I18n.tr("settings.community.about")
     title: I18n.tr("settings.community")
 
     ServiceBanner {

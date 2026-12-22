@@ -11,8 +11,8 @@ Rectangle {
     property string trailingIcon
     property bool marked
     property bool selected
-    // The mark of a row without an icon.
-    property bool dotted: true
+    // Rows without an icon keep a place for the check, so their names line up.
+    property bool markable: true
 
     signal clicked
 
@@ -22,7 +22,7 @@ Rectangle {
     activeFocusOnTab: true
     border.color: activeFocus ? Colors.borderStrong : "transparent"
     color: mouse.pressed ? Colors.pressed : mouse.containsMouse || selected ? Colors.hover : "transparent"
-    implicitHeight: 32
+    implicitHeight: 28
     radius: Metrics.radiusSmall
 
     Keys.onReturnPressed: clicked()
@@ -46,13 +46,16 @@ Rectangle {
             visible: root.icon !== ""
         }
 
-        Rectangle {
+        Item {
             anchors.verticalCenter: parent.verticalCenter
-            color: root.marked ? Colors.positive : Colors.textFaint
-            height: 6
-            radius: 3
-            visible: root.icon === "" && (root.dotted || root.marked)
-            width: 6
+            height: Metrics.icon
+            visible: root.icon === "" && (root.markable || root.marked)
+            width: Metrics.icon
+
+            Icon {
+                name: "check"
+                visible: root.marked
+            }
         }
 
         Label {

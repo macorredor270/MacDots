@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs.services
 import qs.theme
 import qs.utils
@@ -13,7 +14,8 @@ Rectangle {
     property bool selected
     property bool current
     property bool unfolded
-    readonly property string image: row.header ? "" : Apps.icon(row.app)
+    // Programs without an icon of their own get the one of the theme for programs.
+    readonly property string image: row.header ? "" : Apps.icon(row.app) || Quickshell.iconPath("application-x-executable", true)
 
     signal clicked
     signal menuRequested(real x, real y)
@@ -88,7 +90,7 @@ Rectangle {
                 }
             }
 
-            // The space stays empty without an icon, so that the names line up.
+            // Processes of an unfolded application keep the space, so that the names line up.
             Item {
                 Layout.leftMargin: root.row.child ? Metrics.space4 : 0
                 Layout.preferredHeight: 16

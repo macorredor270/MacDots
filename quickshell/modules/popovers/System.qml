@@ -10,79 +10,78 @@ Column {
     readonly property var metrics: Macd.metrics
     readonly property real memoryPercent: metrics ? metrics.memory_used / metrics.memory_total * 100 : 0
 
-    spacing: Metrics.space3
+    spacing: Metrics.space2
     width: 260
 
-    component Gauge: Column {
-        id: gauge
+    component Figure: Item {
+        id: figure
 
         required property string name
         required property string value
-        property real percent
-        property alias fill: meter.fill
+        property alias tint: reading.color
 
-        spacing: Metrics.space2 - 2
+        implicitHeight: reading.implicitHeight
         width: root.width
 
-        Item {
-            height: label.implicitHeight
-            width: parent.width
-
-            Label {
-                id: label
-
-                color: Colors.textMuted
-                font.pixelSize: Typography.small
-                text: gauge.name
-            }
-
-            Label {
-                anchors.right: parent.right
-                font.family: Typography.mono
-                font.pixelSize: Typography.small
-                text: gauge.value
-            }
+        Label {
+            anchors.baseline: reading.baseline
+            color: Colors.textMuted
+            font.pixelSize: Typography.small
+            text: figure.name
         }
 
-        Meter {
-            id: meter
+        Label {
+            id: reading
 
-            percent: gauge.percent
-            width: parent.width
+            anchors.right: parent.right
+            font.family: Typography.mono
+            font.pixelSize: Typography.small
+            text: figure.value
         }
     }
 
     Label {
+        bottomPadding: Metrics.space1
         font.weight: Font.DemiBold
         text: I18n.tr("system.title")
     }
 
-    Gauge {
-        fill: Colors.level(percent, 80, 95)
+    Figure {
         name: "CPU"
-        percent: root.metrics?.cpu_percent ?? 0
-        value: `${percent}%`
+        tint: Colors.level(root.metrics?.cpu_percent ?? 0, 80, 95)
+        value: `${root.metrics?.cpu_percent ?? 0}%`
     }
 
-    Gauge {
-        fill: Colors.level(percent, 75, 85)
-        name: I18n.tr("system.temperature")
-        percent: root.metrics?.temperature ?? 0
-        value: `${percent}°`
-        visible: (root.metrics?.temperature ?? null) !== null
+    Graph {
+        grid: true
+        height: 48
+        values: Macd.cpuHistory
+        width: root.width
     }
 
-    Gauge {
-        fill: Colors.level(percent, 80, 92)
+    Figure {
         name: I18n.tr("system.memory")
-        percent: root.memoryPercent
+        tint: Colors.level(root.memoryPercent, 80, 92)
         value: `${Units.gigabytes(root.metrics?.memory_used ?? 0).toFixed(1)} / ${Units.gigabytes(root.metrics?.memory_total ?? 0).toFixed(1)} GB`
     }
 
-    Gauge {
-        fill: Colors.level(percent, 85, 95)
+    Graph {
+        grid: true
+        height: 48
+        values: Macd.memoryHistory
+        width: root.width
+    }
+
+    Figure {
+        name: I18n.tr("system.temperature")
+        tint: Colors.level(root.metrics?.temperature ?? 0, 75, 85)
+        value: `${root.metrics?.temperature ?? 0}°`
+        visible: (root.metrics?.temperature ?? null) !== null
+    }
+
+    Figure {
         name: I18n.tr("system.disk")
-        percent: root.metrics?.disk_percent ?? 0
-        value: `${percent}%`
+        tint: Colors.level(root.metrics?.disk_percent ?? 0, 85, 95)
+        value: `${root.metrics?.disk_percent ?? 0}%`
     }
 }

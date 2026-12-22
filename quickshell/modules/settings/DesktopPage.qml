@@ -6,7 +6,6 @@ import qs.theme
 import qs.widgets
 
 Page {
-    about: I18n.tr("settings.desktop.about")
     resets: ["gapsIn", "gapsOut", "rounding", "borderSize", "blur", "blurSize", "blurPasses", "animations", "gameMode"]
     title: I18n.tr("settings.desktop")
 
@@ -52,14 +51,12 @@ Page {
         }
 
         SliderRow {
-            explained: false
             from: 1
             key: "blurSize"
             to: 16
         }
 
         SliderRow {
-            explained: false
             format: value => value
             from: 1
             key: "blurPasses"

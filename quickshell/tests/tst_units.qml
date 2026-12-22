@@ -28,6 +28,14 @@ TestCase {
         compare(Units.batteryLevel(12, 10), 0);
     }
 
+    function test_program(): void {
+        compare(Units.program("mac shell start"), "mac");
+        compare(Units.program("/usr/bin/kitty --single-instance"), "kitty");
+        compare(Units.program("wl-paste --type text --watch cliphist store"), "cliphist");
+        compare(Units.program("sh -c 'exec hypridle -c x; exec hypridle'"), "hypridle");
+        compare(Units.program(""), "");
+    }
+
     function test_equalizer(): void {
         compare(Units.frequency(95), "95");
         compare(Units.frequency(3200), "3.2k");

@@ -320,7 +320,7 @@ Item {
                     required property string modelData
 
                     Layout.fillWidth: true
-                    dotted: false
+                    markable: false
                     text: I18n.tr(`tasks.${modelData}`)
 
                     onClicked: {

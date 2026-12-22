@@ -8,7 +8,6 @@ ColumnLayout {
     id: root
 
     required property string key
-    property bool explained: true
     property alias from: slider.from
     property alias to: slider.to
     property alias step: slider.step
@@ -18,7 +17,7 @@ ColumnLayout {
     spacing: Metrics.space1
 
     SettingRow {
-        about: root.explained ? I18n.tr(`settings.${root.key}.about`) : ""
+        about: I18n.tr(`settings.${root.key}.about`) === `settings.${root.key}.about` ? "" : I18n.tr(`settings.${root.key}.about`)
         title: I18n.tr(`settings.${root.key}`)
 
         Label {

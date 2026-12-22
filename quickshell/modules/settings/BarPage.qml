@@ -2,7 +2,6 @@ import QtQuick
 import qs.services
 
 Page {
-    about: I18n.tr("settings.bar.about")
     title: I18n.tr("settings.bar")
 
     Group {
