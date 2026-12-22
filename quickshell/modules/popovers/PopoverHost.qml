@@ -18,7 +18,8 @@ PanelWindow {
             calendar: "Calendar.qml",
             system: "System.qml",
             connections: "Connections.qml",
-            notifications: "NotificationCenter.qml"
+            notifications: "NotificationCenter.qml",
+            tray: "TrayMenu.qml"
         })
 
     WlrLayershell.keyboardFocus: Popovers.deliberate || Popovers.pinned || Popovers.overCard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None

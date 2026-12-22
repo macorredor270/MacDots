@@ -466,6 +466,8 @@
   "timezone.detect": "Wykryj teraz",
   "timezone.searching": "Szukam…",
   "timezone.unknown": "Nie udało się ustalić strefy czasowej (brak sieci?)",
+  "tray.back": "Wstecz",
+  "tray.front": "Już na wierzchu",
   "updates.about": "Naciśnij „Aktualizuj teraz”, aby pobrać najnowszą wersję. Ustawienia i pliki zostaną zachowane.",
   "updates.available": "Dostępna aktualizacja ({0})",
   "updates.check": "Sprawdź",

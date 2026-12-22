@@ -466,6 +466,8 @@
   "timezone.detect": "Detect now",
   "timezone.searching": "Searching…",
   "timezone.unknown": "Couldn't find your time zone (offline?)",
+  "tray.back": "Back",
+  "tray.front": "Already in front",
   "updates.about": "Press “Update now” to download the latest version. Your settings and files are kept.",
   "updates.available": "Update available ({0})",
   "updates.check": "Check",

@@ -11,6 +11,8 @@ Rectangle {
     property string trailingIcon
     property bool marked
     property bool selected
+    // The mark of a row without an icon.
+    property bool dotted: true
 
     signal clicked
 
@@ -49,7 +51,7 @@ Rectangle {
             color: root.marked ? Colors.positive : Colors.textFaint
             height: 6
             radius: 3
-            visible: root.icon === ""
+            visible: root.icon === "" && (root.dotted || root.marked)
             width: 6
         }
 

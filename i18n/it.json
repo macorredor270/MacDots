@@ -466,6 +466,8 @@
   "timezone.detect": "Rileva ora",
   "timezone.searching": "Ricerca…",
   "timezone.unknown": "Impossibile rilevare il fuso orario (offline?)",
+  "tray.back": "Indietro",
+  "tray.front": "Già in primo piano",
   "updates.about": "Premi «Aggiorna ora» per scaricare l'ultima versione. Impostazioni e file vengono mantenuti.",
   "updates.available": "Aggiornamento disponibile ({0})",
   "updates.check": "Controlla",

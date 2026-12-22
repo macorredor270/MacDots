@@ -49,9 +49,7 @@ PanelWindow {
             anchors.right: parent.right
             spacing: Metrics.space2
 
-            Tray {
-                window: root
-            }
+            Tray {}
 
             Island {
                 System {}

@@ -466,6 +466,8 @@
   "timezone.detect": "Detectar ahora",
   "timezone.searching": "Buscando…",
   "timezone.unknown": "No se pudo saber tu zona horaria (¿sin conexión?)",
+  "tray.back": "Volver",
+  "tray.front": "Ya está en primer plano",
   "updates.about": "Pulsa «Actualizar ahora» para descargar la última versión. Tu configuración y tus archivos se conservan.",
   "updates.available": "Actualización disponible ({0})",
   "updates.check": "Comprobar",

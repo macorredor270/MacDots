@@ -466,6 +466,8 @@
   "timezone.detect": "Jetzt erkennen",
   "timezone.searching": "Suche…",
   "timezone.unknown": "Zeitzone nicht ermittelbar (offline?)",
+  "tray.back": "Zurück",
+  "tray.front": "Schon im Vordergrund",
   "updates.about": "Drücke „Jetzt aktualisieren“, um die neueste Version zu laden. Deine Einstellungen und Dateien bleiben erhalten.",
   "updates.available": "Update verfügbar ({0})",
   "updates.check": "Prüfen",

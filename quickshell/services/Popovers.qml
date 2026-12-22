@@ -14,6 +14,9 @@ Singleton {
     // Opened on purpose: takes the keyboard. One opened by a passing pointer must not.
     property bool deliberate: false
 
+    // The application whose menu is open.
+    property var trayItem: null
+
     property var anchors: ({})
     property var candidate: null
     property bool overBar: false
@@ -40,6 +43,19 @@ Singleton {
         center = anchor.mapToItem(null, anchor.width / 2, 0).x;
         current = anchor.popover;
         openedAt = Date.now();
+    }
+
+    // Every icon of the tray has its own menu, so they do not register by name.
+    function openTray(anchor: Item, screen: ShellScreen, item: var): void {
+        const again = current === "tray" && trayItem === item && root.screen === screen;
+        close();
+        if (again)
+            return;
+        trayItem = item;
+        root.screen = screen;
+        center = anchor.mapToItem(null, anchor.width / 2, 0).x;
+        current = "tray";
+        deliberate = true;
     }
 
     function close(): void {

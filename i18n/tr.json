@@ -466,6 +466,8 @@
   "timezone.detect": "Şimdi algıla",
   "timezone.searching": "Aranıyor…",
   "timezone.unknown": "Saat dilimi bulunamadı (bağlantı yok mu?)",
+  "tray.back": "Geri",
+  "tray.front": "Zaten önde",
   "updates.about": "En son sürümü indirmek için “Şimdi güncelle”ye basın. Ayarlarınız ve dosyalarınız korunur.",
   "updates.available": "Güncelleme var ({0})",
   "updates.check": "Denetle",

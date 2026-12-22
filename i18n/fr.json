@@ -466,6 +466,8 @@
   "timezone.detect": "Détecter",
   "timezone.searching": "Recherche…",
   "timezone.unknown": "Fuseau horaire introuvable (hors ligne ?)",
+  "tray.back": "Retour",
+  "tray.front": "Déjà au premier plan",
   "updates.about": "Appuyez sur « Mettre à jour » pour télécharger la dernière version. Vos réglages et fichiers sont conservés.",
   "updates.available": "Mise à jour disponible ({0})",
   "updates.check": "Vérifier",

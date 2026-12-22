@@ -466,6 +466,8 @@
   "timezone.detect": "今すぐ検出",
   "timezone.searching": "検索中…",
   "timezone.unknown": "タイムゾーンを判定できません（オフライン？）",
+  "tray.back": "戻る",
+  "tray.front": "すでに最前面です",
   "updates.about": "「今すぐ更新」を押すと最新版をダウンロードします。設定とファイルはそのまま残ります。",
   "updates.available": "更新があります（{0}）",
   "updates.check": "確認",
