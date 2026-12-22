@@ -7,6 +7,8 @@ Singleton {
 
     property string current: ""
     property ShellScreen screen: null
+    // Kept while the shell runs, to reopen where it was.
+    property string settingsPage: "desktop"
 
     function show(name: string): void {
         Popovers.close();
@@ -16,6 +18,18 @@ Singleton {
 
     function close(): void {
         current = "";
+    }
+
+    function showSettings(page: string): void {
+        settingsPage = page;
+        show("settings");
+    }
+
+    function toggleSettings(page: string): void {
+        if (current === "settings" && settingsPage === page)
+            close();
+        else
+            showSettings(page);
     }
 
     function toggle(name: string): void {

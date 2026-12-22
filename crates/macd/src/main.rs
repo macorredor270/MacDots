@@ -15,12 +15,16 @@ mod theme;
 mod updates;
 mod wallpapers;
 
-use std::io;
+use std::{env, io};
 
 use macdots_proto::message::Event;
 
 /// Runs until the shell closes stdin, so it never outlives it.
 fn main() -> io::Result<()> {
+    // The lock screen only asks: the desktop is already as it should be.
+    if env::args().any(|argument| argument == "--quiet") {
+        return bus::answer_requests(io::stdin().lock());
+    }
     bus::start_metrics()?;
     for result in [settings::start(), monitors::apply_saved()] {
         if let Err(message) = result {

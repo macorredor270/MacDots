@@ -1,0 +1,62 @@
+"$schema" = 'https://starship.rs/config-schema.json'
+# MacDots · prompt monocromo sobrio alineado con Kitty y Geist.
+add_newline = true
+format = "$directory${custom.github}${custom.gitlab}$git_branch$git_status$character"
+right_format = "$status$cmd_duration$time"
+command_timeout = 500
+
+[directory]
+format = "[](fg:#232328)[ $path]($style)[$read_only]($read_only_style)[](fg:#232328) "
+style = "bg:#232328 fg:#ededed bold"
+read_only_style = "bg:#232328 fg:#a0a0a0"
+home_symbol = " ~"
+read_only = " "
+truncation_length = 4
+truncation_symbol = "…/"
+
+[custom.github]
+command = "printf ''"
+when = "git remote get-url origin 2>/dev/null | grep -q github"
+format = "[$output ]($style)"
+style = "fg:#a0a0a0"
+
+[custom.gitlab]
+command = "printf ''"
+when = "git remote get-url origin 2>/dev/null | grep -q gitlab"
+format = "[$output ]($style)"
+style = "fg:#a0a0a0"
+
+[git_branch]
+symbol = " "
+format = "[](fg:#17171b)[$symbol$branch]($style)[](fg:#17171b) "
+style = "bg:#17171b fg:#d4d4d8"
+
+[git_status]
+format = "([$all_status$ahead_behind]($style) )"
+style = "fg:#f5a623"
+conflicted = "="
+untracked = "?"
+modified = "!"
+staged = "+"
+ahead = "⇡"
+behind = "⇣"
+diverged = "⇕"
+
+[character]
+success_symbol = "[ ](bold #ededed)"
+error_symbol = "[ ](bold #ff6166)"
+
+[status]
+disabled = false
+format = "[ $status ]($style)"
+style = "fg:#ff6166"
+
+[cmd_duration]
+min_time = 2000
+format = "[ $duration ]($style)"
+style = "fg:#707075"
+
+[time]
+disabled = false
+time_format = "%H:%M"
+format = "[](fg:#17171b)[ $time ](bg:#17171b fg:#a0a0a0)[](fg:#17171b)"

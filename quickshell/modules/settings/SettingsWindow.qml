@@ -9,8 +9,7 @@ import qs.widgets
 LazyLoader {
     id: root
 
-    // Kept while the shell runs, to reopen where it was.
-    property string page: "desktop"
+    readonly property string page: Windows.settingsPage
     readonly property var groups: [
         {
             title: "settings.group.environment",
@@ -113,7 +112,7 @@ LazyLoader {
                                 selected: root.page === modelData.id
                                 text: I18n.tr(`settings.${modelData.id}`)
 
-                                onClicked: root.page = modelData.id
+                                onClicked: Windows.settingsPage = modelData.id
                             }
                         }
                     }

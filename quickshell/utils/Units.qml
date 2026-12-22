@@ -20,6 +20,12 @@ QtObject {
         return bytes / 1073741824;
     }
 
+    function size(bytes: real): string {
+        const units = ["B", "KB", "MB", "GB", "TB"];
+        const unit = bytes < 1 ? 0 : Math.min(units.length - 1, Math.floor(Math.log2(bytes) / 10));
+        return `${(bytes / Math.pow(1024, unit)).toFixed(unit > 2 ? 1 : 0)} ${units[unit]}`;
+    }
+
     // 60 -> 60, 3200 -> 3.2k
     function frequency(hertz: real): string {
         return hertz < 1000 ? String(hertz) : `${hertz / 1000}k`;

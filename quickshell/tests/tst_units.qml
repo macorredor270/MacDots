@@ -13,6 +13,13 @@ TestCase {
         compare(Units.speed(1.5 * 1073741824), "1.5 GB/s");
     }
 
+    function test_size(): void {
+        compare(Units.size(0), "0 B");
+        compare(Units.size(1023), "1023 B");
+        compare(Units.size(250 * 1048576), "250 MB");
+        compare(Units.size(1.5 * 1073741824), "1.5 GB");
+    }
+
     function test_battery_warns_once_per_level(): void {
         compare(Units.batteryLevel(21, 0), 0);
         compare(Units.batteryLevel(20, 0), 20);

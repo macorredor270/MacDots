@@ -1,4 +1,4 @@
-use std::{env, fs, io, path::Path};
+use std::{env, fs, io, path::Path, time::UNIX_EPOCH};
 
 use macdots_proto::{message::Event, paths, settings::Settings};
 use serde_json::{Map, Value};
@@ -21,9 +21,18 @@ fn answer(result: Result<Settings, String>) -> Event {
         Ok(settings) => Event::Settings {
             settings: Box::new(settings),
             language: language(),
+            face: face(),
         },
         Err(message) => Event::Error { message },
     }
+}
+
+/// The same picture that SDDM and GNOME use.
+fn face() -> Option<String> {
+    let path = paths::home()?.join(".face");
+    let changed = fs::metadata(&path).ok()?.modified().ok()?;
+    let version = changed.duration_since(UNIX_EPOCH).ok()?.as_millis();
+    Some(format!("file://{}?{version}", path.display()))
 }
 
 /// A session has just started: Hyprland only knows what its own configuration says.

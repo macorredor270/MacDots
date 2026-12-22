@@ -49,7 +49,8 @@ fn answers_every_request_and_survives_bad_input() {
         .collect();
     assert_eq!(events.len(), requests + 1);
     let errors = events.iter().filter(|e| matches!(e, Event::Error { .. }));
-    // The line that is not JSON, the wallpaper that does not exist and the four of networks and
+    // The line that is not JSON, the wallpaper that does not exist, the one to choose at random
+    // and the four of networks and
     // of the equalizer, because there is no NetworkManager and no systemd.
-    assert_eq!(errors.count(), 10);
+    assert_eq!(errors.count(), 11);
 }

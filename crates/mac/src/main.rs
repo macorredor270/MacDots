@@ -1,40 +1,84 @@
-//! The `mac` command.
+//! The `mac` command. It can also be called by the name of an order, through a link
+//! (`fondo`, `screenshot`, `rofi-clipboard`, `fmt-code`, `claude-*`).
 
 mod askpass;
-mod capture;
 mod claude;
 mod clean;
+mod crashes;
+mod format;
+mod record;
 mod restore;
+mod rofi;
+mod screenshot;
 mod shell;
+mod util;
 mod volume;
+mod wallpaper;
 
-use std::{env, process::ExitCode};
+use std::{env, path::Path, process::ExitCode};
 
-const USAGE: &str = "usage: mac <capture|volume|clean|restore|shell|askpass|claude|paths>";
+const HELP: &str = "mac — herramientas del escritorio MacDots
+
+  mac shell start|stop|restart|lock     la interfaz y el bloqueo
+  mac fondo […]                         fondos (también como `fondo`)
+  mac screenshot region|full|path       captura al portapapeles
+  mac grabar | color | anotar           grabar pantalla, cuentagotas, captura anotada
+  mac vol up|down|set|mute|get          volumen
+  mac rofi-clipboard                    historial del portapapeles
+  mac fmt-code [--lang X] ARCHIVO       formatea un archivo
+  mac limpiar [--aplicar]               libera espacio (pregunta antes de borrar)
+  mac restaurar [original] [--sistema]  vuelve a tu escritorio de antes de MacDots
+  mac fallos enviar|estado              informes anónimos de fallos de la interfaz
+  mac claude-sessions [--here|--pick]   sesiones de Claude Code
+  mac claude-home                       pantalla de inicio de Claude Code
+  mac claude-chat [--resume ID] [--plan] [texto]
+  mac claude-statusline                 barra de estado de Claude Code (JSON por stdin)";
 
 fn main() -> ExitCode {
-    let result = match env::args().nth(1).as_deref() {
-        Some("capture") => capture::run(),
-        Some("volume") => volume::run(),
-        Some("clean") => clean::run(),
-        Some("restore") => restore::run(),
-        Some("shell") => shell::run(),
-        Some("askpass") => askpass::run(),
-        Some("claude") => claude::run(),
-        Some("paths") => paths(),
-        _ => Err(USAGE.into()),
-    };
-    match result {
+    match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
-            eprintln!("{message}");
+            eprintln!("mac: {message}");
             ExitCode::FAILURE
         }
     }
 }
 
-fn paths() -> Result<(), String> {
-    let dir = macdots_proto::paths::config_dir().ok_or("HOME is not set")?;
-    println!("{}", dir.display());
-    Ok(())
+fn run() -> Result<(), String> {
+    let mut args: Vec<String> = env::args().collect();
+    let called = args
+        .first()
+        .and_then(|path| Path::new(path).file_name()?.to_str())
+        .unwrap_or("mac");
+    let order = if called == "mac" {
+        args.drain(..args.len().min(2)).nth(1).unwrap_or_default()
+    } else {
+        let order = called.to_string();
+        args.remove(0);
+        order
+    };
+    match order.as_str() {
+        "askpass" => askpass::run(args.first().map_or("", String::as_str)),
+        "shell" => shell::run(&args),
+        "fondo" => wallpaper::run(&args),
+        "screenshot" => screenshot::run(&args),
+        "rofi-clipboard" => rofi::clipboard(),
+        "fmt-code" => format::run(&args),
+        "vol" => volume::run(&args),
+        "limpiar" => clean::run(&args),
+        "restaurar" => restore::run(&args),
+        "fallos" => crashes::run(&args),
+        "grabar" => record::grabar(),
+        "color" => record::color(),
+        "anotar" => record::anotar(),
+        "claude-sessions" => claude::sessions::run(&args),
+        "claude-home" => claude::home::run(),
+        "claude-chat" => claude::chat::run(&args),
+        "claude-statusline" => claude::status::run(),
+        "" | "ayuda" | "help" | "-h" | "--help" => {
+            println!("{HELP}");
+            Ok(())
+        }
+        other => Err(format!("orden desconocida: {other} (mac ayuda)")),
+    }
 }

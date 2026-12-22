@@ -1,0 +1,16 @@
+# Alias comunes a zsh, bash y fish. Formato: nombre=orden (sin comillas).
+# Solo órdenes sencillas: las tres shells tienen que entenderlas igual.
+ls=ls --color=auto --group-directories-first
+ll=ls -lh
+la=ls -lAh
+grep=grep --color=auto
+..=cd ..
+...=cd ../..
+ff=fastfetch
+upd=sudo pacman -Syu
+limpiar=mac limpiar --aplicar
+espejos=sudo cachyos-rate-mirrors
+puertos=sudo ss -tulpn
+mi-ip=curl -s ifconfig.me && echo
+instalar=~/.local/share/macdots/instalar.sh
+actualizar=~/.local/share/macdots/actualizar.sh

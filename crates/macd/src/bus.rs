@@ -52,7 +52,23 @@ pub fn answer_requests(input: impl BufRead) -> io::Result<()> {
                         }
                     });
                 }
-                Ok(request) => send(&answer(request))?,
+                Ok(request) => {
+                    let wallpaper = matches!(
+                        request,
+                        Request::SetWallpaper { .. }
+                            | Request::RandomWallpaper
+                            | Request::RestoreWallpapers
+                    );
+                    send(&answer(request))?;
+                    if wallpaper {
+                        // One answer per request, and this one has had it.
+                        scope.spawn(|| {
+                            if let Err(error) = wallpapers::lock::refresh() {
+                                eprintln!("macd: {error}");
+                            }
+                        });
+                    }
+                }
                 Err(error) => send(&Event::Error {
                     message: error.to_string(),
                 })?,
@@ -76,6 +92,7 @@ fn answer(request: Request) -> Event {
             version: env!("CARGO_PKG_VERSION").into(),
         },
         Request::GetProcesses => processes::event(),
+        Request::SignalProcess { pid, signal } => processes::signal(pid, signal),
         Request::GetSettings => settings::event(),
         Request::SetSettings { settings } => settings::set(&settings),
         Request::ResetSettings { keys } => settings::reset(&keys),
@@ -84,6 +101,8 @@ fn answer(request: Request) -> Event {
         Request::GetPalette => theme::event(),
         Request::GetWallpapers => wallpapers::event(),
         Request::SetWallpaper { path, screen } => wallpapers::set(&path, screen.as_deref()),
+        Request::RandomWallpaper => wallpapers::random(),
+        Request::GetLockPicture => wallpapers::lock::event(),
         Request::RestoreWallpapers => wallpapers::restore(),
         Request::SetWallpaperFit { fit } => wallpapers::set_fit(fit),
         Request::SetWallpaperSubfolders { on } => wallpapers::set_subfolders(on),

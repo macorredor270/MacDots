@@ -13,3 +13,4 @@ workspace = true
 [dependencies]
 macdots-proto.workspace = true
 serde_json.workspace = true
+crossterm = "0.28"

@@ -1,4 +1,3 @@
-//@ pragma Env QT_QUICK_BACKEND=software
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -9,6 +8,7 @@ import qs.modules.osd
 import qs.modules.passwords
 import qs.modules.popovers
 import qs.modules.settings
+import qs.modules.taskmanager
 import qs.modules.wallpapers
 import qs.services
 
@@ -39,6 +39,8 @@ ShellRoot {
 
     WallpapersWindow {}
 
+    TaskManagerWindow {}
+
     Polkit {}
 
     Askpass {}
@@ -56,7 +58,53 @@ ShellRoot {
             Windows.toggle(name);
         }
 
+        // For the application menu: a second click must not close it.
+        function open(name: string): void {
+            Windows.show(name);
+        }
+
         target: "windows"
+    }
+
+    IpcHandler {
+        function toggle(page: string): void {
+            Windows.toggleSettings(page);
+        }
+
+        target: "settings"
+    }
+
+    IpcHandler {
+        // `mac fondo` has changed it.
+        function refresh(): void {
+            Macd.send("get_palette", {});
+        }
+
+        function random(): void {
+            Macd.send("random_wallpaper", {});
+        }
+
+        target: "wallpapers"
+    }
+
+    IpcHandler {
+        function dismiss(id: int): void {
+            Notifications.dismiss(id);
+        }
+
+        function clear(): void {
+            Notifications.clear();
+        }
+
+        target: "notifications"
+    }
+
+    IpcHandler {
+        function mic(): void {
+            Audio.toggleMic();
+        }
+
+        target: "sound"
     }
 
     IpcHandler {

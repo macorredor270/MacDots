@@ -39,10 +39,26 @@ Column {
     }
 
     ListRow {
+        icon: "cpu"
+        text: I18n.tr("tasks.title")
+        width: parent.width
+
+        onClicked: Windows.show("tasks")
+    }
+
+    ListRow {
+        icon: "help"
+        text: I18n.tr("menu.help")
+        width: parent.width
+
+        onClicked: Windows.show("welcome")
+    }
+
+    ListRow {
         icon: "lock"
         text: I18n.tr("menu.lock")
         width: parent.width
 
-        onClicked: root.launch(["hyprlock"])
+        onClicked: root.launch(["mac", "shell", "lock"])
     }
 }

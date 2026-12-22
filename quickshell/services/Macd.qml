@@ -11,12 +11,17 @@ Singleton {
     property var metrics: null
     property var settings: ({})
     property string language: "en"
+    // Picture of the user, or nothing.
+    property string face
 
     property var layouts: []
     property var monitors: []
     property var timezone: null
     property var networks: null
     property var equalizer: null
+    // Only while the task manager is open.
+    property var processes: null
+    property var signalled: null
     property string version
 
     // Colours are in `Colors`; here, the image they come from.
@@ -27,6 +32,9 @@ Singleton {
     property string wallpaperFit: "fill"
     property bool wallpaperSubfolders
     property var wallpaperFolders: []
+
+    // What the lock screen shows behind.
+    property string lockPicture
 
     signal brightness(percent: int)
 
@@ -54,6 +62,7 @@ Singleton {
         case "settings":
             settings = event.settings;
             language = event.language;
+            face = event.face ?? "";
             Colors.opaque = settings.highOpacity || !settings.blur;
             Motion.reduced = settings.reducedMotion;
             break;
@@ -69,6 +78,9 @@ Singleton {
             Colors.accentText = event.accent_text;
             Colors.monochrome = event.monochrome;
             break;
+        case "lock_picture":
+            lockPicture = event.path ?? "";
+            break;
         case "wallpapers":
             wallpapers = event.paths;
             wallpaperFolders = event.folders;
@@ -83,6 +95,12 @@ Singleton {
             break;
         case "equalizer":
             equalizer = event;
+            break;
+        case "processes":
+            processes = event;
+            break;
+        case "signalled":
+            signalled = event;
             break;
         case "timezone":
             timezone = event;
@@ -102,7 +120,9 @@ Singleton {
     Process {
         id: daemon
 
-        command: [Quickshell.env("MACD_BIN") || "macd"]
+        readonly property bool locking: !!Quickshell.env("MACDOTS_LOCK")
+
+        command: [Quickshell.env("MACD_BIN") || "macd", ...(locking ? ["--quiet"] : [])]
         running: true
         stdinEnabled: true
         stdout: SplitParser {
@@ -112,6 +132,8 @@ Singleton {
         onStarted: {
             root.send("get_settings", {});
             root.send("get_palette", {});
+            if (locking)
+                root.send("get_lock_picture", {});
         }
         onRunningChanged: {
             if (!running) {

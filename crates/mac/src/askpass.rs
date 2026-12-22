@@ -8,10 +8,9 @@ use std::{
 use macdots_proto::askpass::{Answer, Question, SOCKET};
 
 /// `SUDO_ASKPASS` helper: the shell draws the dialog and sudo reads the password from stdout.
-pub fn run() -> Result<(), String> {
+pub fn run(message: &str) -> Result<(), String> {
     let dir = env::var_os("XDG_RUNTIME_DIR").ok_or("XDG_RUNTIME_DIR is not set")?;
-    let message = env::args().nth(2).unwrap_or_default();
-    ask(PathBuf::from(dir).join(SOCKET), message).map(|password| println!("{password}"))
+    ask(PathBuf::from(dir).join(SOCKET), message.into()).map(|password| println!("{password}"))
 }
 
 fn ask(socket: PathBuf, message: String) -> Result<String, String> {

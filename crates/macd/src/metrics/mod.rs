@@ -1,6 +1,6 @@
-mod cpu;
+pub mod cpu;
 mod disk;
-mod memory;
+pub mod memory;
 mod network;
 mod temperature;
 

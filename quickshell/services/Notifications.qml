@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Notifications
 
 Singleton {
@@ -32,9 +33,28 @@ Singleton {
         return note.body.replace(/<[^>]*>/g, "");
     }
 
+    function dismiss(id: int): void {
+        all.find(note => note.id === id)?.dismiss();
+    }
+
+    onAllChanged: shared.setText(JSON.stringify(all.map(note => ({
+                id: note.id,
+                app: note.appName || I18n.tr("notifications.system"),
+                time: arrival(note),
+                title: note.summary || note.appName,
+                body: body(note)
+            }))))
     onReadingChanged: {
         if (reading)
             popupIds = [];
+    }
+
+    // For the lock screen, which is another process. Only this user can enter that folder.
+    FileView {
+        id: shared
+
+        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/macdots-notifications.json`
+        printErrors: false
     }
 
     NotificationServer {

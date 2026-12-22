@@ -16,7 +16,12 @@ pub type Gains = [f64; BANDS];
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Request {
     Ping,
+    /// Usage is measured since the previous question: the first answer has none.
     GetProcesses,
+    SignalProcess {
+        pid: i32,
+        signal: Signal,
+    },
     GetSettings,
     /// Only the values that change; the answer is the whole `Settings`.
     SetSettings {
@@ -37,6 +42,9 @@ pub enum Request {
         path: String,
         screen: Option<String>,
     },
+    /// Answers with the new `Palette`.
+    RandomWallpaper,
+    GetLockPicture,
     /// Puts back what each screen should have: at the start and when one is plugged in.
     RestoreWallpapers,
     SetWallpaperFit {
@@ -111,12 +119,28 @@ pub enum Event {
         disk_percent: u8,
         download_per_second: u64,
     },
+    /// Memory in bytes.
     Processes {
-        names: Vec<String>,
+        cpu_percent: u8,
+        cores: Vec<u8>,
+        memory_used: u64,
+        memory_total: u64,
+        memory_cached: u64,
+        swap_used: u64,
+        swap_total: u64,
+        count: u32,
+        processes: Vec<ProcessInfo>,
+    },
+    Signalled {
+        pid: i32,
+        signal: Signal,
+        sent: bool,
     },
     Settings {
         settings: Box<Settings>,
         language: String,
+        /// Address of the picture of the user; another one each time it changes.
+        face: Option<String>,
     },
     KeyboardLayouts {
         layouts: Vec<Layout>,
@@ -131,6 +155,9 @@ pub enum Event {
         surface: String,
         /// The wallpaper has no colour of its own.
         monochrome: bool,
+    },
+    LockPicture {
+        path: Option<String>,
     },
     Wallpapers {
         folders: Vec<String>,
@@ -177,6 +204,27 @@ pub enum Event {
     Error {
         message: String,
     },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProcessInfo {
+    pub pid: i32,
+    pub name: String,
+    pub command: String,
+    pub user: String,
+    pub state: char,
+    /// 100 is one whole core.
+    pub cpu: f64,
+    pub memory: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Signal {
+    Stop,
+    Cont,
+    Term,
+    Kill,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -265,7 +313,7 @@ mod tests {
 
     #[test]
     fn fixtures_match_the_types() {
-        assert_eq!(round_trip::<Request>("requests"), 31);
-        assert_eq!(round_trip::<Event>("events"), 15);
+        assert_eq!(round_trip::<Request>("requests"), 34);
+        assert_eq!(round_trip::<Event>("events"), 17);
     }
 }

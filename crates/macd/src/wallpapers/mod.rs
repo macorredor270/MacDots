@@ -15,6 +15,8 @@ use macdots_proto::{
 
 use crate::{files, monitors, theme};
 
+pub mod lock;
+
 const EXTENSIONS: [&str; 6] = ["png", "jpg", "jpeg", "webp", "gif", "bmp"];
 const MAX_DEPTH: usize = 32;
 /// Not in 1.x, which has the same image everywhere.
@@ -96,6 +98,23 @@ pub fn set(path: &str, screen: Option<&str>) -> Event {
         Ok(theme::event())
     };
     put().unwrap_or_else(|message| Event::Error { message })
+}
+
+/// Any other of the folders, on every screen.
+pub fn random() -> Event {
+    let choose = || {
+        let current = current();
+        let mut images = scan(&folders()?, subfolders());
+        images.retain(|image| Some(Path::new(image)) != current.as_deref());
+        // The clock is random enough for a wallpaper.
+        let now = UNIX_EPOCH.elapsed().unwrap_or_default().subsec_nanos() as usize / 1000;
+        let chosen = now.checked_rem(images.len()).map(|n| images.swap_remove(n));
+        chosen.ok_or_else(|| "there are no other wallpapers".to_string())
+    };
+    choose().map_or_else(
+        |message| Event::Error { message },
+        |image| set(&image, None),
+    )
 }
 
 /// Touches only the screens that show something else, so nothing blinks.
