@@ -76,11 +76,18 @@ ColumnLayout {
 
     ListView {
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(contentHeight, 196)
+        Layout.preferredHeight: root.expanded ? Math.min(contentHeight, 196) : 0
         boundsBehavior: Flickable.StopAtBounds
         clip: true
         delegate: root.row
-        visible: root.expanded && count > 0
+        visible: height > 0
+
+        Behavior on Layout.preferredHeight {
+            NumberAnimation {
+                duration: Motion.normal
+                easing.type: Motion.easing
+            }
+        }
 
         model: ScriptModel {
             values: root.items

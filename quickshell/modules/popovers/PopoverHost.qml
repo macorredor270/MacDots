@@ -22,20 +22,43 @@ PanelWindow {
             tray: "TrayMenu.qml"
         })
 
-    WlrLayershell.keyboardFocus: Popovers.deliberate || Popovers.pinned || Popovers.overCard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: opened && (Popovers.deliberate || Popovers.pinned || Popovers.overCard) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "macdots-popover"
     color: "transparent"
     exclusiveZone: 0
-    implicitHeight: card.height + Metrics.space2
+    // Tall and fixed, so a growing card does not resize the surface on every frame.
+    implicitHeight: modelData.height - Metrics.barHeight - Metrics.space4
     implicitWidth: card.width
     screen: modelData
-    visible: opened
+    // It stays while it fades out, with what it was showing.
+    visible: opened || card.opacity > 0
+
+    // Only the card catches the pointer: the rest of the surface lets it through.
+    mask: Region {
+        height: card.height + Metrics.space2
+        width: root.width
+    }
+
+    property string page
+
+    Binding {
+        property: "page"
+        restoreMode: Binding.RestoreNone
+        target: root
+        value: root.pages[Popovers.current] ?? ""
+        when: root.opened
+    }
 
     // Only when it opens: going along the bar just swaps the content.
     onOpenedChanged: {
-        if (opened)
+        if (opened) {
+            disappear.stop();
             appear.restart();
+        } else {
+            appear.stop();
+            disappear.restart();
+        }
     }
 
     anchors {
@@ -63,13 +86,25 @@ PanelWindow {
 
             height: loader.height + Metrics.space4 * 2
             width: loader.width + Metrics.space4 * 2
+            clip: true
+            opacity: 0
             y: Metrics.space2
+
+            // Unfolding a list grows the card instead of jumping.
+            Behavior on height {
+                enabled: card.opacity === 1
+
+                NumberAnimation {
+                    duration: Motion.normal
+                    easing.type: Motion.easing
+                }
+            }
 
             Loader {
                 id: loader
 
                 focus: true
-                source: root.opened ? Qt.resolvedUrl(root.pages[Popovers.current]) : ""
+                source: root.visible && root.page ? Qt.resolvedUrl(root.page) : ""
                 x: Metrics.space4
                 y: Metrics.space4
             }
@@ -80,7 +115,7 @@ PanelWindow {
 
             NumberAnimation {
                 duration: Motion.normal
-                from: 0
+                easing.type: Motion.easing
                 property: "opacity"
                 target: card
                 to: 1
@@ -94,6 +129,16 @@ PanelWindow {
                 target: card
                 to: Metrics.space2
             }
+        }
+
+        // Leaving is quicker than arriving.
+        NumberAnimation {
+            id: disappear
+
+            duration: Motion.fast
+            property: "opacity"
+            target: card
+            to: 0
         }
     }
 }
