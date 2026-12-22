@@ -35,6 +35,12 @@ Page {
         }
     }
 
+    Group {
+        ToggleRow {
+            key: "nightLight"
+        }
+    }
+
     Repeater {
         model: Macd.monitors
 

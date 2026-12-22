@@ -75,7 +75,12 @@ Una fila se cierra cuando la función está hecha y comprobada.
 | Pantallas: resolución, Hz y escala, con vuelta atrás a los 15 s | Hecho; además se guarda, y la escala también vuelve atrás | La escala, sí; la resolución, falta en un monitor real |
 | Pantallas: escribir una resolución exacta | Pendiente | |
 | Pantallas: posición | Como en 1.x, siempre automática | Falta con varios monitores |
-| Luz nocturna, zona horaria, perfil de energía, batería baja | Pendiente | |
+| Luz nocturna | Hecho | Encender, apagar y cerrar la barra, sí; el color, a mano |
+| Zona horaria: al encender, al cambiar de red y a mano | Hecho; pregunta a ipapi.co o ipinfo.io, como 1.x | Con órdenes falsas, sí; la contraseña, a mano |
+| Modo de energía | Hecho | Lee el actual; cambiarlo, a mano |
+| En silencioso, bajar el brillo al 50 % | Pendiente | |
+| Instalar el servicio de energía si falta | Fase 6 | |
+| Aviso de batería baja al 20, 10 y 5 % | Hecho | El cálculo, con pruebas; falta un portátil |
 | MAC EQ, seguridad y diagnóstico | Pendiente | |
 | Pantalla de bloqueo y chat en Ajustes | Fases 4 y 5 | |
 | Fondos: buscar, carpetas, miniaturas, aplicar | Hecho | Buscar y aplicar, sí; añadir y quitar carpetas, a mano |

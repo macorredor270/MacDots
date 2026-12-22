@@ -45,7 +45,12 @@ pub enum Request {
     },
     /// Back to what the Hyprland configuration says.
     ResetMonitors,
-    GetDesktop,
+    GetTimezone,
+    /// Finds out where the computer is from its IP address. Not `manual`: only if Settings
+    /// allows it, and without asking again for what was refused.
+    SyncTimezone {
+        manual: bool,
+    },
     GetBrightness,
     GetChat,
     GetUpdates,
@@ -92,11 +97,12 @@ pub enum Event {
     Monitors {
         monitors: Vec<Monitor>,
     },
-    Desktop {
-        night_light: bool,
-        idle: bool,
-        timezone: String,
-        battery: Option<u8>,
+    Timezone {
+        zone: String,
+        /// The one there was, when it has just changed.
+        previous: Option<String>,
+        /// It was not possible to find out.
+        unknown: bool,
     },
     Brightness {
         percent: Option<u8>,
@@ -161,7 +167,7 @@ mod tests {
 
     #[test]
     fn fixtures_match_the_types() {
-        assert_eq!(round_trip::<Request>("requests"), 19);
+        assert_eq!(round_trip::<Request>("requests"), 20);
         assert_eq!(round_trip::<Event>("events"), 13);
     }
 }

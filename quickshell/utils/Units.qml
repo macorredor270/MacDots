@@ -29,6 +29,12 @@ QtObject {
         return parts.map((part, index) => index === 0 ? String(part) : String(part).padStart(2, "0")).join(":");
     }
 
+    // Lowest level reached when it is time to warn, or 0. `last` is the one already warned about.
+    function batteryLevel(percent: int, last: int): int {
+        const level = [5, 10, 20].find(level => percent <= level) ?? 0;
+        return level && (!last || level < last) ? level : 0;
+    }
+
     // PipeWire volume (0-1) to the percentage people see: 5-100 % covers -36 to 0 dB.
     function volumeToPercent(volume: real): int {
         if (volume <= 0)

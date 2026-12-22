@@ -93,7 +93,7 @@ fn save(current: &Settings, mut next: Settings) -> Result<Settings, String> {
 }
 
 /// Reads the 2.0 file or, until there is one, the 1.x file.
-fn load() -> Result<Settings, String> {
+pub fn load() -> Result<Settings, String> {
     let dir = paths::config_dir().ok_or("HOME is not set")?;
     let source = match read(&dir.join("settings.json"))? {
         Some(source) => source,

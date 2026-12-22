@@ -38,15 +38,25 @@ pub fn start_metrics() -> io::Result<()> {
 }
 
 pub fn answer_requests(input: impl BufRead) -> io::Result<()> {
-    for line in input.lines() {
-        send(&match serde_json::from_str(&line?) {
-            Ok(request) => answer(request),
-            Err(error) => Event::Error {
-                message: error.to_string(),
-            },
-        })?;
-    }
-    Ok(())
+    thread::scope(|scope| {
+        for line in input.lines() {
+            match serde_json::from_str(&line?) {
+                // It waits for the network and for a password: the rest cannot wait for it.
+                Ok(request @ Request::SyncTimezone { .. }) => {
+                    scope.spawn(|| {
+                        if let Err(error) = send(&answer(request)) {
+                            eprintln!("macd: {error}");
+                        }
+                    });
+                }
+                Ok(request) => send(&answer(request))?,
+                Err(error) => send(&Event::Error {
+                    message: error.to_string(),
+                })?,
+            }
+        }
+        Ok(())
+    })
 }
 
 pub fn send(event: &Event) -> io::Result<()> {
@@ -76,7 +86,8 @@ fn answer(request: Request) -> Event {
         Request::SetMonitor { name, mode, scale } => monitors::set(&name, &mode, scale),
         Request::SaveMonitor { name } => monitors::save(&name),
         Request::ResetMonitors => monitors::reset(),
-        Request::GetDesktop => desktop::event(),
+        Request::GetTimezone => desktop::timezone::event(),
+        Request::SyncTimezone { manual } => desktop::timezone::sync(manual),
         Request::GetBrightness => desktop::brightness::event(),
         Request::GetChat => chat::event(),
         Request::GetUpdates => updates::event(),

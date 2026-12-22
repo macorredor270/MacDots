@@ -14,6 +14,7 @@ Singleton {
 
     property var layouts: []
     property var monitors: []
+    property var timezone: null
     property string version
 
     // Colours are in `Colors`; here, the image they come from.
@@ -67,6 +68,9 @@ Singleton {
             break;
         case "keyboard_layouts":
             layouts = event.layouts;
+            break;
+        case "timezone":
+            timezone = event;
             break;
         case "monitors":
             monitors = event.monitors;

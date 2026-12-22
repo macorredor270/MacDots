@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell.Services.UPower
 import qs.services
 import qs.theme
 
@@ -8,13 +7,9 @@ Pill {
 
     readonly property var metrics: Macd.metrics
     readonly property int memoryPercent: metrics ? metrics.memory_used / metrics.memory_total * 100 : 0
-    readonly property UPowerDevice battery: UPower.displayDevice
-    readonly property bool hasBattery: battery.ready && battery.isLaptopBattery
-    readonly property bool charging: battery.state === UPowerDeviceState.Charging || battery.state === UPowerDeviceState.FullyCharged
-    readonly property int batteryPercent: Math.round(battery.percentage * 100)
 
     popover: "system"
-    visible: metrics !== null || hasBattery
+    visible: metrics !== null || Battery.present
 
     Stat {
         color: Colors.level(root.metrics?.cpu_percent ?? 0, 80, 95)
@@ -38,9 +33,9 @@ Pill {
     }
 
     Stat {
-        color: root.charging ? Colors.text : Colors.level(100 - root.batteryPercent, 75, 85)
+        color: Battery.charging ? Colors.text : Colors.level(100 - Battery.percent, 75, 85)
         icon: "bat"
-        text: `${root.batteryPercent}%${root.charging ? "+" : ""}`
-        visible: root.hasBattery
+        text: `${Battery.percent}%${Battery.charging ? "+" : ""}`
+        visible: Battery.present
     }
 }

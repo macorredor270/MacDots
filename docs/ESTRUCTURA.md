@@ -66,6 +66,7 @@ MacDots/
 │   ├── modules/
 │   │   ├── bar/                   Launcher, Workspaces, Media, Clock, Tray, System, Output
 │   │   ├── popovers/              PopoverHost y su contenido: Calendar, System, Connections, Media…
+│   │   ├── desktop/               sin ventana: NightLight, Timezone
 │   │   ├── notifications/  osd/  passwords/
 │   │   ├── settings/              SettingsWindow, sus filas y *Page: Desktop, Bar, Displays, Input, Sound,
 │   │   │                          Network, Session, About; faltan Lock, Security, Diagnostics, Chat

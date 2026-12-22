@@ -23,6 +23,8 @@ fn answers_every_request_and_survives_bad_input() {
     let mut child = Command::new(env!("CARGO_BIN_EXE_macd"))
         .env_clear()
         .env("HOME", &home)
+        // Without it, `Command` still looks in /usr/bin, and these would be real changes.
+        .env("PATH", &home)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()

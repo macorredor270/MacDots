@@ -13,6 +13,14 @@ TestCase {
         compare(Units.speed(1.5 * 1073741824), "1.5 GB/s");
     }
 
+    function test_battery_warns_once_per_level(): void {
+        compare(Units.batteryLevel(21, 0), 0);
+        compare(Units.batteryLevel(20, 0), 20);
+        compare(Units.batteryLevel(19, 20), 0);
+        compare(Units.batteryLevel(4, 20), 5);
+        compare(Units.batteryLevel(12, 10), 0);
+    }
+
     function test_duration(): void {
         compare(Units.duration(0), "0:00");
         compare(Units.duration(75.9), "1:15");

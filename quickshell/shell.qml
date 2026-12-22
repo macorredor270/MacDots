@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.modules.bar
+import qs.modules.desktop
 import qs.modules.notifications
 import qs.modules.osd
 import qs.modules.passwords
@@ -27,6 +28,10 @@ ShellRoot {
     Popups {}
 
     Osd {}
+
+    NightLight {}
+
+    Timezone {}
 
     SettingsWindow {}
 

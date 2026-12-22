@@ -13,6 +13,10 @@ Card {
     readonly property bool critical: note.urgency === NotificationUrgency.Critical
     readonly property var actions: note.actions.filter(action => action.identifier !== "default" && action.text)
     readonly property string picture: {
+        // An icon by its name, which may be missing from the theme.
+        const named = note.image.match(/^image:\/\/icon\/([^/?]+)$/);
+        if (named)
+            return Quickshell.iconPath(named[1], true);
         if (note.image)
             return note.image;
         if (/^(\/|file:)/.test(note.appIcon))
