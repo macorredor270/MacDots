@@ -15,6 +15,7 @@ Pill {
         color: Audio.muted ? Colors.textMuted : Colors.text
         dimmed: Audio.muted
         icon: "vol"
+        widest: "100%"
         text: Audio.muted ? "mute" : `${Audio.percent}%`
         visible: Audio.ready
     }
@@ -22,6 +23,7 @@ Pill {
     Stat {
         dimmed: !Wifi.enabled
         icon: "wifi"
+        widest: "1023 KB/s"
         text: Units.speed(Macd.metrics?.download_per_second ?? 0)
         visible: Macd.metrics !== null && (Macd.settings.showNet ?? true)
     }
