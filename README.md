@@ -81,6 +81,10 @@ cargo xtask format
 
 La estructura y las reglas están en [docs/STRUCTURE.md](docs/STRUCTURE.md); las decisiones, en [PLAN.md](PLAN.md).
 
+## Gracias
+
+- [@SrWiest](https://github.com/SrWiest), por avisar de que el instalador daba un fallo con Limine.
+
 ## Licencia
 
 [MIT](LICENSE). Los logos de las distribuciones de los menús de GRUB, rEFInd y Syslinux son del tema de iconos Papirus (GPL-3.0); cada marca es de su dueño.
