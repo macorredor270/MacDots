@@ -367,7 +367,6 @@
   "settings.terminal": "Terminal",
   "settings.terminal.look": "Appearance",
   "settings.terminal.start": "On opening",
-  "settings.terminalAnimation": "Moving logo",
   "settings.terminalColors": "Colours from the wallpaper",
   "settings.terminalColors.about": "When off, it uses the neutral dark palette.",
   "settings.terminalFontSize": "Font size",

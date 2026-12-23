@@ -367,7 +367,6 @@
   "settings.terminal": "터미널",
   "settings.terminal.look": "모양",
   "settings.terminal.start": "열 때",
-  "settings.terminalAnimation": "움직이는 로고",
   "settings.terminalColors": "배경화면 색 사용",
   "settings.terminalColors.about": "끄면 중립적인 어두운 색을 사용합니다.",
   "settings.terminalFontSize": "글자 크기",

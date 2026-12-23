@@ -48,7 +48,6 @@ pub struct Settings {
     pub terminal_colors: bool,
     /// The summary of the computer when a terminal opens, and the wave over its logo.
     pub terminal_greeting: bool,
-    pub terminal_animation: bool,
     pub terminal_opacity: f64,
     pub terminal_font_size: f64,
 }
@@ -94,7 +93,6 @@ impl Default for Settings {
             power_profile: String::new(),
             terminal_colors: true,
             terminal_greeting: true,
-            terminal_animation: true,
             terminal_opacity: 0.8,
             terminal_font_size: 11.5,
         }

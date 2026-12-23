@@ -367,7 +367,6 @@
   "settings.terminal": "Терминал",
   "settings.terminal.look": "Внешний вид",
   "settings.terminal.start": "При открытии",
-  "settings.terminalAnimation": "Анимированный логотип",
   "settings.terminalColors": "Цвета из обоев",
   "settings.terminalColors.about": "Если выключено, используется нейтральная тёмная палитра.",
   "settings.terminalFontSize": "Размер шрифта",

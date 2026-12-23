@@ -1,9 +1,7 @@
 //! What the terminal takes from the wallpaper and from Settings: kitty's colours, and the summary
 //! that `.zshrc` prints when a terminal opens.
 
-use std::{
-    fmt::Write as _, fs, io::ErrorKind, os::unix::ffi::OsStrExt, path::Path, process::Command,
-};
+use std::{fs, io::ErrorKind, path::Path, process::Command};
 
 use macdots_proto::{paths, settings::Settings};
 use serde_json::{Value, json};
@@ -11,11 +9,6 @@ use serde_json::{Value, json};
 use super::palette::{self, Palette, Rgb};
 use crate::files;
 
-/// Frames of the colour wave over the logo, and how long each one stays.
-const FRAMES: usize = 60;
-const FRAME_MS: u32 = 40;
-/// The image id that `.zshrc` places (`_ff_id`).
-const IMAGE: u32 = 7777;
 // shortcut: soft above ~14 pt on a HiDPI screen; follow the font size if it shows.
 const SIDE: usize = 240;
 
@@ -57,7 +50,7 @@ fn kitty_theme(palette: &Palette, settings: &Settings) -> String {
     text
 }
 
-/// The tinted copy of the fastfetch configuration and the frames of the logo. Without colours,
+/// The tinted copy of the fastfetch configuration and of the logo. Without colours,
 /// `.zshrc` uses the configuration and the logo as they are.
 pub fn greeting(palette: &Palette, settings: &Settings) -> Result<(), String> {
     let config = paths::config_home().ok_or("HOME is not set")?;
@@ -100,8 +93,8 @@ pub fn greeting(palette: &Palette, settings: &Settings) -> Result<(), String> {
     }
 
     let logo = config.join("fastfetch/logo.png");
-    if settings.terminal_animation && logo.is_file() {
-        frames(&logo, &dir, ramp)?;
+    if logo.is_file() {
+        paint(&logo, &dir, ramp)?;
     }
     Ok(())
 }
@@ -146,22 +139,25 @@ fn tint(config: &str, [light, base, side]: [Rgb; 3]) -> Result<String, String> {
     serde_json::to_string_pretty(&root).map_err(|error| error.to_string())
 }
 
-/// The logo filled with a gradient that moves down, and the kitty commands that play it.
-fn frames(logo: &Path, dir: &Path, [light, base, side]: [Rgb; 3]) -> Result<(), String> {
+/// The logo filled with the colours of the wallpaper, as a still picture.
+fn paint(logo: &Path, dir: &Path, [light, base, side]: [Rgb; 3]) -> Result<(), String> {
     fs::create_dir_all(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
-    let frame = |index: usize| dir.join(format!("{index:02}.png"));
-    let band = SIDE / 3;
     let square = format!("{SIDE}x{SIDE}");
 
     let mut magick = Command::new("magick");
-    // Light → accent → neighbour → light, twice, so any window of the strip wraps around.
+    // Light → accent → neighbour, from top to bottom.
     magick.arg("(");
-    for (from, to) in [(light, base), (base, side), (side, light)] {
+    for (from, to) in [(light, base), (base, side)] {
         let gradient = format!("gradient:{}-{}", palette::hex(from), palette::hex(to));
-        magick.args(["(", "-size", &format!("{SIDE}x{band}"), &gradient, ")"]);
+        magick.args([
+            "(",
+            "-size",
+            &format!("{SIDE}x{}", SIDE / 2),
+            &gradient,
+            ")",
+        ]);
     }
-    magick.args(["-append", ")", "(", "+clone", ")", "-append"]);
-    magick.args(["-write", "mpr:strip", "+delete", "("]);
+    magick.args(["-append", ")", "("]);
     magick.arg(logo);
     magick.args([
         "-resize",
@@ -171,47 +167,19 @@ fn frames(logo: &Path, dir: &Path, [light, base, side]: [Rgb; 3]) -> Result<(), 
         "-gravity",
         "center",
     ]);
-    magick.args(["-extent", &square, "+gravity", "-alpha", "extract"]);
-    magick.args(["-write", "mpr:shape", "+delete", ")"]);
-    for index in 0..FRAMES {
-        let crop = format!("{square}+0+{}", index * SIDE / FRAMES);
-        magick.args(["(", "mpr:strip", "-crop", &crop, "+repage", "mpr:shape"]);
-        magick.args([
-            "-alpha",
-            "off",
-            "-compose",
-            "CopyOpacity",
-            "-composite",
-            "-write",
-        ]);
-        let mut target = std::ffi::OsString::from("PNG32:");
-        target.push(frame(index));
-        magick.arg(target).arg(")");
-    }
+    magick.args(["-extent", &square, "+gravity", "-alpha", "extract", ")"]);
+    magick.args(["-alpha", "off", "-compose", "CopyOpacity", "-composite"]);
+    let mut target = std::ffi::OsString::from("PNG32:");
+    target.push(dir.join("logo.png"));
     let output = magick
-        .arg("null:")
+        .arg(target)
         .output()
         .map_err(|error| format!("magick: {error}"))?;
     if !output.status.success() {
         let reason = String::from_utf8_lossy(&output.stderr);
         return Err(format!("magick: {}", reason.trim()));
     }
-
-    let mut play = String::new();
-    for index in 1..FRAMES {
-        let path = files::base64(frame(index).as_os_str().as_bytes());
-        let _ = write!(
-            play,
-            "\x1b_Ga=f,t=f,f=100,i={IMAGE},z={FRAME_MS},q=2;{path}\x1b\\"
-        );
-    }
-    // The time of the first frame, then loop for ever.
-    let _ = write!(
-        play,
-        "\x1b_Ga=a,i={IMAGE},r=1,z={FRAME_MS},q=2\x1b\\\x1b_Ga=a,i={IMAGE},s=3,v=1,q=2\x1b\\"
-    );
-    // Written last: `.zshrc` takes it as the sign that the frames are there.
-    files::write(&dir.join("loop.esc"), &play)
+    Ok(())
 }
 
 #[cfg(test)]

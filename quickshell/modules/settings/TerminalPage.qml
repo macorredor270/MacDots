@@ -4,7 +4,7 @@ import qs.services
 Page {
     id: root
 
-    resets: ["terminalColors", "terminalOpacity", "terminalFontSize", "terminalGreeting", "terminalAnimation"]
+    resets: ["terminalColors", "terminalOpacity", "terminalFontSize", "terminalGreeting"]
     title: I18n.tr("settings.terminal")
 
     onReset: Macd.send("reset_settings", {
@@ -40,11 +40,6 @@ Page {
 
         ToggleRow {
             key: "terminalGreeting"
-        }
-
-        ToggleRow {
-            key: "terminalAnimation"
-            visible: (Macd.settings.terminalGreeting && Macd.settings.terminalColors) ?? false
         }
     }
 }

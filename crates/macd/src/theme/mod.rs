@@ -34,7 +34,7 @@ pub fn change(image: &Path) -> Result<Event, String> {
 /// The terminal after Settings change; without the previous ones, all of it.
 pub fn terminal(previous: Option<&Settings>, next: &Settings) -> Result<(), String> {
     let kitty = |s: &Settings| (s.terminal_colors, s.terminal_opacity, s.terminal_font_size);
-    let greeting = |s: &Settings| (s.terminal_colors, s.terminal_greeting, s.terminal_animation);
+    let greeting = |s: &Settings| (s.terminal_colors, s.terminal_greeting);
     let kitty_changed = previous.is_none_or(|old| kitty(old) != kitty(next));
     let greeting_changed = previous.is_none_or(|old| greeting(old) != greeting(next));
     if !(kitty_changed || greeting_changed) {

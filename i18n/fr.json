@@ -367,7 +367,6 @@
   "settings.terminal": "Terminal",
   "settings.terminal.look": "Apparence",
   "settings.terminal.start": "À l’ouverture",
-  "settings.terminalAnimation": "Logo animé",
   "settings.terminalColors": "Couleurs du fond d’écran",
   "settings.terminalColors.about": "Désactivé, il utilise la palette sombre neutre.",
   "settings.terminalFontSize": "Taille du texte",

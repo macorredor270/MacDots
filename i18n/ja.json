@@ -367,7 +367,6 @@
   "settings.terminal": "ターミナル",
   "settings.terminal.look": "外観",
   "settings.terminal.start": "起動時",
-  "settings.terminalAnimation": "動くロゴ",
   "settings.terminalColors": "壁紙の色を使う",
   "settings.terminalColors.about": "オフのときは中間色のダークパレットを使います。",
   "settings.terminalFontSize": "文字の大きさ",
