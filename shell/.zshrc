@@ -36,9 +36,8 @@ _ff_render() {
       f=$(_ff_logo_file $h $w)
       printf '\e_Ga=d,d=I,i=%d,q=2\e\\' $_ff_id   # liberar la imagen anterior
       local img=${_ff_img:A}
-      [[ -r $gen/loop.esc ]] && img=$gen/00.png      # con ola de color
+      [[ -r $gen/logo.png ]] && img=$gen/logo.png    # teñido con el fondo de pantalla
       printf '\e_Ga=T,U=1,f=100,t=f,i=%d,c=%d,r=%d,q=2;%s\e\\' $_ff_id $w $h "$(print -rn -- $img | base64 -w0)"
-      [[ -r $gen/loop.esc ]] && print -rn -- "$(<$gen/loop.esc)"
       local -a args=($conf --logo "$f" --logo-type file-raw --logo-width $w --logo-height $h --logo-padding-top $top --logo-padding-left 1 --logo-padding-right 3)
       if   (( h >= 11 && c >= 82 )); then fastfetch $args
       elif (( h >= 7  && c >= 64 )); then fastfetch $args -s title:separator:os:kernel:cpu:gpu:memory:disk
@@ -236,7 +235,6 @@ export PATH=$HOME/.kilo/bin:$PATH
 # Ajustes y alias propios de cada equipo, fuera del repositorio.
 [[ -r "$HOME/.zshrc.local" ]] && source "$HOME/.zshrc.local"
 alias zed="zeditor"
-export PATH="$PATH:."
 alias github-cli="gh"
 
 # --- Free LLM API ---
