@@ -33,7 +33,7 @@ Puedes clonarlo en cualquier carpeta. Si la mueves, ejecuta `./install.sh` desde
 - **Fondos:** la interfaz, la terminal y GTK toman sus colores.
 - **Bloqueo propio:** en un proceso aparte, así que sigue ahí aunque se cierre la barra.
 - **Chat de la comunidad:** canal general, mensajes directos cifrados de extremo a extremo y archivos.
-- **Arranque:** temas para GRUB, Plymouth y SDDM.
+- **Arranque:** temas para GRUB, Limine, rEFInd, Syslinux, Plymouth y SDDM, y logo en las imágenes unificadas del kernel. Funciona con discos LUKS2. Para volver atrás en Limine, rEFInd, Syslinux o un preset de mkinitcpio, restaura su copia `.macdots-backup`.
 - **Además:** administrador de tareas, luz nocturna, ecualizador, historial del portapapeles, capturas y grabación.
 
 | | |
@@ -83,4 +83,4 @@ La estructura y las reglas están en [docs/STRUCTURE.md](docs/STRUCTURE.md); las
 
 ## Licencia
 
-[MIT](LICENSE). Los logos de las distribuciones del menú de GRUB son del tema de iconos Papirus (GPL-3.0); cada marca es de su dueño.
+[MIT](LICENSE). Los logos de las distribuciones de los menús de GRUB, rEFInd y Syslinux son del tema de iconos Papirus (GPL-3.0); cada marca es de su dueño.

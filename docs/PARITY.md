@@ -92,6 +92,7 @@ Una fila se cierra cuando la función está hecha y comprobada.
 | Terminal: colores, opacidad, letra y resumen al abrir con la M teñida (fija, sin animación) | Hecho | Ajustes > Terminal. Ventanas nuevas al instante con `kitty --single-instance` |
 | Colores en rofi y GTK | Hecho; un `gtk.css` propio no se toca. Las ventanas GTK abiertas cambian al reabrirse | Sí, con Nautilus, zenity y una ventana GTK 3 |
 | Rofi: apps de MacDots arriba del menú | Hecho; el buscador ya no lleva textos que traducir | A mano |
+| Menú de arranque: tema en GRUB, Limine, rEFInd y Syslinux; logo en las imágenes unificadas (systemd-boot no admite temas) | Limine, rEFInd, Syslinux y UKI nuevos en 2.0 | Los menús, arrancados en QEMU; falta ejecutar el instalador en un equipo con Limine o rEFInd |
 
 ## Bloqueo, tareas, bienvenida y asistente (fase 4)
 

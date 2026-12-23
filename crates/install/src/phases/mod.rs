@@ -4,6 +4,7 @@ pub mod conflicts;
 pub mod grub;
 pub mod kde;
 pub mod links;
+pub mod loaders;
 pub mod login;
 pub mod packages;
 pub mod reload;

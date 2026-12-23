@@ -5,9 +5,9 @@ use std::fs;
 use std::path::Path;
 
 use crate::context::{Ctx, which};
-use crate::phases::grub;
 use crate::phases::packages::{escribir_root, instalar_pacman, regenerar_initramfs};
 use crate::phases::stability::mb_libres;
+use crate::phases::{grub, loaders};
 
 const TEMA: &str = "/usr/share/plymouth/themes/macdots";
 const DROPIN: &str = "/etc/mkinitcpio.conf.d/90-macdots-plymouth.conf";
@@ -232,14 +232,25 @@ pub fn fase_arranque(ctx: &mut Ctx) {
     } else {
         preparar_animacion(ctx)
     };
+    if animacion {
+        loaders::uki(ctx);
+    }
     if grub::hay_grub() {
         ajustar_grub(ctx, animacion);
         return;
     }
-    if let Some(gestor) = grub::gestor_ajeno() {
-        ctx.nota(&format!(
-            "arrancas con {gestor}: el menú con logos y USBs es solo para GRUB, no lo cambio"
-        ));
+    match grub::gestor_ajeno() {
+        Some("Limine") => loaders::limine(ctx),
+        Some("rEFInd") => loaders::refind(ctx),
+        Some(gestor) => ctx.nota(&format!(
+            "arrancas con {gestor}, que no admite temas: su menú se queda como está"
+        )),
+        None if Path::new(loaders::SYSLINUX_CONF).is_file()
+            && !Path::new("/sys/firmware/efi").exists() =>
+        {
+            loaders::syslinux(ctx)
+        }
+        None => {}
     }
     if animacion {
         avisar_splash(ctx);
@@ -284,6 +295,9 @@ mod tests {
             "base systemd autodetect",
             "base udev autodetect",
             "base systemd plymouth",
+            // With LUKS2, plymouth has to start before the passphrase is asked.
+            "base systemd autodetect sd-encrypt",
+            "base udev autodetect encrypt",
         ] {
             let out = std::process::Command::new("bash")
                 .arg("-c")

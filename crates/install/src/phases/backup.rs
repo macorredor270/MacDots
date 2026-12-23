@@ -115,7 +115,7 @@ const PROPIAS: [&str; 22] = [
 ];
 
 /// Archivos de sistema que el instalador puede escribir o cambiar.
-pub const SISTEMA: [&str; 34] = [
+pub const SISTEMA: [&str; 42] = [
     "etc/ssh/sshd_config.d",
     "etc/ufw",
     "etc/pacman.d/hooks",
@@ -150,6 +150,14 @@ pub const SISTEMA: [&str; 34] = [
     "boot/limine.conf",
     "boot/loader/loader.conf",
     "boot/loader/entries",
+    "boot/syslinux/syslinux.cfg",
+    "boot/limine/limine.conf",
+    "boot/EFI/limine/limine.conf",
+    "boot/EFI/BOOT/limine.conf",
+    "efi/limine.conf",
+    "boot/EFI/refind/refind.conf",
+    "boot/efi/EFI/refind/refind.conf",
+    "efi/EFI/refind/refind.conf",
 ];
 
 /// Cachés: se regeneran solas y pesan mucho.

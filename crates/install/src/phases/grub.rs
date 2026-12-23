@@ -215,7 +215,7 @@ pub fn gfxmode_legible(grub: &str, alto: Option<u32>) -> String {
     lineas.join("\n") + "\n"
 }
 
-fn orden(programa: &str, args: &[&str]) -> String {
+pub(crate) fn orden(programa: &str, args: &[&str]) -> String {
     Command::new(programa)
         .args(args)
         .output()
