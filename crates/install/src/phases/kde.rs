@@ -397,7 +397,7 @@ pub fn fase_kde(ctx: &mut Ctx) {
     }
     // 5. La sesión de Plasma sigue abierta hasta cerrarla.
     if dentro {
-        ctx.pendiente("cierra la sesión de Plasma y entra en Hyprland desde SDDM");
+        ctx.aviso("cierra la sesión de Plasma y entra en Hyprland desde SDDM");
     }
 }
 

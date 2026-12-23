@@ -237,7 +237,7 @@ pub fn fase_arranque(ctx: &mut Ctx) {
         return;
     }
     if let Some(gestor) = grub::gestor_ajeno() {
-        ctx.pendiente(&format!(
+        ctx.nota(&format!(
             "arrancas con {gestor}: el menú con logos y USBs es solo para GRUB, no lo cambio"
         ));
     }
