@@ -85,6 +85,8 @@ wireplumber
 mpv
 nautilus
 gvfs
+# Encrypted disks: Nautilus opens LUKS2 on its own, VeraCrypt volumes need this.
+veracrypt
 
 ## Red y Bluetooth
 networkmanager
