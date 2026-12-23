@@ -1,8 +1,8 @@
-"""Kitty kitten: pastes clipboard text, or the latest screenshot path if clipboard holds an image."""
+"""Kitty kitten: pastes clipboard text; a clipboard image is saved and its path pasted."""
 
-import glob
 import os
 import subprocess
+import time
 from kitty.clipboard import get_clipboard_string
 from kittens.tui.handler import result_handler
 
@@ -11,24 +11,20 @@ def main(args: list[str]) -> None:
     pass
 
 
-def _clipboard_has_image() -> bool:
+def _save_clipboard_image() -> str | None:
+    folder = os.path.expanduser("~/.cache/pasted-images")
     try:
-        out = subprocess.check_output(
-            ["wl-paste", "--list-types"],
-            stderr=subprocess.DEVNULL,
-            timeout=1,
-        )
-        return any(line.startswith(b"image/") for line in out.splitlines())
-    except Exception:
-        return False
-
-
-def _latest_screenshot() -> str | None:
-    pattern = os.path.expanduser("~/Pictures/Screenshots/*.png")
-    files = glob.glob(pattern)
-    if not files:
+        types = subprocess.check_output(["wl-paste", "--list-types"], stderr=subprocess.DEVNULL, timeout=1)
+        if b"image/png" not in types.split():
+            return None
+        data = subprocess.check_output(["wl-paste", "--type", "image/png"], stderr=subprocess.DEVNULL, timeout=3)
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        path = os.path.join(folder, time.strftime("%Y%m%d-%H%M%S.png"))
+        with open(path, "wb") as f:
+            f.write(data)
+        return path
+    except (OSError, subprocess.SubprocessError):
         return None
-    return max(files, key=os.path.getmtime)
 
 
 @result_handler(no_ui=True)
@@ -42,7 +38,6 @@ def handle_result(args: list[str], answer: str, target_window_id: int, boss) -> 
     if text:
         w.paste_with_actions(text)
         return
-    if _clipboard_has_image():
-        path = _latest_screenshot()
-        if path:
-            w.paste_with_actions(path)
+    path = _save_clipboard_image()
+    if path:
+        w.paste_with_actions(path)
