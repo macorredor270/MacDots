@@ -1,13 +1,13 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs.widgets
 import qs.services
 import qs.theme
 import qs.utils
 
 Page {
-    about: I18n.tr("setup.look.about")
     title: I18n.tr("setup.look")
 
     RowLayout {
@@ -64,14 +64,21 @@ Page {
     }
 
     Group {
-        ToggleRow {
-            about: I18n.tr("setup.look.animations")
-            key: "animations"
-        }
+        SettingRow {
+            about: I18n.tr("setup.photo.about")
+            title: I18n.tr("setup.photo")
 
-        ToggleRow {
-            about: I18n.tr("setup.look.blur")
-            key: "blur"
+            Avatar {
+                name: Quickshell.env("USER") ?? ""
+                size: 32
+                source: Macd.face
+            }
+
+            TextButton {
+                text: I18n.tr(Macd.face ? "lock.face.change" : "lock.face.choose")
+
+                onClicked: Windows.choosePhoto()
+            }
         }
 
         ToggleRow {

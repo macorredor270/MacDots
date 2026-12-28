@@ -6,102 +6,114 @@ import qs.services
 import qs.theme
 import qs.widgets
 
-// The first time: one thing per page, and all of them can be skipped.
+// The first time: every change is made at once, so that leaving on any page loses nothing.
 LazyLoader {
-    active: Windows.current === "setup"
+    active: Windows.current === "setup" || Windows.previous === "setup"
 
-    Modal {
+    HeaderWindow {
         id: window
 
-        readonly property var steps: ["Hello", "Language", "Keyboard", "Network", "Photo", "Look", "Security", "Done"]
+        readonly property var steps: ["Hello", "Network", "Look", "Security", "Done"]
         readonly property int step: Windows.setupStep
         readonly property bool last: step === steps.length - 1
 
-        function finish(): void {
-            Windows.setupStep = 0;
-            Windows.close();
+        function next(): void {
+            if (last)
+                leave();
+            else
+                Windows.setupStep++;
         }
 
-        closesOutside: false
-        preferredHeight: 560
-        preferredWidth: 760
+        preferred: Qt.size(640, 560)
+        subtitle: `${step + 1} / ${steps.length}`
+        title: I18n.tr("setup.title")
 
-        ColumnLayout {
+        onVisibleChanged: {
+            if (!visible) {
+                Windows.setupStep = 0;
+                Windows.close();
+            }
+        }
+
+        FocusScope {
             anchors.fill: parent
-            anchors.margins: Metrics.space4 * 1.5
-            spacing: Metrics.space4
+            focus: true
+
+            Keys.onReturnPressed: window.next()
 
             Flickable {
                 id: scroll
 
-                Layout.fillHeight: true
-                Layout.fillWidth: true
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true
-                contentHeight: page.height
+                contentHeight: page.height + page.y * 2
+
+                anchors {
+                    bottom: line.top
+                    left: parent.left
+                    right: parent.right
+                    top: parent.top
+                }
 
                 Loader {
                     id: page
 
                     source: Qt.resolvedUrl(`${window.steps[window.step]}Step.qml`)
-                    width: scroll.width
+                    width: scroll.width - x * 2
+                    x: Metrics.space4 * 2
+                    y: Metrics.space6
 
-                    onSourceChanged: scroll.contentY = 0
+                    onSourceChanged: {
+                        scroll.contentY = 0;
+                        parent.forceActiveFocus();
+                    }
                 }
             }
 
+            ScrollMark {
+                view: scroll
+            }
+
+            Separator {
+                id: line
+
+                anchors.bottom: buttons.top
+                anchors.bottomMargin: Metrics.space3
+                width: parent.width
+            }
+
             RowLayout {
+                id: buttons
+
                 spacing: Metrics.space2
 
-                Row {
-                    Layout.fillWidth: true
-                    spacing: Metrics.space2
+                anchors {
+                    bottom: parent.bottom
+                    left: parent.left
+                    margins: Metrics.space3
+                    right: parent.right
+                }
 
-                    Repeater {
-                        model: window.steps
+                TextButton {
+                    text: I18n.tr(window.step ? "setup.back" : "setup.skip.all")
 
-                        Rectangle {
-                            required property int index
-
-                            color: index === window.step ? Colors.text : Colors.track
-                            height: 6
-                            radius: 3
-                            width: index === window.step ? 18 : 6
-                        }
+                    onClicked: {
+                        if (window.step)
+                            Windows.setupStep--;
+                        else
+                            window.leave();
                     }
                 }
 
-                TextButton {
-                    text: I18n.tr("setup.skip.all")
-                    visible: window.step === 0
-
-                    onClicked: window.finish()
-                }
-
-                TextButton {
-                    text: I18n.tr("setup.back")
-                    visible: window.step > 0
-
-                    onClicked: Windows.setupStep--
-                }
-
-                TextButton {
-                    text: I18n.tr("setup.skip")
-                    visible: window.step > 0 && !window.last
-
-                    onClicked: Windows.setupStep++
+                Item {
+                    Layout.fillWidth: true
                 }
 
                 TextButton {
                     primary: true
                     text: I18n.tr(window.last ? "setup.finish" : "setup.next")
 
-                    onClicked: {
-                        if (window.last)
-                            window.finish();
-                        else
-                            Windows.setupStep++;
-                    }
+                    onClicked: window.next()
                 }
             }
         }

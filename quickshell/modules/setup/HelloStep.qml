@@ -1,18 +1,33 @@
 import QtQuick
 import QtQuick.Layouts
-import qs.widgets
 import qs.services
 import qs.theme
 import qs.utils
+import qs.widgets
 
-Page {
-    about: I18n.tr("setup.hello.about")
-    title: I18n.tr("setup.hello")
+ColumnLayout {
+    spacing: Metrics.space6
 
     Image {
-        Layout.alignment: Qt.AlignHCenter
-        Layout.topMargin: Metrics.space4 * 5
+        // The file has an empty edge: the drawing lines up with the text.
+        Layout.leftMargin: -5
         source: Units.address(`${Macd.project}/assets/mac-logo.png`)
-        sourceSize.height: 160
+        sourceSize.height: 96
+    }
+
+    Page {
+        about: I18n.tr("setup.hello.about")
+        title: I18n.tr("setup.hello")
+
+        Group {
+            LanguageRow {}
+
+            KeyboardRow {}
+        }
+
+        Field {
+            Layout.fillWidth: true
+            placeholder: I18n.tr("setup.keyboard.try")
+        }
     }
 }

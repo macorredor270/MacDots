@@ -2,12 +2,11 @@ pragma Singleton
 import Quickshell
 import Quickshell.Wayland
 
-// Large windows of the shell: only one at a time, on the screen in use.
+// The windows of the shell itself, one at a time, and the way to the applications.
 Singleton {
     id: root
 
     property string current: ""
-    property ShellScreen screen: null
     property int setupStep
 
     // The names of 1.x, still used by the shortcuts of those who changed them.
@@ -24,10 +23,10 @@ Singleton {
 
     function choosePhoto(): void {
         Files.choose(I18n.tr("lock.face.choose"), Files.images, path => {
-            const opener = current;
+            Popovers.close();
             photo = path;
-            show("photo");
-            previous = opener;
+            previous = current;
+            current = "photo";
         });
     }
 
@@ -53,7 +52,7 @@ Singleton {
     }
 
     function show(name: string): void {
-        if (apps[name] || Macd.app && name !== "photo") {
+        if (apps[name] || Macd.app) {
             openApp(apps[name] ?? name, "");
             return;
         }
@@ -62,7 +61,6 @@ Singleton {
             return;
         }
         Popovers.close();
-        screen = Screens.focused;
         previous = "";
         current = name;
     }
