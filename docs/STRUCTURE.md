@@ -16,7 +16,7 @@ MacDots/
 ├── install.sh  update.sh          instalar y actualizar
 ├── instalar.sh  actualizar.sh     los llaman los equipos con 1.x (ruta fija)
 ├── estado.json                    aviso público (ruta fija)
-├── README.md  LICENSE  PLAN.md  CLAUDE.md
+├── README.md  LICENSE  CLAUDE.md
 │
 ├── crates/                        RUST: toda la lógica
 │   ├── proto/                     contrato único entre todos
@@ -89,7 +89,7 @@ MacDots/
 ├── system/etc/                    → /etc: sysctl, NetworkManager, systemd
 ├── packages/                      pacman.txt · aur.txt
 ├── extras/                        grub/ · plymouth/ · sddm/
-├── samples/                       fondos de muestra
+├── samples/                       fondos de muestra; el SVG de origen, junto a cada uno
 │
 ├── tests/                         lo que cruza varias piezas: actualizador, zsh, vuelta atrás
 └── docs/
@@ -113,6 +113,20 @@ MacDots/
    crate; las que cruzan piezas, en `tests/`.
 5. **Nombres:** código en inglés; documentos y rutas fijas, como ya estaban. QML en `PascalCase`,
    carpetas en minúscula.
+
+## Decisiones
+
+| Tema | Decisión | Motivo |
+|---|---|---|
+| QML y Rust | `macd`, un demonio que habla JSON por líneas en stdin/stdout | Sin C++ ni `cxx-qt`. Se prueba solo y, si cae, se relanza sin cerrar la barra |
+| Lo que Quickshell ya trae | Hyprland, PipeWire, MPRIS, bandeja, notificaciones, Bluetooth, batería y Polkit, directos desde QML | No duplicar en Rust |
+| Bloqueo | Proceso aparte que nace al bloquear y termina al desbloquear; `hyprlock` de respaldo | Si la barra se cierra, el bloqueo sigue |
+| Aplicaciones | Un proceso por ventana, menos el chat | Se abren a la vez y su memoria vuelve al cerrarlas |
+| Traducciones | `I18n.tr("bar.volume.muted")`, un JSON por idioma, los 12 idiomas | `qsTr()` no carga catálogos en Quickshell ([PR abierta](https://github.com/quickshell-mirror/quickshell/pull/1081)) |
+| Dibujo | Por CPU de serie; GPU opcional o en pantallas exigentes | Barra mínima medida: 62 MB frente a 115 MB |
+| Aspecto | Superficies planas y neutras; el color del fondo, solo en lo encendido, lo elegido y el foco | El texto se lee igual con cualquier fondo |
+| Datos de 1.x | El instalador los copia, nunca los mueve | Perder la identidad del chat es perder la cuenta, y quien vuelva a 1.x lo encuentra todo |
+| Servidor | La misma API y la misma base de datos que 1.x | Las mismas pruebas valen para los dos |
 
 ## Rutas fijas
 
@@ -140,7 +154,7 @@ Descartados:
 - **C++:** añade otro sistema de compilación y ata el binario a la versión de Qt. Solo si una
   medida demuestra que JSON por stdin no basta.
 - **GLSL:** el dibujo por CPU de Qt [no admite `ShaderEffect`](https://doc.qt.io/qt-6/qtquick-visualcanvas-adaptations-software.html),
-  y es el modo de serie del plan.
+  y es el modo de serie.
 - **Go o Python para el demonio:** repetirían lo que ya hace Rust.
 
 ## Herramientas

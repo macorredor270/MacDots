@@ -30,7 +30,7 @@ Puedes clonarlo en cualquier carpeta. Si la mueves, ejecuta `./install.sh` desde
 
 - **Barra:** escritorios, reloj, métricas, música, bandeja y avisos, con desplegables.
 - **Ajustes en vivo:** ventanas, pantallas, teclado, sonido, red, energía, seguridad y diagnóstico.
-- **Fondos:** la interfaz, la terminal y GTK toman sus colores.
+- **Fondos:** el acento de la interfaz, la terminal y GTK toman sus colores.
 - **Bloqueo propio:** en un proceso aparte, así que sigue ahí aunque se cierre la barra.
 - **Chat de la comunidad:** canal general, mensajes directos cifrados de extremo a extremo y archivos.
 - **Arranque:** temas para GRUB, Limine, rEFInd, Syslinux, Plymouth y SDDM, y logo en las imágenes unificadas del kernel. Funciona con discos LUKS2. Para volver atrás en Limine, rEFInd, Syslinux o un preset de mkinitcpio, restaura su copia `.macdots-backup`.
@@ -39,7 +39,7 @@ Puedes clonarlo en cualquier carpeta. Si la mueves, ejecuta `./install.sh` desde
 | | |
 |---|---|
 | ![Ajustes](docs/assets/settings.jpg) | ![Fondos](docs/assets/wallpapers.jpg) |
-| ![Chat](docs/assets/chat.jpg) | ![Bienvenida](docs/assets/welcome.jpg) |
+| ![Chat](docs/assets/chat.jpg) | ![Bloqueo](docs/assets/lock.jpg) |
 
 Las capturas son de un escritorio aislado y las personas del chat son inventadas.
 
@@ -79,7 +79,7 @@ cargo xtask check     # formato, clippy, pruebas, licencias, traducciones y QML
 cargo xtask format
 ```
 
-La estructura y las reglas están en [docs/STRUCTURE.md](docs/STRUCTURE.md); las decisiones, en [PLAN.md](PLAN.md).
+La estructura, las reglas y las decisiones están en [docs/STRUCTURE.md](docs/STRUCTURE.md).
 
 ## Gracias
 

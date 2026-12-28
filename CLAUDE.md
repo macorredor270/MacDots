@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 MacDots 2.0: a Hyprland desktop for Arch Linux. Quickshell (QML) draws, Rust holds all the logic.
 It will replace MacDots 1.x (`~/MacDots`) in the same GitHub repository.
 
-- `docs/STRUCTURE.md`: full tree, rules and languages. `PLAN.md`: decisions and why.
+- `docs/STRUCTURE.md`: full tree, rules, languages, and the decisions and why.
 - `docs/PARITY.md`: every 1.x feature and its state. Update its row when you finish or change one.
 
 ## Commands
