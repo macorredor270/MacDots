@@ -24,7 +24,7 @@ Una fila se cierra cuando la función está hecha y comprobada.
 | Mostrar u ocultar cada dato según los ajustes | Hecho, lee el `settings.json` de 1.x | Lectura, sí |
 | Logo: clic abre el menú, clic derecho Rofi | Hecho | Sí, en un escritorio aparte |
 | Escritorios: clic derecho abre su mapa | Hecho | Sí, en un escritorio aparte |
-| Desplegables al pasar por reloj, sistema, sonido y música | Hecho | Sí |
+| Desplegables de reloj, sistema, sonido y música | Hecho, con un clic; al pasar el ratón se abrían y cerraban sin querer | Sí |
 | Botón de avisos | Hecho; un punto dice que hay alguno | Sí |
 | Mensajes y actualizaciones en ese botón | Hecho | Las actualizaciones, sí; los mensajes, en el chat |
 | Botón de Ajustes | Hecho | Sí, en un escritorio aparte |
@@ -36,7 +36,7 @@ Hyprland dentro de otro, con el ratón y el teclado movidos por un programa y si
 
 | Función en 1.x | 2.0 | Comprobada |
 |---|---|---|
-| Abrir al pasar, cambiar de uno a otro, cerrar al salir o con Esc | Hecho | Sí |
+| Abrir con un clic, cambiar de uno a otro, cerrar pulsando fuera o con Esc | Hecho | Sí, con dos pantallas en un escritorio aparte |
 | Calendario con mes anterior, siguiente y hoy; flechas del teclado | Hecho | Sí, en un escritorio aparte, también con el teclado |
 | Círculo de hoy con el color del fondo | Hecho | Sí, en un escritorio aparte |
 | Sistema: CPU, temperatura, memoria y disco con avisos de color | Hecho | Sí |

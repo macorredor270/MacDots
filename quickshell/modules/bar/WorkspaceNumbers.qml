@@ -11,23 +11,11 @@ Row {
 
     required property ShellScreen screen
     readonly property string popover: "workspaces"
-    readonly property bool opensOnHover: false
     readonly property int activeId: Workspaces.activeOn(screen)
     readonly property var shownIds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(id => id <= 5 || id === activeId || Workspaces.usedIds.includes(id))
 
     Component.onCompleted: Popovers.register(root)
     Component.onDestruction: Popovers.unregister(root)
-
-    HoverHandler {
-        onHoveredChanged: {
-            if (!Popovers.isOpen(root))
-                return;
-            if (hovered)
-                Popovers.enter(root);
-            else
-                Popovers.leave();
-        }
-    }
 
     Repeater {
         model: root.shownIds

@@ -9,19 +9,11 @@ Singleton {
     property string current: ""
     property ShellScreen screen: null
     property real center: 0
-    // A form is being filled in: moving the pointer away must not close it.
-    property bool pinned: false
-    // Opened on purpose: takes the keyboard. One opened by a passing pointer must not.
-    property bool deliberate: false
 
     // The application whose menu is open.
     property var trayItem: null
 
     property var anchors: ({})
-    property var candidate: null
-    property bool overBar: false
-    property bool overCard: false
-    property real openedAt: 0
 
     function register(anchor: Item): void {
         anchors[`${anchor.screen.name}/${anchor.popover}`] = anchor;
@@ -35,14 +27,9 @@ Singleton {
     }
 
     function open(anchor: Item): void {
-        openTimer.stop();
-        closeTimer.stop();
-        pinned = false;
-        deliberate = false;
         screen = anchor.screen;
         center = anchor.mapToItem(null, anchor.width / 2, 0).x;
         current = anchor.popover;
-        openedAt = Date.now();
     }
 
     // Every icon of the tray has its own menu, so they do not register by name.
@@ -55,14 +42,9 @@ Singleton {
         root.screen = screen;
         center = anchor.mapToItem(null, anchor.width / 2, 0).x;
         current = "tray";
-        deliberate = true;
     }
 
     function close(): void {
-        openTimer.stop();
-        closeTimer.stop();
-        overCard = false;
-        pinned = false;
         current = "";
     }
 
@@ -71,63 +53,17 @@ Singleton {
     }
 
     function toggle(anchor: Item): void {
-        // The pointer may have opened it on its way to this very click.
-        if (isOpen(anchor) && Date.now() - openedAt >= 400) {
+        if (isOpen(anchor))
             close();
-            return;
-        }
-        if (!isOpen(anchor))
+        else
             open(anchor);
-        deliberate = true;
     }
 
     function toggleOn(name: string, target: ShellScreen): void {
         const anchor = anchors[`${target.name}/${name}`];
-        if (!anchor) {
+        if (anchor)
+            toggle(anchor);
+        else
             console.warn("no popover named", name);
-        } else if (isOpen(anchor)) {
-            close();
-        } else {
-            open(anchor);
-            deliberate = true;
-        }
-    }
-
-    function enter(anchor: Item): void {
-        overBar = true;
-        closeTimer.stop();
-        if (isOpen(anchor) || pinned)
-            return;
-        if (current !== "") {
-            open(anchor);
-        } else if (anchor.opensOnHover) {
-            candidate = anchor;
-            openTimer.restart();
-        }
-    }
-
-    function leave(): void {
-        overBar = false;
-        openTimer.stop();
-        closeTimer.restart();
-    }
-
-    onOverCardChanged: overCard ? closeTimer.stop() : closeTimer.restart()
-
-    Timer {
-        id: openTimer
-
-        interval: 60
-        onTriggered: root.open(root.candidate)
-    }
-
-    Timer {
-        id: closeTimer
-
-        interval: 100
-        onTriggered: {
-            if (!root.overBar && !root.overCard && !root.pinned)
-                root.close();
-        }
     }
 }

@@ -99,11 +99,7 @@ ColumnLayout {
         sourceComponent: ColumnLayout {
             spacing: Metrics.space2
 
-            Component.onCompleted: {
-                Popovers.pinned = true;
-                password.focusInput();
-            }
-            Component.onDestruction: Popovers.pinned = false
+            Component.onCompleted: password.focusInput()
 
             Connections {
                 target: Wifi

@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.services
 import qs.theme
@@ -22,14 +23,7 @@ PanelWindow {
             tray: "TrayMenu.qml"
         })
 
-    // Exclusive while the pointer is on the bar: hovering had already mapped it, and Hyprland gives no focus on demand after that.
-    WlrLayershell.keyboardFocus: {
-        if (!opened)
-            return WlrKeyboardFocus.None;
-        if (Popovers.deliberate && Popovers.overBar)
-            return WlrKeyboardFocus.Exclusive;
-        return Popovers.deliberate || Popovers.pinned || Popovers.overCard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None;
-    }
+    WlrLayershell.keyboardFocus: opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "macdots-popover"
     color: "transparent"
@@ -69,6 +63,14 @@ PanelWindow {
         }
     }
 
+    // It stays until a click anywhere else; those on the bars are for their buttons.
+    HyprlandFocusGrab {
+        active: root.opened
+        windows: root.opened ? [root, ...new Set(Object.values(Popovers.anchors).map(anchor => anchor.QsWindow.window))] : []
+
+        onCleared: Popovers.close()
+    }
+
     anchors {
         left: true
         top: true
@@ -83,11 +85,6 @@ PanelWindow {
         focus: true
 
         Keys.onEscapePressed: Popovers.close()
-
-        // Covers the gap with the bar too, so crossing it does not close anything.
-        HoverHandler {
-            onHoveredChanged: Popovers.overCard = hovered
-        }
 
         Card {
             id: card

@@ -12,13 +12,11 @@ Rectangle {
     property alias spacing: row.spacing
     property string tooltip
     property string popover
-    property bool opensOnHover: true
     property int acceptedButtons: Qt.NoButton
     property int leftPadding: Metrics.space2
     property int rightPadding: Metrics.space2
     readonly property ShellScreen screen: QsWindow.window?.screen ?? null
     readonly property bool active: popover !== "" && Popovers.isOpen(root)
-    readonly property alias pointed: mouse.containsMouse
 
     signal clicked(button: int)
     signal scrolled(up: bool)
@@ -56,14 +54,6 @@ Rectangle {
                 Popovers.toggle(root);
             else
                 root.clicked(event.button);
-        }
-        onContainsMouseChanged: {
-            if (!root.popover)
-                return;
-            if (containsMouse)
-                Popovers.enter(root);
-            else
-                Popovers.leave();
         }
         onWheel: event => {
             wheel += event.angleDelta.y;
