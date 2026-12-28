@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+Name[es]=Ajustes
+Name[en]=Settings
+Name[pt]=Ajustes
+Name[fr]=Réglages
+Name[de]=Einstellungen
+Name[it]=Impostazioni
+Name[ru]=Настройки
+Name[pl]=Ustawienia
+Name[tr]=Ayarlar
+Name[zh]=设置
+Name[ja]=設定
+Name[ko]=설정
+Exec=mac app settings
+Icon=dev.macorredor.MacDots.Settings
+Keywords=ajustes;configuración;preferences;macdots;
+Categories=Settings;
+Terminal=false
