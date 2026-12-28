@@ -11,10 +11,14 @@ Singleton {
     readonly property bool present: device.ready && device.isLaptopBattery
     readonly property bool charging: device.state === UPowerDeviceState.Charging || device.state === UPowerDeviceState.FullyCharged
     readonly property int percent: Math.round(device.percentage * 100)
+    // Before the settings, the language of the notice is not known.
+    readonly property bool configured: Macd.configured
     // Lowest level already warned about since the last charge.
     property int warned
 
     function check(): void {
+        if (!configured)
+            return;
         if (!present || charging || percent > 20) {
             warned = 0;
             return;
@@ -29,4 +33,5 @@ Singleton {
     onChargingChanged: check()
     onPercentChanged: check()
     onPresentChanged: check()
+    onConfiguredChanged: check()
 }

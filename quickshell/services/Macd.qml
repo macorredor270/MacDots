@@ -20,6 +20,8 @@ Singleton {
         })
     property var settings: ({})
     property string language: "en"
+    // The settings have arrived: until then the language is not known.
+    property bool configured
     // Picture of the user, or nothing.
     property string face
 
@@ -99,6 +101,7 @@ Singleton {
             face = event.face ?? "";
             Colors.opaque = settings.highOpacity || !settings.blur;
             Motion.reduced = settings.reducedMotion;
+            configured = true;
             break;
         case "brightness":
             if (event.percent !== null)

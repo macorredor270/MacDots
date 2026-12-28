@@ -18,6 +18,8 @@ Singleton {
         id: file
 
         path: Quickshell.shellPath(`../i18n/${Macd.language}.json`)
-        blockLoading: true
+        // The texts change with the language, not when the new file ends loading.
+        blockAllReads: true
+        preload: false
     }
 }
