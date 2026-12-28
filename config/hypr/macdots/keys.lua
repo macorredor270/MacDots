@@ -23,7 +23,7 @@ bind(mod .. " + A",            run("mac app settings sound"))
 bind(mod .. " + N",            run("mac shell call popovers toggle notifications"))
 bind(mod .. " + M",            run("mac shell call windows toggle chat"))
 bind(mod .. " + Escape",       run("mac app settings session"))
-bind("CTRL + SHIFT + Escape",  run("mac shell call windows toggle tasks"))
+bind("CTRL + SHIFT + Escape",  run("mac app tasks"))
 
 -- Ventanas
 bind(mod .. " + Q", hl.dsp.window.close())

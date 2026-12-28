@@ -73,9 +73,10 @@ pub fn app(args: &[String]) -> Result<(), String> {
     };
     let entry = match name {
         "settings" => "quickshell/apps/Settings.qml",
+        "tasks" => "quickshell/apps/Tasks.qml",
         "wallpapers" => "quickshell/apps/Wallpapers.qml",
         // Still windows of the bar.
-        "tasks" | "chat" => return open_in_bar(name),
+        "chat" => return open_in_bar(name),
         "updates" => return open_in_bar("updater"),
         "help" => return open_in_bar("welcome"),
         _ => return Err(APP_USAGE.into()),

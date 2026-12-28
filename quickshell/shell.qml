@@ -10,7 +10,6 @@ import qs.modules.passwords
 import qs.modules.photo
 import qs.modules.popovers
 import qs.modules.setup
-import qs.modules.taskmanager
 import qs.modules.updater
 import qs.modules.welcome
 import qs.services
@@ -45,8 +44,6 @@ ShellRoot {
     ChatNotices {}
 
     Start {}
-
-    TaskManagerWindow {}
 
     PhotoWindow {}
 
@@ -119,6 +116,15 @@ ShellRoot {
         }
 
         target: "notifications"
+    }
+
+    IpcHandler {
+        // The task manager opens with the minutes before.
+        function history(): string {
+            return JSON.stringify(Macd.history);
+        }
+
+        target: "metrics"
     }
 
     IpcHandler {

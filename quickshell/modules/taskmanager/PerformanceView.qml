@@ -8,7 +8,7 @@ import qs.utils
 import qs.widgets
 
 // The resources on the left with their last minutes, the chosen one in full on the right.
-RowLayout {
+FocusScope {
     id: root
 
     required property var gpu
@@ -72,7 +72,7 @@ RowLayout {
                 }
             ], {
                 model: Macd.system?.processor ?? "",
-                summary: `${percentage(last(history.cpu))} · ${ghz}`,
+                summary: percentage(last(history.cpu)),
                 consumers: busiest("cpu").map(([name, value]) => [name, `${(value / Math.max(1, threads)).toFixed(1)}%`]),
                 figures: [[tr("speed"), ghz], [tr("temperature"), degrees(now?.temperature)], [I18n.tr("tasks.tab.processes"), String(usage?.count ?? 0)], [tr("uptime"), Units.duration(now?.uptime_seconds ?? 0)]]
             }), resource("memory", I18n.tr("system.memory"), false, [
@@ -82,7 +82,7 @@ RowLayout {
                 }
             ], {
                 model: Units.size(memory),
-                summary: `${Units.size(taken)} / ${Units.size(memory)}`,
+                summary: Units.size(taken),
                 consumers: busiest("memory").map(([name, value]) => [name, Units.size(value)]),
                 figures: [[tr("used"), Units.size(taken)], [tr("available"), Units.size(memory - taken)], [I18n.tr("tasks.cached"), Units.size(usage?.memory_cached ?? 0)], [I18n.tr("tasks.swap"), usage?.swap_total ? `${Units.size(usage.swap_used)} / ${Units.size(usage.swap_total)}` : I18n.tr("tasks.swap.none")]]
             })];
@@ -98,7 +98,7 @@ RowLayout {
                 }
             ], {
                 model: Macd.system?.graphics ?? "",
-                summary: `${now.gpu.percent}% · ${degrees(now.gpu.temperature)}`,
+                summary: percentage(now.gpu.percent),
                 // Only read while this page is open, once a second.
                 interval: 1,
                 figures: [[tr("vram"), `${Units.size(now.gpu.memory_used)} / ${Units.size(now.gpu.memory_total)}`], [tr("temperature"), degrees(now.gpu.temperature)]]
@@ -114,7 +114,7 @@ RowLayout {
                 values: history.write
             }
         ], {
-            summary: `${percentage(used)} · ${Units.speed(last(history.read) + last(history.write))}`,
+            summary: Units.speed(last(history.read) + last(history.write)),
             figures: [[tr("used"), `${Units.size(now?.disk_used ?? 0)} / ${Units.size(now?.disk_total ?? 0)}`], [tr("available"), Units.size((now?.disk_total ?? 0) - (now?.disk_used ?? 0))], [tr("readTotal"), Units.size(2 * sum(history.read))], [tr("writeTotal"), Units.size(2 * sum(history.write))]]
         }), resource("network", tr("network"), true, [
             {
@@ -126,7 +126,7 @@ RowLayout {
                 values: history.upload
             }
         ], {
-            summary: `↓ ${Units.speed(last(history.download))}  ↑ ${Units.speed(last(history.upload))}`,
+            summary: Units.speed(last(history.download) + last(history.upload)),
             figures: [[tr("downloaded"), Units.size(2 * sum(history.download))], [tr("uploaded"), Units.size(2 * sum(history.upload))]]
         }));
         return list;
@@ -136,13 +136,26 @@ RowLayout {
     readonly property int span: Math.max(30, current.series[0].values.length)
     readonly property int seconds: (span - 1) * current.interval
 
-    spacing: Metrics.space4
+    focus: true
+
+    Rectangle {
+        color: Colors.sidebar
+        height: parent.height
+        width: 220
+
+        Rectangle {
+            anchors.right: parent.right
+            color: Colors.line
+            height: parent.height
+            width: 1
+        }
+    }
 
     ColumnLayout {
-        Layout.alignment: Qt.AlignTop
-        Layout.maximumWidth: 214
-        Layout.minimumWidth: 214
-        spacing: 2
+        spacing: 0
+        width: 219 - Metrics.space2 * 2
+        x: Metrics.space2
+        y: Metrics.space2
 
         // Counted, so that a new reading does not rebuild the cards and lose the focus.
         Repeater {
@@ -150,6 +163,14 @@ RowLayout {
 
             Rectangle {
                 id: card
+
+                function step(by: int): void {
+                    const next = root.parts[index + by];
+                    if (!next)
+                        return;
+                    root.chosen = next.id;
+                    nextItemInFocusChain(by > 0).forceActiveFocus(by > 0 ? Qt.TabFocusReason : Qt.BacktabFocusReason);
+                }
 
                 required property int index
                 readonly property var part: root.parts[index] ?? null
@@ -160,11 +181,15 @@ RowLayout {
                 Layout.fillWidth: true
                 activeFocusOnTab: true
                 border.color: activeFocus ? Colors.accent : "transparent"
-                color: root.chosen === part?.id || mouse.containsMouse ? Colors.hover : "transparent"
-                implicitHeight: 52
+                border.width: 2
+                color: root.chosen === part?.id ? Colors.control : mouse.containsMouse ? Colors.hover : "transparent"
+                focus: index === 0
+                implicitHeight: 56
                 radius: Metrics.radiusControl
 
+                Keys.onDownPressed: step(1)
                 Keys.onReturnPressed: root.chosen = part.id
+                Keys.onUpPressed: step(-1)
                 Keys.onSpacePressed: root.chosen = part.id
 
                 MouseArea {
@@ -179,11 +204,11 @@ RowLayout {
                 RowLayout {
                     anchors.fill: parent
                     anchors.margins: Metrics.space2
-                    spacing: Metrics.space2
+                    spacing: Metrics.space3
 
                     Graph {
-                        Layout.preferredHeight: 36
-                        Layout.preferredWidth: 60
+                        Layout.preferredHeight: 32
+                        Layout.preferredWidth: 72
                         other: card.part?.series[1]?.graph ?? []
                         span: Math.max(30, values.length)
                         values: card.part?.series[0].graph ?? []
@@ -201,7 +226,6 @@ RowLayout {
                         Label {
                             Layout.fillWidth: true
                             color: Colors.textMuted
-                            font.pixelSize: Typography.small
                             text: card.part?.summary ?? ""
                         }
                     }
@@ -210,23 +234,22 @@ RowLayout {
         }
     }
 
-    Rectangle {
-        Layout.fillHeight: true
-        Layout.preferredWidth: 1
-        color: Colors.line
-    }
-
     ColumnLayout {
-        Layout.fillHeight: true
-        Layout.fillWidth: true
         spacing: Metrics.space2
 
+        anchors {
+            bottomMargin: Metrics.space4
+            fill: parent
+            leftMargin: 220 + Metrics.space6
+            rightMargin: Metrics.space6
+            topMargin: Metrics.space4
+        }
+
         RowLayout {
-            Layout.rightMargin: Metrics.space4 * 2
             spacing: Metrics.space3
 
             Label {
-                font.pixelSize: Typography.title
+                font.pixelSize: Typography.page
                 font.weight: Font.DemiBold
                 text: root.current.title
             }
@@ -234,7 +257,6 @@ RowLayout {
             Label {
                 Layout.fillWidth: true
                 color: Colors.textMuted
-                font.pixelSize: Typography.small
                 horizontalAlignment: Text.AlignRight
                 text: root.current.model
             }
@@ -383,7 +405,7 @@ RowLayout {
 
         RowLayout {
             Layout.topMargin: Metrics.space2
-            spacing: Metrics.space4 * 2
+            spacing: Metrics.space6
 
             ColumnLayout {
                 Layout.alignment: Qt.AlignTop
@@ -406,7 +428,7 @@ RowLayout {
                         required property int index
                         readonly property var pair: root.current.consumers?.[index] ?? ["", ""]
 
-                        Layout.preferredHeight: 22
+                        Layout.preferredHeight: 24
                         spacing: Metrics.space2
 
                         Image {
@@ -446,7 +468,7 @@ RowLayout {
                         required property int index
                         readonly property var pair: root.current.figures[index] ?? ["", ""]
 
-                        Layout.preferredHeight: 22
+                        Layout.preferredHeight: 24
 
                         Label {
                             Layout.fillWidth: true

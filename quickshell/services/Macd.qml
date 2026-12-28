@@ -214,7 +214,7 @@ Singleton {
 
         readonly property bool locking: !!Quickshell.env("MACDOTS_LOCK")
 
-        command: [Quickshell.env("MACD_BIN") || "macd", ...(locking || root.app ? ["--quiet"] : [])]
+        command: [Quickshell.env("MACD_BIN") || "macd", ...(locking || root.app ? ["--quiet"] : []), ...(Quickshell.env("MACDOTS_METRICS") ? ["--metrics"] : [])]
         running: true
         stdinEnabled: true
         stdout: SplitParser {

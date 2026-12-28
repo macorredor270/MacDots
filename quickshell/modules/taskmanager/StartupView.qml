@@ -8,7 +8,7 @@ import qs.utils
 import qs.widgets
 
 // What opens at login: the applications of the user, and what the desktop starts by itself.
-Flickable {
+FocusScope {
     id: root
 
     readonly property var entries: Macd.startup?.entries ?? []
@@ -21,168 +21,124 @@ Flickable {
             "kitty": ["terminal", "terminal"],
             "mac": ["mac", "shell"]
         })
-    readonly property var found: {
-        const wanted = search.text.trim().toLowerCase();
-        if (!wanted)
-            return [];
-        return DesktopEntries.applications.values.filter(app => app.name.toLowerCase().includes(wanted)).slice(0, 6);
-    }
 
-    function set(id: string, enabled: bool): void {
-        Macd.send("set_startup", {
-            id,
-            enabled
-        });
-    }
-
-    boundsBehavior: Flickable.StopAtBounds
-    clip: true
-    contentHeight: column.implicitHeight
+    focus: true
 
     Component.onCompleted: Macd.send("get_startup", {})
 
-    ColumnLayout {
-        id: column
+    TableHead {
+        id: head
 
-        spacing: 0
-        width: root.width
-
-        Field {
-            id: search
-
-            Layout.fillWidth: true
-            Layout.rightMargin: Metrics.space4 * 2
-            placeholder: I18n.tr("tasks.startup.search")
-
-            onCancelled: text = ""
-        }
-
-        Repeater {
-            model: root.found
-
-            ListRow {
-                required property DesktopEntry modelData
-
-                Layout.fillWidth: true
-                markable: false
-                meta: I18n.tr("tasks.startup.add")
-                text: modelData.name
-
-                onClicked: {
-                    root.set(modelData.id.endsWith(".desktop") ? modelData.id : `${modelData.id}.desktop`, true);
-                    search.text = "";
-                }
-            }
-        }
-
-        RowLayout {
-            Layout.leftMargin: Metrics.space2
-            Layout.rightMargin: Metrics.space2
-            Layout.topMargin: Metrics.space3
-            spacing: Metrics.space3
-
-            Head {
-                Layout.leftMargin: 16 + Metrics.space3
-                Layout.preferredWidth: 280
-                text: I18n.tr("tasks.startup.name")
-            }
-
-            Head {
-                Layout.fillWidth: true
+        columns: [
+            {
+                text: I18n.tr("tasks.startup.name"),
+                width: 340
+            },
+            {
                 text: I18n.tr("tasks.startup.command")
+            },
+            {
+                text: I18n.tr("tasks.startup.when"),
+                width: 80,
+                number: true
+            }
+        ]
+        width: parent.width
+    }
+
+    Flickable {
+        id: scroll
+
+        boundsBehavior: Flickable.StopAtBounds
+        clip: true
+        contentHeight: column.height
+
+        anchors {
+            bottom: parent.bottom
+            left: parent.left
+            right: parent.right
+            top: head.bottom
+        }
+
+        Column {
+            id: column
+
+            width: parent.width
+
+            Section {
+                text: I18n.tr("tasks.startup.apps")
             }
 
-            Head {
-                Layout.preferredWidth: 70
-                horizontalAlignment: Text.AlignRight
-                text: I18n.tr("tasks.startup.when")
+            Section {
+                font.weight: Font.Normal
+                text: I18n.tr("tasks.startup.empty")
+                visible: root.entries.length === 0
             }
-        }
 
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 1
-            Layout.topMargin: Metrics.space2
-            color: Colors.line
-        }
+            Repeater {
+                model: root.entries
 
-        Section {
-            text: I18n.tr("tasks.startup.apps", root.entries.length)
-        }
+                Line {
+                    id: entry
 
-        Label {
-            Layout.leftMargin: Metrics.space2 + 16 + Metrics.space3
-            Layout.preferredHeight: 30
-            color: Colors.textMuted
-            font.pixelSize: Typography.small
-            text: I18n.tr("tasks.startup.empty")
-            visible: root.entries.length === 0
-        }
+                    required property var modelData
 
-        Repeater {
-            model: root.entries
+                    command: modelData.command
+                    image: Quickshell.iconPath(modelData.icon || "application-x-executable", true)
+                    name: modelData.name
 
-            Line {
-                id: entry
+                    Switch {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        checked: entry.modelData.enabled
+                        label: entry.modelData.name
 
-                required property var modelData
-
-                command: modelData.command
-                image: Quickshell.iconPath(modelData.icon || "application-x-executable", true)
-                name: modelData.name
-
-                Switch {
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    checked: entry.modelData.enabled
-                    label: entry.modelData.name
-
-                    onToggled: checked => root.set(entry.modelData.id, checked)
+                        onToggled: enabled => Macd.send("set_startup", {
+                                id: entry.modelData.id,
+                                enabled
+                            })
+                    }
                 }
             }
-        }
 
-        Section {
-            text: I18n.tr("tasks.startup.session", root.session.length)
-        }
+            Section {
+                text: I18n.tr("tasks.startup.session")
+            }
 
-        Repeater {
-            model: root.session
+            Repeater {
+                model: root.session
 
-            Line {
-                id: line
+                Line {
+                    required property string modelData
+                    readonly property string program: Units.program(modelData)
+                    readonly property var use: root.known[program]
 
-                required property string modelData
-                readonly property string program: Units.program(modelData)
-                readonly property var use: root.known[program]
+                    command: modelData
+                    glyph: use?.[0] ?? ""
+                    image: use ? "" : Apps.icon(program) || Quickshell.iconPath("application-x-executable", true)
+                    name: use ? I18n.tr(`tasks.startup.is.${modelData.includes("--type image") ? "clipboardImages" : use[1]}`) : program
 
-                command: modelData
-                glyph: use?.[0] ?? ""
-                image: use ? "" : Apps.icon(program) || Quickshell.iconPath("application-x-executable", true)
-                name: use ? I18n.tr(`tasks.startup.is.${modelData.includes("--type image") ? "clipboardImages" : use[1]}`) : program
-
-                Label {
-                    anchors.fill: parent
-                    color: Colors.textMuted
-                    font.pixelSize: Typography.small
-                    horizontalAlignment: Text.AlignRight
-                    text: I18n.tr("tasks.startup.fixed")
+                    Label {
+                        anchors.fill: parent
+                        color: Colors.textMuted
+                        horizontalAlignment: Text.AlignRight
+                        text: I18n.tr("tasks.startup.fixed")
+                    }
                 }
             }
         }
     }
 
-    component Head: Label {
-        color: Colors.textMuted
-        font.pixelSize: Typography.small
+    ScrollMark {
+        view: scroll
     }
 
     component Section: Label {
-        Layout.leftMargin: Metrics.space2
-        Layout.preferredHeight: 32
+        color: Colors.textMuted
+        font.pixelSize: Typography.small
         font.weight: Font.DemiBold
-        verticalAlignment: Text.AlignBottom
-        bottomPadding: Metrics.space1
+        height: Metrics.control
+        x: Metrics.space3
     }
 
     // One program: its icon, what it is, what runs, and at the end whether it can be turned off.
@@ -195,10 +151,9 @@ Flickable {
         property string image
         default property alias end: trailing.data
 
-        Layout.fillWidth: true
         color: hover.hovered ? Colors.hover : "transparent"
-        implicitHeight: 30
-        radius: Metrics.radiusControl
+        height: Metrics.control
+        width: column.width
 
         HoverHandler {
             id: hover
@@ -209,31 +164,34 @@ Flickable {
 
             anchors {
                 fill: parent
-                leftMargin: Metrics.space2
-                rightMargin: Metrics.space2
+                leftMargin: Metrics.space3
+                rightMargin: Metrics.space4
             }
 
-            Item {
-                Layout.preferredHeight: 16
-                Layout.preferredWidth: 16
+            RowLayout {
+                Layout.fillWidth: false
+                Layout.preferredWidth: 340
+                spacing: Metrics.space2
 
-                Image {
-                    anchors.fill: parent
-                    source: row.image
-                    sourceSize: Qt.size(32, 32)
-                    visible: row.image !== ""
+                Item {
+                    Layout.preferredHeight: Metrics.icon
+                    Layout.preferredWidth: Metrics.icon
+
+                    Image {
+                        anchors.fill: parent
+                        source: row.image
+                        sourceSize: Qt.size(32, 32)
+                    }
+
+                    Icon {
+                        name: row.glyph
+                    }
                 }
 
-                Icon {
-                    anchors.fill: parent
-                    name: row.glyph
-                    size: 16
+                Label {
+                    Layout.fillWidth: true
+                    text: row.name
                 }
-            }
-
-            Label {
-                Layout.preferredWidth: 280
-                text: row.name
             }
 
             Label {
@@ -249,7 +207,7 @@ Flickable {
                 id: trailing
 
                 Layout.fillHeight: true
-                Layout.preferredWidth: 70
+                Layout.preferredWidth: 80
             }
         }
     }

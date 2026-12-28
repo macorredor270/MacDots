@@ -30,6 +30,9 @@ use macdots_proto::message::Event;
 fn main() -> io::Result<()> {
     // The lock screen only asks: the desktop is already as it should be.
     if env::args().any(|argument| argument == "--quiet") {
+        if env::args().any(|argument| argument == "--metrics") {
+            bus::start_metrics()?;
+        }
         return bus::answer_requests(io::stdin().lock());
     }
     bus::start_metrics()?;

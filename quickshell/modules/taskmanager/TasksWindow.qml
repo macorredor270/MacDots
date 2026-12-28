@@ -1,0 +1,159 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.services
+import qs.theme
+import qs.widgets
+
+AppWindow {
+    id: root
+
+    readonly property list<string> tabs: ["processes", "performance", "startup"]
+    property string tab: tabs.includes(Quickshell.env("MACDOTS_PAGE")) ? Quickshell.env("MACDOTS_PAGE") : tabs[0]
+    // The last minute of each figure.
+    property var gpu: []
+    property var gpuMemory: []
+    readonly property var performance: Macd.performance
+
+    function recorded(history: var, value: real): var {
+        return [...history, value].slice(-60);
+    }
+
+    function refresh(): void {
+        Macd.send("get_processes", {});
+        if (tab === "performance")
+            Macd.send("get_performance", {});
+    }
+
+    appId: "dev.macorredor.MacDots.Tasks"
+    preferred: Qt.size(960, 620)
+    title: I18n.tr("tasks.title")
+
+    leading: Tabs {
+        current: root.tab
+        tabs: root.tabs.map(id => ({
+                    id,
+                    text: I18n.tr(`tasks.tab.${id}`)
+                }))
+
+        onChosen: id => root.tab = id
+    }
+    trailing: [
+        Field {
+            id: search
+
+            placeholder: I18n.tr("common.search")
+            visible: root.tab === "processes"
+            width: 200
+
+            Keys.onDownPressed: page.forceActiveFocus()
+            onAccepted: page.forceActiveFocus()
+            onCancelled: {
+                text = "";
+                page.forceActiveFocus();
+            }
+        },
+        // The button of the startup, with every application inside.
+        Select {
+            label: I18n.tr("tasks.startup.add")
+            options: DesktopEntries.applications.values.map(app => ({
+                        value: app.id.endsWith(".desktop") ? app.id : `${app.id}.desktop`,
+                        text: app.name
+                    })).sort((a, b) => a.text.localeCompare(b.text))
+            other: I18n.tr("tasks.startup.add")
+            visible: root.tab === "startup"
+
+            onPicked: id => Macd.send("set_startup", {
+                    id,
+                    enabled: true
+                })
+        }
+    ]
+
+    Component.onCompleted: Macd.send("get_system", {})
+    onAsked: page => {
+        if (tabs.includes(page))
+            tab = page;
+    }
+    onPerformanceChanged: {
+        if (!performance?.gpu)
+            return;
+        gpu = recorded(gpu, performance.gpu.percent);
+        gpuMemory = recorded(gpuMemory, 100 * performance.gpu.memory_used / Math.max(1, performance.gpu.memory_total));
+    }
+    onTabChanged: refresh()
+
+    Timer {
+        interval: 1000
+        repeat: true
+        running: true
+        triggeredOnStart: true
+
+        onTriggered: root.refresh()
+    }
+
+    // The first answer has nothing to compare with.
+    Timer {
+        interval: 250
+        running: true
+
+        onTriggered: root.refresh()
+    }
+
+    // The bar has been measuring since the start of the session.
+    Process {
+        command: ["mac", "shell", "call", "metrics", "history"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                // Without a bar there is a message instead.
+                if (!text.startsWith("{"))
+                    return;
+                const before = JSON.parse(text);
+                Macd.history = Object.keys(before).reduce((all, name) => {
+                    all[name] = [...before[name], ...Macd.history[name]].slice(-60);
+                    return all;
+                }, {});
+            }
+        }
+    }
+
+    Shortcut {
+        enabled: root.tab === "processes"
+        sequences: [StandardKey.Find]
+
+        onActivated: search.focusInput()
+    }
+
+    Loader {
+        id: page
+
+        anchors.fill: parent
+        focus: true
+        sourceComponent: root.tab === "performance" ? performancePage : root.tab === "startup" ? startupPage : processesPage
+    }
+
+    Component {
+        id: processesPage
+
+        ProcessesView {
+            wanted: search.text.trim().toLowerCase()
+        }
+    }
+
+    Component {
+        id: performancePage
+
+        PerformanceView {
+            gpu: root.gpu
+            gpuMemory: root.gpuMemory
+        }
+    }
+
+    Component {
+        id: startupPage
+
+        StartupView {}
+    }
+}
