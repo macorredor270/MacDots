@@ -43,8 +43,7 @@ AppWindow {
     }
 
     appId: "dev.macorredor.MacDots.Wallpapers"
-    implicitHeight: 640
-    implicitWidth: 960
+    preferred: Qt.size(960, 640)
     title: I18n.tr("wallpapers.title")
 
     leading: Field {

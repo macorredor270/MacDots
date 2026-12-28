@@ -101,8 +101,7 @@ AppWindow {
     }
 
     appId: "dev.macorredor.MacDots.Settings"
-    implicitHeight: 640
-    implicitWidth: 920
+    preferred: Qt.size(920, 640)
     title: I18n.tr("settings.title")
 
     onAsked: page => {

@@ -14,6 +14,8 @@ FloatingWindow {
     property alias leading: start.data
     property alias trailing: end.data
     required property string appId
+    // On a small screen it opens smaller, never under the bar.
+    required property size preferred
 
     readonly property bool front: ToplevelManager.activeToplevel?.appId === appId
 
@@ -27,7 +29,12 @@ FloatingWindow {
     }
 
     color: Colors.window
-    minimumSize: Qt.size(720, 480)
+    minimumSize: Qt.size(Math.min(720, preferred.width), 480)
+
+    Component.onCompleted: {
+        implicitWidth = Math.min(preferred.width, Screens.focused.width - Metrics.space6 * 2);
+        implicitHeight = Math.min(preferred.height, Screens.focused.height - Metrics.barHeight - Metrics.space6 * 2);
+    }
 
     // Another application may have changed the language or the colours meanwhile.
     onFrontChanged: {
@@ -47,12 +54,16 @@ FloatingWindow {
     Timer {
         id: ending
 
+        // Asked for again in that moment: the process starts over.
+        property bool again
+
         interval: 600
-        onTriggered: Qt.quit()
+        onTriggered: again ? Quickshell.reload(true) : Qt.quit()
     }
 
     IpcHandler {
         function open(page: string): void {
+            ending.again = ending.running;
             root.asked(page);
             ToplevelManager.toplevels.values.find(window => window.appId === root.appId)?.activate();
         }
