@@ -8,13 +8,10 @@ LazyLoader {
     active: Windows.current === "welcome"
 
     PagesModal {
-        // Two of them are the ones of Settings.
         readonly property var files: ({
                 home: "HomePage.qml",
                 shortcuts: "ShortcutsPage.qml",
-                diagnostics: "../settings/DiagnosticsPage.qml",
-                news: "NewsPage.qml",
-                about: "../settings/AboutPage.qml"
+                news: "NewsPage.qml"
             })
 
         groups: [
@@ -29,16 +26,8 @@ LazyLoader {
                         icon: "keyboard"
                     },
                     {
-                        id: "diagnostics",
-                        icon: "pulse"
-                    },
-                    {
                         id: "news",
                         icon: "refresh"
-                    },
-                    {
-                        id: "about",
-                        icon: "info"
                     }
                 ]
             }
