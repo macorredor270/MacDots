@@ -108,8 +108,6 @@ AppWindow {
     onAsked: page => {
         if (pages.includes(page))
             root.page = page;
-        // The bar may have changed something meanwhile.
-        Macd.send("get_settings", {});
     }
     onLeaving: {
         content.source = "";
@@ -236,19 +234,8 @@ AppWindow {
             }
         }
 
-        // How much of the page is in sight.
-        Rectangle {
-            color: Colors.outline
-            height: Math.max(Metrics.row, scroll.height * scroll.visibleArea.heightRatio)
-            radius: width / 2
-            visible: scroll.contentHeight > scroll.height
-            width: 4
-            y: (scroll.height - height) * scroll.contentY / Math.max(1, scroll.contentHeight - scroll.height)
-
-            anchors {
-                right: parent.right
-                rightMargin: Metrics.space1
-            }
+        ScrollMark {
+            view: scroll
         }
     }
 }

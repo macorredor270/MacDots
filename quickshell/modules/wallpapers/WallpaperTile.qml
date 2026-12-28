@@ -15,56 +15,71 @@ Rectangle {
 
     signal chosen
 
-    Accessible.name: name
+    Accessible.name: current ? `${name}, ${I18n.tr("wallpapers.active")}` : name
     Accessible.role: Accessible.Button
     Accessible.onPressAction: chosen()
-    border.color: selected ? Colors.text : current ? Colors.text : Colors.line
-    color: mouse.containsMouse || selected ? Colors.hover : Colors.control
-    radius: Metrics.radiusMenu
+    color: Colors.control
 
     Image {
+        anchors.fill: parent
         asynchronous: true
         fillMode: Image.PreserveAspectCrop
         // Names can have "#", "%" or "?", which mean something else in an address.
         source: Units.address(root.path)
-        sourceSize.width: 320
-
-        anchors {
-            bottom: label.top
-            bottomMargin: Metrics.space2
-            left: parent.left
-            margins: Metrics.space2
-            right: parent.right
-            top: parent.top
-        }
+        sourceSize.width: 480
     }
 
-    Label {
-        id: label
-
-        color: root.current ? Colors.text : Colors.textMuted
-        font.pixelSize: Typography.small
-        text: root.name
+    // The name, only of the one pointed at.
+    Rectangle {
+        color: Colors.window
+        height: Metrics.control
+        visible: mouse.containsMouse || root.selected
 
         anchors {
             bottom: parent.bottom
             left: parent.left
-            margins: Metrics.space2
-            right: badge.left
+            right: parent.right
+        }
+
+        Label {
+            anchors.fill: parent
+            anchors.leftMargin: Metrics.space2
+            anchors.rightMargin: Metrics.space2
+            font.pixelSize: Typography.small
+            text: root.name
         }
     }
 
-    Label {
-        id: badge
+    // The dark line inside keeps it visible on an image of the same colour.
+    Rectangle {
+        anchors.fill: parent
+        border.color: root.selected ? Colors.text : Colors.accent
+        border.width: 3
+        color: "transparent"
+        visible: root.current || root.selected
 
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: 3
+            border.color: Colors.window
+            color: "transparent"
+        }
+    }
+
+    Rectangle {
+        anchors.margins: 3
+        anchors.right: parent.right
+        anchors.top: parent.top
         color: Colors.accent
-        font.pixelSize: Typography.small
-        text: root.current ? I18n.tr("wallpapers.active") : ""
+        height: 24
+        visible: root.current
+        width: height
 
-        anchors {
-            bottom: parent.bottom
-            margins: Metrics.space2
-            right: parent.right
+        Label {
+            anchors.centerIn: parent
+            color: Colors.accentText
+            font.weight: Font.DemiBold
+            text: "✓"
         }
     }
 

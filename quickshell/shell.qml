@@ -12,7 +12,6 @@ import qs.modules.popovers
 import qs.modules.setup
 import qs.modules.taskmanager
 import qs.modules.updater
-import qs.modules.wallpapers
 import qs.modules.welcome
 import qs.services
 
@@ -46,8 +45,6 @@ ShellRoot {
     ChatNotices {}
 
     Start {}
-
-    WallpapersWindow {}
 
     TaskManagerWindow {}
 

@@ -10,6 +10,12 @@ Singleton {
     property string welcomePage: "home"
     property int setupStep
 
+    // The names of 1.x, still used by the shortcuts of those who changed them.
+    readonly property var apps: ({
+            settings: "settings",
+            wallpapers: "wallpapers"
+        })
+
     property string photo
     property string previous
 
@@ -42,8 +48,8 @@ Singleton {
     }
 
     function show(name: string): void {
-        if (name === "settings" || Macd.app && name !== "photo") {
-            openApp(name, "");
+        if (apps[name] || Macd.app && name !== "photo") {
+            openApp(apps[name] ?? name, "");
             return;
         }
         if (name === "chat") {

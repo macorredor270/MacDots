@@ -1,19 +1,22 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import qs.services
 import qs.theme
 import qs.widgets
 
-LazyLoader {
+AppWindow {
     id: root
 
-    property string folder: ""
     // Empty: all of them.
-    property string target: ""
+    property string folder
+    property string target
     readonly property string current: Macd.wallpaperScreens[target] ?? Macd.wallpaper
+    readonly property var shown: {
+        const wanted = search.text.trim().toLowerCase();
+        return Macd.wallpapers.filter(path => path.startsWith(folder) && nameOf(path).toLowerCase().includes(wanted));
+    }
 
     function nameOf(path: string): string {
         return path.slice(path.lastIndexOf("/") + 1);
@@ -26,232 +29,249 @@ LazyLoader {
         });
     }
 
+    // Among those in view, so the folder and the search count.
+    function chooseAny(): void {
+        const others = shown.filter(path => path !== current);
+        choose(others[Math.floor(Math.random() * others.length)]);
+    }
+
     function setFolders(folders: var): void {
-        root.folder = "";
+        folder = "";
         Macd.send("set_wallpaper_folders", {
             folders
         });
     }
 
-    active: Windows.current === "wallpapers"
+    appId: "dev.macorredor.MacDots.Wallpapers"
+    implicitHeight: 640
+    implicitWidth: 960
+    title: I18n.tr("wallpapers.title")
 
-    Modal {
-        id: window
+    leading: Field {
+        id: search
 
-        readonly property var shown: {
-            const wanted = search.text.toLowerCase();
-            return Macd.wallpapers.filter(path => path.startsWith(root.folder) && root.nameOf(path).toLowerCase().includes(wanted));
+        placeholder: I18n.tr("common.search")
+        width: 200
+
+        Keys.onDownPressed: grid.forceActiveFocus()
+        onAccepted: {
+            if (text && root.shown.length > 0)
+                root.choose(root.shown[0]);
         }
-
-        // The folder dialog is a normal window: it would open underneath.
-        visible: !picker.running
-
-        Component.onCompleted: {
-            Macd.send("get_wallpapers", {});
-            search.focusInput();
+        onCancelled: {
+            text = "";
+            grid.forceActiveFocus();
         }
+    }
+    trailing: [
+        Select {
+            label: I18n.tr("wallpapers.folder")
+            options: ["", ...Macd.wallpaperFolders.map(folder => `${folder}/`)].map(value => ({
+                        value,
+                        text: value ? root.nameOf(value.slice(0, -1)) : I18n.tr("wallpapers.all")
+                    }))
+            value: root.folder
+            visible: Macd.wallpaperFolders.length > 1
+            width: Math.min(implicitWidth, 160)
 
-        Process {
-            id: picker
+            onPicked: value => root.folder = value
+        },
+        IconButton {
+            enabled: root.shown.some(path => path !== root.current)
+            icon: "shuffle"
+            label: I18n.tr("wallpapers.random")
 
-            command: ["zenity", "--file-selection", "--directory", `--title=${I18n.tr("wallpapers.title")}`]
-            stdout: SplitParser {
-                onRead: path => root.setFolders([...Macd.wallpaperFolders.filter(folder => folder !== path), path])
-            }
-        }
+            onClicked: root.chooseAny()
+        },
+        MenuButton {
+            id: options
 
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: Metrics.space4
-            spacing: Metrics.space3
+            icon: "options"
+            label: I18n.tr("wallpapers.options")
 
-            RowLayout {
-                spacing: Metrics.space2
-
-                Field {
-                    id: search
-
-                    Layout.fillWidth: true
-                    placeholder: I18n.tr("wallpapers.search")
-
-                    Keys.onDownPressed: grid.forceActiveFocus()
-                    onAccepted: {
-                        if (text && window.shown.length > 0)
-                            root.choose(window.shown[0]);
-                    }
-                    onCancelled: Windows.close()
-                }
-
-                TextButton {
-                    enabled: window.shown.some(path => path !== root.current)
-                    implicitHeight: search.implicitHeight
-                    text: I18n.tr("wallpapers.random")
-
-                    // Among those in view, so the folder and the search count.
-                    onClicked: {
-                        const others = window.shown.filter(path => path !== root.current);
-                        root.choose(others[Math.floor(Math.random() * others.length)]);
-                    }
-                }
-
-                TextButton {
-                    implicitHeight: search.implicitHeight
-                    primary: true
-                    text: I18n.tr("wallpapers.browse")
-
-                    onClicked: picker.running = true
-                }
+            MenuTitle {
+                first: true
+                text: I18n.tr("wallpapers.fit")
             }
 
-            Flow {
-                Layout.fillWidth: true
-                spacing: Metrics.space2
+            Repeater {
+                model: ["fill", "fit", "center"]
 
-                TextButton {
-                    primary: root.folder === ""
-                    text: I18n.tr("wallpapers.all")
-
-                    onClicked: root.folder = ""
-                }
-
-                Repeater {
-                    model: Macd.wallpaperFolders
-
-                    Row {
-                        id: chip
-
-                        required property string modelData
-
-                        TextButton {
-                            primary: root.folder === `${chip.modelData}/`
-                            text: root.nameOf(chip.modelData)
-
-                            onClicked: root.folder = `${chip.modelData}/`
-                        }
-
-                        IconButton {
-                            anchors.verticalCenter: parent.verticalCenter
-                            icon: "close"
-                            iconSize: 11
-                            label: `${I18n.tr("wallpapers.remove")}: ${root.nameOf(chip.modelData)}`
-
-                            onClicked: root.setFolders(Macd.wallpaperFolders.filter(folder => folder !== chip.modelData))
-                        }
-                    }
-                }
-            }
-
-            GridView {
-                id: grid
-
-                readonly property int columns: Math.max(2, Math.floor(width / 270))
-
-                Layout.fillHeight: true
-                Layout.fillWidth: true
-                activeFocusOnTab: true
-                boundsBehavior: Flickable.StopAtBounds
-                cellHeight: Math.round(cellWidth * 0.62) + 24
-                cellWidth: Math.floor(width / columns)
-                clip: true
-                model: window.shown
-
-                Keys.onReturnPressed: root.choose(window.shown[currentIndex])
-                Keys.onUpPressed: event => {
-                    if (currentIndex < columns)
-                        search.focusInput();
-                    else
-                        event.accepted = false;
-                }
-                // Opens where the current one is.
-                onModelChanged: {
-                    currentIndex = Math.max(0, window.shown.indexOf(root.current));
-                    positionViewAtIndex(currentIndex, GridView.Center);
-                }
-
-                delegate: Item {
-                    id: cell
-
-                    required property int index
+                ListRow {
                     required property string modelData
 
-                    height: grid.cellHeight
-                    width: grid.cellWidth
+                    marked: Macd.wallpaperFit === modelData
+                    text: I18n.tr(`wallpapers.fit.${modelData}`)
+                    width: parent?.width ?? 0
 
-                    WallpaperTile {
-                        anchors.fill: parent
-                        anchors.margins: Metrics.space1
-                        current: cell.modelData === root.current
-                        name: root.nameOf(cell.modelData).replace(/\.\w+$/, "")
-                        path: cell.modelData
-                        selected: grid.activeFocus && cell.GridView.isCurrentItem
-
-                        onChosen: root.choose(cell.modelData)
-                    }
-                }
-
-                Label {
-                    anchors.centerIn: parent
-                    color: Colors.textMuted
-                    text: I18n.tr("wallpapers.empty")
-                    visible: grid.count === 0
-                }
-            }
-
-            Separator {
-                Layout.fillWidth: true
-            }
-
-            RowLayout {
-                spacing: Metrics.space2
-
-                Repeater {
-                    model: Quickshell.screens.length > 1 ? ["", ...Quickshell.screens.map(screen => screen.name)] : []
-
-                    TextButton {
-                        required property string modelData
-
-                        primary: root.target === modelData
-                        text: modelData || I18n.tr("wallpapers.allScreens")
-
-                        onClicked: root.target = modelData
-                    }
-                }
-
-                Item {
-                    Layout.fillWidth: true
-                }
-
-                Label {
-                    color: Colors.textMuted
-                    font.pixelSize: Typography.small
-                    text: I18n.tr("wallpapers.subfolders")
-                }
-
-                Switch {
-                    Layout.rightMargin: Metrics.space2
-                    checked: Macd.wallpaperSubfolders
-                    label: I18n.tr("wallpapers.subfolders")
-
-                    onToggled: on => Macd.send("set_wallpaper_subfolders", {
-                            on
-                        })
-                }
-
-                Repeater {
-                    model: ["fill", "fit", "center"]
-
-                    TextButton {
-                        required property string modelData
-
-                        primary: Macd.wallpaperFit === modelData
-                        text: I18n.tr(`wallpapers.fit.${modelData}`)
-
-                        onClicked: Macd.send("set_wallpaper_fit", {
+                    onClicked: {
+                        Macd.send("set_wallpaper_fit", {
                             fit: modelData
-                        })
+                        });
+                        options.close();
+                    }
+                }
+            }
+
+            MenuTitle {
+                text: I18n.tr("wallpapers.screen")
+                visible: Quickshell.screens.length > 1
+            }
+
+            Repeater {
+                model: Quickshell.screens.length > 1 ? ["", ...Quickshell.screens.map(screen => screen.name)] : []
+
+                ListRow {
+                    required property string modelData
+
+                    marked: root.target === modelData
+                    text: modelData || I18n.tr("wallpapers.allScreens")
+                    width: parent?.width ?? 0
+
+                    onClicked: {
+                        root.target = modelData;
+                        options.close();
+                    }
+                }
+            }
+
+            MenuTitle {
+                text: I18n.tr("wallpapers.folders")
+            }
+
+            ListRow {
+                marked: Macd.wallpaperSubfolders
+                text: I18n.tr("wallpapers.subfolders")
+                width: parent.width
+
+                onClicked: {
+                    Macd.send("set_wallpaper_subfolders", {
+                        on: !Macd.wallpaperSubfolders
+                    });
+                    options.close();
+                }
+            }
+
+            ListRow {
+                text: I18n.tr("wallpapers.browse")
+                width: parent.width
+
+                onClicked: {
+                    options.close();
+                    picker.running = true;
+                }
+            }
+
+            Repeater {
+                model: Macd.wallpaperFolders
+
+                ListRow {
+                    required property string modelData
+
+                    text: I18n.tr("wallpapers.remove", root.nameOf(modelData))
+                    width: parent?.width ?? 0
+
+                    onClicked: {
+                        options.close();
+                        root.setFolders(Macd.wallpaperFolders.filter(folder => folder !== modelData));
                     }
                 }
             }
         }
+    ]
+
+    Component.onCompleted: Macd.send("get_wallpapers", {})
+    onAsked: Macd.send("get_wallpapers", {})
+
+    Shortcut {
+        sequences: [StandardKey.Find]
+
+        onActivated: search.focusInput()
+    }
+
+    Process {
+        id: picker
+
+        command: ["zenity", "--file-selection", "--directory", `--title=${I18n.tr("wallpapers.title")}`]
+        stdout: SplitParser {
+            onRead: path => root.setFolders([...Macd.wallpaperFolders.filter(folder => folder !== path), path])
+        }
+    }
+
+    GridView {
+        id: grid
+
+        readonly property int gap: Metrics.space2
+        readonly property int room: width - gap
+        readonly property int columns: Math.max(2, Math.round(room / 316))
+        // Pixels that do not divide: for the last column.
+        readonly property int rest: room - cellWidth * columns
+
+        activeFocusOnTab: true
+        anchors.fill: parent
+        boundsBehavior: Flickable.StopAtBounds
+        cellHeight: Math.round((cellWidth - gap) * 9 / 16) + gap
+        cellWidth: Math.floor(room / columns)
+        clip: true
+        focus: true
+        leftMargin: gap
+        model: root.shown
+        topMargin: gap
+
+        Keys.onReturnPressed: root.choose(root.shown[currentIndex])
+        Keys.onSpacePressed: root.choose(root.shown[currentIndex])
+        // Opens where the current one is.
+        onModelChanged: {
+            currentIndex = Math.max(0, root.shown.indexOf(root.current));
+            positionViewAtIndex(currentIndex, GridView.Contain);
+        }
+
+        delegate: Item {
+            id: cell
+
+            required property int index
+            required property string modelData
+
+            height: grid.cellHeight
+            width: grid.cellWidth
+
+            WallpaperTile {
+                current: cell.modelData === root.current
+                height: parent.height - grid.gap
+                name: root.nameOf(cell.modelData).replace(/\.\w+$/, "")
+                path: cell.modelData
+                selected: grid.activeFocus && cell.GridView.isCurrentItem
+                width: parent.width - grid.gap + (cell.index % grid.columns === grid.columns - 1 ? grid.rest : 0)
+
+                onChosen: {
+                    grid.currentIndex = cell.index;
+                    root.choose(cell.modelData);
+                }
+            }
+        }
+    }
+
+    Column {
+        anchors.centerIn: parent
+        spacing: Metrics.space3
+        visible: grid.count === 0
+
+        Label {
+            anchors.horizontalCenter: parent.horizontalCenter
+            color: Colors.textMuted
+            text: I18n.tr("wallpapers.empty")
+        }
+
+        TextButton {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: I18n.tr("wallpapers.browse")
+            visible: search.text === ""
+
+            onClicked: picker.running = true
+        }
+    }
+
+    ScrollMark {
+        view: grid
     }
 }

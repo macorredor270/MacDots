@@ -26,6 +26,8 @@ Singleton {
     property string language: "en"
     // The settings have arrived: until then the language is not known.
     property bool configured
+    // The same with the colours.
+    property bool painted
     // Picture of the user, or nothing.
     property string face
 
@@ -121,8 +123,12 @@ Singleton {
                 brightness(event.percent);
             break;
         case "palette":
+            const old = JSON.stringify([wallpaper, wallpaperScreens]);
             wallpaper = event.wallpaper ?? "";
             wallpaperScreens = event.screens;
+            if (app && painted && JSON.stringify([wallpaper, wallpaperScreens]) !== old)
+                Quickshell.execDetached(["mac", "shell", "call", "wallpapers", "refresh"]);
+            painted = true;
             Colors.accent = event.monochrome ? Colors.text : event.accent;
             Colors.accentText = event.monochrome ? Colors.window : event.accent_text;
             break;

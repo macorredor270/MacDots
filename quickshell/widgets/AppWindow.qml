@@ -10,7 +10,12 @@ FloatingWindow {
     id: root
 
     default property alias content: body.data
+    // What each one puts in the header, at each side of the title.
+    property alias leading: start.data
+    property alias trailing: end.data
     required property string appId
+
+    readonly property bool front: ToplevelManager.activeToplevel?.appId === appId
 
     // Asked from outside while it was already open; the page may be empty.
     signal asked(page: string)
@@ -24,6 +29,13 @@ FloatingWindow {
     color: Colors.window
     minimumSize: Qt.size(720, 480)
 
+    // Another application may have changed the language or the colours meanwhile.
+    onFrontChanged: {
+        if (front) {
+            Macd.send("get_settings", {});
+            Macd.send("get_palette", {});
+        }
+    }
     onVisibleChanged: {
         if (!visible) {
             leaving();
@@ -74,33 +86,72 @@ FloatingWindow {
         height: Metrics.header
         width: parent.width
 
-        TapHandler {
-            onDoubleTapped: root.maximized = !root.maximized
+        // Under the controls, which keep their own clicks.
+        Item {
+            anchors.fill: parent
+
+            TapHandler {
+                onDoubleTapped: root.maximized = !root.maximized
+            }
+
+            DragHandler {
+                target: null
+
+                onActiveChanged: {
+                    if (active)
+                        root.startSystemMove();
+                }
+            }
         }
 
-        DragHandler {
-            target: null
+        Row {
+            id: start
 
-            onActiveChanged: {
-                if (active)
-                    root.startSystemMove();
+            spacing: Metrics.space2
+
+            anchors {
+                left: parent.left
+                leftMargin: Metrics.space2
+                verticalCenter: parent.verticalCenter
             }
         }
 
         Label {
-            anchors.centerIn: parent
+            // In the centre of the window while it fits between the controls.
+            readonly property real from: start.width > 0 ? start.x + start.width + Metrics.space3 : Metrics.space3
+            readonly property real to: actions.x - Metrics.space3
+
             font.weight: Font.DemiBold
             text: root.title
+            width: Math.min(implicitWidth, to - from)
+            x: Math.round(Math.max(from, Math.min(to - width, (parent.width - width) / 2)))
+
+            anchors.verticalCenter: parent.verticalCenter
         }
 
-        IconButton {
-            anchors.right: parent.right
-            anchors.rightMargin: Metrics.space2
-            anchors.verticalCenter: parent.verticalCenter
-            icon: "close"
-            label: I18n.tr("common.close")
+        Row {
+            id: actions
 
-            onClicked: root.leave()
+            spacing: Metrics.space2
+
+            anchors {
+                right: parent.right
+                rightMargin: Metrics.space2
+                verticalCenter: parent.verticalCenter
+            }
+
+            Row {
+                id: end
+
+                spacing: Metrics.space2
+            }
+
+            IconButton {
+                icon: "close"
+                label: I18n.tr("common.close")
+
+                onClicked: root.leave()
+            }
         }
 
         Separator {
