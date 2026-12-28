@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=Updates
+Name[es]=Actualizaciones
+Name[en]=Updates
+Name[pt]=Atualizações
+Name[fr]=Mises à jour
+Name[de]=Updates
+Name[it]=Aggiornamenti
+Name[ru]=Обновления
+Name[pl]=Aktualizacje
+Name[tr]=Güncellemeler
+Name[zh]=更新
+Name[ja]=アップデート
+Name[ko]=업데이트
+Exec=mac app updates
+Icon=dev.macorredor.MacDots.Updates
+Keywords=actualizar;update;upgrade;paquetes;macdots;
+Categories=System;
+Terminal=false

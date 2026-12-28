@@ -2,7 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
-// New versions, and the update while it runs: it goes on with its window closed.
+// New versions, and the update while it runs, which belongs to the application of the updates.
 Singleton {
     id: root
 
@@ -11,12 +11,14 @@ Singleton {
     readonly property int expectedSteps: 16
     readonly property var news: Macd.updates
     readonly property var progress: Macd.updateProgress
-    readonly property bool running: progress?.running ?? false
+    // In the bar, what that application says.
+    property bool elsewhere
+    readonly property bool running: progress?.running ?? elsewhere
+    readonly property alias restarting: reload.running
     readonly property string latest: news?.latest ?? ""
     readonly property int packages: news?.packages ?? 0
     readonly property int pending: packages + (latest ? 1 : 0)
     readonly property var totals: progress?.totals ?? null
-    readonly property bool upToDate: (news?.reachable ?? false) && !pending && !news.unfinished
     readonly property real percent: !progress ? 0 : !running ? 100 : Math.min(95, progress.steps.length / expectedSteps * 100)
     readonly property string headline: {
         if (running)
@@ -25,9 +27,11 @@ Singleton {
             return I18n.tr(progress.failed ? "updates.failed" : totals?.failures ? "updates.faulty" : "updates.done");
         if (checking || !news)
             return I18n.tr("updates.checking");
-        if (!news.reachable)
+        if (!news.reachable && !pending)
             return I18n.tr("updates.offline");
-        return latest ? I18n.tr("updates.available", latest) : I18n.tr("updates.current");
+        if (news.unfinished)
+            return I18n.tr("updates.unfinished");
+        return I18n.tr(pending ? "updates.available" : "updates.current");
     }
     property bool checking
     property int elapsed
@@ -59,6 +63,10 @@ Singleton {
     }
 
     onNewsChanged: checking = false
+    onRunningChanged: {
+        if (Macd.app)
+            Quickshell.execDetached(["mac", "shell", "call", "updates", "running", running]);
+    }
     onProgressChanged: {
         if (!progress)
             return;

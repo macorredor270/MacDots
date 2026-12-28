@@ -1,43 +1,43 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Layouts
 import qs.services
 import qs.theme
 import qs.widgets
 
 // A part of the update and what went wrong in it.
-ColumnLayout {
+Column {
     id: root
 
     required property var modelData
-    readonly property var levels: ({
-            running: Colors.accent,
-            done: Colors.positive,
-            warning: Colors.warning,
-            failed: Colors.critical
+    readonly property bool running: modelData.state === "running"
+    readonly property var marks: ({
+            running: ["•", Colors.text],
+            done: ["✓", Colors.textMuted],
+            warning: ["!", Colors.warning],
+            failed: ["✗", Colors.critical]
         })
 
-    spacing: Metrics.space1
+    bottomPadding: Metrics.space2
 
-    RowLayout {
-        spacing: Metrics.space3
+    Item {
+        height: 20
+        width: root.width
 
-        Rectangle {
-            color: root.levels[root.modelData.state]
-            implicitHeight: 8
-            implicitWidth: 8
-            radius: 4
+        Label {
+            anchors.verticalCenter: parent.verticalCenter
+            color: root.marks[root.modelData.state][1]
+            font.weight: Font.DemiBold
+            horizontalAlignment: Text.AlignHCenter
+            text: root.marks[root.modelData.state][0]
+            width: Metrics.icon
         }
 
         Label {
-            Layout.fillWidth: true
+            anchors.verticalCenter: parent.verticalCenter
+            color: root.modelData.state === "done" ? Colors.textMuted : Colors.text
             text: root.modelData.title || I18n.tr("updates.downloading")
-        }
-
-        Label {
-            color: Colors.textMuted
-            font.pixelSize: Typography.small
-            text: root.modelData.done || ""
+            width: root.width - x
+            x: Metrics.space6
         }
     }
 
@@ -47,12 +47,21 @@ ColumnLayout {
         Label {
             required property var modelData
 
-            Layout.fillWidth: true
-            Layout.leftMargin: Metrics.space4 + Metrics.space1
-            color: modelData.bad ? Colors.critical : Colors.warning
+            color: Colors.textMuted
             font.pixelSize: Typography.small
             text: modelData.text
+            width: root.width - x
             wrapMode: Text.Wrap
+            x: Metrics.space6
         }
+    }
+
+    Label {
+        color: Colors.textMuted
+        font.pixelSize: Typography.small
+        text: Updates.progress?.activity ?? ""
+        visible: root.running && text !== ""
+        width: root.width - x
+        x: Metrics.space6
     }
 }

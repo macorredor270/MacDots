@@ -10,7 +10,6 @@ import qs.modules.passwords
 import qs.modules.photo
 import qs.modules.popovers
 import qs.modules.setup
-import qs.modules.updater
 import qs.modules.welcome
 import qs.services
 
@@ -46,8 +45,6 @@ ShellRoot {
     Start {}
 
     PhotoWindow {}
-
-    UpdaterWindow {}
 
     ChatWindow {}
 
@@ -125,6 +122,18 @@ ShellRoot {
         }
 
         target: "metrics"
+    }
+
+    IpcHandler {
+        // The application of the updates is replacing these files: they are read again when it ends.
+        function running(on: bool): void {
+            Quickshell.watchFiles = !on;
+            Updates.elsewhere = on;
+            if (!on)
+                Macd.send("get_updates", {});
+        }
+
+        target: "updates"
     }
 
     IpcHandler {

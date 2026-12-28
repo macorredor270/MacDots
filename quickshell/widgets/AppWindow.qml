@@ -17,6 +17,9 @@ FloatingWindow {
     // On a small screen it opens smaller, never under the bar.
     required property size preferred
 
+    // Closed in the middle of something: the process stays until it ends.
+    property bool busy
+
     readonly property bool front: ToplevelManager.activeToplevel?.appId === appId
 
     // Asked from outside while it was already open; the page may be empty.
@@ -46,8 +49,13 @@ FloatingWindow {
     onVisibleChanged: {
         if (!visible) {
             leaving();
-            ending.start();
+            if (!busy)
+                ending.start();
         }
+    }
+    onBusyChanged: {
+        if (!busy && !visible)
+            ending.start();
     }
 
     // What `leaving` has sent to the daemon and to the bar takes this long.
@@ -58,12 +66,20 @@ FloatingWindow {
         property bool again
 
         interval: 600
-        onTriggered: again ? Quickshell.reload(true) : Qt.quit()
+        onTriggered: {
+            if (again)
+                Quickshell.reload(true);
+            else if (!root.busy && !root.visible)
+                Qt.quit();
+        }
     }
 
     IpcHandler {
         function open(page: string): void {
-            ending.again = ending.running;
+            if (root.busy)
+                root.visible = true;
+            else
+                ending.again = ending.running;
             root.asked(page);
             ToplevelManager.toplevels.values.find(window => window.appId === root.appId)?.activate();
         }

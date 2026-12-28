@@ -14,6 +14,7 @@ Singleton {
     readonly property var apps: ({
             settings: "settings",
             tasks: "tasks",
+            updater: "updates",
             wallpapers: "wallpapers"
         })
 
