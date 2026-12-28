@@ -562,10 +562,15 @@
   "wifi.hidden": "隐藏网络",
   "wifi.hidden.about": "未显示在列表中的网络",
   "wifi.name": "网络名称",
+  "wifi.no_adapter": "没有 Wi-Fi 适配器",
+  "wifi.no_service": "NetworkManager 没有响应。如果它刚刚启动，请重启界面。",
+  "wifi.none": "附近没有网络",
   "wifi.off": "Wi-Fi 已关闭",
   "wifi.password": "网络密码",
   "wifi.refresh": "搜索",
+  "wifi.restart": "重启界面",
   "wifi.saved": "已保存的网络",
+  "wifi.searching": "正在搜索网络...",
   "wifi.wrong_password": "密码错误或超时",
   "workspaces.title": "工作区"
 }

@@ -41,7 +41,7 @@ ColumnLayout {
 
     Separator {
         Layout.fillWidth: true
-        visible: Audio.ready && (Wifi.device !== null || BluetoothDevices.adapter !== null)
+        visible: Audio.ready
     }
 
     WifiSection {
@@ -50,7 +50,7 @@ ColumnLayout {
 
     Separator {
         Layout.fillWidth: true
-        visible: Wifi.device !== null && BluetoothDevices.adapter !== null
+        visible: BluetoothDevices.adapter !== null
     }
 
     BluetoothSection {

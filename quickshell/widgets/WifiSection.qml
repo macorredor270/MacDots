@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Quickshell.Networking
 import qs.services
 import qs.theme
@@ -8,23 +9,53 @@ import qs.theme
 ColumnLayout {
     id: root
 
-    property bool unfolded
+    function status(): string {
+        if (!Wifi.reachable)
+            return I18n.tr("wifi.no_service");
+        if (!Wifi.device)
+            return I18n.tr("wifi.no_adapter");
+        if (!Wifi.enabled)
+            return I18n.tr("wifi.off");
+        if (Wifi.networks.length === 0)
+            return I18n.tr(patience.running ? "wifi.searching" : "wifi.none");
+        return Wifi.active?.name ?? "";
+    }
+
+    function signalIcon(strength: real): string {
+        // The same steps as the bars of nmcli.
+        return strength > 0.8 ? "wifi" : strength > 0.55 ? "wifi-3" : strength > 0.3 ? "wifi-2" : "wifi-1";
+    }
 
     spacing: Metrics.space3
-    visible: Wifi.device !== null
 
-    Component.onDestruction: Wifi.cancel()
+    Component.onDestruction: {
+        Wifi.cancel();
+        if (section.listing)
+            Wifi.views--;
+    }
+
+    // An empty list is only bad news after a whole search.
+    Timer {
+        id: patience
+
+        interval: 10000
+        running: section.listing
+    }
 
     DeviceSection {
+        id: section
+
         Layout.fillWidth: true
+        expanded: true
+        foldable: false
         icon: "wifi"
         items: Wifi.networks
         on: Wifi.enabled
-        status: Wifi.enabled ? Wifi.active?.name ?? "" : I18n.tr("wifi.off")
+        status: root.status()
         title: "Wi-Fi"
-        expanded: root.unfolded
+        usable: Wifi.device !== null
 
-        onScan: on => Wifi.scan(on)
+        onListingChanged: Wifi.views += listing ? 1 : -1
         onToggled: on => Wifi.setEnabled(on)
 
         row: Component {
@@ -32,14 +63,21 @@ ColumnLayout {
                 required property WifiNetwork modelData
 
                 marked: modelData?.connected ?? false
-                meta: modelData?.stateChanging ? I18n.tr("wifi.connecting") : `${Math.round((modelData?.signalStrength ?? 0) * 100)}%`
+                meta: modelData?.stateChanging ? I18n.tr("wifi.connecting") : modelData?.connected ? I18n.tr("bluetooth.connected") : ""
                 text: modelData?.name ?? ""
-                trailingIcon: modelData && Wifi.needsPassword(modelData) ? "lock" : ""
+                trailingIcons: [...(modelData && Wifi.needsPassword(modelData) ? ["lock"] : []), root.signalIcon(modelData?.signalStrength ?? 0)]
                 width: ListView.view.width
 
                 onClicked: Wifi.toggle(modelData)
             }
         }
+    }
+
+    TextButton {
+        text: I18n.tr("wifi.restart")
+        visible: !Wifi.reachable
+
+        onClicked: Quickshell.execDetached(["mac", "shell", "restart"])
     }
 
     Label {

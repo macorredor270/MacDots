@@ -40,17 +40,14 @@ Page {
     }
 
     Group {
-        visible: Wifi.device !== null
-
         WifiSection {
             Layout.fillWidth: true
-            unfolded: true
         }
 
         SettingRow {
             about: I18n.tr("wifi.hidden.about")
             title: I18n.tr("wifi.hidden")
-            visible: Wifi.enabled
+            visible: Wifi.device !== null && Wifi.enabled
 
             TextButton {
                 text: I18n.tr(root.adding ? "common.cancel" : "wifi.add")

@@ -562,10 +562,15 @@
   "wifi.hidden": "非公開ネットワーク",
   "wifi.hidden.about": "一覧に表示されないネットワーク",
   "wifi.name": "ネットワーク名",
+  "wifi.no_adapter": "Wi-Fi アダプターがありません",
+  "wifi.no_service": "NetworkManager が応答しません。起動直後の場合は、インターフェースを再起動してください。",
+  "wifi.none": "近くにネットワークがありません",
   "wifi.off": "Wi-Fi オフ",
   "wifi.password": "ネットワークのパスワード",
   "wifi.refresh": "検索",
+  "wifi.restart": "インターフェースを再起動",
   "wifi.saved": "保存済みネットワーク",
+  "wifi.searching": "ネットワークを検索中...",
   "wifi.wrong_password": "パスワード違いまたは時間切れ",
   "workspaces.title": "ワークスペース"
 }

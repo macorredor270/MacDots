@@ -16,6 +16,8 @@ Singleton {
     }
     readonly property var active: devices.find(device => device.connected) ?? null
     property BluetoothDevice pairing: null
+    // Lists on screen: it searches while there is one.
+    property int views
 
     function setEnabled(on: bool): void {
         if (!adapter)
@@ -24,11 +26,6 @@ Singleton {
             unblock.running = true;
         else
             adapter.enabled = on;
-    }
-
-    function scan(on: bool): void {
-        if (enabled)
-            adapter.discovering = on;
     }
 
     function toggle(device: BluetoothDevice): void {
@@ -40,6 +37,14 @@ Singleton {
             pairing = device;
             device.pair();
         }
+    }
+
+    Binding {
+        property: "discovering"
+        restoreMode: Binding.RestoreNone
+        target: root.adapter
+        value: root.views > 0
+        when: root.enabled
     }
 
     Connections {

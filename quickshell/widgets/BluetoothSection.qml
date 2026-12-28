@@ -4,6 +4,8 @@ import Quickshell.Bluetooth
 import qs.services
 
 DeviceSection {
+    id: root
+
     icon: "bluetooth"
     items: BluetoothDevices.devices
     on: BluetoothDevices.enabled
@@ -11,7 +13,11 @@ DeviceSection {
     title: "Bluetooth"
     visible: BluetoothDevices.adapter !== null
 
-    onScan: on => BluetoothDevices.scan(on)
+    Component.onDestruction: {
+        if (listing)
+            BluetoothDevices.views--;
+    }
+    onListingChanged: BluetoothDevices.views += listing ? 1 : -1
     onToggled: on => BluetoothDevices.setEnabled(on)
 
     row: Component {

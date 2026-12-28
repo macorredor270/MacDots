@@ -5,7 +5,7 @@ import Quickshell
 import qs.services
 import qs.theme
 
-// Radio with its switch and, when unfolded, the list of what it can see.
+// Radio with its switch and the list of what it can see.
 ColumnLayout {
     id: root
 
@@ -15,29 +15,21 @@ ColumnLayout {
     required property bool on
     required property var items
     required property Component row
+    property bool usable: true
+    property bool foldable: true
     property bool expanded
+    readonly property bool listing: visible && usable && on && expanded
 
     signal toggled(on: bool)
-    signal scan(on: bool)
 
     spacing: Metrics.space2
-
-    Component.onDestruction: {
-        if (expanded)
-            scan(false);
-    }
-    onExpandedChanged: scan(expanded)
-    onOnChanged: {
-        if (!on)
-            expanded = false;
-    }
 
     RowLayout {
         spacing: Metrics.space2 + 2
 
         Icon {
             name: root.icon
-            opacity: root.on ? 1 : 0.4
+            opacity: root.usable && root.on ? 1 : 0.4
         }
 
         ColumnLayout {
@@ -45,6 +37,7 @@ ColumnLayout {
             spacing: 0
 
             Label {
+                Layout.fillWidth: true
                 text: root.title
             }
 
@@ -54,6 +47,7 @@ ColumnLayout {
                 font.pixelSize: Typography.caption
                 text: root.status
                 visible: text !== ""
+                wrapMode: Text.Wrap
             }
         }
 
@@ -61,7 +55,7 @@ ColumnLayout {
             icon: "chevron-down"
             label: I18n.tr("wifi.refresh")
             rotation: root.expanded ? 180 : 0
-            visible: root.on
+            visible: root.foldable && root.on
 
             onClicked: root.expanded = !root.expanded
         }
@@ -69,6 +63,7 @@ ColumnLayout {
         Switch {
             checked: root.on
             label: root.title
+            visible: root.usable
 
             onToggled: on => root.toggled(on)
         }
@@ -76,18 +71,12 @@ ColumnLayout {
 
     ListView {
         Layout.fillWidth: true
-        Layout.preferredHeight: root.expanded ? Math.min(contentHeight, 196) : 0
+        Layout.preferredHeight: Math.min(contentHeight, 196)
         boundsBehavior: Flickable.StopAtBounds
         clip: true
         delegate: root.row
-        visible: height > 0
-
-        Behavior on Layout.preferredHeight {
-            NumberAnimation {
-                duration: Motion.normal
-                easing.type: Motion.easing
-            }
-        }
+        // Not by its height: layouts give none to what is hidden, and it would never show up.
+        visible: root.listing && count > 0
 
         model: ScriptModel {
             values: root.items

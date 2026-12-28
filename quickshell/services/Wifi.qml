@@ -8,6 +8,10 @@ Singleton {
 
     readonly property var device: Networking.devices.values.find(device => device.type === DeviceType.Wifi) ?? null
     readonly property bool enabled: Networking.wifiEnabled
+    // Quickshell only looks for NetworkManager when it starts.
+    readonly property bool reachable: Networking.backend !== NetworkBackendType.None
+    // Lists on screen. The networks that are not saved only exist while one of them is scanning.
+    property int views
     readonly property var networks: {
         // In steps, so rows do not jump with every small change of the signal.
         const rank = network => (network.connected ? 4 : 0) + (network.known ? 2 : 0) + Math.round(network.signalStrength * 4) / 4;
@@ -23,11 +27,6 @@ Singleton {
     function setEnabled(on: bool): void {
         cancel();
         Networking.wifiEnabled = on;
-    }
-
-    function scan(on: bool): void {
-        if (device)
-            device.scannerEnabled = on;
     }
 
     function needsPassword(network: var): bool {
@@ -60,6 +59,14 @@ Singleton {
     function cancel(): void {
         asking = null;
         error = "";
+    }
+
+    Binding {
+        property: "scannerEnabled"
+        restoreMode: Binding.RestoreNone
+        target: root.device
+        value: root.views > 0
+        when: root.device !== null
     }
 
     Connections {

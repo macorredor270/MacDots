@@ -8,7 +8,7 @@ Rectangle {
     property string meta
     property string icon
     property string fontFamily: Typography.family
-    property string trailingIcon
+    property list<string> trailingIcons
     property bool marked
     property bool selected
     // Rows without an icon keep a place for the check, so their names line up.
@@ -78,19 +78,24 @@ Rectangle {
             verticalCenter: parent.verticalCenter
         }
 
-        Icon {
-            anchors.verticalCenter: parent.verticalCenter
-            name: root.trailingIcon
-            opacity: 0.5
-            size: 12
-            visible: root.trailingIcon !== ""
-        }
-
         Label {
             anchors.verticalCenter: parent.verticalCenter
-            color: Colors.textFaint
+            color: Colors.textMuted
             font.pixelSize: Typography.caption
             text: root.meta
+        }
+
+        Repeater {
+            model: root.trailingIcons
+
+            Icon {
+                required property string modelData
+
+                anchors.verticalCenter: parent.verticalCenter
+                name: modelData
+                opacity: 0.65
+                size: 14
+            }
         }
     }
 

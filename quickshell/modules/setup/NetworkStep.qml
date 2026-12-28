@@ -34,11 +34,8 @@ Page {
     }
 
     Group {
-        visible: Wifi.device !== null
-
         WifiSection {
             Layout.fillWidth: true
-            unfolded: true
         }
     }
 }

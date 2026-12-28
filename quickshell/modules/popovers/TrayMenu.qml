@@ -92,7 +92,7 @@ Column {
                 marked: entry.modelData?.checkState === Qt.Checked
                 opacity: enabled ? 1 : 0.5
                 text: (entry.modelData?.text ?? "").replace(/_(?!_)/, "")
-                trailingIcon: entry.modelData?.hasChildren ? "chevron-right" : ""
+                trailingIcons: entry.modelData?.hasChildren ? ["chevron-right"] : []
                 visible: !(entry.modelData?.isSeparator ?? true)
                 width: parent.width
 
