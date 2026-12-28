@@ -192,7 +192,7 @@
   "eq.flat": "플랫",
   "eq.game": "게임",
   "eq.musical": "음악",
-  "eq.preamp": "입력 레벨: {0} dB, 클리핑 방지",
+  "eq.preamp": "입력 레벨: {0} dB, 음량 유지",
   "eq.title": "이퀄라이저 및 보호",
   "eq.voice": "음성",
   "files.images": "이미지",

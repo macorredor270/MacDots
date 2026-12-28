@@ -192,7 +192,7 @@
   "eq.flat": "Płaski",
   "eq.game": "Gra",
   "eq.musical": "Muzyka",
-  "eq.preamp": "Poziom wejściowy: {0} dB, by nie przesterować",
+  "eq.preamp": "Poziom wejściowy: {0} dB, by głośność się nie zmieniła",
   "eq.title": "Korektor i ochrona",
   "eq.voice": "Głos",
   "files.images": "Obrazy",

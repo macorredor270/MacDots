@@ -192,7 +192,7 @@
   "eq.flat": "Plat",
   "eq.game": "Jeu",
   "eq.musical": "Musical",
-  "eq.preamp": "Niveau d’entrée : {0} dB, contre la saturation",
+  "eq.preamp": "Niveau d’entrée : {0} dB, pour garder le même volume",
   "eq.title": "Égaliseur et protection",
   "eq.voice": "Voix",
   "files.images": "Images",

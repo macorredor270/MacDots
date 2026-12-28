@@ -9,7 +9,7 @@ use std::process::{Command, Stdio};
 use macdots_proto::message::{Event, Request};
 use serde_json::Value;
 
-use crate::context::{Ctx, copiar_con_permisos};
+use crate::context::{Ctx, command_ok, copiar_con_permisos};
 
 struct Modo {
     w: u64,
@@ -614,9 +614,15 @@ pub fn fase_equipo(ctx: &mut Ctx) {
     activar_eq(ctx);
 }
 
-/// La primera vez: después manda lo elegido en Ajustes. macd conserva el perfil de 1.x.
+/// La primera vez, o si ya está encendido, para que su archivo sea el de esta versión.
+/// Apagado en Ajustes se queda apagado. macd conserva el perfil de 1.x.
 fn activar_eq(ctx: &mut Ctx) {
-    if ctx.home.join(".config/macdots/equalizer.json").exists() {
+    if ctx.home.join(".config/macdots/equalizer.json").exists()
+        && !command_ok(
+            "systemctl",
+            &["--user", "is-enabled", "--quiet", "filter-chain.service"],
+        )
+    {
         return;
     }
     if ctx.opts.simular {

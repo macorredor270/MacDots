@@ -192,7 +192,7 @@
   "eq.flat": "フラット",
   "eq.game": "ゲーム",
   "eq.musical": "ミュージック",
-  "eq.preamp": "入力レベル: {0} dB（音割れ防止）",
+  "eq.preamp": "入力レベル: {0} dB（音量を一定に保つ）",
   "eq.title": "イコライザーと保護",
   "eq.voice": "ボイス",
   "files.images": "画像",

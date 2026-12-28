@@ -192,7 +192,7 @@
   "eq.flat": "Piatto",
   "eq.game": "Gioco",
   "eq.musical": "Musicale",
-  "eq.preamp": "Livello d’ingresso: {0} dB, per non saturare",
+  "eq.preamp": "Livello d’ingresso: {0} dB, per mantenere lo stesso volume",
   "eq.title": "Equalizzatore e protezione",
   "eq.voice": "Voce",
   "files.images": "Immagini",

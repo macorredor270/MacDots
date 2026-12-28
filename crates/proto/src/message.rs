@@ -343,7 +343,7 @@ pub enum Event {
         on: bool,
         profile: Profile,
         gains: Gains,
-        /// Decibels taken from everything so that nothing clips.
+        /// Decibels taken from everything so that the curve does not change the volume.
         preamp: f64,
         /// Decibels from 20 Hz to 20 kHz, at equal steps of a logarithmic scale.
         curve: Vec<f64>,

@@ -13,8 +13,13 @@ const SERVICE: &str = "filter-chain.service";
 const NODE: &str = "mac_eq";
 const RATE: f64 = 48000.0;
 const MAX_GAIN: f64 = 12.0;
-/// Decibels left free over the highest point of the curve.
-const MARGIN: f64 = 0.3;
+/// Decibels the limiter may take from a peak: with more, the music pumps.
+const LIMITER_REACH: f64 = 6.0;
+/// Where the limiter starts. It reads an average, and music peaks over it: from here little reaches the clamp.
+const THRESHOLD: f64 = 0.72;
+/// Seconds the limiter sees a peak before it sounds.
+const LOOKAHEAD: f64 = 0.005;
+const CHANNELS: [&str; 2] = ["l", "r"];
 const CURVE_POINTS: u32 = 96;
 const PEAK_POINTS: u32 = 600;
 
@@ -59,9 +64,10 @@ struct Choice {
 impl Choice {
     fn gains(&self) -> Gains {
         match self.profile {
-            Profile::Musical => [2.5, 1.5, -2.5, -0.5, 1.5, 1.5],
+            Profile::Musical => [1.0, 3.0, -1.5, 0.0, 1.5, 2.0],
             Profile::Flat => [0.0; BANDS],
-            Profile::Bass => [4.0, 3.0, -2.0, 0.0, 0.5, 1.0],
+            // Most of it over 80 Hz: small speakers have nothing below.
+            Profile::Bass => [2.0, 6.0, -1.0, 0.0, 0.5, 1.5],
             Profile::Voice => [-3.0, -2.0, -1.5, 2.5, 3.0, 0.5],
             Profile::Game => [-2.0, -1.5, -1.0, 1.0, 3.5, 2.5],
             Profile::Custom => self.custom,
@@ -140,9 +146,18 @@ fn put(choice: &Choice, keep: bool) -> Result<(), String> {
 
 /// Without a restart, so the sound does not stop.
 fn apply(gains: &Gains) -> Result<(), String> {
-    let mut parameters = format!("\"preamp:Mult\" {:.4}", preamp(gains));
-    for (band, gain) in FILTERS.iter().zip(gains) {
-        write!(parameters, " \"{}:Gain\" {gain:.1}", band.name).expect("writes to memory");
+    let mut parameters = String::new();
+    for channel in CHANNELS {
+        write!(
+            parameters,
+            " \"preamp_{channel}:Mult\" {:.4}",
+            preamp(gains)
+        )
+        .expect("writes to memory");
+        for (band, gain) in FILTERS.iter().zip(gains) {
+            write!(parameters, " \"{}_{channel}:Gain\" {gain:.1}", band.name)
+                .expect("writes to memory");
+        }
     }
     let output = Command::new("pw-cli")
         .args(["set-param", NODE, "Props"])
@@ -219,42 +234,109 @@ fn filter_file() -> Result<PathBuf, String> {
 }
 
 fn config(gains: &Gains) -> String {
-    let mut nodes = vec![
+    let mut nodes = Vec::new();
+    let mut links = Vec::new();
+    for channel in CHANNELS {
+        let mut names = vec!["hp", "preamp"];
         // What is below cannot be heard and takes room from the rest.
-        filter("hp", "bq_highpass", 35.0, 0.707, 0.0),
-        format!(
-            "name = preamp label = linear control = {{ \"Mult\" = {:.4} \"Add\" = 0.0 }}",
+        nodes.push(filter(
+            &format!("hp_{channel}"),
+            "bq_highpass",
+            35.0,
+            0.707,
+            0.0,
+        ));
+        nodes.push(format!(
+            "name = preamp_{channel} label = linear control = {{ \"Mult\" = {:.4} \"Add\" = 0.0 }}",
             preamp(gains)
-        ),
-    ];
-    let mut names = vec!["hp", "preamp"];
-    for (band, gain) in FILTERS.iter().zip(gains) {
-        let label = match band.shape {
-            Shape::Peak => "bq_peaking",
-            Shape::LowShelf => "bq_lowshelf",
-            Shape::HighShelf => "bq_highshelf",
-        };
-        nodes.push(filter(band.name, label, band.frequency, band.q, *gain));
-        names.push(band.name);
+        ));
+        for (band, gain) in FILTERS.iter().zip(gains) {
+            let label = match band.shape {
+                Shape::Peak => "bq_peaking",
+                Shape::LowShelf => "bq_lowshelf",
+                Shape::HighShelf => "bq_highshelf",
+            };
+            nodes.push(filter(
+                &format!("{}_{channel}", band.name),
+                label,
+                band.frequency,
+                band.q,
+                *gain,
+            ));
+            names.push(band.name);
+        }
+        nodes.push(filter(
+            &format!("lp_{channel}"),
+            "bq_lowpass",
+            19500.0,
+            0.707,
+            0.0,
+        ));
+        nodes.push(format!(
+            "name = wait_{channel} label = delay config = {{ \"max-delay\" = {LOOKAHEAD} }} control = {{ \"Delay (s)\" = {LOOKAHEAD} }}"
+        ));
+        names.extend(["lp", "wait"]);
+        links.extend(names.windows(2).map(|pair| {
+            link(
+                &format!("{}_{channel}:Out", pair[0]),
+                &format!("{}_{channel}:In", pair[1]),
+            )
+        }));
+        nodes.push(format!("name = level_{channel} label = abs"));
+        nodes.push(format!(
+            "name = over_{channel} label = linear control = {{ \"Mult\" = {:.4} \"Add\" = 0.0 }}",
+            1.0 / THRESHOLD
+        ));
+        nodes.push(format!("name = limited_{channel} label = mult"));
+        nodes.push(format!(
+            "name = ceiling_{channel} label = clamp control = {{ \"Min\" = -0.98 \"Max\" = 0.98 }}"
+        ));
+        links.extend([
+            link(&format!("lp_{channel}:Out"), &format!("level_{channel}:In")),
+            link(
+                &format!("level_{channel}:Out"),
+                &format!("over_{channel}:In"),
+            ),
+            link(
+                &format!("wait_{channel}:Out"),
+                &format!("limited_{channel}:In 1"),
+            ),
+            link("gain:Out", &format!("limited_{channel}:In 2")),
+            link(
+                &format!("limited_{channel}:Out"),
+                &format!("ceiling_{channel}:In"),
+            ),
+        ]);
     }
-    nodes.push(filter("lp", "bq_lowpass", 19500.0, 0.707, 0.0));
-    nodes.push(
-        "name = ceiling label = clamp control = { \"Min\" = -0.98 \"Max\" = 0.98 }".to_string(),
-    );
-    names.extend(["lp", "ceiling"]);
+    // The limiter: 1 / (average of level^8)^(1/8), the same for both sides so the image does not move.
+    // The eighth power follows the peaks, comes down fast and lets go slowly.
+    nodes.extend([
+        "name = one label = linear control = { \"Mult\" = 0.0 \"Add\" = 1.0 }".to_string(),
+        "name = peak label = max".to_string(),
+        "name = power label = mult".to_string(),
+        filter("average", "bq_lowpass", 20.0, 0.5, 0.0),
+        "name = root label = log control = { \"Base\" = 2.0 \"M1\" = 1.0 \"M2\" = -0.125 }"
+            .to_string(),
+        "name = gain label = exp control = { \"Base\" = 2.0 }".to_string(),
+    ]);
+    links.extend([
+        link("level_l:Out", "one:In"),
+        link("one:Out", "peak:In 1"),
+        link("over_l:Out", "peak:In 2"),
+        link("over_r:Out", "peak:In 3"),
+        link("power:Out", "average:In"),
+        link("average:Out", "root:In"),
+        link("root:Out", "gain:In"),
+    ]);
+    links.extend((1..=8).map(|input| link("peak:Out", &format!("power:In {input}"))));
 
     let nodes: String = nodes
         .iter()
         .map(|node| format!("                    {{ type = builtin {node} }}\n"))
         .collect();
-    let links: String = names
-        .windows(2)
-        .map(|pair| {
-            format!(
-                "                    {{ output = \"{}:Out\" input = \"{}:In\" }}\n",
-                pair[0], pair[1]
-            )
-        })
+    let links: String = links
+        .iter()
+        .map(|link| format!("                    {link}\n"))
         .collect();
     // `filter.smart`: WirePlumber puts it before whatever output is chosen.
     format!(
@@ -268,8 +350,8 @@ fn config(gains: &Gains) -> String {
 {nodes}                ]
                 links = [
 {links}                ]
-                inputs = [ \"hp:In\" ]
-                outputs = [ \"ceiling:Out\" ]
+                inputs = [ \"hp_l:In\" \"hp_r:In\" ]
+                outputs = [ \"ceiling_l:Out\" \"ceiling_r:Out\" ]
             }}
             audio.channels = 2
             audio.position = [ FL FR ]
@@ -292,20 +374,27 @@ fn config(gains: &Gains) -> String {
     )
 }
 
+fn link(output: &str, input: &str) -> String {
+    format!("{{ output = \"{output}\" input = \"{input}\" }}")
+}
+
 fn filter(name: &str, label: &str, frequency: f64, q: f64, gain: f64) -> String {
     format!(
         "name = {name} label = {label} control = {{ \"Freq\" = {frequency:.1} \"Q\" = {q} \"Gain\" = {gain:.1} }}"
     )
 }
 
-/// Lowers everything as much as the curve raises its highest point, so it never clips.
+/// Takes from everything the loudness the curve adds, so switching it does not change the volume.
+/// The limiter holds the peaks, up to its reach.
 fn preamp(gains: &Gains) -> f64 {
-    let peak = sweep(gains, PEAK_POINTS).fold(0.0, f64::max);
-    if peak < 0.05 {
-        1.0
-    } else {
-        10_f64.powf(-(peak + MARGIN) / 20.0)
-    }
+    let curve: Vec<f64> = sweep(gains, PEAK_POINTS).collect();
+    let peak = curve.iter().copied().fold(0.0, f64::max);
+    // 50 Hz to 3 kHz: the part of the curve that predicts how loud real music comes out.
+    let heard = &curve[curve.len() * 2 / 15..curve.len() * 8 / 11];
+    let power: f64 = heard.iter().map(|gain| 10_f64.powf(gain / 10.0)).sum();
+    #[expect(clippy::cast_precision_loss, reason = "a few hundred points")]
+    let loudness = 10.0 * (power / heard.len() as f64).log10();
+    10_f64.powf(-loudness.max(peak - LIMITER_REACH).max(0.0) / 20.0)
 }
 
 /// Decibels of the whole curve, from 20 Hz to 20 kHz.
@@ -371,19 +460,25 @@ mod tests {
     }
 
     #[test]
-    fn never_clips_and_matches_the_profiles_of_1x() {
-        for (profile, expected) in [
-            (Profile::Flat, 1.0),
-            (Profile::Bass, 0.457),
-            (Profile::Voice, 0.659),
-            (Profile::Game, 0.636),
+    fn keeps_the_volume_and_the_limiter_within_reach() {
+        let level = |gains: &Gains| 20.0 * preamp(gains).log10();
+        assert!(level(&[0.0; BANDS]).abs() < 0.001);
+        for profile in [
+            Profile::Musical,
+            Profile::Bass,
+            Profile::Voice,
+            Profile::Game,
         ] {
-            let found = preamp(&choice(profile).gains());
-            assert!((found - expected).abs() < 0.001, "{profile:?}: {found}");
+            let found = level(&choice(profile).gains());
+            assert!((-2.0..0.0).contains(&found), "{profile:?}: {found}");
         }
-        let gains = [MAX_GAIN; BANDS];
-        let peak = sweep(&gains, PEAK_POINTS).fold(0.0, f64::max);
-        assert!(peak + 20.0 * preamp(&gains).log10() <= 0.0);
+        let only_sub = [MAX_GAIN, 0.0, 0.0, 0.0, 0.0, 0.0];
+        for gains in [[MAX_GAIN; BANDS], only_sub] {
+            let peak = sweep(&gains, PEAK_POINTS).fold(0.0, f64::max);
+            assert!(peak + level(&gains) <= LIMITER_REACH + 0.001);
+        }
+        // Lowering everything is a request for less, not something to make up for.
+        assert!(level(&[-MAX_GAIN; BANDS]) <= 0.0);
     }
 
     #[test]
@@ -399,8 +494,17 @@ mod tests {
     fn writes_the_whole_chain() {
         let text = config(&choice(Profile::Voice).gains());
         assert!(text.starts_with(HEADER));
-        assert!(text.contains("name = mid label = bq_peaking control = { \"Freq\" = 1000.0 \"Q\" = 0.9 \"Gain\" = 2.5 }"));
-        assert_eq!(text.matches("output = ").count(), FILTERS.len() + 3);
+        assert!(text.contains("name = mid_r label = bq_peaking control = { \"Freq\" = 1000.0 \"Q\" = 0.9 \"Gain\" = 2.5 }"));
+        // Every link joins two nodes that exist.
+        for line in text.lines().filter(|line| line.contains("output = ")) {
+            for name in line.split('"').skip(1).step_by(2) {
+                let node = format!(
+                    "name = {} label",
+                    name.split(':').next().unwrap_or_default()
+                );
+                assert!(text.contains(&node), "{line}");
+            }
+        }
         assert_eq!(text.matches('{').count(), text.matches('}').count());
     }
 }

@@ -192,7 +192,7 @@
   "eq.flat": "Flat",
   "eq.game": "Game",
   "eq.musical": "Music",
-  "eq.preamp": "Pre-level: {0} dB, so it never clips",
+  "eq.preamp": "Pre-level: {0} dB, so the volume stays the same",
   "eq.title": "Equalizer and protection",
   "eq.voice": "Voice",
   "files.images": "Images",

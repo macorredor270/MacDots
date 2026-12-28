@@ -192,7 +192,7 @@
   "eq.flat": "Neutral",
   "eq.game": "Spiel",
   "eq.musical": "Musik",
-  "eq.preamp": "Vorpegel: {0} dB, gegen Übersteuern",
+  "eq.preamp": "Vorpegel: {0} dB, damit die Lautstärke gleich bleibt",
   "eq.title": "Equalizer und Schutz",
   "eq.voice": "Stimme",
   "files.images": "Bilder",

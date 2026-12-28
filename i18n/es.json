@@ -192,7 +192,7 @@
   "eq.flat": "Plano",
   "eq.game": "Juego",
   "eq.musical": "Musical",
-  "eq.preamp": "Nivel previo: {0} dB, para que no sature",
+  "eq.preamp": "Nivel previo: {0} dB, para que suene igual de fuerte",
   "eq.title": "Ecualizador y protección",
   "eq.voice": "Voz",
   "files.images": "Imágenes",

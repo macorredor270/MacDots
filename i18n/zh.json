@@ -192,7 +192,7 @@
   "eq.flat": "平直",
   "eq.game": "游戏",
   "eq.musical": "音乐",
-  "eq.preamp": "前级电平：{0} dB，防止爆音",
+  "eq.preamp": "前级电平：{0} dB，保持音量不变",
   "eq.title": "均衡器与保护",
   "eq.voice": "人声",
   "files.images": "图片",
