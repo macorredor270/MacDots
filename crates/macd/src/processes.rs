@@ -7,9 +7,6 @@ use rustix::process::{Pid, kill_process};
 
 use crate::metrics::{cpu, memory};
 
-/// The rest use neither processor nor memory worth looking at.
-const SHOWN: usize = 120;
-
 struct Sample {
     cpu: Vec<cpu::Times>,
     ticks: HashMap<i32, u64>,
@@ -85,37 +82,16 @@ fn sample() -> std::io::Result<Event> {
             continue;
         }
         let share = used as f64 / elapsed.max(1) as f64;
-        processes.push((
-            entry.path(),
-            ProcessInfo {
-                pid,
-                name: stat.name,
-                command: String::new(),
-                user: String::new(),
-                state: stat.state,
-                // As `top` counts it: 100 is one whole core.
-                cpu: (share * (cpu.len() - 1) as f64 * 1000.0).round() / 10.0,
-                memory: stat.pages * page,
-            },
-        ));
-    }
-    let count = processes.len();
-    processes.sort_by(|(_, a), (_, b)| b.cpu.total_cmp(&a.cpu).then(b.memory.cmp(&a.memory)));
-    // The busiest, and also the largest: they have to be there when sorting by memory.
-    let mut by_memory: Vec<u64> = processes
-        .iter()
-        .map(|(_, process)| process.memory)
-        .collect();
-    by_memory.sort_unstable_by(|a, b| b.cmp(a));
-    let large = by_memory.get(SHOWN / 2).copied().unwrap_or(0);
-    let mut position = 0;
-    processes.retain(|(_, process)| {
-        position += 1;
-        position <= SHOWN / 2 || process.memory > large
-    });
-    for (path, process) in &mut processes {
-        process.user = users_name(path, &users);
-        process.command = command(path);
+        processes.push(ProcessInfo {
+            pid,
+            name: stat.name,
+            command: command(&entry.path()),
+            user: users_name(&entry.path(), &users),
+            state: stat.state,
+            // As `top` counts it: 100 is one whole core.
+            cpu: (share * (cpu.len() - 1) as f64 * 1000.0).round() / 10.0,
+            memory: stat.pages * page,
+        });
     }
     let cores = cpu[1..]
         .iter()
@@ -138,8 +114,8 @@ fn sample() -> std::io::Result<Event> {
         memory_cached: memory.cached,
         swap_used: memory.swap_used,
         swap_total: memory.swap_total,
-        count: count as u32,
-        processes: processes.into_iter().map(|(_, process)| process).collect(),
+        count: processes.len() as u32,
+        processes,
     })
 }
 
@@ -213,7 +189,8 @@ mod tests {
         else {
             panic!("no processes")
         };
-        assert!(!processes.is_empty() && !cores.is_empty());
+        // However little it uses: it can be searched for.
+        assert!(processes.iter().any(|process| process.pid == pid) && !cores.is_empty());
         let sent = |event| matches!(event, Event::Signalled { sent: true, .. });
         assert!(sent(super::signal(pid, Signal::Kill)));
         assert!(!child.wait().unwrap().success());
