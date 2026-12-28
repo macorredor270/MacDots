@@ -188,8 +188,8 @@ Item {
             Label {
                 Layout.alignment: Qt.AlignBottom
                 Layout.preferredWidth: 60
-                color: Colors.textFaint
-                font.pixelSize: Typography.caption
+                color: Colors.textMuted
+                font.pixelSize: Typography.small
                 horizontalAlignment: Text.AlignRight
                 text: "PID"
             }
@@ -197,8 +197,8 @@ Item {
             Label {
                 Layout.alignment: Qt.AlignBottom
                 Layout.preferredWidth: 70
-                color: Colors.textFaint
-                font.pixelSize: Typography.caption
+                color: Colors.textMuted
+                font.pixelSize: Typography.small
                 text: I18n.tr("tasks.user")
             }
 
@@ -220,7 +220,7 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 1
-            color: Colors.border
+            color: Colors.line
         }
 
         ListView {
@@ -297,10 +297,10 @@ Item {
     Rectangle {
         id: menu
 
-        border.color: Colors.borderStrong
-        color: Colors.card
+        border.color: Colors.outline
+        color: Colors.raised
         height: entries.implicitHeight + Metrics.space2
-        radius: Metrics.radius
+        radius: Metrics.radiusMenu
         visible: false
         width: 190
 
@@ -339,15 +339,14 @@ Item {
         Accessible.role: Accessible.Button
         Accessible.onPressAction: root.sortKey = key
         activeFocusOnTab: true
-        color: activeFocus || root.sortKey === key ? Colors.text : Colors.textFaint
-        font.pixelSize: Typography.caption
+        color: activeFocus || root.sortKey === key ? Colors.text : Colors.textMuted
+        font.pixelSize: Typography.small
 
         Keys.onReturnPressed: root.sortKey = key
         Keys.onSpacePressed: root.sortKey = key
 
         MouseArea {
             anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
 
             onClicked: root.sortKey = parent.key
         }
@@ -365,7 +364,7 @@ Item {
         Label {
             Layout.alignment: Qt.AlignRight
             font.features: Typography.tabular
-            font.pixelSize: Typography.heading
+            font.pixelSize: Typography.title
             text: `${Math.round(total.value)}%`
         }
 

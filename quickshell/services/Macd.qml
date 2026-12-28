@@ -8,6 +8,10 @@ import qs.theme
 Singleton {
     id: root
 
+    // Folder of the project. The applications start from `apps/`, one level further down.
+    readonly property bool app: Quickshell.shellDir.endsWith("/apps")
+    readonly property string project: Quickshell.shellDir.replace(/\/[^/]*(\/apps)?$/, "")
+
     property var metrics: null
     // The last two minutes of each figure, one reading every two seconds, for the graphs.
     property var history: ({
@@ -96,10 +100,12 @@ Singleton {
             }, {});
             break;
         case "settings":
+            const before = JSON.stringify([settings, language, face]);
             settings = event.settings;
             language = event.language;
             face = event.face ?? "";
-            Colors.opaque = settings.highOpacity || !settings.blur;
+            if (app && configured && JSON.stringify([settings, language, face]) !== before && !telling.running)
+                telling.start();
             Motion.reduced = settings.reducedMotion;
             configured = true;
             break;
@@ -110,10 +116,8 @@ Singleton {
         case "palette":
             wallpaper = event.wallpaper ?? "";
             wallpaperScreens = event.screens;
-            Colors.tint = event.surface;
-            Colors.accent = event.accent;
-            Colors.accentText = event.accent_text;
-            Colors.monochrome = event.monochrome;
+            Colors.accent = event.monochrome ? Colors.text : event.accent;
+            Colors.accentText = event.monochrome ? Colors.window : event.accent_text;
             break;
         case "lock_picture":
             lockPicture = event.path ?? "";
@@ -197,7 +201,7 @@ Singleton {
 
         readonly property bool locking: !!Quickshell.env("MACDOTS_LOCK")
 
-        command: [Quickshell.env("MACD_BIN") || "macd", ...(locking ? ["--quiet"] : [])]
+        command: [Quickshell.env("MACD_BIN") || "macd", ...(locking || root.app ? ["--quiet"] : [])]
         running: true
         stdinEnabled: true
         stdout: SplitParser {
@@ -217,6 +221,14 @@ Singleton {
                 restart.start();
             }
         }
+    }
+
+    // The bar has its own daemon and does not see what an application saves.
+    Timer {
+        id: telling
+
+        interval: 100
+        onTriggered: Quickshell.execDetached(["mac", "shell", "call", "settings", "refresh"])
     }
 
     Timer {

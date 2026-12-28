@@ -1,38 +1,22 @@
 import QtQuick
 import QtQuick.Layouts
 import qs.theme
-import qs.widgets
 
+// Rows that go together, under their name.
 ColumnLayout {
     id: root
 
-    default property alias content: rows.data
     property alias title: heading.text
 
     Layout.fillWidth: true
-    spacing: Metrics.space2
+    spacing: 0
 
     Label {
         id: heading
 
-        color: Colors.textMuted
-        font.pixelSize: Typography.small
-        visible: text !== ""
-    }
-
-    Rectangle {
+        Layout.bottomMargin: Metrics.space2
         Layout.fillWidth: true
-        border.color: Colors.border
-        color: Colors.subtle
-        implicitHeight: rows.implicitHeight + Metrics.space3 * 2
-        radius: Metrics.radius
-
-        ColumnLayout {
-            id: rows
-
-            anchors.fill: parent
-            anchors.margins: Metrics.space3
-            spacing: Metrics.space3
-        }
+        font.weight: Font.DemiBold
+        visible: text !== ""
     }
 }

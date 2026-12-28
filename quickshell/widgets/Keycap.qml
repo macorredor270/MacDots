@@ -7,11 +7,10 @@ Rectangle {
 
     property alias text: label.text
 
-    border.color: Colors.border
-    color: Colors.field
-    implicitHeight: 22
+    color: Colors.control
+    implicitHeight: 24
     implicitWidth: label.implicitWidth + Metrics.space2 * 2
-    radius: Metrics.radiusSmall
+    radius: Metrics.radiusControl
 
     Label {
         id: label
@@ -19,6 +18,6 @@ Rectangle {
         anchors.centerIn: parent
         color: Colors.textMuted
         font.family: Typography.mono
-        font.pixelSize: Typography.caption
+        font.pixelSize: Typography.small
     }
 }

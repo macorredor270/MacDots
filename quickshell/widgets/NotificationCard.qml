@@ -6,10 +6,11 @@ import Quickshell.Services.Notifications
 import qs.services
 import qs.theme
 
-Card {
+Item {
     id: root
 
     required property Notification note
+    property int padding: Metrics.space3
     readonly property bool critical: note?.urgency === NotificationUrgency.Critical
     readonly property var actions: (note?.actions ?? []).filter(action => action.identifier !== "default" && action.text)
     readonly property string image: note?.image || note?.appIcon || ""
@@ -30,9 +31,7 @@ Card {
         return note ? Apps.icon(note.desktopEntry || note.appName) : "";
     }
 
-    color: Colors.raised
     implicitHeight: layout.implicitHeight + Metrics.space3 * 2
-    radius: Metrics.radius
 
     MouseArea {
         anchors.fill: parent
@@ -47,9 +46,11 @@ Card {
 
         anchors {
             left: parent.left
-            margins: Metrics.space3
+            leftMargin: root.padding
             right: parent.right
+            rightMargin: root.padding
             top: parent.top
+            topMargin: Metrics.space3
         }
 
         RowLayout {
@@ -75,7 +76,6 @@ Card {
                 color: Colors.textMuted
                 font.features: Typography.tabular
                 font.pixelSize: Typography.small
-                font.weight: Font.Normal
                 text: root.note ? Notifications.arrival(root.note) : ""
             }
 
@@ -118,7 +118,6 @@ Card {
                 Label {
                     Layout.fillWidth: true
                     color: Colors.textMuted
-                    font.weight: Font.Normal
                     maximumLineCount: 4
                     text: root.note ? Notifications.body(root.note) : ""
                     visible: text !== ""
@@ -141,10 +140,10 @@ Card {
                 Rectangle {
                     anchors.fill: parent
                     anchors.margins: -border.width
-                    border.color: root.color
+                    border.color: Colors.raised
                     border.width: 3
                     color: "transparent"
-                    radius: Metrics.radiusSmall + border.width
+                    radius: Metrics.radiusControl + border.width
                 }
             }
         }

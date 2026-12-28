@@ -1,15 +1,15 @@
 import QtQuick
 import qs.theme
-import qs.widgets
 
-Card {
+Rectangle {
     default property alias content: row.data
     property alias spacing: row.spacing
 
-    color: Colors.surface
+    border.color: Colors.line
+    color: Colors.window
     implicitHeight: Metrics.barHeight
     implicitWidth: row.implicitWidth + Metrics.space1 * 2
-    radius: Metrics.radius
+    radius: Metrics.radiusMenu
 
     Row {
         id: row

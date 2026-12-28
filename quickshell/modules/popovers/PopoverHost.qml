@@ -36,7 +36,7 @@ PanelWindow {
     exclusiveZone: 0
     // Tall and fixed, so a growing card does not resize the surface on every frame.
     implicitHeight: modelData.height - Metrics.barHeight - Metrics.space4
-    implicitWidth: card.width
+    implicitWidth: card.width + card.x * 2
     screen: modelData
     // It stays while it fades out, with what it was showing.
     visible: opened || card.opacity > 0
@@ -44,7 +44,8 @@ PanelWindow {
     // Only the card catches the pointer: the rest of the surface lets it through.
     mask: Region {
         height: card.height + Metrics.space2
-        width: root.width
+        width: card.width
+        x: card.x
     }
 
     property string page
@@ -74,7 +75,7 @@ PanelWindow {
     }
 
     margins {
-        left: Math.round(Math.max(Metrics.space2, Math.min(modelData.width - card.width - Metrics.space2, Popovers.center - card.width / 2)))
+        left: Math.round(Math.max(Metrics.space2, Math.min(modelData.width - card.width - Metrics.space2, Popovers.center - card.width / 2))) - card.x
     }
 
     FocusScope {
@@ -93,8 +94,9 @@ PanelWindow {
 
             height: loader.height + Metrics.space4 * 2
             width: loader.width + Metrics.space4 * 2
-            clip: true
             opacity: 0
+            // Room for the shadow.
+            x: Metrics.space4
             y: Metrics.space2
 
             // Unfolding a list grows the card instead of jumping.
@@ -107,13 +109,19 @@ PanelWindow {
                 }
             }
 
-            Loader {
-                id: loader
-
+            FocusScope {
+                anchors.fill: parent
+                clip: true
                 focus: true
-                source: root.visible && root.page ? Qt.resolvedUrl(root.page) : ""
-                x: Metrics.space4
-                y: Metrics.space4
+
+                Loader {
+                    id: loader
+
+                    focus: true
+                    source: root.visible && root.page ? Qt.resolvedUrl(root.page) : ""
+                    x: Metrics.space4
+                    y: Metrics.space4
+                }
             }
         }
 

@@ -43,9 +43,12 @@ PanelWindow {
         top: true
     }
 
-    Card {
+    Rectangle {
         anchors.centerIn: parent
+        border.color: Colors.line
+        color: Colors.window
         height: form.implicitHeight + Metrics.space4 * 2
+        radius: Metrics.radiusWindow
         width: 380
 
         ColumnLayout {
@@ -79,7 +82,6 @@ PanelWindow {
                 Layout.fillWidth: true
                 color: Colors.textMuted
                 font.pixelSize: Typography.small
-                font.weight: Font.Normal
                 maximumLineCount: 6
                 text: root.message
                 visible: text !== ""

@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
-import qs.modules.settings
+import qs.widgets
 import qs.services
 import qs.theme
 import qs.utils
@@ -13,7 +12,7 @@ Page {
     Image {
         Layout.alignment: Qt.AlignHCenter
         Layout.topMargin: Metrics.space4 * 5
-        source: Units.address(Quickshell.shellPath("../assets/mac-logo.png"))
+        source: Units.address(`${Macd.project}/assets/mac-logo.png`)
         sourceSize.height: 160
     }
 }

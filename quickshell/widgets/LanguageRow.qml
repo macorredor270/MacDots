@@ -1,12 +1,8 @@
-pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Layouts
 import qs.services
-import qs.theme
-import qs.widgets
 
-GridLayout {
-    id: languages
+SettingRow {
+    id: root
 
     readonly property var names: ({
             es: "Español",
@@ -23,25 +19,20 @@ GridLayout {
             ko: "한국어"
         })
 
-    Layout.fillWidth: true
-    columnSpacing: Metrics.space2
-    columns: 4
-    rowSpacing: Metrics.space2
-    uniformCellWidths: true
+    // For whoever does not understand the one it is in.
+    about: Macd.language === "en" ? "" : "Language"
+    title: I18n.tr("settings.language")
 
-    Repeater {
-        model: Object.keys(languages.names)
+    Select {
+        label: root.title
+        options: Object.entries(root.names).map(([value, text]) => ({
+                    value,
+                    text
+                }))
+        value: Macd.language
 
-        TextButton {
-            required property string modelData
-
-            Layout.fillWidth: true
-            primary: Macd.language === modelData
-            text: languages.names[modelData]
-
-            onClicked: Macd.send("set_language", {
-                language: modelData
+        onPicked: language => Macd.send("set_language", {
+                language
             })
-        }
     }
 }

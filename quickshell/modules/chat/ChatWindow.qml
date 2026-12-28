@@ -23,7 +23,7 @@ LazyLoader {
                 Chat.close();
         }
 
-        color: Colors.card
+        color: Colors.window
         implicitHeight: 680
         implicitWidth: 1040
         minimumSize: Qt.size(720, 420)
@@ -68,7 +68,7 @@ LazyLoader {
                 Rectangle {
                     Layout.fillHeight: true
                     Layout.preferredWidth: 1
-                    color: Colors.border
+                    color: Colors.line
                 }
 
                 ColumnLayout {
@@ -105,7 +105,7 @@ LazyLoader {
                 Rectangle {
                     Layout.fillHeight: true
                     Layout.preferredWidth: 1
-                    color: Colors.border
+                    color: Colors.line
                     visible: Chat.panel !== null
                 }
 

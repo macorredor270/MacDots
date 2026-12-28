@@ -102,8 +102,11 @@ PanelWindow {
         }
     }
 
-    Card {
+    Rectangle {
         anchors.fill: parent
+        border.color: Colors.line
+        color: Colors.raised
+        radius: Metrics.radiusMenu
 
         Icon {
             id: symbol
@@ -113,7 +116,6 @@ PanelWindow {
             anchors.verticalCenter: parent.verticalCenter
             name: root.icon
             opacity: root.dimmed ? 0.4 : 1
-            size: 17
         }
 
         Meter {
@@ -132,7 +134,6 @@ PanelWindow {
             anchors.right: parent.right
             anchors.rightMargin: Metrics.space4
             anchors.verticalCenter: parent.verticalCenter
-            font.family: Typography.mono
             font.pixelSize: Typography.small
             horizontalAlignment: Text.AlignRight
             text: root.caption

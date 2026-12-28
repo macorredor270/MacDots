@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import qs.modules.settings
 import qs.services
 import qs.theme
 import qs.utils
@@ -77,8 +76,8 @@ Page {
                     spacing: 2
 
                     Label {
-                        color: Colors.textFaint
-                        font.pixelSize: Typography.caption
+                        color: Colors.textMuted
+                        font.pixelSize: Typography.small
                         text: I18n.tr(detail.modelData[0])
                     }
 

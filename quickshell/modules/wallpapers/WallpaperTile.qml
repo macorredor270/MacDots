@@ -18,9 +18,9 @@ Rectangle {
     Accessible.name: name
     Accessible.role: Accessible.Button
     Accessible.onPressAction: chosen()
-    border.color: selected ? Colors.text : current ? Colors.action : Colors.border
-    color: mouse.containsMouse || selected ? Colors.hover : Colors.subtle
-    radius: Metrics.radius
+    border.color: selected ? Colors.text : current ? Colors.text : Colors.line
+    color: mouse.containsMouse || selected ? Colors.hover : Colors.control
+    radius: Metrics.radiusMenu
 
     Image {
         asynchronous: true
@@ -58,7 +58,7 @@ Rectangle {
         id: badge
 
         color: Colors.accent
-        font.pixelSize: Typography.caption
+        font.pixelSize: Typography.small
         text: root.current ? I18n.tr("wallpapers.active") : ""
 
         anchors {
@@ -72,7 +72,6 @@ Rectangle {
         id: mouse
 
         anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
         hoverEnabled: true
 
         onClicked: root.chosen()

@@ -32,9 +32,9 @@ PopupWindow {
 
     Rectangle {
         anchors.fill: parent
-        border.color: Colors.border
-        color: Colors.card
-        radius: Metrics.radiusSmall
+        border.color: Colors.line
+        color: Colors.raised
+        radius: Metrics.radiusControl
 
         Label {
             id: label

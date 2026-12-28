@@ -1,6 +1,6 @@
 import qs.services
-import qs.widgets
 
+// A protection of the system.
 SettingRow {
     id: root
 

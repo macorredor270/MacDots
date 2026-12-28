@@ -34,7 +34,6 @@ Row {
 
         width: Math.max(implicitWidth, room.advanceWidth)
 
-        font.family: Typography.mono
         font.pixelSize: Typography.small
 
         anchors.verticalCenter: parent.verticalCenter

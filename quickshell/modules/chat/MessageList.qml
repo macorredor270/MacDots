@@ -68,8 +68,8 @@ Item {
         anchors.bottom: parent.bottom
         anchors.margins: Metrics.space2
         anchors.right: parent.right
-        border.color: Colors.border
-        color: Colors.card
+        border.color: Colors.line
+        color: Colors.window
         height: width
         radius: width / 2
         visible: !list.atEnd
@@ -111,7 +111,6 @@ Item {
             Layout.fillWidth: true
             color: Colors.textMuted
             font.pixelSize: Typography.small
-            font.weight: Font.Normal
             horizontalAlignment: Text.AlignHCenter
             text: Chat.enabled ? I18n.tr(Chat.conversation ? "chat.encrypted" : "chat.public") : I18n.tr("chat.rules.accept")
             wrapMode: Text.Wrap

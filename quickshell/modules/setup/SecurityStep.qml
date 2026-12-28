@@ -1,5 +1,5 @@
 import QtQuick
-import qs.modules.settings
+import qs.widgets
 import qs.services
 
 Page {

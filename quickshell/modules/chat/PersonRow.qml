@@ -22,10 +22,10 @@ Rectangle {
     Accessible.role: Accessible.Button
     Accessible.onPressAction: clicked()
     activeFocusOnTab: true
-    border.color: activeFocus ? Colors.borderStrong : "transparent"
+    border.color: activeFocus ? Colors.accent : "transparent"
     color: mouse.pressed ? Colors.pressed : mouse.containsMouse || selected ? Colors.hover : "transparent"
     implicitHeight: detail ? 50 : 40
-    radius: Metrics.radiusSmall
+    radius: Metrics.radiusControl
 
     Keys.onReturnPressed: clicked()
     Keys.onSpacePressed: clicked()
@@ -48,7 +48,7 @@ Rectangle {
 
             Label {
                 Layout.fillWidth: true
-                font.weight: root.detail ? Font.DemiBold : Font.Medium
+                font.weight: root.detail ? Font.DemiBold : Font.Normal
                 text: Chat.name(root.uid)
             }
 
@@ -56,7 +56,6 @@ Rectangle {
                 Layout.fillWidth: true
                 color: Colors.textMuted
                 font.pixelSize: Typography.small
-                font.weight: Font.Normal
                 text: root.detail
                 visible: text !== ""
             }
@@ -67,15 +66,15 @@ Rectangle {
 
             Label {
                 Layout.alignment: Qt.AlignRight
-                color: Colors.textFaint
-                font.pixelSize: Typography.caption
+                color: Colors.textMuted
+                font.pixelSize: Typography.small
                 text: root.time
                 visible: text !== ""
             }
 
             Rectangle {
                 Layout.alignment: Qt.AlignRight
-                color: Colors.action
+                color: Colors.text
                 implicitHeight: 16
                 implicitWidth: Math.max(16, count.implicitWidth + 8)
                 radius: 8
@@ -85,8 +84,8 @@ Rectangle {
                     id: count
 
                     anchors.centerIn: parent
-                    color: Colors.actionText
-                    font.pixelSize: Typography.caption
+                    color: Colors.window
+                    font.pixelSize: Typography.small
                     text: root.unread > 99 ? "99+" : root.unread
                 }
             }
@@ -97,7 +96,6 @@ Rectangle {
         id: mouse
 
         anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
         hoverEnabled: true
 
         onClicked: root.clicked()

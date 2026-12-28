@@ -5,6 +5,7 @@ Rectangle {
     id: root
 
     property alias text: label.text
+    // The action of the window: one at most.
     property bool primary
 
     signal clicked
@@ -13,12 +14,13 @@ Rectangle {
     Accessible.role: Accessible.Button
     Accessible.onPressAction: clicked()
     activeFocusOnTab: true
-    border.color: activeFocus ? Colors.borderStrong : primary ? "transparent" : Colors.border
-    color: primary ? Colors.action : mouse.pressed ? Colors.pressed : mouse.containsMouse ? Colors.hover : Colors.subtle
-    implicitHeight: 28
+    border.color: activeFocus ? Colors.accent : "transparent"
+    border.width: 2
+    color: primary ? Colors.text : mouse.pressed ? Colors.track : mouse.containsMouse ? Colors.pressed : Colors.control
+    implicitHeight: Metrics.control
     implicitWidth: label.implicitWidth + Metrics.space3 * 2
     opacity: !enabled ? 0.4 : primary && mouse.containsMouse ? 0.88 : 1
-    radius: Metrics.radiusSmall
+    radius: Metrics.radiusControl
 
     Keys.onReturnPressed: clicked()
     Keys.onSpacePressed: clicked()
@@ -33,16 +35,14 @@ Rectangle {
         id: label
 
         anchors.centerIn: parent
-        color: root.primary ? Colors.actionText : Colors.text
+        color: root.primary ? Colors.window : Colors.text
         width: Math.min(implicitWidth, root.width - Metrics.space3 * 2)
-        font.pixelSize: Typography.small
     }
 
     MouseArea {
         id: mouse
 
         anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
         hoverEnabled: true
 
         onClicked: root.clicked()

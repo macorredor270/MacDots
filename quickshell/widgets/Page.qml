@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Layouts
 import qs.services
 import qs.theme
-import qs.widgets
 
 ColumnLayout {
     id: root
@@ -17,13 +16,12 @@ ColumnLayout {
 
     signal reset
 
-    spacing: Metrics.space4
+    spacing: Metrics.space6
 
     RowLayout {
-        Layout.rightMargin: Metrics.space4 * 2
+        spacing: Metrics.space4
 
         Icon {
-            Layout.rightMargin: Metrics.space3
             name: root.logo
             size: 40
             visible: root.logo !== ""
@@ -31,11 +29,11 @@ ColumnLayout {
 
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 2
+            spacing: Metrics.space1
 
             Label {
                 Layout.fillWidth: true
-                font.pixelSize: Typography.title + 2
+                font.pixelSize: Typography.page
                 font.weight: Font.DemiBold
                 text: root.title
             }
@@ -43,7 +41,6 @@ ColumnLayout {
             Label {
                 Layout.fillWidth: true
                 color: Colors.textMuted
-                font.pixelSize: Typography.small
                 text: root.about
                 visible: text !== ""
                 wrapMode: Text.Wrap
@@ -51,6 +48,7 @@ ColumnLayout {
         }
 
         TextButton {
+            Layout.alignment: Qt.AlignTop
             text: I18n.tr("settings.reset")
             visible: root.resettable
 

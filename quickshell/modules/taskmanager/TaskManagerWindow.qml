@@ -107,7 +107,7 @@ LazyLoader {
             Rectangle {
                 Layout.fillHeight: true
                 Layout.preferredWidth: 1
-                color: Colors.border
+                color: Colors.line
             }
 
             Loader {

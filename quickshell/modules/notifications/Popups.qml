@@ -12,8 +12,12 @@ PanelWindow {
     WlrLayershell.namespace: "macdots-notifications"
     color: "transparent"
     exclusiveZone: 0
-    implicitHeight: Math.max(1, list.implicitHeight)
-    implicitWidth: 340
+    // With room around for the shadow.
+    implicitHeight: list.implicitHeight + Metrics.space2 + Metrics.space4
+    implicitWidth: list.width + Metrics.space4 * 2
+    mask: Region {
+        item: list
+    }
     screen: Screens.focused
     // An open popover takes their place: they wait instead of covering it.
     visible: Notifications.popups.length > 0 && Popovers.current === ""
@@ -23,16 +27,15 @@ PanelWindow {
         top: true
     }
 
-    margins {
-        right: Metrics.space2
-        top: Metrics.space2
-    }
+    margins.right: Metrics.space2 - Metrics.space4
 
     Column {
         id: list
 
         spacing: Metrics.space2
-        width: parent.width
+        width: 340
+        x: Metrics.space4
+        y: Metrics.space2
 
         Repeater {
             // Keeps the cards that stay, and with them their timers.
@@ -40,13 +43,20 @@ PanelWindow {
                 values: Notifications.popups
             }
 
-            NotificationCard {
+            Card {
                 id: card
 
                 required property Notification modelData
 
-                note: modelData
+                implicitHeight: content.implicitHeight
                 width: list.width
+
+                NotificationCard {
+                    id: content
+
+                    note: card.modelData
+                    width: parent.width
+                }
 
                 HoverHandler {
                     id: pointer
@@ -54,7 +64,7 @@ PanelWindow {
 
                 Timer {
                     interval: 6000
-                    running: !card.critical && !pointer.hovered && Popovers.current === ""
+                    running: !content.critical && !pointer.hovered && Popovers.current === ""
 
                     onTriggered: Notifications.hidePopup(card.modelData.id)
                 }

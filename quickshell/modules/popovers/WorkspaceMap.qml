@@ -37,18 +37,18 @@ Column {
                 Accessible.role: Accessible.Button
                 Accessible.onPressAction: choose()
                 activeFocusOnTab: true
-                border.color: current || activeFocus ? Colors.borderStrong : Colors.border
-                color: mouse.containsMouse || current ? Colors.hover : Colors.subtle
+                border.color: current || activeFocus ? Colors.accent : Colors.line
+                color: mouse.containsMouse || current ? Colors.hover : Colors.control
                 height: 60
-                radius: Metrics.radiusSmall + 2
+                radius: Metrics.radiusControl + 2
                 width: 96
 
                 Keys.onReturnPressed: choose()
                 Keys.onSpacePressed: choose()
 
                 Label {
-                    color: tile.current ? Colors.text : Colors.textFaint
-                    font.pixelSize: Typography.caption
+                    color: tile.current ? Colors.text : Colors.textMuted
+                    font.pixelSize: Typography.small
                     text: tile.number
                     x: Metrics.space2
                     y: Metrics.space1 + 1
@@ -76,7 +76,7 @@ Column {
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
                         color: Colors.textMuted
-                        font.pixelSize: Typography.caption
+                        font.pixelSize: Typography.small
                         text: `+${tile.windows.length - 3}`
                         visible: tile.windows.length > 3
                     }
@@ -86,7 +86,6 @@ Column {
                     id: mouse
 
                     anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
                     hoverEnabled: true
 
                     onClicked: tile.choose()

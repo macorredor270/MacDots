@@ -1,17 +1,12 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
-import qs.modules.settings
+import qs.widgets
 import qs.services
 import qs.theme
 import qs.utils
 
 Page {
-    id: root
-
-    readonly property string folder: Quickshell.shellDir.replace(/[^/]*$/, "samples")
-
     about: I18n.tr("setup.look.about")
     title: I18n.tr("setup.look")
 
@@ -27,7 +22,7 @@ Page {
                 id: sample
 
                 required property int index
-                readonly property string path: `${root.folder}/sample-0${index + 1}.jpg`
+                readonly property string path: `${Macd.project}/samples/sample-0${index + 1}.jpg`
 
                 Accessible.name: `${I18n.tr("wallpapers.title")} ${index + 1}`
                 Accessible.role: Accessible.Button
@@ -41,11 +36,11 @@ Page {
 
                 Layout.fillWidth: true
                 activeFocusOnTab: true
-                border.color: Macd.wallpaper === path ? Colors.text : activeFocus ? Colors.borderStrong : Colors.border
+                border.color: Macd.wallpaper === path ? Colors.text : activeFocus ? Colors.accent : Colors.line
                 border.width: Macd.wallpaper === path ? 2 : 1
-                color: Colors.subtle
+                color: Colors.control
                 implicitHeight: width * 10 / 16
-                radius: Metrics.radiusSmall
+                radius: Metrics.radiusControl
 
                 Keys.onReturnPressed: choose()
                 Keys.onSpacePressed: choose()
@@ -61,7 +56,6 @@ Page {
 
                 MouseArea {
                     anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
 
                     onClicked: sample.choose()
                 }

@@ -35,7 +35,7 @@ ColumnLayout {
         }
 
         Label {
-            color: Colors.textFaint
+            color: Colors.textMuted
             font.pixelSize: Typography.small
             text: root.modelData.done || ""
         }

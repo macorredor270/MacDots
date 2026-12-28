@@ -71,7 +71,7 @@ FocusScope {
 
             Layout.alignment: Qt.AlignHCenter
             clip: true
-            color: Colors.field
+            color: Colors.control
             implicitHeight: 300
             implicitWidth: 300
 
@@ -148,7 +148,7 @@ FocusScope {
         Label {
             Layout.fillWidth: true
             color: Colors.textMuted
-            font.pixelSize: Typography.caption
+            font.pixelSize: Typography.small
             horizontalAlignment: Text.AlignHCenter
             text: I18n.tr("photo.help")
             wrapMode: Text.Wrap

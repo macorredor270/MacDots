@@ -45,7 +45,6 @@ RowLayout {
             Layout.fillWidth: true
             color: Colors.textMuted
             font.pixelSize: Typography.small
-            font.weight: Font.Normal
             text: root.detail()
         }
     }

@@ -65,8 +65,8 @@ Modal {
                             Label {
                                 Layout.leftMargin: Metrics.space2
                                 Layout.topMargin: Metrics.space2
-                                color: Colors.textFaint
-                                font.pixelSize: Typography.caption
+                                color: Colors.textMuted
+                                font.pixelSize: Typography.small
                                 text: group.modelData.title ? I18n.tr(group.modelData.title) : ""
                                 visible: text !== ""
                             }
@@ -104,7 +104,7 @@ Modal {
         Rectangle {
             Layout.fillHeight: true
             Layout.preferredWidth: 1
-            color: Colors.border
+            color: Colors.line
         }
 
         Flickable {

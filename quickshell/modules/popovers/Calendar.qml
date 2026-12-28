@@ -37,10 +37,9 @@ ColumnLayout {
         Label {
             Layout.fillWidth: true
             Layout.leftMargin: Metrics.space2
-            font.capitalization: Font.Capitalize
             font.pixelSize: Typography.title
             font.weight: Font.DemiBold
-            text: `${root.locale.standaloneMonthName(root.shown.getMonth())} ${root.shown.getFullYear()}`
+            text: `${root.locale.standaloneMonthName(root.shown.getMonth())} ${root.shown.getFullYear()}`.replace(/^./, first => first.toUpperCase())
         }
 
         IconButton {
@@ -73,8 +72,8 @@ ColumnLayout {
             Label {
                 required property int index
 
-                color: Colors.textFaint
-                font.pixelSize: Typography.caption
+                color: Colors.textMuted
+                font.pixelSize: Typography.small
                 height: 24
                 horizontalAlignment: Text.AlignHCenter
                 text: root.locale.standaloneDayName((index + 1) % 7, Locale.ShortFormat)
@@ -101,10 +100,10 @@ ColumnLayout {
                     color: {
                         if (day.today)
                             return Colors.accentText;
-                        return day.modelData.getMonth() === root.shown.getMonth() ? Colors.text : Colors.textFaint;
+                        return day.modelData.getMonth() === root.shown.getMonth() ? Colors.text : Colors.textMuted;
                     }
                     font.pixelSize: Typography.small
-                    font.weight: day.today ? Font.Bold : Font.Medium
+                    font.weight: day.today ? Font.DemiBold : Font.Normal
                     text: day.modelData.getDate()
                 }
             }

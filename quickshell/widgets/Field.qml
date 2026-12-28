@@ -17,10 +17,13 @@ Rectangle {
         input.forceActiveFocus();
     }
 
-    border.color: input.activeFocus ? Colors.borderStrong : Colors.border
-    color: Colors.field
-    implicitHeight: 34
-    radius: Metrics.radiusSmall
+    border.color: input.activeFocus ? Colors.accent : "transparent"
+    border.width: 2
+    color: Colors.control
+    implicitHeight: Metrics.control
+    implicitWidth: 220
+    opacity: enabled ? 1 : 0.4
+    radius: Metrics.radiusControl
 
     TextInput {
         id: input
@@ -28,30 +31,37 @@ Rectangle {
         Accessible.name: hint.text
         Accessible.passwordEdit: root.secret
         Accessible.role: Accessible.EditableText
+        activeFocusOnTab: true
         clip: true
         color: Colors.text
         echoMode: root.secret && !root.revealed ? TextInput.Password : TextInput.Normal
         font.family: Typography.family
         font.pixelSize: Typography.body
         inputMethodHints: root.secret ? Qt.ImhSensitiveData | Qt.ImhNoPredictiveText : Qt.ImhNone
+        selectByMouse: true
+        selectedTextColor: Colors.accentText
         selectionColor: Colors.accent
+        verticalAlignment: TextInput.AlignVCenter
 
         Keys.onEscapePressed: root.cancelled()
         onAccepted: root.accepted()
 
         anchors {
+            bottom: parent.bottom
             left: parent.left
-            leftMargin: Metrics.space3
-            right: eye.left
-            verticalCenter: parent.verticalCenter
+            leftMargin: Metrics.space2
+            right: root.secret ? eye.left : parent.right
+            rightMargin: root.secret ? 0 : Metrics.space2
+            top: parent.top
         }
 
         Label {
             id: hint
 
             anchors.verticalCenter: parent.verticalCenter
-            color: Colors.textFaint
+            color: Colors.textMuted
             visible: input.text === ""
+            width: parent.width
         }
     }
 
@@ -60,8 +70,6 @@ Rectangle {
 
         active: root.revealed
         anchors.right: parent.right
-        anchors.rightMargin: Metrics.space1
-        anchors.verticalCenter: parent.verticalCenter
         icon: "eye"
         label: I18n.tr("password.show")
         visible: root.secret

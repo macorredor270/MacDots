@@ -14,8 +14,8 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        border.color: Colors.borderStrong
-        color: Colors.card
+        border.color: Colors.outline
+        color: Colors.raised
         radius: width / 2
         visible: picture.status !== Image.Ready
 

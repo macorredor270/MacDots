@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import qs.modules.settings
 import qs.services
 import qs.widgets
 

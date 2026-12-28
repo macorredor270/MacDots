@@ -14,10 +14,14 @@ Singleton {
         return text.replace(/\{(\d)\}/g, (gap, index) => String(args[index] ?? gap));
     }
 
+    function has(key: string): bool {
+        return key in catalog;
+    }
+
     FileView {
         id: file
 
-        path: Quickshell.shellPath(`../i18n/${Macd.language}.json`)
+        path: `${Macd.project}/i18n/${Macd.language}.json`
         // The texts change with the language, not when the new file ends loading.
         blockAllReads: true
         preload: false

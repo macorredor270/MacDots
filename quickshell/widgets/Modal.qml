@@ -45,10 +45,13 @@ PanelWindow {
 
         Keys.onEscapePressed: Windows.back()
 
-        Card {
+        Rectangle {
             id: card
 
             anchors.fill: parent
+            border.color: Colors.line
+            color: Colors.window
+            radius: Metrics.radiusWindow
 
             // Clicks on the card are not clicks outside.
             MouseArea {

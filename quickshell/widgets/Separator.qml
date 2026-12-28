@@ -2,6 +2,6 @@ import QtQuick
 import qs.theme
 
 Rectangle {
-    color: Colors.border
+    color: Colors.line
     implicitHeight: 1
 }

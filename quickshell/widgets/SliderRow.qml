@@ -1,10 +1,9 @@
 import QtQuick
 import QtQuick.Layouts
 import qs.services
-import qs.theme
-import qs.widgets
 
-ColumnLayout {
+// Name, slider and value, on one line.
+SettingRow {
     id: root
 
     required property string key
@@ -13,30 +12,25 @@ ColumnLayout {
     property alias step: slider.step
     property var format: value => `${value} px`
 
-    Layout.fillWidth: true
-    spacing: Metrics.space1
-
-    SettingRow {
-        about: I18n.tr(`settings.${root.key}.about`) === `settings.${root.key}.about` ? "" : I18n.tr(`settings.${root.key}.about`)
-        title: I18n.tr(`settings.${root.key}`)
-
-        Label {
-            font.family: Typography.mono
-            font.pixelSize: Typography.small
-            text: root.format(slider.value)
-        }
-    }
+    about: I18n.has(`settings.${key}.about`) ? I18n.tr(`settings.${key}.about`) : ""
+    title: I18n.tr(`settings.${key}`)
 
     Slider {
         id: slider
 
-        Layout.fillWidth: true
-        label: I18n.tr(`settings.${root.key}`)
+        Layout.preferredWidth: 200
+        label: root.title
         step: 1
         value: Macd.settings[root.key] ?? 0
         wheel: false
 
         // Without the decimals that binary fractions leave.
         onMoved: value => Macd.set(root.key, Number((Math.round(value / step) * step).toFixed(2)))
+    }
+
+    Label {
+        Layout.preferredWidth: 56
+        horizontalAlignment: Text.AlignRight
+        text: root.format(slider.value)
     }
 }

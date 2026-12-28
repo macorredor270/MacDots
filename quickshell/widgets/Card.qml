@@ -1,11 +1,15 @@
 import QtQuick
 import qs.theme
 
-// Floating surface with a thin border.
+// What floats over everything else: menus, notifications and dialogs.
 Rectangle {
     id: root
 
-    border.color: Colors.border
-    color: Colors.card
-    radius: Metrics.radiusCard
+    border.color: Colors.line
+    color: Colors.raised
+    radius: Metrics.radiusMenu
+
+    Shadow {
+        under: root
+    }
 }

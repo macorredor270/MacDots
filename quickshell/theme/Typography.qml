@@ -1,16 +1,16 @@
 pragma Singleton
 import QtQuick
 
+// Two weights: normal and `Font.DemiBold`.
 QtObject {
     readonly property string family: "Inter"
-    // Values that change: digits of equal width do not move their neighbours.
+    // Only code, paths and keyboard shortcuts.
     readonly property string mono: "JetBrainsMono Nerd Font"
-    readonly property int caption: 11
     readonly property int small: 12
     readonly property int body: 13
     readonly property int title: 15
-    readonly property int heading: 18
-    readonly property int display: 30
+    readonly property int page: 20
+    // Digits of equal width: values that change do not move their neighbours.
     readonly property var tabular: ({
             "tnum": 1
         })

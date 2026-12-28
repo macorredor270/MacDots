@@ -159,10 +159,10 @@ RowLayout {
                 Accessible.onPressAction: root.chosen = part.id
                 Layout.fillWidth: true
                 activeFocusOnTab: true
-                border.color: activeFocus ? Colors.borderStrong : "transparent"
+                border.color: activeFocus ? Colors.accent : "transparent"
                 color: root.chosen === part?.id || mouse.containsMouse ? Colors.hover : "transparent"
                 implicitHeight: 52
-                radius: Metrics.radiusSmall
+                radius: Metrics.radiusControl
 
                 Keys.onReturnPressed: root.chosen = part.id
                 Keys.onSpacePressed: root.chosen = part.id
@@ -171,7 +171,6 @@ RowLayout {
                     id: mouse
 
                     anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
                     hoverEnabled: true
 
                     onClicked: root.chosen = card.part.id
@@ -202,7 +201,7 @@ RowLayout {
                         Label {
                             Layout.fillWidth: true
                             color: Colors.textMuted
-                            font.pixelSize: Typography.caption
+                            font.pixelSize: Typography.small
                             text: card.part?.summary ?? ""
                         }
                     }
@@ -214,7 +213,7 @@ RowLayout {
     Rectangle {
         Layout.fillHeight: true
         Layout.preferredWidth: 1
-        color: Colors.border
+        color: Colors.line
     }
 
     ColumnLayout {
@@ -227,7 +226,7 @@ RowLayout {
             spacing: Metrics.space3
 
             Label {
-                font.pixelSize: Typography.heading
+                font.pixelSize: Typography.title
                 font.weight: Font.DemiBold
                 text: root.current.title
             }
@@ -257,7 +256,7 @@ RowLayout {
                 Rectangle {
                     Layout.preferredHeight: 2
                     Layout.preferredWidth: 12
-                    color: legend.index === 0 ? Colors.action : Colors.textMuted
+                    color: legend.index === 0 ? Colors.text : Colors.textMuted
                 }
 
                 Label {
@@ -276,7 +275,7 @@ RowLayout {
 
                 Label {
                     Layout.fillWidth: true
-                    color: Colors.textFaint
+                    color: Colors.textMuted
                     font.pixelSize: Typography.small
                     horizontalAlignment: Text.AlignRight
                     text: I18n.tr("tasks.perf.average", root.current.format(root.sum(legend.values) / Math.max(1, legend.values.length)))
@@ -284,7 +283,7 @@ RowLayout {
 
                 Label {
                     Layout.preferredWidth: 110
-                    color: Colors.textFaint
+                    color: Colors.textMuted
                     font.pixelSize: Typography.small
                     horizontalAlignment: Text.AlignRight
                     text: I18n.tr("tasks.perf.peak", root.current.format(Math.max(0, ...legend.values)))
@@ -368,12 +367,12 @@ RowLayout {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 28
                     Layout.preferredWidth: 1
-                    color: Qt.alpha(Colors.action, 0.06 + 0.5 * load / 100)
+                    color: Qt.alpha(Colors.text, 0.06 + 0.5 * load / 100)
                     radius: 2
 
                     Label {
                         anchors.centerIn: parent
-                        font.pixelSize: Typography.caption
+                        font.pixelSize: Typography.small
                         text: thread.load
                         // With many threads there is no room for figures.
                         visible: thread.width > 22
@@ -467,8 +466,8 @@ RowLayout {
     }
 
     component Caption: Label {
-        color: Colors.textFaint
-        font.pixelSize: Typography.caption
+        color: Colors.textMuted
+        font.pixelSize: Typography.small
     }
 
     component Heading: Label {

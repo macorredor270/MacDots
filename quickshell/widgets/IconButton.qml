@@ -16,12 +16,13 @@ Rectangle {
     Accessible.role: Accessible.Button
     Accessible.onPressAction: clicked()
     activeFocusOnTab: true
-    border.color: activeFocus ? Colors.borderStrong : "transparent"
-    color: filled ? Colors.action : mouse.pressed ? Colors.pressed : mouse.containsMouse || active ? Colors.hover : "transparent"
+    border.color: activeFocus ? Colors.accent : "transparent"
+    border.width: 2
+    color: filled ? Colors.text : mouse.pressed ? Colors.pressed : mouse.containsMouse || active ? Colors.control : "transparent"
     implicitHeight: Metrics.control
     implicitWidth: implicitHeight
-    opacity: enabled ? 1 : 0.35
-    radius: filled ? height / 2 : Metrics.radiusSmall
+    opacity: enabled ? 1 : 0.4
+    radius: filled ? height / 2 : Metrics.radiusControl
 
     Keys.onReturnPressed: clicked()
     Keys.onSpacePressed: clicked()
@@ -43,7 +44,6 @@ Rectangle {
         id: mouse
 
         anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
         hoverEnabled: true
 
         onClicked: root.clicked()

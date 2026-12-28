@@ -15,7 +15,7 @@ Rectangle {
         password.text = "";
     }
 
-    color: Colors.card
+    color: Colors.window
 
     onVisibleChanged: {
         if (visible)

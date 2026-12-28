@@ -114,11 +114,11 @@ ColumnLayout {
 
     Rectangle {
         Layout.fillWidth: true
-        border.color: input.activeFocus ? Colors.borderStrong : Colors.border
-        color: Colors.field
+        border.color: input.activeFocus ? Colors.accent : Colors.line
+        color: Colors.control
         implicitHeight: scroll.Layout.preferredHeight + Metrics.space2 * 2
         opacity: Chat.connected ? 1 : 0.6
-        radius: Metrics.radius
+        radius: Metrics.radiusMenu
 
         RowLayout {
             anchors.fill: parent
@@ -195,7 +195,7 @@ ColumnLayout {
                         id: hint
 
                         anchors.verticalCenter: parent.verticalCenter
-                        color: Colors.textFaint
+                        color: Colors.textMuted
                         text: I18n.tr(Chat.editing ? "chat.edit.hint" : "chat.write")
                         visible: !input.length
                     }
@@ -203,8 +203,8 @@ ColumnLayout {
             }
 
             Label {
-                color: root.spare < 0 ? Colors.critical : Colors.textFaint
-                font.pixelSize: Typography.caption
+                color: root.spare < 0 ? Colors.critical : Colors.textMuted
+                font.pixelSize: Typography.small
                 text: root.spare
                 visible: root.spare < 200
             }

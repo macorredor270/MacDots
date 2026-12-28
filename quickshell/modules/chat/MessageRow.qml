@@ -51,7 +51,7 @@ Item {
             }
 
             Label {
-                color: Colors.textFaint
+                color: Colors.textMuted
                 font.pixelSize: Typography.small
                 text: root.day()
             }
@@ -90,9 +90,9 @@ Item {
 
                 Layout.preferredHeight: content.implicitHeight + Metrics.space2 * 2
                 Layout.preferredWidth: content.implicitWidth + Metrics.space3 * 2
-                border.color: root.mine ? Colors.borderStrong : Colors.border
-                color: root.mine ? Colors.pressed : Colors.subtle
-                radius: Metrics.radius
+                border.color: root.mine ? Colors.outline : Colors.line
+                color: root.mine ? Colors.pressed : Colors.control
+                radius: Metrics.radiusMenu
 
                 ColumnLayout {
                     id: content
@@ -110,8 +110,7 @@ Item {
                     }
 
                     Label {
-                        color: Colors.textFaint
-                        font.weight: Font.Normal
+                        color: Colors.textMuted
                         text: I18n.tr("chat.unreadable")
                         visible: root.message.unreadable && !root.file
                     }
@@ -136,7 +135,6 @@ Item {
                             id: picture
 
                             anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
                             hoverEnabled: true
 
                             onDoubleClicked: Chat.download(root.message, true)
@@ -163,7 +161,7 @@ Item {
 
                             Label {
                                 color: Colors.textMuted
-                                font.pixelSize: Typography.caption
+                                font.pixelSize: Typography.small
                                 text: picture.containsMouse ? I18n.tr("chat.open") : Units.size(root.file?.size ?? 0)
                             }
                         }
@@ -188,8 +186,8 @@ Item {
 
                     Label {
                         Layout.alignment: Qt.AlignRight
-                        color: Colors.textFaint
-                        font.pixelSize: Typography.caption
+                        color: Colors.textMuted
+                        font.pixelSize: Typography.small
                         text: root.message.edited ? `${I18n.tr("chat.edited")} · ${Chat.time(root.message.time)}` : Chat.time(root.message.time)
                     }
                 }

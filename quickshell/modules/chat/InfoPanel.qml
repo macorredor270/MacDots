@@ -26,8 +26,8 @@ ColumnLayout {
     }
 
     Label {
-        color: Colors.textFaint
-        font.pixelSize: Typography.caption
+        color: Colors.textMuted
+        font.pixelSize: Typography.small
         text: I18n.tr("chat.online", Chat.info.online.length)
         visible: root.uid === ""
     }
@@ -80,7 +80,7 @@ ColumnLayout {
             readonly property bool online: Chat.info.online.includes(root.uid)
 
             Layout.fillWidth: true
-            color: online ? Colors.positive : Colors.textFaint
+            color: online ? Colors.positive : Colors.textMuted
             font.pixelSize: Typography.small
             horizontalAlignment: Text.AlignHCenter
             text: I18n.tr(online ? "chat.here" : "chat.away")
@@ -109,8 +109,8 @@ ColumnLayout {
 
         Label {
             Layout.fillWidth: true
-            color: Colors.textFaint
-            font.pixelSize: Typography.caption
+            color: Colors.textMuted
+            font.pixelSize: Typography.small
             horizontalAlignment: Text.AlignHCenter
             text: I18n.tr("chat.key", root.person?.key.slice(-8) ?? "")
             visible: !!root.person?.key

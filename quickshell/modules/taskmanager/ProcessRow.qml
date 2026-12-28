@@ -25,10 +25,10 @@ Rectangle {
     Accessible.name: row.title
     Accessible.role: row.header ? Accessible.Heading : Accessible.ListItem
     Accessible.onPressAction: clicked()
-    border.color: current ? Colors.borderStrong : "transparent"
+    border.color: current ? Colors.accent : "transparent"
     color: selected ? Colors.pressed : mouse.containsMouse && !row.header ? Colors.hover : "transparent"
     implicitHeight: row.header ? 32 : 26
-    radius: Metrics.radiusSmall
+    radius: Metrics.radiusControl
 
     MouseArea {
         id: mouse
@@ -83,7 +83,6 @@ Rectangle {
 
                 MouseArea {
                     anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
                     enabled: (root.row.count ?? 1) > 1
 
                     onClicked: root.unfoldRequested()
@@ -111,21 +110,21 @@ Rectangle {
 
             Label {
                 Layout.fillWidth: true
-                color: Colors.textFaint
-                font.pixelSize: Typography.caption
+                color: Colors.textMuted
+                font.pixelSize: Typography.small
                 text: mouse.containsMouse ? root.row.detail ?? "" : ""
             }
         }
 
         Cell {
             Layout.preferredWidth: 60
-            color: Colors.textFaint
+            color: Colors.textMuted
             text: root.row.pid ?? ""
         }
 
         Cell {
             Layout.preferredWidth: 70
-            color: Colors.textFaint
+            color: Colors.textMuted
             horizontalAlignment: Text.AlignLeft
             text: root.row.user ?? ""
         }
@@ -156,7 +155,7 @@ Rectangle {
 
         Layout.fillHeight: true
         Layout.preferredWidth: 80
-        color: Qt.alpha(Colors.action, 0.04 + 0.3 * Math.min(1, share))
+        color: Qt.alpha(Colors.text, 0.04 + 0.3 * Math.min(1, share))
 
         Cell {
             anchors.fill: parent

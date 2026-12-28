@@ -53,7 +53,7 @@ LazyLoader {
                 Label {
                     Layout.fillWidth: true
                     color: Updates.progress?.failed ? Colors.critical : Colors.text
-                    font.pixelSize: Typography.title + 2
+                    font.pixelSize: Typography.page
                     font.weight: Font.DemiBold
                     text: Updates.headline
                 }
@@ -118,9 +118,9 @@ LazyLoader {
             Rectangle {
                 Layout.fillHeight: true
                 Layout.fillWidth: true
-                border.color: Colors.border
-                color: Colors.subtle
-                radius: Metrics.radius
+                border.color: Colors.line
+                color: Colors.control
+                radius: Metrics.radiusMenu
                 visible: !window.idle
 
                 ListView {

@@ -73,9 +73,9 @@ ColumnLayout {
         Rectangle {
             Layout.preferredHeight: 64
             Layout.preferredWidth: 64
-            border.color: Colors.border
-            color: Colors.subtle
-            radius: Metrics.radiusSmall
+            border.color: Colors.line
+            color: Colors.control
+            radius: Metrics.radiusControl
 
             Icon {
                 anchors.centerIn: parent
@@ -129,8 +129,8 @@ ColumnLayout {
 
             Label {
                 Layout.fillWidth: true
-                color: Colors.textFaint
-                font.pixelSize: Typography.caption
+                color: Colors.textMuted
+                font.pixelSize: Typography.small
                 text: root.player?.identity ?? ""
             }
         }
@@ -141,9 +141,8 @@ ColumnLayout {
         visible: root.timed
 
         Label {
-            color: Colors.textFaint
-            font.family: Typography.mono
-            font.pixelSize: Typography.caption
+            color: Colors.textMuted
+            font.pixelSize: Typography.small
             text: Units.duration(root.player?.position ?? 0)
         }
 
@@ -158,9 +157,8 @@ ColumnLayout {
         }
 
         Label {
-            color: Colors.textFaint
-            font.family: Typography.mono
-            font.pixelSize: Typography.caption
+            color: Colors.textMuted
+            font.pixelSize: Typography.small
             text: Units.duration(root.player?.length ?? 0)
         }
     }
@@ -199,7 +197,7 @@ ColumnLayout {
             enabled: root.player?.canTogglePlaying ?? false
             filled: true
             icon: root.player?.isPlaying ? "pause-dark" : "play-dark"
-            implicitHeight: 34
+            implicitHeight: 36
             label: I18n.tr(root.player?.isPlaying ? "media.pause" : "media.play")
 
             onClicked: root.player.togglePlaying()
@@ -243,7 +241,7 @@ ColumnLayout {
             Label {
                 anchors.bottom: parent.bottom
                 anchors.right: parent.right
-                font.pixelSize: 9
+                font.pixelSize: Typography.small
                 text: "1"
                 visible: loop.mode === MprisLoopState.Track
             }

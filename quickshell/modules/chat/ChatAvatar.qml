@@ -17,7 +17,7 @@ Avatar {
     Rectangle {
         anchors.bottom: parent.bottom
         anchors.right: parent.right
-        border.color: Colors.card
+        border.color: Colors.window
         border.width: 2
         color: Colors.positive
         height: 11

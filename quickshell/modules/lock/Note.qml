@@ -17,7 +17,7 @@ Rectangle {
     color: "#b3101014"
     height: layout.implicitHeight + Metrics.space3 * 2
     opacity: Math.max(0.15, 1 - Math.abs(x) / 260)
-    radius: Metrics.radiusCard
+    radius: Metrics.radiusMenu
 
     DragHandler {
         yAxis.enabled: false
@@ -60,13 +60,13 @@ Rectangle {
             Label {
                 Layout.fillWidth: true
                 color: "#b3ffffff"
-                font.pixelSize: Typography.caption
+                font.pixelSize: Typography.small
                 text: root.note.app
             }
 
             Label {
                 color: "#b3ffffff"
-                font.pixelSize: Typography.caption
+                font.pixelSize: Typography.small
                 text: root.note.time
             }
 

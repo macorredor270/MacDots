@@ -44,7 +44,7 @@ ColumnLayout {
             Label {
                 Layout.fillWidth: true
                 color: Colors.textMuted
-                font.pixelSize: Typography.caption
+                font.pixelSize: Typography.small
                 text: root.status
                 visible: text !== ""
                 wrapMode: Text.Wrap

@@ -1,10 +1,10 @@
-import qs.modules.settings
 import qs.services
+import qs.widgets
 
 Page {
-    title: Macd.language === "en" ? "Language" : `${I18n.tr("settings.language")} · Language`
+    title: I18n.tr("settings.language")
 
     Group {
-        LanguageGrid {}
+        LanguageRow {}
     }
 }

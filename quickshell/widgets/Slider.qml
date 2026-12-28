@@ -21,7 +21,7 @@ Item {
     Accessible.name: label
     Accessible.role: Accessible.Slider
     activeFocusOnTab: true
-    implicitHeight: 18
+    implicitHeight: 20
     opacity: enabled ? 1 : 0.4
 
     Keys.onLeftPressed: moved(Math.max(from, value - step))
@@ -45,9 +45,9 @@ Item {
     Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         border.color: root.activeFocus ? Colors.accent : "transparent"
-        border.width: 2
+        border.width: 3
         color: Colors.text
-        height: mouse.containsMouse || mouse.pressed || root.activeFocus ? 14 : 10
+        height: root.activeFocus ? 18 : mouse.containsMouse || mouse.pressed ? 14 : 12
         radius: height / 2
         width: height
         x: (root.width - width) * root.shown
@@ -70,7 +70,6 @@ Item {
         }
 
         anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
         hoverEnabled: true
         preventStealing: true
 

@@ -28,7 +28,7 @@ Column {
     Label {
         anchors.horizontalCenter: parent.horizontalCenter
         font.family: root.fontFamily
-        font.pixelSize: Typography.title + 1
+        font.pixelSize: Typography.title
         text: root.user
     }
 

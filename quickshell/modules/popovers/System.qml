@@ -34,7 +34,6 @@ Column {
             id: reading
 
             anchors.right: parent.right
-            font.family: Typography.mono
             font.pixelSize: Typography.small
             text: figure.value
         }

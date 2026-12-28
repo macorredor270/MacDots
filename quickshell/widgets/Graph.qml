@@ -4,7 +4,7 @@ import QtQuick.Shapes
 import qs.theme
 
 // The last readings, from 0 to 100, as a filled line. The newest one touches the right edge.
-Rectangle {
+Item {
     id: root
 
     required property var values
@@ -15,13 +15,15 @@ Rectangle {
     property int span: 60
 
     function points(series: var): var {
-        return series.map((value, index) => Qt.point(1 + (shape.width - (series.length - 1 - index) * shape.width / (span - 1)), shape.height * (1 - Math.max(0, Math.min(100, value)) / 100)));
+        return series.map((value, index) => Qt.point(shape.width - (series.length - 1 - index) * shape.width / (span - 1), shape.height * (1 - Math.max(0, Math.min(100, value)) / 100)));
     }
 
-    border.color: Colors.border
     clip: true
-    color: "transparent"
-    radius: Metrics.radiusSmall
+
+    Separator {
+        anchors.bottom: parent.bottom
+        width: parent.width
+    }
 
     Repeater {
         model: root.grid ? 3 : 0
@@ -29,7 +31,7 @@ Rectangle {
         Rectangle {
             required property int index
 
-            color: Colors.border
+            color: Colors.line
             height: 1
             width: root.width
             y: Math.round(root.height * (index + 1) / 4)
@@ -42,7 +44,7 @@ Rectangle {
         Rectangle {
             required property int index
 
-            color: Colors.border
+            color: Colors.line
             height: root.height
             width: 1
             x: Math.round(root.width * (index + 1) / 6)
@@ -55,12 +57,11 @@ Rectangle {
         readonly property var line: root.points(root.values)
 
         anchors.fill: parent
-        anchors.margins: 1
         preferredRendererType: Shape.CurveRenderer
         visible: line.length > 1
 
         ShapePath {
-            fillColor: Qt.alpha(Colors.action, 0.14)
+            fillColor: Qt.alpha(Colors.text, 0.14)
             strokeColor: "transparent"
 
             PathPolyline {
@@ -71,7 +72,7 @@ Rectangle {
         ShapePath {
             fillColor: "transparent"
             joinStyle: ShapePath.RoundJoin
-            strokeColor: Colors.action
+            strokeColor: Colors.text
             strokeWidth: 1.5
 
             PathPolyline {

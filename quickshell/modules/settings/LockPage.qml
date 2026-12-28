@@ -70,8 +70,8 @@ Page {
             Rectangle {
                 Layout.preferredHeight: 90
                 Layout.preferredWidth: 160
-                border.color: Colors.border
-                color: Colors.field
+                border.color: Colors.line
+                color: Colors.control
 
                 Image {
                     anchors.fill: parent
@@ -91,7 +91,6 @@ Page {
                     Layout.fillWidth: true
                     color: Colors.textMuted
                     font.pixelSize: Typography.small
-                    font.weight: Font.Normal
                     text: I18n.tr("lock.background.about")
                     wrapMode: Text.Wrap
                 }

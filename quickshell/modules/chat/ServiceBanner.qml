@@ -19,10 +19,10 @@ Rectangle {
     readonly property string body: announcement?.text ?? I18n.tr(down ? "chat.down.about" : "chat.outdated.about")
     readonly property var support: [["Instagram", "https://www.instagram.com/macorredor.dev"], ["TikTok", "https://www.tiktok.com/@macorredor.dev"], [I18n.tr("chat.issue"), "https://github.com/macorredor270/MacDots/issues"]]
 
-    border.color: down ? Colors.critical : announcement?.level === "info" ? Colors.border : Colors.warning
-    color: Colors.subtle
+    border.color: down ? Colors.critical : announcement?.level === "info" ? Colors.line : Colors.warning
+    color: Colors.control
     implicitHeight: content.implicitHeight + Metrics.space3 * 2
-    radius: Metrics.radius
+    radius: Metrics.radiusMenu
     visible: Chat.enabled && (down || announcement !== null || Chat.info.outdated)
 
     ColumnLayout {
@@ -42,7 +42,6 @@ Rectangle {
             Layout.fillWidth: true
             color: Colors.textMuted
             font.pixelSize: Typography.small
-            font.weight: Font.Normal
             text: root.body
             wrapMode: Text.Wrap
         }
@@ -53,7 +52,7 @@ Rectangle {
             visible: root.down
 
             Label {
-                color: Colors.textFaint
+                color: Colors.textMuted
                 font.pixelSize: Typography.small
                 text: I18n.tr("chat.support")
             }

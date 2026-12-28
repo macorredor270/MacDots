@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import qs.modules.settings
 import qs.services
 import qs.theme
 import qs.widgets

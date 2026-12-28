@@ -55,6 +55,10 @@ fn qml_files(dir: &Path) -> io::Result<Vec<PathBuf>> {
     let mut files = Vec::new();
     for entry in fs::read_dir(dir)? {
         let path = entry?.path();
+        // The folders of `apps/` are links to the ones already collected.
+        if path.is_symlink() {
+            continue;
+        }
         if path.is_dir() {
             files.extend(qml_files(&path)?);
         } else if path.extension().is_some_and(|extension| extension == "qml") {

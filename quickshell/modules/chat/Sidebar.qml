@@ -36,7 +36,7 @@ ColumnLayout {
         id: search
 
         Layout.fillWidth: true
-        placeholder: I18n.tr("chat.search")
+        placeholder: I18n.tr("common.search")
 
         onCancelled: text = ""
     }
@@ -67,8 +67,8 @@ ColumnLayout {
 
             Label {
                 bottomPadding: Metrics.space1
-                color: Colors.textFaint
-                font.pixelSize: Typography.caption
+                color: Colors.textMuted
+                font.pixelSize: Typography.small
                 leftPadding: Metrics.space2
                 text: I18n.tr("chat.online", root.others.length)
                 topPadding: Metrics.space3

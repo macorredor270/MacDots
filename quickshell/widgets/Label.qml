@@ -7,7 +7,7 @@ Text {
     font.family: Typography.family
     font.features: Typography.tabular
     font.pixelSize: Typography.body
-    font.weight: Font.Medium
+    font.weight: Font.Normal
     textFormat: Text.PlainText
     verticalAlignment: Text.AlignVCenter
 }

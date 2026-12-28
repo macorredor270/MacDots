@@ -103,7 +103,7 @@ Flickable {
             Layout.fillWidth: true
             Layout.preferredHeight: 1
             Layout.topMargin: Metrics.space2
-            color: Colors.border
+            color: Colors.line
         }
 
         Section {
@@ -113,7 +113,7 @@ Flickable {
         Label {
             Layout.leftMargin: Metrics.space2 + 16 + Metrics.space3
             Layout.preferredHeight: 30
-            color: Colors.textFaint
+            color: Colors.textMuted
             font.pixelSize: Typography.small
             text: I18n.tr("tasks.startup.empty")
             visible: root.entries.length === 0
@@ -163,8 +163,8 @@ Flickable {
 
                 Label {
                     anchors.fill: parent
-                    color: Colors.textFaint
-                    font.pixelSize: Typography.caption
+                    color: Colors.textMuted
+                    font.pixelSize: Typography.small
                     horizontalAlignment: Text.AlignRight
                     text: I18n.tr("tasks.startup.fixed")
                 }
@@ -173,8 +173,8 @@ Flickable {
     }
 
     component Head: Label {
-        color: Colors.textFaint
-        font.pixelSize: Typography.caption
+        color: Colors.textMuted
+        font.pixelSize: Typography.small
     }
 
     component Section: Label {
@@ -198,7 +198,7 @@ Flickable {
         Layout.fillWidth: true
         color: hover.hovered ? Colors.hover : "transparent"
         implicitHeight: 30
-        radius: Metrics.radiusSmall
+        radius: Metrics.radiusControl
 
         HoverHandler {
             id: hover
@@ -238,10 +238,10 @@ Flickable {
 
             Label {
                 Layout.fillWidth: true
-                color: Colors.textFaint
+                color: Colors.textMuted
                 elide: Text.ElideMiddle
                 font.family: Typography.mono
-                font.pixelSize: Typography.caption
+                font.pixelSize: Typography.small
                 text: row.command
             }
 

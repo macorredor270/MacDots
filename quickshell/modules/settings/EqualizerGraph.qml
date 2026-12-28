@@ -30,7 +30,7 @@ Item {
         Rectangle {
             required property int modelData
 
-            color: modelData === 0 ? Colors.borderStrong : Colors.border
+            color: modelData === 0 ? Colors.outline : Colors.line
             height: 1
             width: root.width
             y: Math.round(root.yOf(modelData))
@@ -47,7 +47,7 @@ Item {
         width: root.width
 
         ShapePath {
-            fillColor: Qt.alpha(Colors.action, 0.12)
+            fillColor: Qt.alpha(Colors.text, 0.12)
             strokeColor: "transparent"
 
             PathPolyline {
@@ -57,7 +57,7 @@ Item {
 
         ShapePath {
             fillColor: "transparent"
-            strokeColor: Colors.action
+            strokeColor: Colors.text
             strokeWidth: 2
 
             PathPolyline {
@@ -93,7 +93,7 @@ Item {
 
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
-                border.color: band.activeFocus ? Colors.accent : Colors.card
+                border.color: band.activeFocus ? Colors.accent : Colors.raised
                 border.width: 2
                 color: Colors.text
                 height: band.held ? 16 : 12
@@ -113,7 +113,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 color: band.held ? Colors.text : Colors.textMuted
                 font.family: Typography.mono
-                font.pixelSize: Typography.caption
+                font.pixelSize: Typography.small
                 text: Units.decibels(band.gain)
             }
 
@@ -122,8 +122,8 @@ Item {
 
                 anchors.bottom: parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
-                color: Colors.textFaint
-                font.pixelSize: Typography.caption
+                color: Colors.textMuted
+                font.pixelSize: Typography.small
                 text: Units.frequency(band.modelData)
             }
 

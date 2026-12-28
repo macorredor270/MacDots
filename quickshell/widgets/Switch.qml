@@ -15,10 +15,9 @@ Rectangle {
     Accessible.role: Accessible.CheckBox
     Accessible.onPressAction: toggled(!checked)
     activeFocusOnTab: true
-    border.color: activeFocus ? Colors.borderStrong : "transparent"
-    color: checked ? Colors.action : Colors.track
-    implicitHeight: 18
-    implicitWidth: 32
+    color: checked ? Colors.accent : Colors.track
+    implicitHeight: 20
+    implicitWidth: 36
     opacity: enabled ? 1 : 0.4
     radius: height / 2
 
@@ -31,12 +30,23 @@ Rectangle {
         }
     }
 
+    // Apart from the switch: on it, the accent would not be seen.
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: -4
+        border.color: Colors.accent
+        border.width: 2
+        color: "transparent"
+        radius: height / 2
+        visible: root.activeFocus
+    }
+
     Rectangle {
         anchors.verticalCenter: parent.verticalCenter
-        color: root.checked ? Colors.actionText : Colors.textMuted
-        height: 12
-        radius: 6
-        width: 12
+        color: root.checked ? Colors.accentText : Colors.text
+        height: 14
+        radius: 7
+        width: 14
         x: root.checked ? root.width - width - 3 : 3
 
         Behavior on x {
@@ -49,7 +59,6 @@ Rectangle {
 
     MouseArea {
         anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
 
         onClicked: root.toggled(!root.checked)
     }

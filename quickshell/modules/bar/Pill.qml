@@ -27,7 +27,7 @@ Rectangle {
     color: mouse.pressed || active ? Colors.pressed : mouse.containsMouse ? Colors.hover : "transparent"
     implicitHeight: Metrics.control
     implicitWidth: row.implicitWidth + padding * 2
-    radius: Metrics.radiusSmall
+    radius: Metrics.radiusControl
 
     Component.onDestruction: Popovers.unregister(root)
     onScreenChanged: {

@@ -40,26 +40,19 @@ ColumnLayout {
         }
     }
 
-    Rectangle {
-        id: card
+    RowLayout {
+        id: update
 
-        Layout.fillWidth: true
-        border.color: Colors.border
-        color: Colors.subtle
-        implicitHeight: update.implicitHeight + Metrics.space3 * 2
-        radius: Metrics.radius
+        spacing: Metrics.space3
         visible: Updates.pending > 0 || Updates.running
 
         ColumnLayout {
-            id: update
-
-            anchors.fill: parent
-            anchors.margins: Metrics.space3
-            spacing: Metrics.space2
+            spacing: 2
 
             Label {
                 Layout.fillWidth: true
                 text: Updates.latest || Updates.running ? Updates.headline : I18n.tr("updates.pending")
+                wrapMode: Text.Wrap
             }
 
             Label {
@@ -69,19 +62,19 @@ ColumnLayout {
                 text: I18n.tr("updates.packages", Updates.packages)
                 visible: Updates.packages > 0
             }
+        }
 
-            TextButton {
-                text: I18n.tr("updates.open")
+        TextButton {
+            text: I18n.tr("updates.open")
 
-                onClicked: Windows.show("updater")
-            }
+            onClicked: Windows.show("updater")
         }
     }
 
     Label {
         color: Colors.textMuted
         text: I18n.tr("notifications.empty")
-        visible: Notifications.all.length === 0 && !card.visible
+        visible: Notifications.all.length === 0 && !update.visible
     }
 
     ListView {
@@ -89,14 +82,18 @@ ColumnLayout {
         Layout.preferredHeight: Math.min(contentHeight, Popovers.screen ? Popovers.screen.height * 0.6 : 400)
         boundsBehavior: Flickable.StopAtBounds
         clip: true
-        spacing: Metrics.space2
         visible: count > 0
 
         delegate: NotificationCard {
             required property Notification modelData
 
             note: modelData
+            padding: 0
             width: ListView.view.width
+
+            Separator {
+                width: parent.width
+            }
         }
         model: ScriptModel {
             values: Notifications.all

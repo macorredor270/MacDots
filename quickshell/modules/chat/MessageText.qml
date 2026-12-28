@@ -34,7 +34,7 @@ ColumnLayout {
                 Rectangle {
                     Layout.fillHeight: true
                     Layout.preferredWidth: 3
-                    color: Colors.borderStrong
+                    color: Colors.outline
                 }
             }
 
@@ -80,11 +80,11 @@ ColumnLayout {
                 id: code
 
                 Rectangle {
-                    border.color: Colors.border
-                    color: Colors.field
+                    border.color: Colors.line
+                    color: Colors.control
                     implicitHeight: header.height + source.height + Metrics.space2 * 2
                     implicitWidth: Math.min(row.room, Math.max(180, source.implicitWidth + Metrics.space3 * 2))
-                    radius: Metrics.radiusSmall
+                    radius: Metrics.radiusControl
 
                     RowLayout {
                         id: header
@@ -96,9 +96,9 @@ ColumnLayout {
 
                         Label {
                             Layout.fillWidth: true
-                            color: Colors.textFaint
+                            color: Colors.textMuted
                             font.family: Typography.mono
-                            font.pixelSize: Typography.caption
+                            font.pixelSize: Typography.small
                             text: row.modelData.language
                         }
 
@@ -171,8 +171,8 @@ ColumnLayout {
 
                                 Layout.fillHeight: true
                                 Layout.fillWidth: true
-                                border.color: Colors.border
-                                color: index < grid.columns ? Colors.field : "transparent"
+                                border.color: Colors.line
+                                color: index < grid.columns ? Colors.control : "transparent"
                                 implicitHeight: value.height + Metrics.space1 * 2
                                 implicitWidth: value.width + Metrics.space2 * 2
 

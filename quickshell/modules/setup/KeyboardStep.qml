@@ -1,5 +1,4 @@
 import QtQuick.Layouts
-import qs.modules.settings
 import qs.services
 import qs.widgets
 
@@ -8,7 +7,7 @@ Page {
     title: I18n.tr("setup.keyboard")
 
     Group {
-        KeyboardPicker {}
+        KeyboardRow {}
     }
 
     Field {

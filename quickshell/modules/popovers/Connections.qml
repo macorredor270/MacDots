@@ -31,8 +31,7 @@ ColumnLayout {
 
         Label {
             Layout.preferredWidth: 34
-            color: Audio.muted ? Colors.textFaint : Colors.text
-            font.family: Typography.mono
+            color: Audio.muted ? Colors.textMuted : Colors.text
             font.pixelSize: Typography.small
             horizontalAlignment: Text.AlignRight
             text: `${Audio.percent}%`

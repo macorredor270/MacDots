@@ -44,7 +44,7 @@ RowLayout {
 
     Label {
         Layout.preferredWidth: 38
-        color: root.muted ? Colors.textFaint : Colors.text
+        color: root.muted ? Colors.textMuted : Colors.text
         font.family: Typography.mono
         font.pixelSize: Typography.small
         horizontalAlignment: Text.AlignRight
