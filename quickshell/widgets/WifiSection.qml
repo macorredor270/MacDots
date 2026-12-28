@@ -103,6 +103,15 @@ ColumnLayout {
             }
             Component.onDestruction: Popovers.pinned = false
 
+            Connections {
+                target: Wifi
+
+                function onErrorChanged(): void {
+                    if (Wifi.error)
+                        password.text = "";
+                }
+            }
+
             Label {
                 Layout.fillWidth: true
                 text: Wifi.asking?.name ?? ""
@@ -130,7 +139,7 @@ ColumnLayout {
                 }
 
                 TextButton {
-                    enabled: password.text !== "" && !(Wifi.asking?.stateChanging ?? false)
+                    enabled: Wifi.acceptable(password.text) && !(Wifi.asking?.stateChanging ?? false)
                     primary: true
                     text: I18n.tr(Wifi.asking?.stateChanging ? "wifi.connecting" : "wifi.connect")
 

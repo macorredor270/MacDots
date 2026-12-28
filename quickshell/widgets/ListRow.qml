@@ -91,7 +91,7 @@ Rectangle {
             Icon {
                 required property string modelData
 
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenter: parent?.verticalCenter
                 name: modelData
                 opacity: 0.65
                 size: 14

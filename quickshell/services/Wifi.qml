@@ -25,6 +25,7 @@ Singleton {
     property string error: ""
 
     function setEnabled(on: bool): void {
+        trying = null;
         cancel();
         Networking.wifiEnabled = on;
     }
@@ -42,18 +43,37 @@ Singleton {
             error = "";
             trying = network;
             network.connect();
-        } else {
+        } else if (takesPassword(network)) {
             error = "";
             asking = network;
+        } else {
+            cancel();
+            error = I18n.tr("wifi.failed");
         }
     }
 
+    // Quickshell cannot join WEP nor company networks.
+    function takesPassword(network: var): bool {
+        return [WifiSecurityType.WpaPsk, WifiSecurityType.Wpa2Psk, WifiSecurityType.Sae].includes(network.security);
+    }
+
+    // NetworkManager refuses shorter ones, and Quickshell does not say so.
+    function acceptable(password: string): bool {
+        return password.length >= 8;
+    }
+
     function submit(password: string): void {
-        if (!asking || !password || asking.stateChanging)
+        if (!asking || !acceptable(password) || asking.stateChanging)
             return;
         error = "";
         trying = asking;
         asking.connectWithPsk(password);
+    }
+
+    function fail(): void {
+        error = I18n.tr(asking ? "wifi.wrong_password" : "wifi.failed");
+        if (takesPassword(trying))
+            asking = trying;
     }
 
     function cancel(): void {
@@ -62,6 +82,8 @@ Singleton {
     }
 
     Binding {
+        // The networks come back at once, in the middle of the view that asks for them being built.
+        delayed: true
         property: "scannerEnabled"
         restoreMode: Binding.RestoreNone
         target: root.device
@@ -73,15 +95,20 @@ Singleton {
         target: root.trying
 
         function onConnectionFailed(): void {
-            const network = root.trying;
-            root.error = I18n.tr(root.asking ? "wifi.wrong_password" : "wifi.failed");
-            if (root.needsPassword(network))
-                root.asking = network;
+            root.fail();
+        }
+
+        // Some refusals do not come with the signal above.
+        function onStateChangingChanged(): void {
+            if (!root.trying.stateChanging && !root.trying.connected)
+                root.fail();
         }
 
         function onConnectedChanged(): void {
-            if (root.trying.connected)
-                root.cancel();
+            if (!root.trying.connected)
+                return;
+            root.trying = null;
+            root.cancel();
         }
     }
 }
