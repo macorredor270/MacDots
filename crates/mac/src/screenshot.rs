@@ -3,6 +3,8 @@
 
 use std::fs::{self, File};
 use std::process::{Command, Stdio};
+use std::thread;
+use std::time::Duration;
 
 use crate::util;
 
@@ -43,6 +45,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
         if geom.is_empty() {
             return Ok(());
         }
+        // Dejar que el compositor cierre la capa de slurp antes de leer el framebuffer.
+        thread::sleep(Duration::from_millis(60));
         let ok = Command::new("grim")
             .args(["-g", &geom])
             .arg(&file)

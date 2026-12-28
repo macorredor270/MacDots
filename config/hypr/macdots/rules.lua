@@ -8,4 +8,5 @@ hl.window_rule({ name = "macdots-apps", match = { class = "^dev\\.macorredor\\.M
 hl.layer_rule({ name = "macdots", match = { namespace = "^macdots-.*$" }, blur = false })
 -- La shell ya anima sus ventanas.
 hl.layer_rule({ name = "macdots-sin-animar", match = { namespace = "^macdots-(popover|osd|notifications|password)$" }, no_anim = true })
+hl.layer_rule({ name = "slurp-sin-animar", match = { namespace = "^selection$" }, no_anim = true })
 hl.layer_rule({ name = "rofi", match = { namespace = "^rofi$" }, blur = true, ignore_alpha = 0.2, dim_around = true })

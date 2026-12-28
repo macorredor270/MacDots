@@ -41,8 +41,9 @@ hl.config({
     },
 
     render = {
-        direct_scanout = 2,
-        new_render_scheduling = true,
+        direct_scanout        = has_nvidia and 0 or 2,
+        keep_unmodified_copy  = has_nvidia and 1 or 2,
+        new_render_scheduling = not has_nvidia,
     },
 
     cursor = {
