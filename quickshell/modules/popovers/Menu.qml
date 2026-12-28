@@ -48,7 +48,7 @@ Column {
 
     ListRow {
         icon: "help"
-        text: I18n.tr("menu.help")
+        text: I18n.tr("help.title")
         width: parent.width
 
         onClicked: Windows.show("welcome")

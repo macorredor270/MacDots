@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=MacDots Help
+Name[es]=Ayuda de MacDots
+Name[en]=MacDots Help
+Name[pt]=Ajuda do MacDots
+Name[fr]=Aide de MacDots
+Name[de]=MacDots-Hilfe
+Name[it]=Aiuto di MacDots
+Name[ru]=Справка MacDots
+Name[pl]=Pomoc MacDots
+Name[tr]=MacDots Yardımı
+Name[zh]=MacDots 帮助
+Name[ja]=MacDots ヘルプ
+Name[ko]=MacDots 도움말
+Exec=mac app help
+Icon=dev.macorredor.MacDots.Help
+Keywords=ayuda;atajos;help;shortcuts;novedades;macdots;
+Categories=System;
+Terminal=false

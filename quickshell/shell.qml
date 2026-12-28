@@ -10,7 +10,6 @@ import qs.modules.passwords
 import qs.modules.photo
 import qs.modules.popovers
 import qs.modules.setup
-import qs.modules.welcome
 import qs.services
 
 ShellRoot {
@@ -47,8 +46,6 @@ ShellRoot {
     PhotoWindow {}
 
     ChatWindow {}
-
-    WelcomeWindow {}
 
     SetupWindow {}
 

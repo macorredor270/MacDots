@@ -7,7 +7,6 @@ Singleton {
 
     property string current: ""
     property ShellScreen screen: null
-    property string welcomePage: "home"
     property int setupStep
 
     // The names of 1.x, still used by the shortcuts of those who changed them.
@@ -15,7 +14,8 @@ Singleton {
             settings: "settings",
             tasks: "tasks",
             updater: "updates",
-            wallpapers: "wallpapers"
+            wallpapers: "wallpapers",
+            welcome: "help"
         })
 
     property string photo
@@ -66,11 +66,6 @@ Singleton {
 
     function close(): void {
         current = "";
-    }
-
-    function showWelcome(page: string): void {
-        welcomePage = page;
-        show("welcome");
     }
 
     function toggle(name: string): void {

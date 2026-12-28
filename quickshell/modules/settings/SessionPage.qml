@@ -174,4 +174,10 @@ Page {
             }
         }
     }
+
+    Group {
+        ToggleRow {
+            key: "welcomeOnBoot"
+        }
+    }
 }

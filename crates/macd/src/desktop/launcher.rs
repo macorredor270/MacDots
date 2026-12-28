@@ -4,10 +4,13 @@ use macdots_proto::paths;
 
 use crate::files;
 
-const OURS: [&str; 3] = [
-    "macdots-chat.desktop",
-    "macdots-monitor.desktop",
-    "macdots-wallpapers.desktop",
+const OURS: [&str; 6] = [
+    "dev.macorredor.MacDots.Chat.desktop",
+    "dev.macorredor.MacDots.Settings.desktop",
+    "dev.macorredor.MacDots.Wallpapers.desktop",
+    "dev.macorredor.MacDots.Tasks.desktop",
+    "dev.macorredor.MacDots.Updates.desktop",
+    "dev.macorredor.MacDots.Help.desktop",
 ];
 const MARGIN: u64 = 1000;
 
@@ -49,13 +52,13 @@ fn pinned(uses: &str) -> String {
 mod tests {
     #[test]
     fn ours_go_first_and_the_rest_keep_their_count() {
-        let text =
-            super::pinned("7 kitty.desktop\n9999 macdots-chat.desktop\nnoise\n2 b c.desktop\n");
-        assert_eq!(
-            text,
-            "1007 macdots-chat.desktop\n1006 macdots-monitor.desktop\n1005 macdots-wallpapers.desktop\n\
-             7 kitty.desktop\n2 b c.desktop\n"
+        let text = super::pinned(
+            "7 kitty.desktop\n9999 dev.macorredor.MacDots.Chat.desktop\nnoise\n2 b c.desktop\n",
         );
+        let lines: Vec<_> = text.lines().collect();
+        assert_eq!(lines[0], "1007 dev.macorredor.MacDots.Chat.desktop");
+        assert_eq!(lines[5], "1002 dev.macorredor.MacDots.Help.desktop");
+        assert_eq!(lines[6..], ["7 kitty.desktop", "2 b c.desktop"]);
         assert_eq!(super::pinned(&text), text);
     }
 }

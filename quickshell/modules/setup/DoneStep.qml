@@ -9,7 +9,7 @@ Page {
 
     Group {
         Repeater {
-            model: [["Super + D", "setup.done.launcher"], ["Super + ,", "settings.title"], ["Super + H", "welcome.entry"]]
+            model: [["Super + D", "setup.done.launcher"], ["Super + ,", "settings.title"], ["Super + H", "help.title"]]
 
             SettingRow {
                 id: row

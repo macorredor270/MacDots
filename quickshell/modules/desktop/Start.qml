@@ -9,7 +9,6 @@ Scope {
     readonly property var welcome: Macd.welcome
     readonly property string current: Windows.current
     property bool settingUp
-    property bool reading
 
     onCurrentChanged: {
         if (settingUp && current !== "setup" && current !== "photo") {
@@ -17,13 +16,8 @@ Scope {
             Macd.send("mark_welcome", {
                 setup: true
             });
-        } else if (reading && current !== "welcome") {
-            Macd.send("mark_welcome", {
-                setup: false
-            });
         }
         settingUp = settingUp || current === "setup";
-        reading = current === "welcome";
     }
     onWelcomeChanged: {
         switch (welcome?.open) {
@@ -31,10 +25,13 @@ Scope {
             Windows.show("setup");
             break;
         case "news":
-            Windows.showWelcome("news");
+            Windows.openApp("help", "news");
+            Macd.send("mark_welcome", {
+                setup: false
+            });
             break;
         case "help":
-            Windows.showWelcome("home");
+            Windows.openApp("help", "");
             break;
         }
     }

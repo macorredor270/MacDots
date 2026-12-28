@@ -68,9 +68,9 @@ bind("CTRL + ALT + down", run("mac vol down"),  { locked = true, repeating = tru
 -- Sesión
 bind(mod .. " + SHIFT + E", hl.dsp.exit())
 
--- Ajustes (Super + ,) y Bienvenida / Ayuda (Super + H)
+-- Ajustes (Super + ,) y Ayuda (Super + H)
 bind(mod .. " + comma",       run("mac app settings"))
-bind(mod .. " + H",           run("mac shell call windows toggle welcome"))
+bind(mod .. " + H",           run("mac app help"))
 
 -- Multimedia y portátil (volumen perceptual vía `mac vol`, brillo y controles MPRIS)
 bind("XF86AudioRaiseVolume",  run("mac vol up"),    { locked = true, repeating = true })

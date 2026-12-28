@@ -31,7 +31,7 @@ Page {
         open(`/issues/new?title=${encodeURIComponent("Installation failures")}&body=${encodeURIComponent(anonymous(body))}`);
     }
 
-    about: I18n.tr("welcome.about.text")
+    about: I18n.tr("about.text")
     logo: "mac"
     title: "MacDots"
 
@@ -100,10 +100,10 @@ Page {
     }
 
     Group {
-        title: I18n.tr("welcome.system")
+        title: I18n.tr("about.system")
 
         Repeater {
-            model: root.system ? [["welcome.system.os", root.system.os], ["Kernel", root.system.kernel], ["welcome.system.compositor", root.system.compositor], ["CPU", root.system.processor], ["GPU", root.system.graphics], ["system.memory", Units.size(root.system.memory)]].filter(row => row[1]) : []
+            model: root.system ? [["about.os", root.system.os], ["Kernel", root.system.kernel], ["about.compositor", root.system.compositor], ["CPU", root.system.processor], ["GPU", root.system.graphics], ["system.memory", Units.size(root.system.memory)]].filter(row => row[1]) : []
 
             ValueRow {
                 required property var modelData

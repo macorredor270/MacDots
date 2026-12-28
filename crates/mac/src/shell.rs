@@ -72,13 +72,13 @@ pub fn app(args: &[String]) -> Result<(), String> {
         _ => return Err(APP_USAGE.into()),
     };
     let entry = match name {
+        "help" => "quickshell/apps/Help.qml",
         "settings" => "quickshell/apps/Settings.qml",
         "tasks" => "quickshell/apps/Tasks.qml",
         "updates" => "quickshell/apps/Updates.qml",
         "wallpapers" => "quickshell/apps/Wallpapers.qml",
         // Still windows of the bar.
         "chat" => return open_in_bar(name),
-        "help" => return open_in_bar("welcome"),
         _ => return Err(APP_USAGE.into()),
     };
     let open = Command::new("quickshell")
