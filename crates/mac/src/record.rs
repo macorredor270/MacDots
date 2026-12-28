@@ -116,6 +116,7 @@ pub fn anotar() -> Result<(), String> {
     let Some(zona) = util::output_trim("slurp", &[]).filter(|z| !z.is_empty()) else {
         return Ok(()); // cancelado con Esc
     };
+    std::thread::sleep(Duration::from_millis(60));
     let destino = carpeta("Pictures/Screenshots")?.join(format!("anotada-{}.png", marca()));
     let mut grim = Command::new("grim")
         .args(["-g", &zona, "-"])
