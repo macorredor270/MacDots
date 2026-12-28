@@ -11,7 +11,7 @@ Column {
     id: root
 
     readonly property var item: Popovers.trayItem
-    // Submenus opened from this one; empty at the first level.
+    // Openers of the submenus above and on show. They all stay open: closing a menu deletes its entries, submenus included.
     property var path: []
     // Its window, if it has one: matched by the names it gives itself.
     readonly property Toplevel window: {
@@ -26,10 +26,21 @@ Column {
     spacing: 2
     width: 240
 
-    QsMenuOpener {
-        id: opener
+    onItemChanged: {
+        path.forEach(submenu => submenu.destroy());
+        path = [];
+    }
 
-        menu: root.path.length ? root.path[root.path.length - 1] : root.item?.menu ?? null
+    QsMenuOpener {
+        id: top
+
+        menu: root.item?.menu ?? null
+    }
+
+    Component {
+        id: submenu
+
+        QsMenuOpener {}
     }
 
     Label {
@@ -64,11 +75,15 @@ Column {
         visible: root.path.length > 0
         width: parent.width
 
-        onClicked: root.path = root.path.slice(0, -1)
+        onClicked: {
+            const left = root.path[root.path.length - 1];
+            root.path = root.path.slice(0, -1);
+            left.destroy();
+        }
     }
 
     Repeater {
-        model: opener.children
+        model: (root.path[root.path.length - 1] ?? top).children
 
         Item {
             id: entry
@@ -98,7 +113,9 @@ Column {
 
                 onClicked: {
                     if (entry.modelData.hasChildren) {
-                        root.path = [...root.path, entry.modelData];
+                        root.path = [...root.path, submenu.createObject(root, {
+                                menu: entry.modelData
+                            })];
                     } else {
                         entry.modelData.triggered();
                         Popovers.close();
