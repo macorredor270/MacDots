@@ -4,6 +4,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Duration;
 
 use crate::util::{self, notify as avisar};
 
@@ -76,7 +77,7 @@ pub fn grabar() -> Result<(), String> {
     let pantalla = util::output_trim("hyprctl", &["monitors", "-j"])
         .and_then(|j| monitor_activo(&j))
         .unwrap_or_else(|| "screen".to_string());
-    let hijo = Command::new(GRABADOR)
+    let mut hijo = Command::new(GRABADOR)
         .args(["-w", &pantalla, "-f", "60", "-a", "default_output", "-o"])
         .arg(&destino)
         .stdin(std::process::Stdio::null())
@@ -84,6 +85,15 @@ pub fn grabar() -> Result<(), String> {
         .stderr(std::process::Stdio::null())
         .spawn()
         .map_err(|e| format!("no pude empezar a grabar: {e}"))?;
+    // Without a usable screen or encoder it closes at once.
+    std::thread::sleep(Duration::from_secs(1));
+    if let Ok(Some(salida)) = hijo.try_wait() {
+        avisar(
+            "No se pudo grabar",
+            "gpu-screen-recorder se cerró al empezar.",
+        );
+        return Err(format!("{GRABADOR} se cerró al empezar ({salida})"));
+    }
     fs::write(&ficha, hijo.id().to_string()).map_err(|e| format!("no pude anotar el PID: {e}"))?;
     avisar("Grabando", "Pulsa el mismo atajo para terminar.");
     Ok(())
