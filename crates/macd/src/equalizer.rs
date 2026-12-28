@@ -1,4 +1,10 @@
-use std::{f64::consts::TAU, fmt::Write, fs, path::PathBuf, process::Command};
+use std::{
+    f64::consts::TAU,
+    fmt::Write,
+    fs,
+    path::PathBuf,
+    process::{Command, Stdio},
+};
 
 use macdots_proto::{
     message::{BANDS, Event, Gains, Profile},
@@ -178,6 +184,8 @@ fn is_on() -> Result<bool, String> {
     let ours = fs::read_to_string(filter_file()?).is_ok_and(|text| text.starts_with(HEADER));
     let running = Command::new("systemctl")
         .args(["--user", "--quiet", "is-active", SERVICE])
+        // Ours carries the answers for the shell.
+        .stdout(Stdio::null())
         .status()
         .map_err(|error| format!("systemctl: {error}"))?;
     Ok(ours && running.success())
