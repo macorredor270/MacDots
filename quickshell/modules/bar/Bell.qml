@@ -6,7 +6,7 @@ Island {
         popover: "notifications"
 
         Stat {
-            icon: "bell"
+            icon: Macd.settings.dnd ? "bell-off" : "bell"
             text: Notifications.all.length + Updates.pending || ""
         }
     }

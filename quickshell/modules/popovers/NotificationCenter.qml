@@ -26,6 +26,20 @@ ColumnLayout {
         }
     }
 
+    RowLayout {
+        Label {
+            Layout.fillWidth: true
+            text: I18n.tr("settings.dnd")
+        }
+
+        Switch {
+            checked: Macd.settings.dnd ?? false
+            label: I18n.tr("settings.dnd")
+
+            onToggled: on => Macd.set("dnd", on)
+        }
+    }
+
     Rectangle {
         id: card
 
@@ -81,9 +95,7 @@ ColumnLayout {
         delegate: NotificationCard {
             required property Notification modelData
 
-            color: Colors.subtle
             note: modelData
-            radius: Metrics.radius
             width: ListView.view.width
         }
         model: ScriptModel {

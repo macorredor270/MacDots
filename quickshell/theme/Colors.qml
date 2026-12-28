@@ -26,6 +26,8 @@ QtObject {
     readonly property color ground: monochrome ? tint : Qt.hsla(accent.hslHue, 0.2, 0.07, 1)
     readonly property color surface: Qt.alpha(ground, opaque ? 0.99 : 0.96)
     readonly property color card: Qt.alpha(ground, opaque ? 1 : 0.98)
+    // Menus and notifications: the same with any wallpaper.
+    readonly property color raised: "#1c1c1e"
     readonly property color subtle: "#0affffff"
     readonly property color field: "#5c000000"
     readonly property color track: "#1fffffff"

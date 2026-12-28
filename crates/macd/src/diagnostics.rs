@@ -27,8 +27,16 @@ const OUTDATED_QT: &str = "Quickshell was built against Qt";
 const HARMLESS: [&str; 2] = ["UPower", "Failed to register with host portal"];
 
 pub fn event() -> Event {
-    let checks: [fn() -> Vec<Check>; 8] = [
-        core, hyprland, audio, kernel, network, session, links, repository,
+    let checks: [fn() -> Vec<Check>; 9] = [
+        core,
+        hyprland,
+        audio,
+        kernel,
+        network,
+        notifications,
+        session,
+        links,
+        repository,
     ];
     // Almost all the time goes in waiting for other programs.
     let checks = thread::scope(|scope| {
@@ -125,6 +133,24 @@ fn network() -> Vec<Check> {
         Some(_) => check("network", Level::Warning, "disconnected", &[]),
         None => check("network", Level::Warning, "silent", &[]),
     }
+}
+
+/// Only one program of the session can receive them: the first that asks.
+fn notifications() -> Vec<Check> {
+    let status = output(
+        "busctl",
+        &["--user", "status", "org.freedesktop.Notifications"],
+    );
+    match status.as_deref().and_then(owner) {
+        Some("quickshell" | "qs") => check("notifications", Level::Ok, "good", &[]),
+        Some(other) => check("notifications", Level::Error, "taken", &[other.to_string()]),
+        None => check("notifications", Level::Error, "none", &[]),
+    }
+}
+
+/// Name of the process in what `busctl status` answers.
+fn owner(status: &str) -> Option<&str> {
+    status.lines().find_map(|line| line.strip_prefix("Comm="))
 }
 
 fn session() -> Vec<Check> {
@@ -227,6 +253,13 @@ fn output(program: &str, args: &[&str]) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_owner_of_the_notifications_is_read() {
+        let status = "PID=1770\nPPID=1\nTTY=n/a\nComm=dunst\nCommandLine=dunst -print\n";
+        assert_eq!(super::owner(status), Some("dunst"));
+        assert_eq!(super::owner("PID=1\n"), None);
+    }
+
     #[test]
     fn the_qt_warning_is_counted_apart() {
         let log = "\x1b[33m  WARN\x1b[0m: Quickshell was built against Qt 6.12.0 but\n\

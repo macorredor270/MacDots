@@ -38,6 +38,16 @@ Singleton {
         all.find(note => note.id === id)?.dismiss();
     }
 
+    // What a click on it does: the application decides; without an answer, it only leaves the screen.
+    function activate(note: Notification): void {
+        const action = note.actions.find(action => action.identifier === "default");
+        hidePopup(note.id);
+        if (!action)
+            return;
+        Popovers.close();
+        action.invoke();
+    }
+
     onAllChanged: shared.setText(JSON.stringify(all.map(note => ({
                 id: note.id,
                 app: note.appName || I18n.tr("notifications.system"),
