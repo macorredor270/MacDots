@@ -24,7 +24,7 @@ Rectangle {
     Accessible.name: tooltip || popover
     Accessible.role: Accessible.Button
     color: mouse.pressed || active ? Colors.pressed : mouse.containsMouse ? Colors.hover : "transparent"
-    implicitHeight: Metrics.barHeight - 1
+    implicitHeight: Metrics.barHeight
     implicitWidth: row.implicitWidth + leftPadding + rightPadding
 
     Component.onDestruction: Popovers.unregister(root)

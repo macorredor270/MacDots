@@ -2,16 +2,15 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.theme
-import qs.widgets
 
-// Against the edges of the screen, so that a corner is enough to reach what is in it.
+// Written on the picture, and against the edges of the screen: a corner is enough to reach what is in it.
 PanelWindow {
     id: root
 
     required property var modelData
 
     WlrLayershell.namespace: "macdots-bar"
-    color: Colors.window
+    color: Colors.bar
     implicitHeight: Metrics.barHeight
     screen: modelData
 
@@ -35,9 +34,18 @@ PanelWindow {
         Media {}
     }
 
+    // Beside the clock, which stays centred while they come and go.
+    Indicators {
+        id: indicators
+
+        anchors.right: clock.left
+    }
+
     // Centred, but it gives way when a side grows into the middle.
     Clock {
-        x: Math.round(Math.max(leftSide.width, Math.min((parent.width - width) / 2, rightSide.x - width)))
+        id: clock
+
+        x: Math.round(Math.max(leftSide.width + indicators.width, Math.min((parent.width - width) / 2, rightSide.x - width)))
     }
 
     Row {
@@ -55,10 +63,5 @@ PanelWindow {
         Bell {}
 
         Gear {}
-    }
-
-    Separator {
-        anchors.bottom: parent.bottom
-        width: parent.width
     }
 }
