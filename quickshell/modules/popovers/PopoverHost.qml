@@ -22,7 +22,14 @@ PanelWindow {
             tray: "TrayMenu.qml"
         })
 
-    WlrLayershell.keyboardFocus: opened && (Popovers.deliberate || Popovers.pinned || Popovers.overCard) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    // Exclusive while the pointer is on the bar: hovering had already mapped it, and Hyprland gives no focus on demand after that.
+    WlrLayershell.keyboardFocus: {
+        if (!opened)
+            return WlrKeyboardFocus.None;
+        if (Popovers.deliberate && Popovers.overBar)
+            return WlrKeyboardFocus.Exclusive;
+        return Popovers.deliberate || Popovers.pinned || Popovers.overCard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None;
+    }
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "macdots-popover"
     color: "transparent"
