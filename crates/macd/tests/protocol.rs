@@ -52,3 +52,36 @@ fn answers_every_request_and_survives_bad_input() {
     // Those that need a file, a network or a service that this home does not have.
     assert_eq!(errors.count(), 13);
 }
+
+/// The bar and the settings have a daemon each, over the same file.
+#[test]
+fn two_daemons_saving_at_once_keep_both_changes() {
+    let home = env::temp_dir().join(format!("macd-two-{}", process::id()));
+    fs::create_dir_all(&home).unwrap();
+    let writers = ["gapsIn", "gapsOut"].map(|key| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_macd"))
+            .arg("--quiet")
+            .env_clear()
+            .env("HOME", &home)
+            .env("PATH", &home)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let mut input = String::new();
+        for value in 1..=20 {
+            input += &format!("{{\"type\":\"set_settings\",\"settings\":{{\"{key}\":{value}}}}}\n");
+        }
+        // Fits in the pipe, so both read it at the same time.
+        let mut stdin = child.stdin.take().unwrap();
+        stdin.write_all(input.as_bytes()).unwrap();
+        child
+    });
+    for mut writer in writers {
+        assert!(writer.wait().unwrap().success());
+    }
+    let saved = fs::read_to_string(home.join(".config/macdots/settings.json")).unwrap();
+    fs::remove_dir_all(&home).unwrap();
+    assert!(saved.contains("\"gapsIn\": 20"), "{saved}");
+    assert!(saved.contains("\"gapsOut\": 20"), "{saved}");
+}

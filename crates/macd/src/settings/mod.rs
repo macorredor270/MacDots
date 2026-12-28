@@ -1,4 +1,11 @@
-use std::{env, fs, io, path::Path, time::UNIX_EPOCH};
+use std::{
+    env,
+    fs::{self, File},
+    io,
+    path::Path,
+    sync::{Mutex, PoisonError},
+    time::UNIX_EPOCH,
+};
 
 use macdots_proto::{message::Event, paths, settings::Settings};
 use serde_json::{Map, Value};
@@ -13,8 +20,34 @@ const LANGUAGES: [&str; 12] = [
     "es", "en", "pt", "fr", "de", "it", "ru", "pl", "tr", "zh", "ja", "ko",
 ];
 
+/// The shell asks again when an application has saved something: the chat, which only runs with
+/// the bar, shows some of it.
 pub fn event() -> Event {
-    answer(load())
+    static SEEN: Mutex<Option<(Settings, Option<String>)>> = Mutex::new(None);
+    let settings = load();
+    if let Ok(settings) = &settings {
+        let face = face_address();
+        let mut seen = SEEN.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((before, old_face)) = seen.replace((settings.clone(), face.clone())) {
+            tell_chat(&before, settings);
+            if old_face != face {
+                chat::face_changed();
+            }
+        }
+    }
+    answer(settings)
+}
+
+/// Held from reading the file to writing it: the bar and an application may save at once.
+fn exclusive() -> Result<File, String> {
+    let dir = paths::config_dir().ok_or("HOME is not set")?;
+    let lock = || {
+        fs::create_dir_all(&dir)?;
+        let folder = File::open(&dir)?;
+        folder.lock()?;
+        Ok(folder)
+    };
+    lock().map_err(|error: io::Error| format!("{}: {error}", dir.display()))
 }
 
 fn answer(result: Result<Settings, String>) -> Event {
@@ -44,7 +77,12 @@ pub fn start() -> Result<(), String> {
 }
 
 pub fn set(patch: &Map<String, Value>) -> Event {
-    answer(load().and_then(|current| save(&current, merge(&current, patch)?)))
+    let change = || {
+        let _lock = exclusive()?;
+        let current = load()?;
+        save(&current, merge(&current, patch)?)
+    };
+    answer(change())
 }
 
 pub fn set_face(path: &str, x: f64, y: f64, side: f64) -> Event {
@@ -57,6 +95,7 @@ pub fn set_face(path: &str, x: f64, y: f64, side: f64) -> Event {
 
 pub fn reset(keys: &[String]) -> Event {
     let restore = || {
+        let _lock = exclusive()?;
         let current = load()?;
         let defaults = to_map(&Settings::default())?;
         let patch = keys
@@ -110,12 +149,14 @@ fn save(current: &Settings, mut next: Settings) -> Result<Settings, String> {
     if (next.idle_off_min, next.idle_lock_min) != (current.idle_off_min, current.idle_lock_min) {
         idle::apply(&next)?;
     }
-    if (next.community, &next.nick, &next.frase)
-        != (current.community, &current.nick, &current.frase)
-    {
+    tell_chat(current, &next);
+    Ok(next)
+}
+
+fn tell_chat(before: &Settings, now: &Settings) {
+    if (now.community, &now.nick, &now.frase) != (before.community, &before.nick, &before.frase) {
         chat::settings_changed();
     }
-    Ok(next)
 }
 
 /// Reads the 2.0 file or, until there is one, the 1.x file.
