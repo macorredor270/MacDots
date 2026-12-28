@@ -16,7 +16,7 @@ bind(mod .. " + R",        run("rofi -show run"))
 -- Bloqueo de MacDots; si falla, `mac` abre hyprlock.
 bind(mod .. " + L",            run("mac shell lock"))
 bind(mod .. " + SHIFT + V",    run("rofi-clipboard"))
-bind(mod .. " + period",       run("rofi -modi emoji -show emoji"))
+bind(mod .. " + period",       run("rofi -modi emoji -show emoji -emoji-format '{emoji}  {name}'"))
 bind(mod .. " + W",            run("mac app settings network"))
 bind(mod .. " + B",            run("mac app settings network"))
 bind(mod .. " + A",            run("mac app settings sound"))

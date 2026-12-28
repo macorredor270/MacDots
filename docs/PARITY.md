@@ -91,8 +91,8 @@ Hyprland dentro de otro, con el ratón y el teclado movidos por un programa y si
 | Poner el fondo al iniciar sesión y al conectar una pantalla | Hecho, al arrancar la interfaz | Sí |
 | Colores a partir del fondo: interfaz, borde y kitty | Hecho | 5 de 6 fondos iguales a 1.x; el otro, a 1/255 |
 | Terminal: colores, opacidad, letra y resumen al abrir con la M teñida (fija, sin animación) | Hecho | Ajustes > Terminal. Ventanas nuevas al instante con `kitty --single-instance` |
-| Colores en rofi y GTK | Hecho; un `gtk.css` propio no se toca. Las ventanas GTK abiertas cambian al reabrirse | Sí, con Nautilus, zenity y una ventana GTK 3 |
-| Rofi: apps de MacDots arriba del menú | Hecho; el buscador ya no lleva textos que traducir | Se abre; el tema y las entradas, a mano |
+| Colores en rofi (solo el acento) y GTK | Hecho; un `gtk.css` propio no se toca. Las ventanas GTK abiertas cambian al reabrirse | Sí, con Nautilus, zenity y una ventana GTK 3 |
+| Rofi: apps de MacDots arriba del menú | Hecho, con el diseño de la shell; el buscador ya no lleva textos que traducir | Sí, en un escritorio aparte: apps, ventanas, órdenes, portapapeles y emojis |
 | Menú de arranque: tema en GRUB, Limine, rEFInd y Syslinux; logo en las imágenes unificadas (systemd-boot no admite temas) | Limine, rEFInd, Syslinux y UKI nuevos en 2.0 | Los menús, arrancados en QEMU; falta ejecutar el instalador en un equipo con Limine o rEFInd |
 
 ## Bloqueo, tareas, bienvenida y asistente (fase 4)

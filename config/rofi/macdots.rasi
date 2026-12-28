@@ -1,107 +1,99 @@
+// The same sizes and colours as `quickshell/theme/`. A menu: neutral surface, and only what is chosen stands out.
 * {
-    surface:       #101014f0;
-    accent:        #5aa9e6;
+    accent: #ededed;
 }
 
-// Here and not below: `highlight` takes no variables, so macd writes it too.
-element-text {
-    highlight: bold #5aa9e6;
-}
-
-// Written by macd with the colours of the wallpaper.
+// Written by macd: `accent`, from the wallpaper.
 ?import "macdots-colors.rasi"
 
 * {
-    field:         #0000005c;
-    hover:         #ffffff12;
-    border-soft:   #ffffff17;
-    border-strong: #ffffff38;
-    text:          #ededed;
-    text-muted:    #a0a0a6;
-    text-faint:    #6c6c74;
+    raised:     #1c1c1e;
+    line:       #ffffff14;
+    control:    #ffffff14;
+    text:       #ededed;
+    text-muted: #a1a1a6;
 
-    font: "Inter 11.5";
+    font: "Inter 13px";
     background-color: transparent;
-    text-color: @text-muted;
+    text-color: @text;
     margin: 0;
     padding: 0;
     spacing: 0;
 }
 
 window {
+    // Only for the corners.
     transparency: "real";
     location: center;
     width: 600px;
-    padding: 12px;
-    background-color: @surface;
+    background-color: @raised;
     border: 1px solid;
-    border-color: @border-soft;
-    border-radius: 14px;
+    border-color: @line;
+    border-radius: 12px;
 }
 
 mainbox {
-    spacing: 10px;
-    children: [ "inputbar", "listview" ];
+    children: [ "inputbar", "message", "listview" ];
 }
 
 inputbar {
-    padding: 11px 14px;
+    padding: 16px;
     spacing: 12px;
-    background-color: @field;
-    border: 1px solid;
-    border-color: @border-soft;
-    border-radius: 9px;
-    children: [ "textbox-search", "entry", "num-filtered-rows" ];
+    children: [ "icon-search", "entry" ];
 }
 
-// Symbols instead of words: nothing to translate.
-textbox-search {
-    str: "";
+icon-search {
     expand: false;
-    font: "JetBrainsMono Nerd Font Propo 11.5";
-    text-color: @text-faint;
+    filename: "~/.local/share/macdots/quickshell/assets/icons/search.svg";
+    size: 16px;
+    // Centred over the icons of the list, which are 24 px.
+    padding: 0 4px;
+    vertical-align: 0.5;
+}
+
+// Not in this menu: for the themes of the user that import this one.
+textbox-search {
+    expand: false;
     vertical-align: 0.5;
 }
 
 entry {
-    text-color: @text;
+    font: "Inter 15px";
     cursor-color: @accent;
+    placeholder-color: @text-muted;
     vertical-align: 0.5;
 }
 
-num-filtered-rows {
-    expand: false;
-    text-color: @text-faint;
-    vertical-align: 0.5;
+message {
+    padding: 12px 16px;
+    border: 1px 0 0 0;
+    border-color: @line;
+}
+
+error-message {
+    padding: 16px;
 }
 
 listview {
+    padding: 8px;
+    border: 1px 0 0 0;
+    border-color: @line;
     columns: 1;
     lines: 8;
-    spacing: 2px;
     cycle: true;
     scrollbar: false;
-    // When it resizes itself, rofi leaves one row without drawing.
-    fixed-height: true;
+    fixed-height: false;
+    dynamic: false;
 }
 
 element {
-    padding: 9px 12px;
+    padding: 10px 8px;
     spacing: 12px;
-    border: 1px solid;
-    border-color: transparent;
-    border-radius: 9px;
-}
-
-element normal.active,
-element alternate.active {
-    text-color: @text;
+    border-radius: 6px;
 }
 
 element selected {
-    background-color: @hover;
-    text-color: @text;
-    border-color: @border-strong;
+    background-color: @control;
 }
 
 element-icon {
@@ -110,6 +102,6 @@ element-icon {
 }
 
 element-text {
-    text-color: inherit;
+    highlight: bold;
     vertical-align: 0.5;
 }

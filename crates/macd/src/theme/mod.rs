@@ -99,12 +99,7 @@ fn action(palette: &Palette) -> (String, &'static str) {
 
 fn rofi(palette: &Palette) -> String {
     let (accent, _) = action(palette);
-    let surface = palette::hex(palette.surface);
-    // f0: the 94 % of the windows of the shell.
-    format!(
-        "{HEADER}* {{\n    surface: {surface}f0;\n    accent: {accent};\n}}\n\
-         element-text {{\n    highlight: bold {accent};\n}}\n"
-    )
+    format!("{HEADER}* {{\n    accent: {accent};\n}}\n")
 }
 
 /// The names that adw-gtk3 and libadwaita share. The rest derive from these.

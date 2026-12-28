@@ -25,7 +25,8 @@ pub fn clipboard() -> Result<(), String> {
     if lineas.is_empty() {
         return Ok(());
     }
-    let sel = match util::rofi_dmenu("clipboard", &lineas, &[]) {
+    // The first column is the number that `cliphist decode` needs, of no use to a person.
+    let sel = match util::rofi_dmenu("clipboard", &lineas, &["-display-columns", "2"]) {
         Some(s) => s,
         None => return Ok(()),
     };
