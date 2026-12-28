@@ -49,7 +49,7 @@ ColumnLayout {
             Chat.editing = last;
     }
 
-    spacing: Metrics.space1
+    spacing: 0
 
     Connections {
         function onEditingChanged(): void {
@@ -82,15 +82,25 @@ ColumnLayout {
 
     Label {
         Layout.fillWidth: true
+        Layout.leftMargin: Metrics.space4
+        Layout.preferredHeight: Metrics.space6
+        Layout.rightMargin: Metrics.space4
         color: Chat.notice && Chat.failed ? Colors.critical : Colors.textMuted
         elide: Text.ElideMiddle
         font.pixelSize: Typography.small
         // Always there, so that the messages do not jump.
-        text: root.hint() || " "
+        text: root.hint()
+    }
+
+    Separator {
+        Layout.fillWidth: true
     }
 
     RowLayout {
-        spacing: Metrics.space2
+        Layout.leftMargin: Metrics.space4
+        Layout.rightMargin: Metrics.space3
+        Layout.topMargin: Metrics.space2
+        spacing: Metrics.space3
         visible: Chat.editing !== null
 
         Icon {
@@ -112,112 +122,105 @@ ColumnLayout {
         }
     }
 
-    Rectangle {
-        Layout.fillWidth: true
-        border.color: input.activeFocus ? Colors.accent : Colors.line
-        color: Colors.control
-        implicitHeight: scroll.Layout.preferredHeight + Metrics.space2 * 2
-        opacity: Chat.connected ? 1 : 0.6
-        radius: Metrics.radiusMenu
+    RowLayout {
+        Layout.leftMargin: Metrics.space3
+        Layout.rightMargin: Metrics.space3
+        spacing: Metrics.space2
 
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: Metrics.space2
-            anchors.rightMargin: Metrics.space2
-            spacing: Metrics.space2
+        IconButton {
+            Layout.alignment: Qt.AlignBottom
+            Layout.bottomMargin: Metrics.space3
+            enabled: Chat.connected
+            icon: "attach"
+            label: I18n.tr("chat.attach")
 
-            IconButton {
-                Layout.alignment: Qt.AlignBottom
-                Layout.bottomMargin: 6
-                enabled: Chat.connected
-                icon: "attach"
-                label: I18n.tr("chat.attach")
+            onClicked: Files.choose(I18n.tr("chat.attach.choose"), [], path => Chat.sendFile(path))
+        }
 
-                onClicked: Files.choose(I18n.tr("chat.attach.choose"), [], path => Chat.sendFile(path))
-            }
+        Flickable {
+            id: scroll
 
-            Flickable {
-                id: scroll
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(input.height, 160)
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
+            contentHeight: input.height
 
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(input.height, 130)
-                boundsBehavior: Flickable.StopAtBounds
-                clip: true
-                contentHeight: input.height
+            TextEdit {
+                id: input
 
-                TextEdit {
-                    id: input
+                Accessible.name: hint.text
+                Accessible.role: Accessible.EditableText
+                bottomPadding: Metrics.space4
+                color: Colors.text
+                font.family: Typography.family
+                font.pixelSize: Typography.body
+                selectByMouse: true
+                selectionColor: Colors.accent
+                textFormat: TextEdit.PlainText
+                topPadding: Metrics.space4
+                width: scroll.width
+                wrapMode: TextEdit.Wrap
 
-                    Accessible.name: hint.text
-                    Accessible.role: Accessible.EditableText
-                    bottomPadding: 5
-                    color: Colors.text
-                    font.family: Typography.family
-                    font.pixelSize: Typography.body
-                    selectByMouse: true
-                    selectionColor: Colors.accent
-                    textFormat: TextEdit.PlainText
-                    topPadding: 5
-                    width: scroll.width
-                    wrapMode: TextEdit.Wrap
-
-                    Keys.onPressed: event => {
-                        const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
-                        // Inside a block of code it starts another line.
-                        const code = (text.slice(0, cursorPosition).match(/^```/gm)?.length ?? 0) % 2 === 1;
-                        if (enter && !code && !(event.modifiers & Qt.ShiftModifier)) {
-                            event.accepted = true;
-                            root.submit();
-                        } else if (event.key === Qt.Key_Up && !length) {
-                            event.accepted = true;
-                            root.editLast();
-                        } else if (event.matches(StandardKey.Paste) && Chat.connected) {
-                            // Files are copied as text too: the daemon looks at what they are.
-                            const copied = Quickshell.clipboardText;
-                            if (copied && !/^(file:\/\/|\/)/.test(copied))
-                                return;
-                            event.accepted = true;
-                            Chat.paste();
-                        }
-                    }
-                    onCursorRectangleChanged: {
-                        if (cursorRectangle.y < scroll.contentY)
-                            scroll.contentY = cursorRectangle.y;
-                        else if (cursorRectangle.y + cursorRectangle.height > scroll.contentY + scroll.height)
-                            scroll.contentY = cursorRectangle.y + cursorRectangle.height - scroll.height;
-                    }
-                    onTextChanged: {
-                        if (length && !Chat.editing)
-                            Chat.tellTyping();
-                    }
-
-                    Label {
-                        id: hint
-
-                        anchors.verticalCenter: parent.verticalCenter
-                        color: Colors.textMuted
-                        text: I18n.tr(Chat.editing ? "chat.edit.hint" : "chat.write")
-                        visible: !input.length
+                // Without this, Tab writes a tab and the keyboard never leaves.
+                Keys.onBacktabPressed: nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason)
+                Keys.onPressed: event => {
+                    const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
+                    // Inside a block of code it starts another line.
+                    const code = (text.slice(0, cursorPosition).match(/^```/gm)?.length ?? 0) % 2 === 1;
+                    if (enter && !code && !(event.modifiers & Qt.ShiftModifier)) {
+                        event.accepted = true;
+                        root.submit();
+                    } else if (event.key === Qt.Key_Up && !length) {
+                        event.accepted = true;
+                        root.editLast();
+                    } else if (event.matches(StandardKey.Paste) && Chat.connected) {
+                        // Files are copied as text too: the daemon looks at what they are.
+                        const copied = Quickshell.clipboardText;
+                        if (copied && !/^(file:\/\/|\/)/.test(copied))
+                            return;
+                        event.accepted = true;
+                        Chat.paste();
                     }
                 }
-            }
+                Keys.onTabPressed: nextItemInFocusChain().forceActiveFocus(Qt.TabFocusReason)
+                onCursorRectangleChanged: {
+                    if (cursorRectangle.y < scroll.contentY)
+                        scroll.contentY = cursorRectangle.y;
+                    else if (cursorRectangle.y + cursorRectangle.height > scroll.contentY + scroll.height)
+                        scroll.contentY = cursorRectangle.y + cursorRectangle.height - scroll.height;
+                }
+                onTextChanged: {
+                    if (length && !Chat.editing)
+                        Chat.tellTyping();
+                }
 
-            Label {
-                color: root.spare < 0 ? Colors.critical : Colors.textMuted
-                font.pixelSize: Typography.small
-                text: root.spare
-                visible: root.spare < 200
-            }
+                Label {
+                    id: hint
 
-            IconButton {
-                Layout.alignment: Qt.AlignBottom
-                Layout.bottomMargin: 6
-                enabled: Chat.connected && input.text.trim() !== "" && root.spare >= 0
-                icon: Chat.editing ? "check" : "send"
-                label: I18n.tr(Chat.editing ? "chat.edit.save" : "chat.send")
-
-                onClicked: root.submit()
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: Colors.textMuted
+                    text: I18n.tr(Chat.editing ? "chat.edit.hint" : "chat.write")
+                    visible: !input.length
+                }
             }
+        }
+
+        Label {
+            color: root.spare < 0 ? Colors.critical : Colors.textMuted
+            font.pixelSize: Typography.small
+            text: root.spare
+            visible: root.spare < 200
+        }
+
+        IconButton {
+            Layout.alignment: Qt.AlignBottom
+            Layout.bottomMargin: Metrics.space3
+            enabled: Chat.connected && input.text.trim() !== "" && root.spare >= 0
+            icon: Chat.editing ? "check" : "send"
+            label: I18n.tr(Chat.editing ? "chat.edit.save" : "chat.send")
+
+            onClicked: root.submit()
         }
     }
 }

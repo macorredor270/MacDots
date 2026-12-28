@@ -1,35 +1,88 @@
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import qs.services
 import qs.theme
 import qs.widgets
 
-// A normal window, not a layer: it can be moved, made larger and files can be dropped on it.
+// Conversations and, next to them, the one that is open. It lives in the bar, which has the messages.
 LazyLoader {
     active: Chat.shown
 
-    FloatingWindow {
+    HeaderWindow {
         id: window
+
+        readonly property string conversation: Chat.conversation
+        readonly property bool locked: Chat.info.status === "locked"
+        // Said again when the list changes; one that expires is noticed on the next change.
+        readonly property bool muted: Chat.info.mutes[conversation] !== undefined && Chat.muted(conversation)
+
+        function state(): string {
+            if (!Chat.connected)
+                return I18n.tr(`chat.status.${Chat.info.status}`);
+            if (!conversation)
+                return I18n.tr("chat.count", Chat.info.online.length);
+            return I18n.tr(Chat.writers(conversation).length ? "chat.typing" : Chat.info.online.includes(conversation) ? "chat.here" : "chat.away");
+        }
 
         function back(): void {
             if (Chat.editing)
                 Chat.editing = null;
             else if (fullscreen)
                 fullscreen = false;
-            else if (Chat.panel)
-                Chat.panel = null;
             else
+                Chat.panel = null;
+        }
+
+        heading: locked ? title : Chat.name(conversation)
+        preferred: Qt.size(1040, 680)
+        subtitle: locked ? "" : state()
+        title: I18n.tr("chat.title")
+
+        leading: Field {
+            id: search
+
+            placeholder: I18n.tr("common.search")
+            visible: !window.locked
+            // As wide as the list below.
+            width: sidebar.width - Metrics.space2 * 2
+
+            Keys.onDownPressed: sidebar.focusFirst()
+            onAccepted: sidebar.focusFirst()
+            onCancelled: {
+                text = "";
+                composer.focusInput();
+            }
+        }
+        trailing: [
+            IconButton {
+                icon: window.muted ? "bell-off" : "bell"
+                label: I18n.tr(window.muted ? "chat.unmute" : "chat.mute.this")
+                visible: !window.locked
+
+                onClicked: Chat.mute(window.conversation, window.muted ? null : 0)
+            },
+            IconButton {
+                active: Chat.panel !== null
+                icon: "panel"
+                label: I18n.tr("chat.info")
+                visible: !window.locked
+
+                onClicked: Chat.panel = Chat.panel ? null : {
+                    uid: window.conversation
+                }
+            }
+        ]
+
+        onVisibleChanged: {
+            if (!visible)
                 Chat.close();
         }
 
-        color: Colors.window
-        implicitHeight: 680
-        implicitWidth: 1040
-        minimumSize: Qt.size(720, 420)
-        title: "MacDots Chat"
+        Shortcut {
+            sequences: [StandardKey.Find]
 
-        onClosed: Chat.close()
+            onActivated: search.focusInput()
+        }
 
         FocusScope {
             id: content
@@ -54,73 +107,58 @@ LazyLoader {
                 value: content.Window.active
             }
 
-            RowLayout {
-                anchors.fill: parent
-                spacing: 0
-
-                Sidebar {
-                    Layout.fillHeight: true
-                    Layout.margins: Metrics.space3
-                    Layout.maximumWidth: 260
-                    Layout.minimumWidth: 260
+            Item {
+                anchors {
+                    bottom: parent.bottom
+                    left: sidebar.right
+                    right: panel.visible ? panel.left : parent.right
+                    top: parent.top
                 }
 
-                Rectangle {
-                    Layout.fillHeight: true
-                    Layout.preferredWidth: 1
-                    color: Colors.line
+                ServiceBanner {
+                    id: banner
+
+                    height: visible ? implicitHeight : 0
+                    width: parent.width
                 }
 
-                ColumnLayout {
-                    Layout.margins: Metrics.space3
-                    spacing: Metrics.space2
-
-                    Header {
-                        Layout.fillWidth: true
-                        fullscreen: window.fullscreen
-
-                        onFullscreenToggled: window.fullscreen = !window.fullscreen
-                    }
-
-                    Separator {
-                        Layout.fillWidth: true
-                    }
-
-                    ServiceBanner {
-                        Layout.fillWidth: true
-                    }
-
-                    MessageList {
-                        Layout.fillHeight: true
-                        Layout.fillWidth: true
-                    }
-
-                    Composer {
-                        id: composer
-
-                        Layout.fillWidth: true
+                MessageList {
+                    anchors {
+                        bottom: composer.top
+                        left: parent.left
+                        right: parent.right
+                        top: banner.bottom
                     }
                 }
 
-                Rectangle {
-                    Layout.fillHeight: true
-                    Layout.preferredWidth: 1
-                    color: Colors.line
-                    visible: Chat.panel !== null
-                }
+                Composer {
+                    id: composer
 
-                InfoPanel {
-                    Layout.fillHeight: true
-                    Layout.margins: Metrics.space3
-                    Layout.maximumWidth: 230
-                    Layout.minimumWidth: 230
-                    visible: Chat.panel !== null
+                    anchors.bottom: parent.bottom
+                    width: parent.width
                 }
+            }
+
+            Sidebar {
+                id: sidebar
+
+                height: parent.height
+                wanted: search.text.trim().toLowerCase()
+                width: 260
+            }
+
+            InfoPanel {
+                id: panel
+
+                anchors.right: parent.right
+                height: parent.height
+                visible: Chat.panel !== null
+                width: 260
             }
 
             Unlock {
                 anchors.fill: parent
-                visible: Chat.info.status === "locked"
+                visible: window.locked
             }
 
             DropArea {
@@ -141,22 +179,16 @@ LazyLoader {
 
                 Rectangle {
                     anchors.fill: parent
-                    color: Colors.scrim
+                    border.color: Colors.accent
+                    border.width: 2
+                    color: Colors.window
                     visible: drop.containsDrag
 
-                    ColumnLayout {
+                    Label {
                         anchors.centerIn: parent
-                        spacing: Metrics.space3
-
-                        Icon {
-                            Layout.alignment: Qt.AlignHCenter
-                            name: "attach"
-                            size: 40
-                        }
-
-                        Label {
-                            text: I18n.tr("chat.drop")
-                        }
+                        font.pixelSize: Typography.title
+                        font.weight: Font.DemiBold
+                        text: I18n.tr("chat.drop")
                     }
                 }
             }

@@ -1,5 +1,6 @@
 pragma Singleton
 import Quickshell
+import Quickshell.Wayland
 
 // Large windows of the shell: only one at a time, on the screen in use.
 Singleton {
@@ -41,6 +42,8 @@ Singleton {
         Popovers.close();
         close();
         Chat.open(conversation);
+        // If it was already open, somewhere else.
+        ToplevelManager.toplevels.values.find(window => window.title === I18n.tr("chat.title") && window.appId.startsWith("dev.macorredor.MacDots"))?.activate();
     }
 
     // Those that are an application of their own.

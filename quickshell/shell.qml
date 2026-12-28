@@ -1,3 +1,4 @@
+//@ pragma AppId dev.macorredor.MacDots.Chat
 import QtQuick
 import Quickshell
 import Quickshell.Io

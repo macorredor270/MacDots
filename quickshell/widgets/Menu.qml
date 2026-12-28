@@ -30,7 +30,7 @@ T.Popup {
         focus: true
 
         // From here on the rows pass it to each other.
-        Keys.onDownPressed: column.children.find(row => row.activeFocusOnTab)?.forceActiveFocus(Qt.TabFocusReason)
+        Keys.onDownPressed: column.children.find(row => row.visible && row.activeFocusOnTab)?.forceActiveFocus(Qt.TabFocusReason)
 
         Column {
             id: column

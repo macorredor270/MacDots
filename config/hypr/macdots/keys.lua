@@ -21,7 +21,7 @@ bind(mod .. " + W",            run("mac app settings network"))
 bind(mod .. " + B",            run("mac app settings network"))
 bind(mod .. " + A",            run("mac app settings sound"))
 bind(mod .. " + N",            run("mac shell call popovers toggle notifications"))
-bind(mod .. " + M",            run("mac shell call windows toggle chat"))
+bind(mod .. " + M",            run("mac app chat"))
 bind(mod .. " + Escape",       run("mac app settings session"))
 bind("CTRL + SHIFT + Escape",  run("mac app tasks"))
 

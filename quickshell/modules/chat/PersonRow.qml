@@ -23,22 +23,25 @@ Rectangle {
     Accessible.onPressAction: clicked()
     activeFocusOnTab: true
     border.color: activeFocus ? Colors.accent : "transparent"
-    color: mouse.pressed ? Colors.pressed : mouse.containsMouse || selected ? Colors.hover : "transparent"
-    implicitHeight: detail ? 50 : 40
+    border.width: 2
+    color: mouse.pressed || selected ? Colors.control : mouse.containsMouse ? Colors.hover : "transparent"
+    implicitHeight: detail ? 52 : 40
     radius: Metrics.radiusControl
 
+    Keys.onDownPressed: nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason)
     Keys.onReturnPressed: clicked()
     Keys.onSpacePressed: clicked()
+    Keys.onUpPressed: nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason)
 
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: Metrics.space2
         anchors.rightMargin: Metrics.space2
-        spacing: Metrics.space2 + 2
+        spacing: Metrics.space3
 
         ChatAvatar {
             online: root.online
-            size: root.detail ? 34 : 28
+            size: root.detail ? 32 : 28
             uid: root.uid
         }
 
@@ -48,7 +51,7 @@ Rectangle {
 
             Label {
                 Layout.fillWidth: true
-                font.weight: root.detail ? Font.DemiBold : Font.Normal
+                font.weight: root.unread ? Font.DemiBold : Font.Normal
                 text: Chat.name(root.uid)
             }
 

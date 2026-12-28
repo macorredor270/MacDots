@@ -29,22 +29,38 @@ Item {
 
         property bool atEnd: true
 
+        activeFocusOnTab: count > 0
         anchors.fill: parent
         boundsBehavior: Flickable.StopAtBounds
         clip: true
+        currentIndex: -1
         verticalLayoutDirection: ListView.BottomToTop
 
         delegate: MessageRow {
+            required property int index
             required property var modelData
 
+            current: menu.visible ? menu.message?.number === message.number : ListView.isCurrentItem
             entry: modelData
             width: list.width
+
+            onAsked: place => menu.show(this, place)
         }
         model: ScriptModel {
             objectProp: "number"
             values: root.entries
         }
 
+        // With the keyboard, the newest one first.
+        Keys.onDownPressed: decrementCurrentIndex()
+        Keys.onMenuPressed: currentItem?.ask()
+        Keys.onReturnPressed: currentItem?.ask()
+        Keys.onSpacePressed: currentItem?.ask()
+        Keys.onUpPressed: incrementCurrentIndex()
+        onActiveFocusChanged: {
+            if (!menu.visible)
+                currentIndex = activeFocus ? 0 : -1;
+        }
         onContentYChanged: {
             if (moving)
                 atEnd = atYEnd;
@@ -53,6 +69,10 @@ Item {
             if (atEnd)
                 Qt.callLater(positionViewAtBeginning);
         }
+    }
+
+    ScrollMark {
+        view: list
     }
 
     Connections {
@@ -64,16 +84,53 @@ Item {
         target: Chat
     }
 
+    Menu {
+        id: menu
+
+        property var message: null
+        readonly property var actions: !message ? [] : [["chat.copy", message.text !== "", () => Quickshell.clipboardText = message.text], ["chat.edit", Chat.canEdit(message), () => Chat.editing = message], ["common.open", message.file && Chat.canOpen(message), () => Chat.download(message, true)], ["chat.download", !!message.file, () => Chat.download(message, false)], ["chat.report", message.from !== Chat.me && message.to === "", () => Chat.report(message.number)]].filter(action => action[1])
+
+        function show(row: Item, place: point): void {
+            message = row.message;
+            openAt(row.mapToItem(root, place.x, place.y));
+        }
+
+        width: 200
+
+        onClosed: {
+            if (!list.activeFocus)
+                list.currentIndex = -1;
+        }
+
+        Repeater {
+            model: menu.actions
+
+            ListRow {
+                required property var modelData
+
+                markable: false
+                text: I18n.tr(modelData[0])
+                width: parent?.width ?? 0
+
+                onClicked: {
+                    const act = modelData[2];
+                    menu.close();
+                    act();
+                }
+            }
+        }
+    }
+
     Rectangle {
         anchors.bottom: parent.bottom
-        anchors.margins: Metrics.space2
+        anchors.margins: Metrics.space4
         anchors.right: parent.right
         border.color: Colors.line
-        color: Colors.window
+        color: Colors.raised
         height: width
-        radius: width / 2
+        radius: Metrics.radiusControl
         visible: !list.atEnd
-        width: 32
+        width: Metrics.control
 
         IconButton {
             anchors.centerIn: parent
@@ -87,37 +144,36 @@ Item {
         }
     }
 
+    // Where the first message will be.
     ColumnLayout {
-        anchors.centerIn: parent
-        spacing: Metrics.space3
+        spacing: Metrics.space1
         visible: list.count === 0
-        width: Math.min(380, parent.width - Metrics.space4 * 2)
 
-        Icon {
-            Layout.alignment: Qt.AlignHCenter
-            name: "chat"
-            opacity: 0.5
-            size: 32
+        anchors {
+            bottom: parent.bottom
+            left: parent.left
+            margins: Metrics.space4
+            right: parent.right
         }
 
         Label {
             Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            text: I18n.tr(Chat.enabled ? Chat.connected ? "chat.empty" : `chat.status.${Chat.info.status}` : "chat.disabled")
+            font.pixelSize: Typography.title
+            font.weight: Font.DemiBold
+            text: I18n.tr(!Chat.enabled ? "chat.disabled" : Chat.connected || Chat.broken ? "chat.empty" : `chat.status.${Chat.info.status}`)
             wrapMode: Text.Wrap
         }
 
         Label {
             Layout.fillWidth: true
+            Layout.maximumWidth: 480
             color: Colors.textMuted
-            font.pixelSize: Typography.small
-            horizontalAlignment: Text.AlignHCenter
             text: Chat.enabled ? I18n.tr(Chat.conversation ? "chat.encrypted" : "chat.public") : I18n.tr("chat.rules.accept")
             wrapMode: Text.Wrap
         }
 
         TextButton {
-            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: Metrics.space2
             primary: true
             text: I18n.tr("chat.enable")
             visible: !Chat.enabled

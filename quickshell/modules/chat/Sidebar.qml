@@ -1,16 +1,15 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import qs.services
 import qs.theme
 import qs.widgets
 
 // Conversations, and who else is there.
-ColumnLayout {
+Rectangle {
     id: root
 
-    readonly property string wanted: search.text.trim().toLowerCase()
+    required property string wanted
     readonly property var conversations: Chat.latest.filter(entry => matches(entry.uid))
     readonly property var others: {
         const known = Chat.latest.map(entry => entry.uid);
@@ -30,25 +29,24 @@ ColumnLayout {
         return mine ? Chat.preview(message) : `${Chat.people[message.from]?.nick ?? "anon"}: ${Chat.preview(message)}`;
     }
 
-    spacing: Metrics.space2
-
-    Field {
-        id: search
-
-        Layout.fillWidth: true
-        placeholder: I18n.tr("common.search")
-
-        onCancelled: text = ""
+    function focusFirst(): void {
+        (list.itemAtIndex(0) ?? footer.children.find(row => row.visible && row.activeFocusOnTab))?.forceActiveFocus(Qt.TabFocusReason);
     }
+
+    property Item footer: null
+
+    color: Colors.sidebar
 
     ListView {
         id: list
 
-        Layout.fillHeight: true
-        Layout.fillWidth: true
+        anchors.bottom: line.top
+        anchors.left: parent.left
+        anchors.margins: Metrics.space2
+        anchors.right: parent.right
+        anchors.top: parent.top
         boundsBehavior: Flickable.StopAtBounds
         clip: true
-        spacing: 2
 
         delegate: PersonRow {
             required property var modelData
@@ -65,13 +63,15 @@ ColumnLayout {
         footer: Column {
             width: list.width
 
+            Component.onCompleted: root.footer = this
+
             Label {
                 bottomPadding: Metrics.space1
                 color: Colors.textMuted
                 font.pixelSize: Typography.small
                 leftPadding: Metrics.space2
-                text: I18n.tr("chat.online", root.others.length)
-                topPadding: Metrics.space3
+                text: root.wanted ? I18n.tr("chat.people") : I18n.tr("chat.count", root.others.length)
+                topPadding: Metrics.space4
                 visible: root.others.length > 0
             }
 
@@ -99,20 +99,39 @@ ColumnLayout {
     }
 
     Separator {
-        Layout.fillWidth: true
+        id: line
+
+        anchors.bottom: me.top
+        anchors.bottomMargin: Metrics.space1
+        visible: me.visible
+        width: parent.width
     }
 
-    RowLayout {
-        spacing: Metrics.space2
+    PersonRow {
+        id: me
+
+        detail: I18n.tr(Chat.connected ? "chat.here" : "chat.away")
+        uid: Chat.me
         visible: Chat.me !== ""
 
-        PersonRow {
-            Layout.fillWidth: true
-            uid: Chat.me
-
-            onClicked: Chat.panel = {
-                uid
-            }
+        onClicked: Chat.panel = {
+            uid
         }
+
+        anchors {
+            bottom: parent.bottom
+            left: parent.left
+            leftMargin: Metrics.space2
+            right: parent.right
+            rightMargin: Metrics.space2
+            bottomMargin: Metrics.space1
+        }
+    }
+
+    Rectangle {
+        anchors.right: parent.right
+        color: Colors.line
+        height: parent.height
+        width: 1
     }
 }

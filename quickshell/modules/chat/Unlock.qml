@@ -62,7 +62,6 @@ Rectangle {
             secret: true
 
             onAccepted: root.submit()
-            onCancelled: Chat.close()
         }
 
         Label {

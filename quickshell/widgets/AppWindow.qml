@@ -3,19 +3,12 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import qs.services
-import qs.theme
 
-// The window of an application: its header and, below, what each one draws.
-FloatingWindow {
+// The window of an application, whose process lives as long as it does.
+HeaderWindow {
     id: root
 
-    default property alias content: body.data
-    // What each one puts in the header, at each side of the title.
-    property alias leading: start.data
-    property alias trailing: end.data
     required property string appId
-    // On a small screen it opens smaller, never under the bar.
-    required property size preferred
 
     // Closed in the middle of something: the process stays until it ends.
     property bool busy
@@ -26,18 +19,6 @@ FloatingWindow {
     signal asked(page: string)
     // Last chance to save: the process ends a moment later.
     signal leaving
-
-    function leave(): void {
-        visible = false;
-    }
-
-    color: Colors.window
-    minimumSize: Qt.size(Math.min(720, preferred.width), 480)
-
-    Component.onCompleted: {
-        implicitWidth = Math.min(preferred.width, Screens.focused.width - Metrics.space6 * 2);
-        implicitHeight = Math.min(preferred.height, Screens.focused.height - Metrics.barHeight - Metrics.space6 * 2);
-    }
 
     // Another application may have changed the language or the colours meanwhile.
     onFrontChanged: {
@@ -85,105 +66,5 @@ FloatingWindow {
         }
 
         target: "app"
-    }
-
-    Shortcut {
-        sequences: ["Ctrl+W"]
-
-        onActivated: root.leave()
-    }
-
-    FocusScope {
-        id: body
-
-        focus: true
-
-        anchors {
-            bottom: parent.bottom
-            left: parent.left
-            right: parent.right
-            top: header.bottom
-        }
-    }
-    // After the body, so that Tab begins in it.
-    Rectangle {
-        id: header
-
-        color: Colors.sidebar
-        height: Metrics.header
-        width: parent.width
-
-        // Under the controls, which keep their own clicks.
-        Item {
-            anchors.fill: parent
-
-            TapHandler {
-                onDoubleTapped: root.maximized = !root.maximized
-            }
-
-            DragHandler {
-                target: null
-
-                onActiveChanged: {
-                    if (active)
-                        root.startSystemMove();
-                }
-            }
-        }
-
-        Row {
-            id: start
-
-            spacing: Metrics.space2
-
-            anchors {
-                left: parent.left
-                leftMargin: Metrics.space2
-                verticalCenter: parent.verticalCenter
-            }
-        }
-
-        Label {
-            // In the centre of the window while it fits between the controls.
-            readonly property real from: start.width > 0 ? start.x + start.width + Metrics.space3 : Metrics.space3
-            readonly property real to: actions.x - Metrics.space3
-
-            font.weight: Font.DemiBold
-            text: root.title
-            width: Math.min(implicitWidth, to - from)
-            x: Math.round(Math.max(from, Math.min(to - width, (parent.width - width) / 2)))
-
-            anchors.verticalCenter: parent.verticalCenter
-        }
-
-        Row {
-            id: actions
-
-            spacing: Metrics.space2
-
-            anchors {
-                right: parent.right
-                rightMargin: Metrics.space2
-                verticalCenter: parent.verticalCenter
-            }
-
-            Row {
-                id: end
-
-                spacing: Metrics.space2
-            }
-
-            IconButton {
-                icon: "close"
-                label: I18n.tr("common.close")
-
-                onClicked: root.leave()
-            }
-        }
-
-        Separator {
-            anchors.bottom: parent.bottom
-            width: parent.width
-        }
     }
 }
