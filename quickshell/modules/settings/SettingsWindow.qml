@@ -67,7 +67,14 @@ AppWindow {
             }
         ]]
     readonly property list<string> pages: [].concat(...groups).map(page => page.id)
-    property string page: pages.includes(Quickshell.env("MACDOTS_PAGE")) ? Quickshell.env("MACDOTS_PAGE") : pages[0]
+    property string initialPage: ""
+    property string page: pages.includes(initialPage) ? initialPage : pages.includes(Quickshell.env("MACDOTS_PAGE")) ? Quickshell.env("MACDOTS_PAGE") : pages[0]
+
+    // The row of the page on show, and which way it was reached.
+    property Item marked
+    property int place: pages.indexOf(page)
+    property int way: 1
+    property int last
 
     // The page changes with the arrows, and the keyboard goes with it.
     property bool walking
@@ -104,12 +111,17 @@ AppWindow {
     preferred: Qt.size(920, 640)
     title: I18n.tr("settings.title")
 
+    onPlaceChanged: {
+        way = place < last ? -1 : 1;
+        last = place;
+    }
     onAsked: page => {
         if (pages.includes(page))
             root.page = page;
     }
     onLeaving: {
-        content.source = "";
+        if (!hosted)
+            content.source = "";
         if (Displays.previous)
             Displays.revert();
     }
@@ -153,6 +165,15 @@ AppWindow {
                 contentHeight: names.height + Metrics.space3 * 2
                 interactive: contentHeight > height
 
+                Highlight {
+                    across: names.width
+                    extent: root.marked?.height ?? 0
+                    place: names.y + (root.marked?.parent.y ?? 0) + (root.marked?.y ?? 0)
+                    shift: names.x
+                    vertical: true
+                    visible: root.marked !== null
+                }
+
                 Column {
                     id: names
 
@@ -180,13 +201,20 @@ AppWindow {
                                     // One stop for all of them; the arrows go through the pages.
                                     Keys.forwardTo: [keys]
                                     activeFocusOnTab: selected || activeFocus
+                                    backdrop: false
                                     icon: modelData.icon
                                     selected: root.page === modelData.id
                                     text: I18n.tr(`settings.${modelData.id}`)
                                     width: group.width
 
                                     onClicked: root.page = modelData.id
+                                    Component.onCompleted: {
+                                        if (selected)
+                                            root.marked = this;
+                                    }
                                     onSelectedChanged: {
+                                        if (selected)
+                                            root.marked = this;
                                         if (selected && root.walking)
                                             forceActiveFocus(Qt.TabFocusReason);
                                     }
@@ -219,9 +247,11 @@ AppWindow {
                 top: parent.top
             }
 
-            Loader {
+            Stage {
                 id: content
 
+                asynchronous: true
+                way: root.way
                 source: Qt.resolvedUrl(`${root.page[0].toUpperCase()}${root.page.slice(1)}Page.qml`)
                 width: Math.min(600, scroll.width - Metrics.space6 * 2)
                 x: Math.round((scroll.width - width) / 2)

@@ -5,13 +5,18 @@ import Quickshell.Io
 import qs.modules.bar
 import qs.modules.chat
 import qs.modules.desktop
+import qs.modules.help
 import qs.modules.home
 import qs.modules.notifications
 import qs.modules.osd
 import qs.modules.passwords
 import qs.modules.photo
 import qs.modules.popovers
+import qs.modules.settings
 import qs.modules.setup
+import qs.modules.taskmanager
+import qs.modules.tour
+import qs.modules.wallpapers
 import qs.services
 
 ShellRoot {
@@ -53,6 +58,43 @@ ShellRoot {
 
     SetupWindow {}
 
+    TourWindow {}
+
+    LazyLoader {
+        active: Boolean(Windows.openWindows.settings)
+
+        SettingsWindow {
+            initialPage: Windows.pages.settings ?? ""
+            windowKey: "settings"
+        }
+    }
+
+    LazyLoader {
+        active: Boolean(Windows.openWindows.help)
+
+        HelpWindow {
+            initialPage: Windows.pages.help ?? ""
+            windowKey: "help"
+        }
+    }
+
+    LazyLoader {
+        active: Boolean(Windows.openWindows.tasks)
+
+        TasksWindow {
+            initialPage: Windows.pages.tasks ?? ""
+            windowKey: "tasks"
+        }
+    }
+
+    LazyLoader {
+        active: Boolean(Windows.openWindows.wallpapers)
+
+        WallpapersWindow {
+            windowKey: "wallpapers"
+        }
+    }
+
     Polkit {}
 
     Askpass {}
@@ -82,6 +124,11 @@ ShellRoot {
         // For the application menu: a second click must not close it.
         function open(name: string): void {
             Windows.show(name);
+        }
+
+        // Fast in-shell opening for hosted apps (`mac app <name> [page]`).
+        function openPage(name: string, page: string): void {
+            Windows.openInShell(name, page);
         }
 
         target: "windows"
@@ -152,6 +199,20 @@ ShellRoot {
         }
 
         target: "sound"
+    }
+
+    IpcHandler {
+        function tab(name: string): void {
+            if (["calendar", "timer", "stopwatch", "alarms"].includes(name))
+                ClockTools.activeTab = name;
+            Popovers.toggleOn("calendar", Screens.focused);
+        }
+
+        function startTimer(seconds: int, label: string): void {
+            ClockTools.startTimer(seconds, label);
+        }
+
+        target: "clock"
     }
 
     IpcHandler {

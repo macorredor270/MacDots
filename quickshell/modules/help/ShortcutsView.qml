@@ -9,7 +9,7 @@ Sheet {
     readonly property var all: [
         {
             title: "menu.apps",
-            rows: [["Super + D", "shortcuts.launcher"], ["Super + Return", "shortcuts.terminal"], ["Super + E", "shortcuts.files"], ["Super + ,", "settings.title"], ["Ctrl + Alt + W", "wallpapers.title"], ["Ctrl + Shift + Esc", "tasks.title"], ["Super + M", "chat.title"], ["Super + H", "help.title"]]
+            rows: [["Super + Space", "shortcuts.launcher"], ["Super + D", "shortcuts.launcher"], ["Super + Return", "shortcuts.terminal"], ["Super + E", "shortcuts.files"], ["Super + ,", "settings.title"], ["Ctrl + Alt + W", "wallpapers.title"], ["Ctrl + Shift + Esc", "tasks.title"], ["Super + M", "chat.title"], ["Super + H", "help.title"]]
         },
         {
             title: "shortcuts.windows",
@@ -25,7 +25,7 @@ Sheet {
         },
         {
             title: "shortcuts.system",
-            rows: [["Super + L", "menu.lock"], ["Super + Esc", "settings.session"], ["Super + N", "notifications.title"], ["Super + W", "settings.network"], ["Super + A", "settings.sound"], ["Ctrl + Alt + ↑ ↓", "shortcuts.volume"], ["Super + Shift + V", "shortcuts.clipboard"], ["Super + .", "shortcuts.emoji"], ["Super + Shift + W", "shortcuts.random"]]
+            rows: [["Super + L", "menu.lock"], ["Super + Esc", "settings.session"], ["Super + Shift + E", "session.exit"], ["Super + N", "notifications.title"], ["Super + W", "settings.network"], ["Super + A", "settings.sound"], ["Ctrl + Alt + ↑ ↓", "shortcuts.volume"], ["Super + Shift + V", "shortcuts.clipboard"], ["Super + .", "shortcuts.emoji"], ["Super + Shift + W", "shortcuts.random"]]
         }
     ]
 

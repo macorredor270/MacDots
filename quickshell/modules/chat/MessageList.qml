@@ -19,15 +19,25 @@ Item {
                 number: message.number,
                 message,
                 day,
-                first: day || previous.from !== message.from || message.time - previous.time > 300
+                first: day || !together(previous, message),
+                last: !visible[index + 1] || !together(message, visible[index + 1])
             };
         }).reverse();
+    }
+
+    // Of the same person, the same day and not long apart: they are drawn as one block.
+    function together(one: var, next: var): bool {
+        return one.from === next.from && next.time - one.time <= 300 && new Date(one.time * 1000).toDateString() === new Date(next.time * 1000).toDateString();
     }
 
     ListView {
         id: list
 
         property bool atEnd: true
+        // Only a message that arrives moves the others, not a change of conversation.
+        property string settled: Chat.conversation
+        readonly property bool turning: settled !== Chat.conversation
+        property real away
 
         activeFocusOnTab: count > 0
         anchors.fill: parent
@@ -35,6 +45,40 @@ Item {
         clip: true
         currentIndex: -1
         verticalLayoutDirection: ListView.BottomToTop
+
+        transform: Shift {
+            along: list.away
+        }
+
+        add: Transition {
+            enabled: !list.turning
+
+            NumberAnimation {
+                duration: Motion.normal
+                from: 0
+                property: "opacity"
+                to: 1
+            }
+
+            Glide {
+                from: 0.94
+                property: "scale"
+                to: 1
+            }
+        }
+        displaced: Transition {
+            enabled: !list.turning
+
+            Glide {
+                property: "y"
+            }
+
+            NumberAnimation {
+                duration: Motion.normal
+                properties: "opacity,scale"
+                to: 1
+            }
+        }
 
         delegate: MessageRow {
             required property int index
@@ -71,6 +115,36 @@ Item {
         }
     }
 
+    Timer {
+        id: turned
+
+        interval: 60
+
+        onTriggered: list.settled = Chat.conversation
+    }
+
+    ParallelAnimation {
+        id: arrive
+
+        NumberAnimation {
+            duration: Motion.pageSwitch
+            easing.type: Motion.pageEasing
+            from: 0
+            property: "opacity"
+            target: list
+            to: 1
+        }
+
+        NumberAnimation {
+            duration: Motion.pageSwitch
+            easing.type: Motion.pageEasing
+            from: Motion.pageSlideY
+            property: "away"
+            target: list
+            to: 0
+        }
+    }
+
     ScrollMark {
         view: list
     }
@@ -78,7 +152,11 @@ Item {
     Connections {
         function onConversationChanged(): void {
             list.atEnd = true;
-            Qt.callLater(list.positionViewAtBeginning);
+            turned.restart();
+            Qt.callLater(() => {
+                list.positionViewAtBeginning();
+                arrive.restart();
+            });
         }
 
         target: Chat
@@ -128,9 +206,21 @@ Item {
         border.color: Colors.line
         color: Colors.raised
         height: width
-        radius: Metrics.radiusControl
-        visible: !list.atEnd
-        width: Metrics.control
+        opacity: list.atEnd ? 0 : 1
+        radius: width / 2
+        scale: list.atEnd ? 0.8 : 1
+        visible: opacity > 0
+        width: 36
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Motion.normal
+            }
+        }
+
+        Behavior on scale {
+            Glide {}
+        }
 
         IconButton {
             anchors.centerIn: parent

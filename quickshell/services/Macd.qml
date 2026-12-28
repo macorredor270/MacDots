@@ -251,4 +251,26 @@ Singleton {
         interval: 2000
         onTriggered: daemon.running = true
     }
+
+    // Live-reloads user animation timings from ~/.config/macdots/animations.json.
+    FileView {
+        id: animationsFile
+
+        path: `${Quickshell.env("XDG_CONFIG_HOME") || `${Quickshell.env("HOME")}/.config`}/macdots/animations.json`
+        printErrors: false
+        watchChanges: true
+
+        function loadMotion(): void {
+            try {
+                const raw = text();
+                if (raw)
+                    Motion.apply(JSON.parse(raw));
+            } catch (error) {
+                console.error("animations.json:", error);
+            }
+        }
+
+        onFileChanged: reload()
+        onLoaded: loadMotion()
+    }
 }

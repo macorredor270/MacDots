@@ -1,32 +1,48 @@
 import QtQuick
-import QtQuick.Layouts
 import qs.services
 import qs.theme
 import qs.widgets
 
-// Slides to either side to dismiss it.
+// Slides cleanly off to either side on swipe or close button click.
 Rectangle {
     id: root
 
     required property var note
     required property bool full
 
+    property bool closing: false
+    property real exitOpacity: 1
+    property real exitTarget: 0
+
     signal dismissed
 
+    function dismissAnimated(direction: int): void {
+        if (closing)
+            return;
+        closing = true;
+        if (Motion.popoverClose <= 0) {
+            root.dismissed();
+            return;
+        }
+        exitTarget = direction * (root.width + Metrics.space6);
+        exitAnim.restart();
+    }
+
     border.color: Colors.line
-    color: Colors.raised
-    height: layout.implicitHeight + Metrics.space2 + Metrics.space3
-    opacity: Math.max(0.15, 1 - Math.abs(x) / 260)
+    color: Qt.alpha(Colors.raised, 0.86)
+    height: Math.max(tile.height, texts.height) + Metrics.space3 * 2
+    opacity: closing ? exitOpacity : Math.max(0.2, 1 - Math.abs(x) / 260)
     radius: Metrics.radiusMenu
 
     DragHandler {
+        enabled: !root.closing
         yAxis.enabled: false
 
         onActiveChanged: {
-            if (active)
+            if (active || root.closing)
                 return;
-            if (Math.abs(root.x) > 110)
-                root.dismissed();
+            if (Math.abs(root.x) > 88)
+                root.dismissAnimated(root.x >= 0 ? 1 : -1);
             else
                 back.restart();
         }
@@ -36,67 +52,120 @@ Rectangle {
         id: back
 
         duration: Motion.normal
-        easing.type: Motion.easing
+        easing.type: Motion.windowEasing
         property: "x"
         target: root
         to: 0
     }
 
-    ColumnLayout {
-        id: layout
+    ParallelAnimation {
+        id: exitAnim
 
-        spacing: 2
-
-        anchors {
-            left: parent.left
-            margins: Metrics.space3
-            right: parent.right
-            top: parent.top
-            // The button of the first line has its own gap.
-            topMargin: Metrics.space2
+        NumberAnimation {
+            duration: Motion.popoverClose
+            easing.type: Motion.windowEasing
+            property: "x"
+            target: root
+            to: root.exitTarget
         }
 
-        RowLayout {
-            spacing: Metrics.space2
-
-            Label {
-                Layout.fillWidth: true
-                color: Colors.textMuted
-                font.pixelSize: Typography.small
-                text: root.note.app
-            }
-
-            Label {
-                color: Colors.textMuted
-                font.pixelSize: Typography.small
-                text: root.note.time
-            }
-
-            IconButton {
-                Layout.rightMargin: -Metrics.space2
-                icon: "close"
-                iconSize: 14
-                implicitHeight: 28
-                implicitWidth: 28
-                label: I18n.tr("lock.notes.dismiss")
-
-                onClicked: root.dismissed()
-            }
+        NumberAnimation {
+            duration: Motion.popoverClose
+            easing.type: Motion.windowEasing
+            property: "exitOpacity"
+            target: root
+            to: 0
         }
+
+        onFinished: root.dismissed()
+    }
+
+    HoverHandler {
+        id: hover
+    }
+
+    Rectangle {
+        id: tile
+
+        color: Colors.code
+        height: 36
+        radius: Metrics.radiusControl
+        width: 36
+        x: Metrics.space3
+        y: Metrics.space3
+
+        Image {
+            id: own
+
+            anchors.centerIn: parent
+            height: 24
+            source: Apps.icon(root.note.app)
+            sourceSize: Qt.size(48, 48)
+            width: 24
+        }
+
+        Icon {
+            anchors.centerIn: parent
+            name: root.note.app === "MacDots" ? "mac" : "bell"
+            size: 18
+            visible: own.status !== Image.Ready
+        }
+    }
+
+    Column {
+        id: texts
+
+        anchors.left: tile.right
+        anchors.leftMargin: Metrics.space3
+        anchors.right: when.left
+        anchors.rightMargin: Metrics.space2
+        y: Metrics.space3
 
         Label {
-            Layout.fillWidth: true
+            font.pixelSize: Typography.title
             font.weight: Font.DemiBold
-            text: root.note.title
+            text: root.note.app
+            width: parent.width
         }
 
         Label {
-            Layout.fillWidth: true
-            font.pixelSize: Typography.small
+            color: Colors.textMuted
+            text: root.note.title
+            width: parent.width
+        }
+
+        Label {
+            color: Colors.textMuted
             maximumLineCount: 2
             text: root.note.body
             visible: root.full && text !== ""
+            width: parent.width
             wrapMode: Text.Wrap
         }
+    }
+
+    Label {
+        id: when
+
+        anchors.right: parent.right
+        anchors.rightMargin: Metrics.space4
+        color: Colors.textMuted
+        opacity: hover.hovered || close.activeFocus ? 0 : 1
+        text: root.note.time
+        y: Metrics.space3 + 1
+    }
+
+    IconButton {
+        id: close
+
+        anchors.right: parent.right
+        anchors.rightMargin: Metrics.space2
+        icon: "close"
+        iconSize: 14
+        label: I18n.tr("lock.notes.dismiss")
+        opacity: hover.hovered || activeFocus ? 1 : 0
+        y: Metrics.space2
+
+        onClicked: root.dismissAnimated(1)
     }
 }

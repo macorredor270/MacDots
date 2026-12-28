@@ -12,9 +12,7 @@ Page {
 
     // Waiting for a second click, because it closes everything that is open.
     property string asking: ""
-    property bool searching
     readonly property bool profiles: Admin.state?.power_profiles ?? true
-    readonly property var timezone: Macd.timezone
     readonly property var commands: ({
             suspend: ["systemctl", "suspend"],
             exit: ["hyprctl", "eval", "hl.dispatch(hl.dsp.exit())"],
@@ -28,11 +26,7 @@ Page {
         if (asking)
             cancel.forceActiveFocus(Qt.TabFocusReason);
     }
-    onTimezoneChanged: searching = false
-    Component.onCompleted: {
-        Macd.send("get_timezone", {});
-        Admin.refresh();
-    }
+    Component.onCompleted: Admin.refresh()
 
     Group {
         SettingRow {
@@ -144,35 +138,7 @@ Page {
     Group {
         title: I18n.tr("settings.time")
 
-        SettingRow {
-            about: {
-                if (root.searching)
-                    return I18n.tr("timezone.searching");
-                if (Macd.timezone?.unknown)
-                    return I18n.tr("timezone.unknown");
-                return I18n.tr("timezone.about", (Macd.timezone?.zone ?? "").replace(/_/g, " "));
-            }
-            title: I18n.tr("settings.autoTimezone")
-
-            TextButton {
-                enabled: !root.searching
-                text: I18n.tr("timezone.detect")
-
-                onClicked: {
-                    root.searching = true;
-                    Macd.send("sync_timezone", {
-                        manual: true
-                    });
-                }
-            }
-
-            Switch {
-                checked: Macd.settings.autoTimezone ?? false
-                label: I18n.tr("settings.autoTimezone")
-
-                onToggled: checked => Macd.set("autoTimezone", checked)
-            }
-        }
+        TimezoneRow {}
     }
 
     Group {

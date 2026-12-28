@@ -10,10 +10,19 @@ import qs.widgets
 Item {
     id: root
 
-    readonly property string uid: Chat.panel?.uid ?? ""
+    // It keeps what it shows while it goes away.
+    property string uid
     readonly property var person: Chat.people[uid]
     readonly property bool mine: uid !== "" && uid === Chat.me
     readonly property bool blocked: Chat.info.blocked.includes(uid)
+
+    Binding {
+        property: "uid"
+        restoreMode: Binding.RestoreNone
+        target: root
+        value: Chat.panel?.uid ?? ""
+        when: Chat.panel !== null
+    }
 
     Rectangle {
         color: Colors.line
@@ -68,7 +77,10 @@ Item {
             y: Metrics.space4
 
             ChatAvatar {
-                size: 64
+                Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: Metrics.space4
+                online: Chat.info.online.includes(root.uid)
+                size: 80
                 uid: root.uid
             }
 
@@ -79,11 +91,14 @@ Item {
                     Layout.fillWidth: true
                     font.pixelSize: Typography.title
                     font.weight: Font.DemiBold
+                    horizontalAlignment: Text.AlignHCenter
                     text: Chat.name(root.uid)
                 }
 
                 Label {
+                    Layout.fillWidth: true
                     color: Colors.textMuted
+                    horizontalAlignment: Text.AlignHCenter
                     text: I18n.tr(Chat.info.online.includes(root.uid) ? "chat.here" : "chat.away")
                 }
             }
@@ -138,6 +153,7 @@ Item {
 
             Label {
                 Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
                 text: root.person?.phrase ?? ""
                 visible: !root.mine && text !== ""
                 wrapMode: Text.Wrap

@@ -11,7 +11,9 @@ Pill {
     readonly property MprisPlayer player: Players.current
 
     acceptedButtons: Qt.MiddleButton
+    leftPadding: Metrics.space2
     popover: "media"
+    rightPadding: Metrics.space2
     spacing: Metrics.space2
     visible: Boolean(player?.trackTitle || player?.trackArtist) && (Macd.settings.showMediaChip ?? true)
 
@@ -39,7 +41,7 @@ Pill {
         anchors.verticalCenter: parent.verticalCenter
         color: root.player?.isPlaying ? Colors.text : Colors.textMuted
         text: root.player?.trackTitle || root.player?.trackArtist || ""
-        width: Math.min(implicitWidth, 200)
+        width: Math.min(implicitWidth, 180)
     }
 
     Label {
@@ -47,6 +49,6 @@ Pill {
         color: Colors.textMuted
         text: root.player?.trackArtist ?? ""
         visible: text !== "" && Boolean(root.player?.trackTitle)
-        width: Math.min(implicitWidth, 120)
+        width: Math.min(implicitWidth, 110)
     }
 }

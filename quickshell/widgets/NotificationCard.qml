@@ -13,22 +13,51 @@ Item {
     property int padding: Metrics.space3
     readonly property bool critical: note?.urgency === NotificationUrgency.Critical
     readonly property var actions: (note?.actions ?? []).filter(action => action.identifier !== "default" && action.text)
-    readonly property string image: note?.image || note?.appIcon || ""
-    readonly property string photo: {
-        // `notify-send -i` takes files too and they arrive as icons, but only a file says that it is missing.
-        const path = image.match(/^(?:image:\/\/icon\/)?(\/.*)$/)?.[1];
-        if (path)
-            return `file://${path.split("/").map(encodeURIComponent).join("/")}`;
-        return /^(file:|image:\/\/(?!icon\/))/.test(image) ? image : "";
+    readonly property string rawImage: note?.image || ""
+    readonly property string rawAppIcon: note?.appIcon || ""
+    readonly property string fileSource: {
+        // `notify-send -i /path/to/img.png` arrives as `appIcon` or `image`, sometimes prefixed with `image://icon/`.
+        for (const value of [rawImage, rawAppIcon]) {
+            if (!value)
+                continue;
+            const localPath = value.match(/^(?:image:\/\/icon\/|file:\/\/)?(\/.*)$/)?.[1];
+            if (localPath) {
+                let decoded = localPath;
+                if (value.startsWith("file://")) {
+                    try {
+                        decoded = decodeURIComponent(localPath);
+                    } catch (error) {
+                        decoded = localPath;
+                    }
+                }
+                return `file://${decoded.split("/").map(encodeURIComponent).join("/")}`;
+            }
+            if (/^image:\/\/(?!icon\/)/.test(value))
+                return value;
+        }
+        return "";
     }
+    readonly property bool isLocalFile: fileSource.startsWith("file://")
     readonly property string icon: {
-        for (const value of [image, note?.appIcon ?? ""]) {
+        for (const value of [rawAppIcon, rawImage]) {
             const name = value.match(/^(?:image:\/\/icon\/)?([^\/:?]+)$/)?.[1];
             const found = name ? Quickshell.iconPath(name, true) : "";
             if (found)
                 return found;
         }
         return note ? Apps.icon(note.desktopEntry || note.appName) : "";
+    }
+    // Compact 16:9 side thumbnail for screenshots/photos, square thumbnail for small avatars.
+    readonly property bool widePreview: {
+        if (fileSource === "")
+            return false;
+        if (isLocalFile)
+            return true;
+        const w = thumbImage.implicitWidth;
+        const h = thumbImage.implicitHeight;
+        if (w <= 0 || h <= 0)
+            return true;
+        return Math.max(w, h) >= 128 || Math.abs(w - h) > Math.max(w, h) * 0.2;
     }
 
     implicitHeight: layout.implicitHeight + Metrics.space3 * 2
@@ -94,6 +123,7 @@ Item {
 
             ColumnLayout {
                 Layout.alignment: Qt.AlignTop
+                Layout.fillWidth: true
                 spacing: Metrics.space1
 
                 RowLayout {
@@ -125,25 +155,27 @@ Item {
                 }
             }
 
-            Image {
-                Layout.alignment: Qt.AlignTop
-                Layout.preferredHeight: 40
-                Layout.preferredWidth: 40
-                asynchronous: true
-                clip: true
-                fillMode: Image.PreserveAspectCrop
-                source: root.photo
-                sourceSize.height: 80
-                visible: status === Image.Ready
+            // Compact uncropped side preview (16:9 for screenshots/photos, square for avatars).
+            Rectangle {
+                Layout.alignment: Qt.AlignVCenter
+                Layout.preferredHeight: root.widePreview ? 54 : 44
+                Layout.preferredWidth: root.widePreview ? 96 : 44
+                border.color: Colors.line
+                border.width: 1
+                color: Colors.window
+                radius: Metrics.radiusControl
+                visible: root.fileSource !== "" && thumbImage.status === Image.Ready
 
-                // The software renderer has no masks: a frame of the card's colour rounds the corners.
-                Rectangle {
+                Image {
+                    id: thumbImage
+
                     anchors.fill: parent
-                    anchors.margins: -border.width
-                    border.color: Colors.raised
-                    border.width: 3
-                    color: "transparent"
-                    radius: Metrics.radiusControl + border.width
+                    anchors.margins: 2
+                    asynchronous: true
+                    cache: !root.isLocalFile
+                    fillMode: Image.PreserveAspectFit
+                    source: root.fileSource
+                    sourceSize: root.widePreview ? Qt.size(288, 162) : Qt.size(96, 96)
                 }
             }
         }

@@ -7,7 +7,7 @@
 ?import "macdots-colors.rasi"
 
 * {
-    raised:     #1c1c1e;
+    raised:     #141415;
     line:       #ffffff14;
     control:    #ffffff14;
     text:       #ededed;
@@ -60,6 +60,7 @@ textbox-search {
 entry {
     font: "Inter 15px";
     cursor-color: @accent;
+    placeholder: "Abrir o buscar";
     placeholder-color: @text-muted;
     vertical-align: 0.5;
 }

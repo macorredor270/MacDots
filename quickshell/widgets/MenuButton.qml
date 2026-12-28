@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Templates as T
 import qs.theme
 
 // A button that opens a menu under it.
@@ -18,6 +19,8 @@ IconButton {
 
     Menu {
         id: menu
+
+        transformOrigin: T.Popup.TopRight
 
         x: root.width - width
         y: root.height + Metrics.space1

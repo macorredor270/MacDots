@@ -9,6 +9,8 @@ Singleton {
     property string current: ""
     property ShellScreen screen: null
     property real center: 0
+    // The pointer is on the bar, from where they open.
+    property bool overBar
 
     // The application whose menu is open.
     property var trayItem: null
@@ -28,7 +30,7 @@ Singleton {
 
     function open(anchor: Item): void {
         screen = anchor.screen;
-        center = anchor.mapToItem(null, anchor.width / 2, 0).x;
+        center = anchor.visible && anchor.width > 0 ? anchor.mapToItem(null, anchor.width / 2, 0).x : screen.width / 2;
         current = anchor.popover;
     }
 
@@ -42,6 +44,17 @@ Singleton {
         root.screen = screen;
         center = anchor.mapToItem(null, anchor.width / 2, 0).x;
         current = "tray";
+    }
+
+    // Quick taskbar menu opened by clicking empty space on the bar.
+    function toggleBarMenu(target: ShellScreen, x: real): void {
+        if (current === "barMenu" && screen === target) {
+            close();
+            return;
+        }
+        screen = target;
+        center = x;
+        current = "barMenu";
     }
 
     function close(): void {

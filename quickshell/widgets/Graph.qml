@@ -10,6 +10,7 @@ Item {
     required property var values
     // A second series over the same scale, as a plain line.
     property var other: []
+    property color tint: Colors.accent
     property bool grid: false
     // How many readings fill the width.
     property int span: 60
@@ -61,7 +62,7 @@ Item {
         visible: line.length > 1
 
         ShapePath {
-            fillColor: Qt.alpha(Colors.text, 0.14)
+            fillColor: Qt.alpha(root.tint, 0.16)
             strokeColor: "transparent"
 
             PathPolyline {
@@ -72,7 +73,7 @@ Item {
         ShapePath {
             fillColor: "transparent"
             joinStyle: ShapePath.RoundJoin
-            strokeColor: Colors.text
+            strokeColor: root.tint
             strokeWidth: 1.5
 
             PathPolyline {

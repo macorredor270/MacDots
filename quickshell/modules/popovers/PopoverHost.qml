@@ -14,6 +14,7 @@ PanelWindow {
     readonly property bool opened: Popovers.current !== "" && Popovers.screen === modelData
     readonly property var pages: ({
             workspaces: "WorkspaceMap.qml",
+            barMenu: "BarMenu.qml",
             media: "Media.qml",
             calendar: "Calendar.qml",
             system: "System.qml",
@@ -43,6 +44,27 @@ PanelWindow {
 
     property string page
 
+    // The pointer has been on it or on the bar: opened with the keyboard, it waits for whoever comes.
+    property bool visited
+    readonly property bool pointed: over.hovered || held.active || Popovers.overBar
+    // Something half written does not go away on its own.
+    readonly property bool writing: (loader.Window.activeFocusItem?.selectByMouse ?? false) && (loader.Window.activeFocusItem?.length ?? 0) > 0
+
+    // Taking the focus makes the pointer blink over the bar, and that is not a visit.
+    Timer {
+        interval: Motion.fast
+        running: root.opened && root.pointed
+
+        onTriggered: root.visited = true
+    }
+
+    Timer {
+        interval: Motion.popoverLeave
+        running: root.opened && root.visited && !root.pointed && !root.writing
+
+        onTriggered: Popovers.close()
+    }
+
     Binding {
         property: "page"
         restoreMode: Binding.RestoreNone
@@ -53,9 +75,11 @@ PanelWindow {
 
     // Only when it opens: going along the bar just swaps the content.
     onOpenedChanged: {
+        visited = false;
         if (opened) {
             disappear.stop();
-            appear.restart();
+            // Once its content is built.
+            Qt.callLater(appear.restart);
         } else {
             appear.stop();
             disappear.restart();
@@ -76,7 +100,10 @@ PanelWindow {
     }
 
     margins {
-        left: Math.round(Math.max(Metrics.space2, Math.min(modelData.width - card.width - Metrics.space2, Popovers.center - card.width / 2))) - card.x
+        left: {
+            const gap = Math.max(Metrics.space2, Macd.settings.gapsOut ?? Metrics.space2);
+            return Math.round(Math.max(gap, Math.min(modelData.width - card.width - gap, Popovers.center - card.width / 2))) - card.x;
+        }
     }
 
     FocusScope {
@@ -91,6 +118,18 @@ PanelWindow {
             height: loader.height + Metrics.space4 * 2
             width: loader.width + Metrics.space4 * 2
             opacity: 0
+            scale: 0.95
+            transformOrigin: Item.Top
+
+            HoverHandler {
+                id: over
+            }
+
+            // A slider dragged beyond the edge is still in use.
+            PointHandler {
+                id: held
+            }
+
             // Room for the shadow.
             x: Metrics.space4
             y: Metrics.space2
@@ -117,39 +156,80 @@ PanelWindow {
                     source: root.visible && root.page ? Qt.resolvedUrl(root.page) : ""
                     x: Metrics.space4
                     y: Metrics.space4
+
+                    // Going along the bar, the new content fades in inside the card.
+                    onLoaded: {
+                        if (card.opacity === 1)
+                            swap.restart();
+                    }
+
+                    NumberAnimation {
+                        id: swap
+
+                        duration: Motion.normal
+                        from: 0
+                        property: "opacity"
+                        target: loader
+                        to: 1
+                    }
                 }
             }
         }
 
-        ParallelAnimation {
+        SequentialAnimation {
             id: appear
 
-            NumberAnimation {
-                duration: Motion.normal
-                easing.type: Motion.easing
-                property: "opacity"
-                target: card
-                to: 1
+            PauseAnimation {
+                duration: Motion.sharedOpenDelay
             }
 
-            NumberAnimation {
-                duration: Motion.normal
-                easing.type: Motion.easing
-                from: 0
-                property: "y"
-                target: card
-                to: Metrics.space2
+            ParallelAnimation {
+                NumberAnimation {
+                    duration: Motion.popoverOpen
+                    easing.type: Motion.popoverEasing
+                    property: "opacity"
+                    target: card
+                    to: 1
+                }
+
+                NumberAnimation {
+                    duration: Motion.popoverOpen
+                    easing.type: Motion.popoverEasing
+                    from: Math.max(0, Metrics.space2 - Motion.popoverSlideY)
+                    property: "y"
+                    target: card
+                    to: Metrics.space2
+                }
+
+                NumberAnimation {
+                    duration: Motion.popoverOpen
+                    easing.type: Motion.popoverEasing
+                    property: "scale"
+                    target: card
+                    to: 1
+                }
             }
         }
 
         // Leaving is quicker than arriving.
-        NumberAnimation {
+        ParallelAnimation {
             id: disappear
 
-            duration: Motion.fast
-            property: "opacity"
-            target: card
-            to: 0
+            NumberAnimation {
+                duration: Motion.popoverClose
+                easing.type: Motion.popoverEasing
+                property: "opacity"
+                target: card
+                to: 0
+            }
+
+            NumberAnimation {
+                duration: Motion.popoverClose
+                easing.type: Motion.popoverEasing
+                property: "scale"
+                target: card
+                to: 0.95
+            }
         }
     }
 }

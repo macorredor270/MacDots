@@ -25,6 +25,12 @@ Rectangle {
     opacity: enabled ? 1 : 0.4
     radius: Metrics.radiusControl
 
+    Behavior on border.color {
+        ColorAnimation {
+            duration: Motion.fast
+        }
+    }
+
     TextInput {
         id: input
 

@@ -3,81 +3,69 @@
   "logo": {
     "type": "kitty-direct",
     "source": "~/.config/fastfetch/logo.png",
-    "height": 12,
-    "preserveAspectRatio": true,
+    "width": 20,
+    "height": 10,
     "padding": {
-      "top": 1,
-      "left": 2,
-      "right": 3
+      "right": 5
     }
   },
   "display": {
-    "separator": "  ",
-    "key": {
-      "width": 10
+    "separator": "",
+    "size": {
+      "ndigits": 0
+    },
+    "percent": {
+      "color": {
+        "green": "37",
+        "yellow": "33",
+        "red": "31"
+      }
     },
     "color": {
-      "keys": "#a0a0a0",
-      "separator": "#3a3a3f",
-      "output": "#ededed"
+      "output": "97"
     }
   },
   "modules": [
     {
       "type": "title",
-      "color": {
-        "user": "#ededed",
-        "at": "#666666",
-        "host": "#a0a0a0"
-      }
+      "format": "\u001b[1m{user-name}@{host-name}"
     },
-    {
-      "type": "separator",
-      "string": "────────────────────────"
-    },
+    "break",
     {
       "type": "os",
-      "key": "OS"
-    },
-    {
-      "type": "kernel",
-      "key": "Kernel"
-    },
-    {
-      "type": "uptime",
-      "key": "Uptime"
-    },
-    {
-      "type": "packages",
-      "key": "Packages"
-    },
-    {
-      "type": "shell",
-      "key": "Shell"
-    },
-    {
-      "type": "terminal",
-      "key": "Terminal"
+      "key": " ",
+      "format": "\u001b[37m󰆧   \u001b[97m{pretty-name}"
     },
     {
       "type": "wm",
-      "key": "WM"
+      "key": " ",
+      "format": "\u001b[37m󰘔   \u001b[97m{pretty-name}{?version} {version}{?}"
     },
     {
       "type": "cpu",
-      "key": "CPU"
+      "key": " ",
+      "format": "\u001b[37m   \u001b[97m{name}"
     },
     {
       "type": "gpu",
-      "key": "GPU"
+      "key": " ",
+      "format": "\u001b[37m󰾲   \u001b[97m{name}"
     },
     {
       "type": "memory",
-      "key": "Memory"
+      "key": " ",
+      "format": "\u001b[37m󰍛   \u001b[97m{used} / {total}  {percentage}"
     },
     {
       "type": "disk",
-      "key": "Disk"
+      "key": " ",
+      "format": "\u001b[37m󰋊   \u001b[97m{size-used} / {size-total}  {size-percentage}",
+      "folders": "/"
+    },
+    "break",
+    {
+      "type": "custom",
+      "format": "\u001b[31m●  \u001b[33m●  \u001b[32m●  \u001b[36m●  \u001b[34m●  \u001b[35m●"
     }
   ]
 }

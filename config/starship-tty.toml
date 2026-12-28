@@ -1,0 +1,52 @@
+"$schema" = 'https://starship.rs/config-schema.json'
+# MacDots · perfil 100% ASCII + 16 colores ANSI para TTY Linux (/dev/tty*) y pty básicos.
+add_newline = true
+format = "$directory$git_branch$git_status$character"
+right_format = "$status$cmd_duration$time"
+command_timeout = 250
+
+[directory]
+format = "[$path]($style)[$read_only]($read_only_style) "
+style = "bold cyan"
+read_only_style = "yellow"
+home_symbol = "~"
+read_only = " [ro]"
+truncation_length = 3
+truncation_symbol = ".../"
+
+[git_branch]
+symbol = ""
+format = "[:](bright-black) [$branch]($style) "
+style = "purple"
+
+[git_status]
+format = "([$all_status$ahead_behind]($style) )"
+style = "yellow"
+conflicted = "="
+untracked = "?"
+modified = "!"
+staged = "+"
+ahead = "^"
+behind = "v"
+diverged = "<>"
+
+[character]
+success_symbol = "[>](bold cyan) "
+error_symbol = "[>](bold red) "
+vimcmd_symbol = "[<](bold purple) "
+
+[status]
+disabled = false
+format = "[[$status]]($style) "
+style = "bold red"
+
+[cmd_duration]
+min_time = 1500
+format = "[$duration ]($style)"
+style = "white"
+
+[time]
+disabled = false
+time_format = "%H:%M"
+format = "[$time]($style)"
+style = "bright-black"

@@ -1,145 +1,277 @@
-# ── Info del sistema al abrir una terminal ──
-# En kitty el logo es una imagen anclada a celdas de texto (placeholders unicode): se mueve y reajusta
-# junto con el texto, así que no se descoloca al redimensionar ni al hacer scroll.
-_ff_img="${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/logo.png"
-_ff_id=7777                      # id de imagen (se codifica en el color de los placeholders: 0,30,97)
+# ── Entorno base (deduplicado y rápido) ──
+typeset -U path PATH fpath FPATH
+export TERMINAL=kitty
+export EDITOR=nano
+export BUN_INSTALL="$HOME/.bun"
+path=(
+  "$HOME/.local/bin"
+  "$HOME/.opencode/bin"
+  "$HOME/.kilo/bin"
+  "$BUN_INSTALL/bin"
+  $path
+)
+fpath=(/usr/share/zsh/site-functions $fpath)
 
-# Fichero con las filas de placeholders ($1 = filas, $2 = columnas) -> imprime su ruta
-_ff_logo_file() {
+# Detectar TTY Linux / pty básico sin TrueColor ni Nerd Font
+_mac_is_tty=0
+if [[ $TERM == (linux|vt*|dumb) ]] || [[ -z $COLORTERM && $TERM != (xterm-kitty|xterm-ghostty|alacritty*|wezterm|tmux-256color|screen-256color) ]]; then
+  _mac_is_tty=1
+  [[ -r ${XDG_CONFIG_HOME:-$HOME/.config}/starship-tty.toml ]] && export STARSHIP_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/starship-tty.toml"
+fi
+
+# ── Info del sistema al abrir una terminal ──
+# En kitty el logo M va anclado a celdas unicode (placeholders): acompaña al texto sin descolocarse.
+# En TTY Linux / pty básico usa logo ASCII de 16 colores sin glifos rotos.
+_ff_img="${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/logo.png"
+_ff_id=7777                      # id de imagen (codificado en color RGB 0,30,97)
+_ff_b64_val=""
+_ff_ancho=54                     # columnas que ocupan el logo y su texto
+
+# Genera las filas de placeholders ($1 = filas, $2 = columnas, $3 = fichero destino) sin subshell.
+_ff_write_logo_file() {
   local -a d=(0305 030D 030E 0310 0312 033D 033E 033F 0346 034A 034B 034C 0350 0351 0352 0357 035B 0363 0364 0365 0366 0367 0368 0369 036A 036B 036C 036D 036E 036F 0483 0484)
-  local f=${XDG_RUNTIME_DIR:-/tmp}/ff-logo.$$ r c line ph=$'\U10EEEE'
-  : > $f
+  local r c line ph=$'\U10EEEE'
+  : > "$3"
   for (( r=0; r<$1; r++ )); do
     line=$'\e[38;2;0;30;97m'${ph}${(#)$((16#${d[r+1]}))}${(#)$((16#${d[1]}))}
     for (( c=1; c<$2; c++ )); do line+=$ph; done
-    print -r -- "$line"$'\e[39m' >> $f
+    (( r )) && print >> "$3"   # sin salto final: fastfetch lo contaría como otra fila
+    print -rn -- "$line"$'\e[39m' >> "$3"
   done
-  print -r -- $f
 }
 
 _ff_render() {
-  command -v fastfetch >/dev/null || return 0     # equipo sin fastfetch: nada que dibujar
-  local l c h w f top=1
-  local gen=${XDG_CACHE_HOME:-$HOME/.cache}/macdots/terminal   # lo que macd tiñe con el fondo de pantalla
-  local -a conf=()
-  [[ -r $gen/fastfetch.jsonc ]] && conf=(-c $gen/fastfetch.jsonc)
+  (( $+commands[fastfetch] )) || return 0
+  local l c f
+  local cfg=${XDG_CONFIG_HOME:-$HOME/.config}
+  # Lo que mide de verdad: zsh se entera tarde si cambia mientras se pinta.
   typeset -g _ff_size=$(stty size 2>/dev/null)
-  read -r l c <<< "$_ff_size"; l=${l:-24}; c=${c:-80}
-  (( c < 50 || l < 9 )) && return 0                # ventana demasiado pequeña: no mostrar nada
-  if [[ $TERM == xterm-kitty && -r $_ff_img ]]; then
-    # 12 filas de alto x 22 cols encajan 1:1 con las 13 líneas de datos (m1ke@cachyos .. Disk)
-    h=$(( l - 6 )); (( h > 12 )) && h=12
-    w=$(( (h * 11) / 6 ))                          # proporción 1:1 en celdas Kitty (~2x alto que ancho)
-    (( c - w - 5 < 46 )) && { w=$(( c - 51 )); h=$(( (w * 6) / 11 )); top=0; }
-    (( w > 22 )) && { w=22; h=12; }
-    if (( h >= 5 && w >= 8 )); then
-      f=$(_ff_logo_file $h $w)
-      printf '\e_Ga=d,d=I,i=%d,q=2\e\\' $_ff_id   # liberar la imagen anterior
-      local img=${_ff_img:A}
-      [[ -r $gen/logo.png ]] && img=$gen/logo.png    # teñido con el fondo de pantalla
-      printf '\e_Ga=T,U=1,f=100,t=f,i=%d,c=%d,r=%d,q=2;%s\e\\' $_ff_id $w $h "$(print -rn -- $img | base64 -w0)"
-      local -a args=($conf --logo "$f" --logo-type file-raw --logo-width $w --logo-height $h --logo-padding-top $top --logo-padding-left 1 --logo-padding-right 3)
-      if   (( h >= 11 && c >= 82 )); then fastfetch $args
-      elif (( h >= 7  && c >= 64 )); then fastfetch $args -s title:separator:os:kernel:cpu:gpu:memory:disk
-      else                                fastfetch $args -s title:os:cpu:memory
-      fi
-      rm -f -- $f
+  read -r l c <<< "${_ff_size:-24 80}"
+  (( c < 40 || l < 8 )) && return 0
+
+  # 1) Kitty: el logo mide lo mismo que el texto; si no cabe a lo ancho, solo el texto.
+  if [[ $TERM == xterm-kitty ]]; then
+    printf '\e_Ga=d,d=I,i=%d,q=2\e\\' $_ff_id
+    (( l < 14 )) && return 0
+    if (( c < _ff_ancho )) || [[ ! -r $_ff_img ]]; then
+      fastfetch --logo none
       return
     fi
+    f=${XDG_RUNTIME_DIR:-/tmp}/ff-logo.$$
+    _ff_write_logo_file 10 20 "$f"
+    [[ -n $_ff_b64_val ]] || _ff_b64_val=$(print -rn -- "${_ff_img:A}" | base64 -w0)
+    printf '\e_Ga=T,U=1,f=100,t=f,i=%d,c=20,r=10,q=2;%s\e\\' $_ff_id "$_ff_b64_val"
+    fastfetch --logo "$f" --logo-type file-raw --logo-width 20 --logo-height 9   # una menos: fastfetch añade la suya
+    command rm -f -- "$f"
+    return
   fi
-  # Sin kitty o ventana mínima: logo ASCII de MacDots
-  if (( l >= 22 && c >= 90 )); then fastfetch $conf --logo-type file --logo "${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/logo.txt"
-  elif (( l >= 9 )); then fastfetch $conf --logo-type file --logo "${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/logo.txt" --logo-padding-top 0 -s title:separator:os:cpu:memory:disk
+
+  # 2) TTY Linux / pty básico: 100% ASCII + 16 colores ANSI (sin RGB 24-bit ni unicode).
+  if (( _mac_is_tty )); then
+    local tty_logo="$cfg/fastfetch/logo-tty.txt"
+    if (( l >= 11 && c >= 62 )) && [[ -r $tty_logo ]]; then
+      fastfetch --config none --logo-type file-raw --logo "$tty_logo" --logo-padding-top 1 --logo-padding-left 1 --logo-padding-right 3 \
+        --color-keys cyan --color-title blue --separator " : " \
+        -s title:break:os:kernel:shell:cpu:memory:disk:uptime
+    else
+      fastfetch --config none --logo none --color-keys cyan --color-title blue --separator " : " \
+        -s title:break:os:cpu:memory:uptime
+    fi
+    return
+  fi
+
+  # 3) Otras terminales gráficas truecolor (Alacritty, Ghostty, tmux, SSH): logo M en bloques.
+  local txt_logo="$cfg/fastfetch/logo.txt"
+  if (( l >= 15 && c >= 72 )) && [[ -r $txt_logo ]]; then
+    fastfetch --logo-type file-raw --logo "$txt_logo" --logo-padding-top 1 --logo-padding-left 1 --logo-padding-right 3
+  elif (( l >= 9 && c >= 58 )) && [[ -r $txt_logo ]]; then
+    fastfetch --logo-type file-raw --logo "$txt_logo" --logo-padding-top 0 --logo-padding-left 1 --logo-padding-right 3 \
+      -s title:break:os:cpu:memory:disk
+  else
+    fastfetch --logo none -s title:break:os:cpu:memory:uptime
   fi
 }
+
 if [[ -o interactive && -z "$_ff_shown" && ! -e ${XDG_CONFIG_HOME:-$HOME/.config}/macdots/no-greeting ]]; then
   typeset -g _ff_shown=1
   unset FASTFETCH_SHOWN
-  # Sin esperar a Hyprland: si la ventana cambia antes del primer prompt, se repinta entonces.
-  _ff_render   # la línea en blanco posterior la pone starship (add_newline)
+  _ff_render
   _ff_redraw() {
-    print -n '\e[?2026h\e[H\e[2J\e[3J'   # borrar y pintar en un solo fotograma, sin parpadeo
+    print -n '\e[?2026h\e[H\e[2J\e[3J'
     _ff_render
     print -n '\e[?2026l'
   }
-  # Redibujar al cambiar el tamaño SOLO mientras no hayas ejecutado ningún comando
-  # (si ya hay salida de comandos en pantalla no se toca nada: el logo se reajusta con el texto).
-  typeset -g _ff_h0=$HISTCMD _ff_busy=0
+  typeset -g _ff_busy=0 _ff_usada=0
+  _ff_marca_usada() { _ff_usada=1 }
+  preexec_functions+=(_ff_marca_usada)
+  # Hasta la primera orden se vuelve a pintar entero. Después no se puede borrar lo que hay
+  # en pantalla: si el logo deja de caber, se esconde, y vuelve cuando cabe.
   TRAPWINCH() {
-    (( HISTCMD == _ff_h0 && ! _ff_busy )) || return 0
-    [[ -o interactive && -w /dev/tty ]] || return 0
-    (( ${+_ff_ready} )) || return 0                 # antes del primer prompt lo mira _ff_mark_ready
+    [[ -o interactive && -w /dev/tty ]] && (( ${+_ff_ready} && ! _ff_busy )) || return 0
     _ff_busy=1
-    {
-      local p q i                                   # esperar a que termine de arrastrarse
-      for i in {1..10}; do p=$(stty size 2>/dev/null); sleep 0.04; q=$(stty size 2>/dev/null); [[ $p == $q ]] && break; done
-      zle -I 2>/dev/null
-      _ff_redraw
-    } >/dev/tty 2>&1
-    zle && zle reset-prompt
+    local ahora
+    while ahora=$(stty size </dev/tty 2>/dev/null); [[ -n $ahora && $ahora != $_ff_size ]]; do
+      sleep 0.03
+      [[ $ahora == "$(stty size </dev/tty)" ]] || continue
+      if (( ! _ff_usada )); then
+        zle -I 2>/dev/null   # al salir de aquí, zsh vuelve a pintar su línea donde quede el cursor
+        _ff_redraw >/dev/tty 2>&1 </dev/tty
+      else
+        _ff_size=$ahora
+        [[ $TERM == xterm-kitty ]] || continue
+        if (( ${ahora#* } < _ff_ancho )); then
+          printf '\e_Ga=d,d=i,i=%d,q=2\e\\' $_ff_id >/dev/tty
+        else
+          printf '\e_Ga=p,U=1,i=%d,c=20,r=10,q=2\e\\' $_ff_id >/dev/tty
+        fi
+      fi
+    done
     _ff_busy=0
   }
   _ff_mark_ready() {
     typeset -g _ff_ready=1
     precmd_functions=(${precmd_functions:#_ff_mark_ready})
-    [[ $(stty size 2>/dev/null) == $_ff_size ]] || _ff_redraw
+    [[ "$(stty size 2>/dev/null)" == $_ff_size ]] || _ff_redraw
   }
   precmd_functions+=(_ff_mark_ready)
 fi
 
 # ── Historial ──
-HISTFILE=~/.zsh_history; _zcomp=~/.cache/zcompdump
+HISTFILE=~/.zsh_history
+_zcomp="${XDG_CACHE_HOME:-$HOME/.cache}/zcompdump"
 HISTSIZE=50000
 SAVEHIST=50000
 setopt APPEND_HISTORY SHARE_HISTORY HIST_IGNORE_DUPS HIST_IGNORE_SPACE
 
 # ── Opciones ──
-setopt AUTO_CD INTERACTIVE_COMMENTS NO_BEEP
+setopt AUTO_CD INTERACTIVE_COMMENTS NO_BEEP TRANSIENT_RPROMPT
 bindkey -e
 
-# ── Completado (+ compatibilidad con completados de bash) ──
-fpath=(/usr/share/zsh/site-functions $fpath)
-autoload -Uz compinit && compinit -C -d "$_zcomp"
+# ── Completado instantáneo (cacheado) ──
+autoload -Uz compinit
+if [[ -f $_zcomp ]]; then
+  compinit -C -d "$_zcomp"
+else
+  mkdir -p "${_zcomp:h}"
+  compinit -d "$_zcomp"
+  zcompile "$_zcomp" 2>/dev/null
+fi
 zstyle ':completion:*' menu select
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
-autoload -Uz bashcompinit && bashcompinit
 
 # ── Terminal universal (zsh + bash + fish) ──
-# Antes de los plugins, para que ellos envuelvan también este Enter.
-source ~/.config/macdots/shell-compat.zsh 2>/dev/null
-# Ctrl+R busca en el historial; una orden que falta sugiere su paquete.
-command -v fzf >/dev/null && source <(fzf --zsh) 2>/dev/null
-source /usr/share/doc/pkgfile/command-not-found.zsh 2>/dev/null
+[[ -r ~/.config/macdots/shell-compat.zsh ]] && source ~/.config/macdots/shell-compat.zsh
 
-# ── Plugins ──
-source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh 2>/dev/null
-source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh 2>/dev/null
+# ── Init cacheado de herramientas (cero forks de fzf/starship/zoxide/fnm al abrir Kitty) ──
+_mac_init_cache="${XDG_CACHE_HOME:-$HOME/.cache}/macdots/zsh-init.zsh"
+_mac_need_rebuild=0
+if [[ ! -r $_mac_init_cache ]]; then
+  _mac_need_rebuild=1
+else
+  for _bin in fzf starship zoxide; do
+    if (( $+commands[$_bin] )) && [[ ${commands[$_bin]} -nt $_mac_init_cache ]]; then
+      _mac_need_rebuild=1
+      break
+    fi
+  done
+  unset _bin
+fi
+if (( _mac_need_rebuild )); then
+  mkdir -p "${_mac_init_cache:h}"
+  {
+    (( $+commands[fzf] ))      && fzf --zsh 2>/dev/null
+    (( $+commands[starship] )) && starship init zsh 2>/dev/null
+    (( $+commands[zoxide] ))   && zoxide init zsh --cmd z 2>/dev/null
+  } >| "${_mac_init_cache}.tmp" && command mv -f "${_mac_init_cache}.tmp" "$_mac_init_cache"
+  zcompile "$_mac_init_cache" 2>/dev/null
+fi
+unset _mac_need_rebuild
+[[ -r $_mac_init_cache ]] && source "$_mac_init_cache"
+unset _mac_init_cache
+(( $+commands[fnm] )) && eval "$(fnm env --use-on-cd --shell zsh)"
 
-# ── Colores de escritura: monocromo con acento azul acero ──
-ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=#5c6370'
+[[ -r /usr/share/doc/pkgfile/command-not-found.zsh ]] && source /usr/share/doc/pkgfile/command-not-found.zsh
+
+# ── Plugins (asíncronos / límite de longitud para cero lag al pegar) ──
+ZSH_AUTOSUGGEST_USE_ASYNC=1
+ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=20
+ZSH_AUTOSUGGEST_MANUAL_REBIND=1
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=8'
+ZSH_HIGHLIGHT_MAXLENGTH=256
+[[ -r /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh ]] && source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
+[[ -r /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]] && source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+
+# ── Colores de escritura: los de kitty, por su número ──
 typeset -A ZSH_HIGHLIGHT_STYLES
-ZSH_HIGHLIGHT_STYLES[command]='fg=#e6e6e6'
-ZSH_HIGHLIGHT_STYLES[builtin]='fg=#e6e6e6'
-ZSH_HIGHLIGHT_STYLES[alias]='fg=#e6e6e6'
-ZSH_HIGHLIGHT_STYLES[function]='fg=#e6e6e6'
-ZSH_HIGHLIGHT_STYLES[precommand]='fg=#e6e6e6,underline'
-ZSH_HIGHLIGHT_STYLES[reserved-word]='fg=#5c9ae6'
-ZSH_HIGHLIGHT_STYLES[commandseparator]='fg=#5c9ae6'
-ZSH_HIGHLIGHT_STYLES[path]='fg=#c9d1d9,underline'
-ZSH_HIGHLIGHT_STYLES[globbing]='fg=#5c9ae6'
-ZSH_HIGHLIGHT_STYLES[single-hyphen-option]='fg=#9aa5b1'
-ZSH_HIGHLIGHT_STYLES[double-hyphen-option]='fg=#9aa5b1'
-ZSH_HIGHLIGHT_STYLES[single-quoted-argument]='fg=#a9b8cf'
-ZSH_HIGHLIGHT_STYLES[double-quoted-argument]='fg=#a9b8cf'
-ZSH_HIGHLIGHT_STYLES[unknown-token]='fg=#e06c75'
+for _estilo in command builtin alias function precommand path; do ZSH_HIGHLIGHT_STYLES[$_estilo]='fg=15'; done
+for _estilo in single-hyphen-option double-hyphen-option commandseparator reserved-word globbing; do ZSH_HIGHLIGHT_STYLES[$_estilo]='fg=7'; done
+for _estilo in single-quoted-argument double-quoted-argument; do ZSH_HIGHLIGHT_STYLES[$_estilo]='fg=2'; done
+ZSH_HIGHLIGHT_STYLES[unknown-token]='fg=1'
+unset _estilo
 
-# ── Entorno ──
-export TERMINAL=kitty
-export EDITOR=nano
-export PATH="$HOME/.local/bin:$PATH"
+# ── Cursor: barra gris de puntas redondas, roja si la última orden falló ──
+if [[ $TERM == xterm-kitty ]]; then
+  # kitty solo pinta cursores rectos: al final de la línea se esconde el suyo y se enseña una imagen
+  # animada (cursor.py) delante de la sugerencia. En medio del texto, la barra normal.
+  typeset -g _mac_barra=$'\U10EEEE' _mac_barra_id=7801
+  print -rn -- "$(<${${(%):-%N}:A:h}/cursor.apc)"
 
-# ── Alias ──
-# Lista compartida con bash y fish (config/macdots/alias.list).
+  _mac_cursor_estado() {
+    local salida=$?
+    if (( salida && salida != 130 )); then   # 130: Ctrl+C
+      _mac_barra_id=7802
+      print -n '\e]12;#f0716b\a'
+    else
+      _mac_barra_id=7801
+      print -n '\e]112\a'
+    fi
+  }
+  _mac_cursor_normal() { print -n '\e]112\a' }
+  precmd_functions=(_mac_cursor_estado $precmd_functions)
+  preexec_functions+=(_mac_cursor_normal)
+
+  _mac_cursor_quita() {
+    region_highlight=(${region_highlight:#*memo=mac-cursor})
+    POSTDISPLAY=${POSTDISPLAY#$_mac_barra}
+  }
+  _mac_cursor_pinta() {
+    _mac_cursor_quita
+    if (( CURSOR == $#BUFFER )); then
+      # El color dice a kitty qué imagen va en la celda. Cada tecla la enciende y vuelve a contar.
+      local fin=$(( $#BUFFER + $#POSTDISPLAY ))
+      region_highlight+=("$#BUFFER $(( $#BUFFER + 1 )) fg=#00${(l:4::0:)$(( [##16] _mac_barra_id ))} memo=mac-cursor")
+      # La sugerencia se corre una celda: su última letra también va en gris.
+      (( $#POSTDISPLAY )) && region_highlight+=("$fin $(( fin + 1 )) $ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE memo=mac-cursor")
+      POSTDISPLAY=$_mac_barra$POSTDISPLAY
+      print -n "\e[?25l\e_Ga=a,i=$_mac_barra_id,c=1,s=3,v=12,q=2\e\\" >/dev/tty
+    else
+      print -n '\e[?25h' >/dev/tty
+    fi
+  }
+  _mac_cursor_termina() { _mac_cursor_quita; POSTDISPLAY=; print -n '\e[?25h' >/dev/tty }
+  zle -N _mac_cursor_termina
+  # Ctrl+C deja la línea a medias en pantalla: sin la barra.
+  TRAPINT() {
+    zle && zle _mac_cursor_termina && zle -R
+    return $(( 128 + $1 ))
+  }
+  autoload -Uz add-zle-hook-widget
+  add-zle-hook-widget line-init _mac_cursor_pinta
+  add-zle-hook-widget line-pre-redraw _mac_cursor_pinta
+  add-zle-hook-widget line-finish _mac_cursor_termina
+  # Las sugerencias usan el mismo hueco: que nunca tomen la barra por texto.
+  if (( $+functions[_zsh_autosuggest_accept] )); then
+    for _accion in accept execute partial_accept modify; do
+      functions -c _zsh_autosuggest_$_accion _mac_sugerencia_$_accion
+      eval "_zsh_autosuggest_$_accion() { _mac_cursor_quita; _mac_sugerencia_$_accion \"\$@\" }"
+    done
+    unset _accion
+    functions -c _zsh_autosuggest_highlight_apply _mac_sugerencia_color
+    _zsh_autosuggest_highlight_apply() { _mac_cursor_quita; _mac_sugerencia_color; _mac_cursor_pinta }
+  fi
+fi
+
+# ── Alias compartidos (config/macdots/alias.list) ──
 if [[ -r ~/.config/macdots/alias.list ]]; then
   while IFS='=' read -r _nombre _valor; do
     [[ $_nombre == [[:alnum:]._-]* ]] && alias -- "$_nombre=$_valor"
@@ -147,15 +279,7 @@ if [[ -r ~/.config/macdots/alias.list ]]; then
   unset _nombre _valor
 fi
 
-# ── Prompt ──
-setopt TRANSIENT_RPROMPT   # quita la pastilla de la hora del prompt de la derecha al ejecutar: así no se descuadra al redimensionar
-command -v starship >/dev/null && eval "$(starship init zsh)"
-
-# ── z: saltar a carpetas ya visitadas (z <parte-del-nombre>) ──
-command -v zoxide >/dev/null && eval "$(zoxide init zsh --cmd z)"
-
-# ── claude: sin argumentos abre el selector de sesiones (vista previa, ✨ nueva, Ctrl-P solo esta carpeta, Ctrl-A todas); `claude new` abre una nueva.
-# Claude Code: full window, near-black background and one tab per session (tmux -L claude).
+# ── Claude Code: pantalla limpia en Kitty con tmux -L claude ──
 _claude_look() {
   local kitty=$KITTY_WINDOW_ID
   printf '\e]11;#0a0a0a\a'
@@ -166,14 +290,12 @@ _claude_look() {
   { "$@" } always {
     printf '\e]111\a'
     if [[ -n $kitty ]]; then
-      # --toggle con el valor actual vuelve a la opacidad elegida en Ajustes
       kitten @ set-background-opacity --match=id:$kitty --toggle 1 2>/dev/null
       kitten @ set-spacing --match=id:$kitty padding=default 2>/dev/null
     fi
   }
 }
 claude() {
-  # flags, subcommands and pipes: plain Claude Code. Everything else: our Rust screens.
   case $1 in
     -*|accept-program|agents|attach|auth|auto-mode|doctor|gateway|help|import|install|kill|logs|mcp|plugin|plugins|purge|respawn|rm|setup-token|stop|ultrareview|update|upgrade)
       command claude "$@"; return ;;
@@ -183,8 +305,6 @@ claude() {
   local -a run tm=(tmux -L claude -f "$HOME/.claude/tmux.conf")
   if (( $# )); then run=("$HOME/.local/bin/mac" claude-chat "$*"); else run=("$HOME/.claude/scripts/claude-tab"); fi
   if [[ -n $TMUX ]]; then "${run[@]}"; return; fi
-  # every call opens a new tab; alt+s lists the old sessions
-  # reattach to tabs left behind by a closed terminal; a second terminal gets its own set
   if [[ $($tm display -p -t '=mac:' '#{session_attached}' 2>/dev/null) == 0 ]]; then
     $tm new-window -t '=mac:' -c "$PWD" "${(j: :)${(@q)run}}"
     _claude_look $tm attach -t '=mac'
@@ -195,52 +315,32 @@ claude() {
   fi
 }
 
-# ── atajos del sistema ──
-
-# Modo bestia (solo si los scripts están en este equipo)
-if command -v bestia-on >/dev/null; then
+# ── Atajos del sistema ──
+if (( $+commands[bestia-on] )); then
   alias bestia-on='sudo bestia-on' bestia-off='sudo bestia-off' bestia-status='sudo bestia-status'
 fi
-
-# Composio CLI
-export PATH="$HOME/.local/bin:$PATH"
 alias tv='vlc "${XDG_DATA_HOME:-$HOME/.local/share}/iptv/espana.m3u"'
-command -v fnm >/dev/null && eval "$(fnm env --use-on-cd --shell zsh)"
 
 # ── Código con colores y formateo (bat, glow, fmt-code) ──
-if command -v bat >/dev/null; then
-  alias cat='bat --style=plain --paging=never'   # cat con colores (en pipes se comporta como cat normal)
-  alias ver='bat'                                 # con números de línea, cabecera y paginador
+if (( $+commands[bat] )); then
+  alias cat='bat --style=plain --paging=never'
+  alias ver='bat'
   export MANPAGER="sh -c 'col -bx | bat -l man -p'"
   export MANROFFOPT="-c"
 fi
-command -v glow >/dev/null && alias md='glow -p'  # markdown renderizado con colores
-# formatear archivos de código en el sitio: formatear a.py b.js c.rs ...  (nano: Alt+F)
+(( $+commands[glow] )) && alias md='glow -p'
 formatear() { local f; for f in "$@"; do fmt-code "$f" && print -P "%F{green}✔%f $f"; done; }
-# formatear y mostrar con colores
 fv() { formatear "$@" && bat "$@"; }
 alias codex='command codex -c log_dir="$HOME/.codex/log"'
-
-# opencode
-export PATH=$HOME/.opencode/bin:$PATH
-
-
-# Added by Antigravity CLI installer
-export PATH="$HOME/.local/bin:$PATH"
-export PATH="$HOME/.local/bin:$PATH"
-
-# kilo
-export PATH=$HOME/.kilo/bin:$PATH
-
-# Ajustes y alias propios de cada equipo, fuera del repositorio.
-[[ -r "$HOME/.zshrc.local" ]] && source "$HOME/.zshrc.local"
 alias zed="zeditor"
 alias github-cli="gh"
 
-# --- Free LLM API ---
-[ -f "$HOME/.config/freellm/env" ] && source "$HOME/.config/freellm/env"
+# Ajustes y alias propios de cada equipo, fuera del repositorio.
+[[ -r "$HOME/.zshrc.local" ]] && source "$HOME/.zshrc.local"
 
-# Usar Claude Code con OpenRouter (cambia el modelo :free si quieres otro)
+# --- Free LLM API ---
+[[ -f "$HOME/.config/freellm/env" ]] && source "$HOME/.config/freellm/env"
+
 claude-or() {
   ANTHROPIC_BASE_URL="https://openrouter.ai/api" \
   ANTHROPIC_AUTH_TOKEN="$OPENROUTER_API_KEY" \
@@ -248,7 +348,6 @@ claude-or() {
   claude "$@"
 }
 
-# Usar Claude Code con un gateway local tipo Lapwing (rotación automática ante 429)
 claude-gw() {
   ANTHROPIC_BASE_URL="http://127.0.0.1:8399" \
   ANTHROPIC_AUTH_TOKEN="local" \
@@ -257,8 +356,4 @@ claude-gw() {
 }
 
 # bun completions
-[ -s "/home/m1ke/.bun/_bun" ] && source "/home/m1ke/.bun/_bun"
-
-# bun
-export BUN_INSTALL="$HOME/.bun"
-export PATH="$BUN_INSTALL/bin:$PATH"
+[[ -s "$HOME/.bun/_bun" ]] && source "$HOME/.bun/_bun"

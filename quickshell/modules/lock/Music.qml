@@ -3,70 +3,107 @@ import qs.services
 import qs.theme
 import qs.widgets
 
-// What is playing; its name unfolds the whole player above it.
-Item {
+// What is playing.
+Rectangle {
     id: root
 
     readonly property var player: Players.current
-    // What the password and the power buttons leave.
-    required property real room
-    property bool unfolded
 
-    implicitHeight: row.implicitHeight
-    implicitWidth: row.implicitWidth
-    visible: player !== null && room >= 120
+    border.color: Colors.line
+    color: Qt.alpha(Colors.raised, 0.86)
+    height: 72
+    radius: Metrics.radiusMenu
+    visible: player !== null && width >= 260
 
-    Row {
-        id: row
+    // Clicks on the card stay in it.
+    MouseArea {
+        anchors.fill: parent
+    }
+
+    Rectangle {
+        id: cover
 
         anchors.verticalCenter: parent.verticalCenter
-        spacing: Metrics.space2
+        clip: true
+        color: Colors.control
+        height: 48
+        radius: Metrics.radiusControl
+        width: 48
+        x: Metrics.space3
+
+        Icon {
+            anchors.centerIn: parent
+            name: "music"
+            opacity: 0.6
+            size: 20
+            visible: art.status !== Image.Ready
+        }
+
+        Image {
+            id: art
+
+            anchors.fill: parent
+            asynchronous: true
+            fillMode: Image.PreserveAspectCrop
+            source: root.player?.trackArtUrl || Players.icon
+            sourceSize: Qt.size(96, 96)
+        }
+    }
+
+    Column {
+        anchors.left: cover.right
+        anchors.leftMargin: Metrics.space3
+        anchors.right: buttons.left
+        anchors.rightMargin: Metrics.space2
+        anchors.verticalCenter: parent.verticalCenter
+
+        Label {
+            font.pixelSize: Typography.title
+            font.weight: Font.DemiBold
+            text: root.player?.trackTitle || (root.player?.identity ?? "")
+            width: parent.width
+        }
+
+        Label {
+            color: Colors.textMuted
+            text: root.player?.trackArtist ?? ""
+            visible: text !== ""
+            width: parent.width
+        }
+    }
+
+    Row {
+        id: buttons
+
+        anchors.right: parent.right
+        anchors.rightMargin: Metrics.space2
+        anchors.verticalCenter: parent.verticalCenter
 
         IconButton {
-            anchors.verticalCenter: parent.verticalCenter
+            enabled: root.player?.canGoPrevious ?? false
+            icon: "previous"
+            implicitHeight: 36
+            label: I18n.tr("media.previous")
+
+            onClicked: root.player.previous()
+        }
+
+        IconButton {
             enabled: root.player?.canTogglePlaying ?? false
-            filled: true
-            icon: root.player?.isPlaying ? "pause-dark" : "play-dark"
-            implicitHeight: 32
+            icon: root.player?.isPlaying ? "pause" : "play"
+            implicitHeight: 36
             label: I18n.tr(root.player?.isPlaying ? "media.pause" : "media.play")
 
             onClicked: root.player.togglePlaying()
         }
 
-        TextButton {
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.player?.trackTitle || (root.player?.identity ?? "")
-            width: Math.min(implicitWidth, 200, root.room - 40)
+        IconButton {
+            enabled: root.player?.canGoNext ?? false
+            icon: "next"
+            implicitHeight: 36
+            label: I18n.tr("media.next")
 
-            onClicked: root.unfolded = !root.unfolded
-        }
-
-        Label {
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.player?.trackArtist ?? ""
-            visible: root.room >= 460 && text !== ""
-            width: Math.min(implicitWidth, 200)
-        }
-    }
-
-    Card {
-        anchors.bottom: parent.top
-        anchors.bottomMargin: Metrics.space3
-        anchors.right: parent.right
-        height: media.height + Metrics.space4 * 2
-        visible: root.unfolded
-        width: media.width + Metrics.space4 * 2
-
-        // Clicks on the card stay in it.
-        MouseArea {
-            anchors.fill: parent
-        }
-
-        MediaCard {
-            id: media
-
-            x: Metrics.space4
-            y: Metrics.space4
+            onClicked: root.player.next()
         }
     }
 }

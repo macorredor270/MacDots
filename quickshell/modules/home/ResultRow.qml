@@ -12,31 +12,44 @@ Rectangle {
     Accessible.name: modelData.detail ? `${modelData.text}, ${modelData.detail}` : modelData.text
     Accessible.role: Accessible.Button
     Accessible.onPressAction: Home.run(modelData)
-    color: mouse.pressed ? Colors.pressed : ListView.isCurrentItem ? Colors.control : "transparent"
+    color: mouse.pressed ? Colors.pressed : "transparent"
     radius: Metrics.radiusControl
 
     Item {
         id: picture
 
-        readonly property bool drawn: !root.modelData.image && !!root.modelData.icon
+        readonly property bool hasPreview: Boolean(root.modelData.preview)
+        readonly property bool drawn: !hasPreview && !root.modelData.image && !!root.modelData.icon
 
         anchors.verticalCenter: parent.verticalCenter
-        height: 24
-        visible: Boolean(root.modelData.image || root.modelData.icon)
-        width: visible ? 24 : 0
+        height: hasPreview ? 30 : 24
+        visible: Boolean(hasPreview || root.modelData.image || root.modelData.icon)
+        width: hasPreview ? 50 : visible ? 24 : 0
         x: Metrics.space2
+
+        Rectangle {
+            anchors.fill: parent
+            border.color: picture.hasPreview ? Colors.line : "transparent"
+            border.width: picture.hasPreview ? 1 : 0
+            color: picture.hasPreview ? Colors.window : Colors.hover
+            radius: Metrics.radiusControl
+            visible: picture.hasPreview || picture.drawn
+        }
 
         Image {
             anchors.fill: parent
+            anchors.margins: picture.hasPreview ? 2 : 0
             asynchronous: true
-            source: root.modelData.image ?? ""
-            sourceSize: Qt.size(48, 48)
+            fillMode: Image.PreserveAspectFit
+            source: picture.hasPreview ? root.modelData.preview : (root.modelData.image ?? "")
+            sourceSize: picture.hasPreview ? Qt.size(100, 60) : Qt.size(48, 48)
             visible: !picture.drawn
         }
 
         Icon {
             anchors.centerIn: parent
             name: root.modelData.icon ?? ""
+            opacity: root.ListView.isCurrentItem ? 1 : 0.85
             visible: picture.drawn
         }
     }
@@ -44,6 +57,7 @@ Rectangle {
     Label {
         id: name
 
+        font.weight: root.ListView.isCurrentItem ? Font.DemiBold : Font.Normal
         text: root.modelData.text
         width: Math.min(implicitWidth, detail.x - x - Metrics.space3)
 
@@ -63,7 +77,7 @@ Rectangle {
         font.pixelSize: Typography.small
         text: root.modelData.detail ?? ""
         width: Math.min(implicitWidth, 200)
-        x: parent.width - width - Metrics.space2
+        x: parent.width - width - Metrics.space3
     }
 
     MouseArea {

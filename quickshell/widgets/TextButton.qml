@@ -25,6 +25,14 @@ Rectangle {
     Keys.onReturnPressed: clicked()
     Keys.onSpacePressed: clicked()
 
+    scale: mouse.pressed ? 0.94 : 1
+
+    Behavior on scale {
+        Glide {
+            duration: Motion.normal
+        }
+    }
+
     Behavior on color {
         ColorAnimation {
             duration: Motion.fast

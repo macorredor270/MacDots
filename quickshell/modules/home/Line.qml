@@ -14,6 +14,23 @@ FocusScope {
 
     implicitHeight: 52
 
+    // Lined up with the 24 px icons of the rows below.
+    Item {
+        id: glass
+
+        anchors.verticalCenter: parent.verticalCenter
+        height: 24
+        visible: !Home.asking
+        width: 24
+        x: Metrics.space4
+
+        Icon {
+            anchors.centerIn: parent
+            name: Home.mode === "clipboard" ? "copy" : Home.mode === "windows" ? "desktop" : "search"
+            opacity: 0.65
+        }
+    }
+
     TextInput {
         id: input
 
@@ -43,8 +60,8 @@ FocusScope {
 
         anchors {
             bottom: parent.bottom
-            left: parent.left
-            leftMargin: Metrics.space4
+            left: glass.visible ? glass.right : parent.left
+            leftMargin: glass.visible ? Metrics.space3 : Metrics.space4
             right: power.left
             rightMargin: Metrics.space3
             top: parent.top
@@ -87,6 +104,7 @@ FocusScope {
         }
 
         IconButton {
+            hoverIcon: "lock-color"
             icon: "lock"
             label: I18n.tr("menu.lock")
 
@@ -97,15 +115,35 @@ FocusScope {
         }
 
         Repeater {
-            model: [["suspend", "moon", "session.suspend"], ["reboot", "refresh", "session.reboot"], ["poweroff", "power", "session.off"]]
+            model: [
+                {
+                    action: "suspend",
+                    icon: "moon",
+                    hoverIcon: "moon-color",
+                    label: "session.suspend"
+                },
+                {
+                    action: "reboot",
+                    icon: "refresh",
+                    hoverIcon: "refresh-color",
+                    label: "session.reboot"
+                },
+                {
+                    action: "poweroff",
+                    icon: "power",
+                    hoverIcon: "power-color",
+                    label: "session.off"
+                }
+            ]
 
             IconButton {
                 required property var modelData
 
-                icon: modelData[1]
-                label: I18n.tr(modelData[2])
+                hoverIcon: modelData.hoverIcon
+                icon: modelData.icon
+                label: I18n.tr(modelData.label)
 
-                onClicked: Home.ask(modelData[0])
+                onClicked: Home.ask(modelData.action)
             }
         }
     }

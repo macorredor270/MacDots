@@ -71,16 +71,30 @@ pub fn app(args: &[String]) -> Result<(), String> {
         [name, page] => (name.as_str(), page.as_str()),
         _ => return Err(APP_USAGE.into()),
     };
-    let entry = match name {
-        "help" => "quickshell/apps/Help.qml",
-        "settings" => "quickshell/apps/Settings.qml",
-        "tasks" => "quickshell/apps/Tasks.qml",
-        "updates" => "quickshell/apps/Updates.qml",
-        "wallpapers" => "quickshell/apps/Wallpapers.qml",
+    let (entry, hosted) = match name {
+        "help" => ("quickshell/apps/Help.qml", true),
+        "settings" => ("quickshell/apps/Settings.qml", true),
+        "tasks" => ("quickshell/apps/Tasks.qml", true),
+        "updates" => ("quickshell/apps/Updates.qml", false),
+        "wallpapers" => ("quickshell/apps/Wallpapers.qml", true),
         // Still windows of the bar.
         "chat" => return open_in_bar(name),
         _ => return Err(APP_USAGE.into()),
     };
+    if hosted {
+        let opened = Command::new("quickshell")
+            .args(["ipc", "-p"])
+            .arg(project()?.join("quickshell"))
+            .args(["call", "windows", "openPage", name, page])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .map_err(|error| format!("quickshell: {error}"))?
+            .success();
+        if opened {
+            return Ok(());
+        }
+    }
     let open = Command::new("quickshell")
         .args(["ipc", "-p"])
         .arg(project()?.join(entry))

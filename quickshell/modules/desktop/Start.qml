@@ -19,11 +19,18 @@ Scope {
         }
         settingUp = settingUp || current === "setup";
     }
+    // The setup goes before anything else; the rest lets the desktop come first.
     onWelcomeChanged: {
-        switch (welcome?.open) {
-        case "setup":
+        if (welcome?.open === "setup")
             Windows.show("setup");
-            break;
+        else if (welcome?.open)
+            later.start();
+    }
+
+    Component.onCompleted: Macd.send("get_welcome", {})
+
+    function openHelp(): void {
+        switch (welcome.open) {
         case "news":
             Windows.openApp("help", "news");
             Macd.send("mark_welcome", {
@@ -37,9 +44,10 @@ Scope {
     }
 
     Timer {
-        interval: 1200
-        running: true
+        id: later
 
-        onTriggered: Macd.send("get_welcome", {})
+        interval: 1200
+
+        onTriggered: root.openHelp()
     }
 }

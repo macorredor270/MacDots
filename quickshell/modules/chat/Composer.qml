@@ -80,20 +80,27 @@ ColumnLayout {
         target: Chat
     }
 
-    Label {
-        Layout.fillWidth: true
-        Layout.leftMargin: Metrics.space4
+    // Always there, so that the messages do not jump.
+    Row {
+        Layout.leftMargin: Metrics.space6
         Layout.preferredHeight: Metrics.space6
-        Layout.rightMargin: Metrics.space4
-        color: Chat.notice && Chat.failed ? Colors.critical : Colors.textMuted
-        elide: Text.ElideMiddle
-        font.pixelSize: Typography.small
-        // Always there, so that the messages do not jump.
-        text: root.hint()
-    }
+        spacing: Metrics.space2
 
-    Separator {
-        Layout.fillWidth: true
+        TypingDots {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.writers.length > 0 && note.text === root.writing()
+        }
+
+        Label {
+            id: note
+
+            anchors.verticalCenter: parent.verticalCenter
+            color: Chat.notice && Chat.failed ? Colors.critical : Colors.textMuted
+            elide: Text.ElideMiddle
+            font.pixelSize: Typography.small
+            text: root.hint()
+            width: Math.min(implicitWidth, root.width - Metrics.space6 * 3)
+        }
     }
 
     RowLayout {
@@ -122,105 +129,126 @@ ColumnLayout {
         }
     }
 
-    RowLayout {
-        Layout.leftMargin: Metrics.space3
-        Layout.rightMargin: Metrics.space3
-        spacing: Metrics.space2
+    Rectangle {
+        Layout.bottomMargin: Metrics.space3
+        Layout.fillWidth: true
+        Layout.leftMargin: Metrics.space4
+        Layout.preferredHeight: row.height
+        Layout.rightMargin: Metrics.space4
+        border.color: input.activeFocus ? Colors.outline : Colors.line
+        color: Colors.raised
+        radius: Metrics.radiusMenu
 
-        IconButton {
-            Layout.alignment: Qt.AlignBottom
-            Layout.bottomMargin: Metrics.space3
-            enabled: Chat.connected
-            icon: "attach"
-            label: I18n.tr("chat.attach")
-
-            onClicked: Files.choose(I18n.tr("chat.attach.choose"), [], path => Chat.sendFile(path))
-        }
-
-        Flickable {
-            id: scroll
-
-            Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(input.height, 160)
-            boundsBehavior: Flickable.StopAtBounds
-            clip: true
-            contentHeight: input.height
-
-            TextEdit {
-                id: input
-
-                Accessible.name: hint.text
-                Accessible.role: Accessible.EditableText
-                bottomPadding: Metrics.space4
-                color: Colors.text
-                font.family: Typography.family
-                font.pixelSize: Typography.body
-                selectByMouse: true
-                selectionColor: Colors.accent
-                textFormat: TextEdit.PlainText
-                topPadding: Metrics.space4
-                width: scroll.width
-                wrapMode: TextEdit.Wrap
-
-                // Without this, Tab writes a tab and the keyboard never leaves.
-                Keys.onBacktabPressed: nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason)
-                Keys.onPressed: event => {
-                    const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
-                    // Inside a block of code it starts another line.
-                    const code = (text.slice(0, cursorPosition).match(/^```/gm)?.length ?? 0) % 2 === 1;
-                    if (enter && !code && !(event.modifiers & Qt.ShiftModifier)) {
-                        event.accepted = true;
-                        root.submit();
-                    } else if (event.key === Qt.Key_Up && !length) {
-                        event.accepted = true;
-                        root.editLast();
-                    } else if (event.matches(StandardKey.Paste) && Chat.connected) {
-                        // Files are copied as text too: the daemon looks at what they are.
-                        const copied = Quickshell.clipboardText;
-                        if (copied && !/^(file:\/\/|\/)/.test(copied))
-                            return;
-                        event.accepted = true;
-                        Chat.paste();
-                    }
-                }
-                Keys.onTabPressed: nextItemInFocusChain().forceActiveFocus(Qt.TabFocusReason)
-                onCursorRectangleChanged: {
-                    if (cursorRectangle.y < scroll.contentY)
-                        scroll.contentY = cursorRectangle.y;
-                    else if (cursorRectangle.y + cursorRectangle.height > scroll.contentY + scroll.height)
-                        scroll.contentY = cursorRectangle.y + cursorRectangle.height - scroll.height;
-                }
-                onTextChanged: {
-                    if (length && !Chat.editing)
-                        Chat.tellTyping();
-                }
-
-                Label {
-                    id: hint
-
-                    anchors.verticalCenter: parent.verticalCenter
-                    color: Colors.textMuted
-                    text: I18n.tr(Chat.editing ? "chat.edit.hint" : "chat.write")
-                    visible: !input.length
-                }
+        Behavior on border.color {
+            ColorAnimation {
+                duration: Motion.fast
             }
         }
 
-        Label {
-            color: root.spare < 0 ? Colors.critical : Colors.textMuted
-            font.pixelSize: Typography.small
-            text: root.spare
-            visible: root.spare < 200
-        }
+        RowLayout {
+            id: row
 
-        IconButton {
-            Layout.alignment: Qt.AlignBottom
-            Layout.bottomMargin: Metrics.space3
-            enabled: Chat.connected && input.text.trim() !== "" && root.spare >= 0
-            icon: Chat.editing ? "check" : "send"
-            label: I18n.tr(Chat.editing ? "chat.edit.save" : "chat.send")
+            anchors.left: parent.left
+            anchors.margins: 6
+            anchors.right: parent.right
+            spacing: Metrics.space2
 
-            onClicked: root.submit()
+            IconButton {
+                Layout.alignment: Qt.AlignBottom
+                Layout.bottomMargin: 6
+                enabled: Chat.connected
+                icon: "attach"
+                label: I18n.tr("chat.attach")
+
+                onClicked: Files.choose(I18n.tr("chat.attach.choose"), [], path => Chat.sendFile(path))
+            }
+
+            Flickable {
+                id: scroll
+
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(input.height, 160)
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+                contentHeight: input.height
+
+                TextEdit {
+                    id: input
+
+                    Accessible.name: hint.text
+                    Accessible.role: Accessible.EditableText
+                    bottomPadding: Metrics.space3
+                    color: Colors.text
+                    font.family: Typography.family
+                    font.pixelSize: Typography.body
+                    selectByMouse: true
+                    selectionColor: Colors.accent
+                    textFormat: TextEdit.PlainText
+                    topPadding: Metrics.space3
+                    width: scroll.width
+                    wrapMode: TextEdit.Wrap
+
+                    // Without this, Tab writes a tab and the keyboard never leaves.
+                    Keys.onBacktabPressed: nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason)
+                    Keys.onPressed: event => {
+                        const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
+                        // Inside a block of code it starts another line.
+                        const code = (text.slice(0, cursorPosition).match(/^```/gm)?.length ?? 0) % 2 === 1;
+                        if (enter && !code && !(event.modifiers & Qt.ShiftModifier)) {
+                            event.accepted = true;
+                            root.submit();
+                        } else if (event.key === Qt.Key_Up && !length) {
+                            event.accepted = true;
+                            root.editLast();
+                        } else if (event.matches(StandardKey.Paste) && Chat.connected) {
+                            // Files are copied as text too: the daemon looks at what they are.
+                            const copied = Quickshell.clipboardText;
+                            if (copied && !/^(file:\/\/|\/)/.test(copied))
+                                return;
+                            event.accepted = true;
+                            Chat.paste();
+                        }
+                    }
+                    Keys.onTabPressed: nextItemInFocusChain().forceActiveFocus(Qt.TabFocusReason)
+                    onCursorRectangleChanged: {
+                        if (cursorRectangle.y < scroll.contentY)
+                            scroll.contentY = cursorRectangle.y;
+                        else if (cursorRectangle.y + cursorRectangle.height > scroll.contentY + scroll.height)
+                            scroll.contentY = cursorRectangle.y + cursorRectangle.height - scroll.height;
+                    }
+                    onTextChanged: {
+                        if (length && !Chat.editing)
+                            Chat.tellTyping();
+                    }
+
+                    Label {
+                        id: hint
+
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: Colors.textMuted
+                        text: I18n.tr(Chat.editing ? "chat.edit.hint" : "chat.write")
+                        visible: !input.length
+                    }
+                }
+            }
+
+            Label {
+                color: root.spare < 0 ? Colors.critical : Colors.textMuted
+                font.pixelSize: Typography.small
+                text: root.spare
+                visible: root.spare < 200
+            }
+
+            IconButton {
+                Layout.alignment: Qt.AlignBottom
+                Layout.bottomMargin: 6
+                enabled: Chat.connected && input.text.trim() !== "" && root.spare >= 0
+                filled: enabled
+                icon: enabled ? Chat.editing ? "check-dark" : "send-dark" : "send"
+                label: I18n.tr(Chat.editing ? "chat.edit.save" : "chat.send")
+
+                onClicked: root.submit()
+            }
         }
     }
 }

@@ -14,7 +14,17 @@ Item {
     property bool wheel: true
     // While dragging, the handle follows the pointer and not the value that comes back, which also takes a moment at the end.
     property real dragged: 0
+    // It glides to a value that comes from outside; the pointer has it at once.
+    property real drawn: shown
     readonly property real shown: Math.max(0, Math.min(1, ((mouse.pressed || settling.running ? dragged : value) - from) / Math.max(to - from, 0.001)))
+
+    Behavior on drawn {
+        enabled: !mouse.pressed && !settling.running
+
+        Glide {
+            duration: Motion.normal
+        }
+    }
 
     signal moved(value: real)
 
@@ -40,10 +50,10 @@ Item {
         width: parent.width
 
         Rectangle {
-            color: Colors.text
+            color: Colors.accent
             height: parent.height
             radius: 2
-            width: parent.width * root.shown
+            width: parent.width * root.drawn
         }
     }
 
@@ -55,7 +65,7 @@ Item {
         height: root.activeFocus ? 18 : mouse.containsMouse || mouse.pressed ? 14 : 12
         radius: height / 2
         width: height
-        x: (root.width - width) * root.shown
+        x: (root.width - width) * root.drawn
 
         Behavior on height {
             NumberAnimation {

@@ -78,8 +78,17 @@ Singleton {
         return message.to === "" ? "" : message.from === me ? message.to : message.from;
     }
 
+    function nick(uid: string): string {
+        return uid ? people[uid]?.nick ?? "anon" : "general";
+    }
+
+    // Two people can have the same name.
+    function tag(uid: string): string {
+        return uid ? `#${uid.slice(0, 4)}` : "";
+    }
+
     function name(uid: string): string {
-        return uid ? `${people[uid]?.nick ?? "anon"}#${uid.slice(0, 4)}` : "general";
+        return nick(uid) + tag(uid);
     }
 
     function picture(uid: string): string {

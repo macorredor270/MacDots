@@ -54,6 +54,8 @@ ColumnLayout {
             Loader {
                 Layout.bottomMargin: 3
                 Layout.fillWidth: row.modelData.kind === "rule"
+                // As wide as it needs, and from there on it wraps; also when the room changes.
+                Layout.preferredWidth: Math.min(Math.ceil(item?.implicitWidth ?? 0), row.room)
                 Layout.topMargin: 3
                 sourceComponent: ({
                         code,
@@ -72,7 +74,6 @@ ColumnLayout {
                     font.pixelSize: level ? Math.max(Typography.body, 21 - level * 2) : Typography.body
                     font.weight: level ? Font.DemiBold : Font.Normal
                     html: row.modelData.html
-                    width: Math.min(Math.ceil(implicitWidth), row.room)
                 }
             }
 

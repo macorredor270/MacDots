@@ -4,7 +4,7 @@ import qs.services
 import qs.theme
 import qs.widgets
 
-Page {
+Step {
     id: root
 
     readonly property string active: Wifi.active?.name ?? ""
@@ -28,6 +28,7 @@ Page {
     Label {
         Layout.fillWidth: true
         color: root.active || Macd.networks?.connection ? Colors.positive : Colors.textMuted
+        horizontalAlignment: Text.AlignHCenter
         text: root.status()
         wrapMode: Text.Wrap
     }
@@ -36,6 +37,15 @@ Page {
         WifiSection {
             roomy: true
             Layout.fillWidth: true
+        }
+    }
+
+    Group {
+        visible: BluetoothDevices.adapter !== null
+
+        BluetoothSection {
+            Layout.fillWidth: true
+            roomy: true
         }
     }
 }

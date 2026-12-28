@@ -1,6 +1,5 @@
 import QtQuick
 import qs.services
-import qs.widgets
 
 // Saved on its own a moment after typing.
 SettingRow {

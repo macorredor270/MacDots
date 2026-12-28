@@ -22,6 +22,7 @@ T.Popup {
     // Takes the click outside: on its own button it would open it again, and on another thing it would press it.
     modal: true
     padding: Metrics.space1
+    transformOrigin: T.Popup.TopLeft
     width: 260
 
     background: Card {}
@@ -43,9 +44,33 @@ T.Popup {
     enter: Transition {
         NumberAnimation {
             duration: Motion.fast
+            easing.type: Motion.popoverEasing
             from: 0
             property: "opacity"
             to: 1
+        }
+
+        NumberAnimation {
+            duration: Motion.popoverOpen
+            easing.type: Motion.popoverEasing
+            from: 0.94
+            property: "scale"
+            to: 1
+        }
+    }
+    exit: Transition {
+        NumberAnimation {
+            duration: Motion.popoverClose
+            easing.type: Motion.popoverEasing
+            property: "opacity"
+            to: 0
+        }
+
+        NumberAnimation {
+            duration: Motion.popoverClose
+            easing.type: Motion.popoverEasing
+            property: "scale"
+            to: 0.97
         }
     }
 }

@@ -111,7 +111,7 @@ Page {
             from: 72
             key: "lockClockSize"
             step: 4
-            to: 240
+            to: 280
         }
 
         ChoiceRow {

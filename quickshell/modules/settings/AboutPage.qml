@@ -100,6 +100,25 @@ Page {
     }
 
     Group {
+        SettingRow {
+            about: I18n.tr("about.start.about")
+            title: I18n.tr("about.start")
+
+            Repeater {
+                model: [["tour", "tour.title"], ["setup", "setup.title"]]
+
+                TextButton {
+                    required property var modelData
+
+                    text: I18n.tr(modelData[1])
+
+                    onClicked: Quickshell.execDetached(["mac", "shell", "call", "windows", "open", modelData[0]])
+                }
+            }
+        }
+    }
+
+    Group {
         title: I18n.tr("about.system")
 
         Repeater {

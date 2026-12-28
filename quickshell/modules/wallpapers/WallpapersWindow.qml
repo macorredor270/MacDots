@@ -217,6 +217,17 @@ AppWindow {
         model: root.shown
         topMargin: gap
 
+        // Scroll without a flick: while one is running, a click only stops it and chooses nothing.
+        WheelHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+
+            onWheel: event => {
+                const top = grid.originY - grid.topMargin;
+                const end = grid.originY + grid.contentHeight - grid.height;
+                grid.contentY = Math.max(top, Math.min(end, grid.contentY - event.angleDelta.y));
+            }
+        }
+
         Keys.onReturnPressed: root.choose(root.shown[currentIndex])
         Keys.onSpacePressed: root.choose(root.shown[currentIndex])
         // Opens where the current one is.

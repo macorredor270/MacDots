@@ -40,6 +40,8 @@ Rectangle {
     ListView {
         id: list
 
+        property Item chosen: null
+
         anchors.bottom: line.top
         anchors.left: parent.left
         anchors.margins: Metrics.space2
@@ -48,9 +50,27 @@ Rectangle {
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
+        displaced: Transition {
+            Glide {
+                property: "y"
+            }
+        }
+
+        Highlight {
+            across: list.width
+            extent: list.chosen?.height ?? 0
+            parent: list.contentItem
+            place: list.chosen?.y ?? 0
+            radius: Metrics.radiusMenu
+            vertical: true
+            visible: list.chosen?.selected ?? false
+            z: -1
+        }
+
         delegate: PersonRow {
             required property var modelData
 
+            backdrop: false
             detail: root.detail(modelData.message)
             selected: Chat.conversation === uid
             time: modelData.message ? Chat.time(modelData.message.time) : ""
@@ -58,7 +78,15 @@ Rectangle {
             unread: Chat.info.unread[uid] ?? 0
             width: list.width
 
+            Component.onCompleted: {
+                if (selected)
+                    list.chosen = this;
+            }
             onClicked: Chat.open(uid)
+            onSelectedChanged: {
+                if (selected)
+                    list.chosen = this;
+            }
         }
         footer: Column {
             width: list.width
@@ -101,30 +129,23 @@ Rectangle {
     Separator {
         id: line
 
-        anchors.bottom: me.top
-        anchors.bottomMargin: Metrics.space1
-        visible: me.visible
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Metrics.chatFoot
         width: parent.width
     }
 
     PersonRow {
-        id: me
-
+        anchors.left: parent.left
+        anchors.leftMargin: Metrics.space2
+        anchors.right: parent.right
+        anchors.rightMargin: Metrics.space2
         detail: I18n.tr(Chat.connected ? "chat.here" : "chat.away")
         uid: Chat.me
         visible: Chat.me !== ""
+        y: parent.height - (Metrics.chatFoot + height) / 2
 
         onClicked: Chat.panel = {
             uid
-        }
-
-        anchors {
-            bottom: parent.bottom
-            left: parent.left
-            leftMargin: Metrics.space2
-            right: parent.right
-            rightMargin: Metrics.space2
-            bottomMargin: Metrics.space1
         }
     }
 

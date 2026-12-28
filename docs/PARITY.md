@@ -92,7 +92,7 @@ Hyprland dentro de otro, con el ratón y el teclado movidos por un programa y si
 | Fondo por pantalla, modo de ajuste, subcarpetas, aleatorio | Hecho; comparte estado con 1.x y añade `por-pantalla.json` | Sí, con una segunda pantalla virtual; varios monitores reales, a mano |
 | Poner el fondo al iniciar sesión y al conectar una pantalla | Hecho, al arrancar la interfaz | Sí |
 | Colores a partir del fondo: interfaz, borde y kitty | Hecho | 5 de 6 fondos iguales a 1.x; el otro, a 1/255 |
-| Terminal: colores, opacidad, letra y resumen al abrir con la M teñida (fija, sin animación) | Hecho | Ajustes > Terminal. Ventanas nuevas al instante con `kitty --single-instance` |
+| Terminal: acento del fondo de pantalla, opacidad, letra y resumen al abrir con la M | Hecho | Ajustes > Terminal. Ventanas nuevas al instante con `kitty --single-instance` |
 | Una sola letra: Inter en la interfaz, GTK y lo que pida «sans-serif»; JetBrains Mono en la terminal y el código | Nuevo en 2.0. La del reloj del bloqueo se elige aparte | `fc-match` |
 | Colores en rofi (solo el acento) y GTK | Hecho; un `gtk.css` propio no se toca. Las ventanas GTK abiertas cambian al reabrirse | Sí, con Nautilus, zenity y una ventana GTK 3 |
 | Rofi: apps de MacDots arriba del menú | Hecho, con el diseño de la shell; queda para órdenes, emojis y para cuando la interfaz no responde; el buscador ya no lleva textos que traducir | Sí, en un escritorio aparte: apps, ventanas, órdenes, portapapeles y emojis |
@@ -102,15 +102,16 @@ Hyprland dentro de otro, con el ratón y el teclado movidos por un programa y si
 
 | Función en 1.x | 2.0 | Comprobada |
 |---|---|---|
-| Bloqueo: contraseña, notas, música y apagado | Hecho, en otro proceso; fondo nítido, hora, fecha y contraseña abajo a la izquierda, sin foto ni nombre; si se cae, `mac` abre hyprlock | Con un PAM de prueba, sí; tu contraseña, varios monitores y suspender, a mano |
+| Bloqueo: contraseña, notas, música y apagado | Hecho, en otro proceso; hora y fecha arriba, contraseña sin recuadro (una barra y sus puntos) que al escribir se junta todo en el centro; al entrar se funde sobre las ventanas; si se cae, `mac` abre hyprlock | Con un PAM de prueba, sí; tu contraseña, varios monitores y suspender, a mano |
 | Bloqueo: reproductor que se despliega al pulsar el título | Nuevo en 2.0 | Vista previa |
-| Inicio de sesión (SDDM) con el mismo aspecto | Hecho; antes no hacía caso del tamaño ni del grosor elegidos | Con `sddm-greeter-qt6 --test-mode`, sí; entrar de verdad, a mano |
+| Inicio de sesión (SDDM) igual que la pantalla de bloqueo, con sus animaciones | Hecho; sin batería, música ni notificaciones, que ahí no existen | Comparado con el bloqueo imagen a imagen, con `sddm-greeter-qt6 --test-mode`; entrar de verdad, a mano |
 | Foto de perfil: elegir, recortar y guardar | Hecho | Sí, en un escritorio aparte, con el recorte arrastrado |
 | Administrador de tareas: lista, filtro y señales | Hecho, agrupado por aplicación; es una aplicación con su proceso | Sí, con procesos de prueba: pausar, reanudar, forzar y finalizar |
 | Administrador: rendimiento en vivo (CPU, memoria, disco, red, GPU) | Nuevo en 2.0 | Con NVIDIA; AMD sin probar |
 | Administrador: aplicaciones de arranque; `mac shell start` ejecuta `~/.config/autostart` una vez por sesión | Nuevo en 2.0 | Activar y desactivar, con un HOME temporal; falta un inicio de sesión real |
 | Atajos y novedades | Hecho; es la aplicación Ayuda. La portada de bienvenida desaparece | Sí |
-| Asistente del primer inicio, ahora en 5 pasos | Hecho; es una ventana normal | Sí, solo con teclado, con cambio de foto y en alemán y ruso |
+| Asistente del primer inicio | Hecho; a pantalla completa: empieza como la pantalla de bloqueo y sigue en 10 pasos | Sí, en un escritorio aparte, solo con teclado y en alemán |
+| Visita guiada por la barra y las ventanas | Hecho; al terminar el asistente o desde Ajustes, Acerca de | Sí, en un escritorio aparte |
 
 ## Chat (fase 5)
 

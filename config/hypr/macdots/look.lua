@@ -60,8 +60,9 @@ hl.config({
         disable_hyprland_logo        = true,
         disable_splash_rendering     = true,
         force_default_wallpaper      = 0,
-        animate_manual_resizes       = true,
-        animate_mouse_windowdragging = true,
+        -- Con el ratón, la ventana va pegada al cursor.
+        animate_manual_resizes       = false,
+        animate_mouse_windowdragging = false,
         -- Si el bloqueo se cierra solo, hyprlock puede tomar su lugar.
         allow_session_lock_restore   = true,
         vrr = 2,   -- refresco variable solo a pantalla completa (si el monitor lo tiene)
@@ -83,16 +84,32 @@ hl.config({
 hl.config({ gestures = { workspace_swipe_touch = true } })
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 
--- Animaciones: un solo motor (el compositor, a los Hz del monitor). Curva que
--- arranca de golpe y frena suave; la velocidad va en décimas de segundo.
-hl.curve("fluid", { type = "bezier", points = { { 0.16, 1.0 }, { 0.3, 1.0 } } })
-hl.curve("snap",  { type = "bezier", points = { { 0.05, 0.9 }, { 0.10, 1.0 } } })
-hl.animation({ leaf = "windows",     enabled = true, speed = 1.3, bezier = "fluid", style = "popin 92%" })
-hl.animation({ leaf = "windowsIn",   enabled = true, speed = 1.3, bezier = "fluid", style = "popin 92%" })
-hl.animation({ leaf = "windowsOut",  enabled = true, speed = 0.9, bezier = "fluid", style = "popin 94%" })
-hl.animation({ leaf = "windowsMove", enabled = true, speed = 1.3, bezier = "snap" })
-hl.animation({ leaf = "fade",        enabled = true, speed = 0.9, bezier = "fluid" })
-hl.animation({ leaf = "workspaces",  enabled = true, speed = 1.4, bezier = "fluid", style = "slide" })
-hl.animation({ leaf = "border",      enabled = true, speed = 1.0, bezier = "fluid" })
-hl.animation({ leaf = "layersIn",    enabled = true, speed = 1.0, bezier = "fluid", style = "popin 96%" })
-hl.animation({ leaf = "layersOut",   enabled = true, speed = 0.7, bezier = "fluid", style = "fade" })
+-- Animaciones: la misma curva y los mismos tiempos que la interfaz (config/macdots/animations.json):
+-- arranca al momento y se posa suave; irse es más rápido que llegar. La velocidad va en décimas de segundo.
+hl.curve("glide", { type = "bezier", points = { { 0.22, 1.0 }, { 0.36, 1.0 } } })
+-- Lo que se va aguanta hasta que lo de al lado lo tapa: si no, asoma el fondo y parece un parpadeo.
+hl.curve("linger", { type = "bezier", points = { { 0.45, 0.0 }, { 0.6, 1.0 } } })
+for _, one in ipairs({
+    { leaf = "windowsIn",   speed = 3.6, style = "popin 90%" },
+    { leaf = "windowsOut",  speed = 2.2, style = "popin 92%" },
+    { leaf = "windowsMove", speed = 3.6 },
+    { leaf = "fadeIn",      speed = 1.6 },
+    { leaf = "fadeOut",     speed = 2.2, bezier = "linger" },
+    { leaf = "workspaces",  speed = 4.0, style = "slide" },
+    { leaf = "border",      speed = 3.0 },
+    -- rofi y las demás capas que no son de MacDots.
+    { leaf = "layersIn",    speed = 3.4, style = "popin 94%" },
+    { leaf = "layersOut",   speed = 1.8, style = "popin 96%" },
+}) do
+    hl.animation({ leaf = one.leaf, enabled = true, speed = one.speed, bezier = one.bezier or "glide", style = one.style })
+end
+
+-- Al pasar a pantalla completa, las demás esperan a que las tapen; al volver ya están ahí.
+local function fade_in(speed, bezier)
+    hl.animation({ leaf = "fadeIn", enabled = true, speed = speed, bezier = bezier })
+end
+hl.on("window.fullscreen", function(win)
+    if win == nil or (win.fullscreen or 0) == 0 then return end
+    fade_in(2.6, "linger")
+    hl.timer(function() fade_in(1.6, "glide") end, { timeout = 300, type = "oneshot" })
+end)

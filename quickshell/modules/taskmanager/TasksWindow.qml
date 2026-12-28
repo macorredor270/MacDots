@@ -10,7 +10,10 @@ AppWindow {
     id: root
 
     readonly property list<string> tabs: ["processes", "performance", "startup"]
-    property string tab: tabs.includes(Quickshell.env("MACDOTS_PAGE")) ? Quickshell.env("MACDOTS_PAGE") : tabs[0]
+    property string initialPage: ""
+    property string tab: tabs.includes(initialPage) ? initialPage : tabs.includes(Quickshell.env("MACDOTS_PAGE")) ? Quickshell.env("MACDOTS_PAGE") : tabs[0]
+    property int way: 1
+    property int last
     // The last minute of each figure.
     property var gpu: []
     property var gpuMemory: []
@@ -82,7 +85,12 @@ AppWindow {
         gpu = recorded(gpu, performance.gpu.percent);
         gpuMemory = recorded(gpuMemory, 100 * performance.gpu.memory_used / Math.max(1, performance.gpu.memory_total));
     }
-    onTabChanged: refresh()
+    onTabChanged: {
+        const place = tabs.indexOf(tab);
+        way = place < last ? -1 : 1;
+        last = place;
+        refresh();
+    }
 
     Timer {
         interval: 1000
@@ -101,10 +109,10 @@ AppWindow {
         onTriggered: root.refresh()
     }
 
-    // The bar has been measuring since the start of the session.
+    // The bar has been measuring since the start of the session (standalone fallback only).
     Process {
         command: ["mac", "shell", "call", "metrics", "history"]
-        running: true
+        running: Macd.app
         stdout: StdioCollector {
             onStreamFinished: {
                 // Without a bar there is a message instead.
@@ -126,11 +134,13 @@ AppWindow {
         onActivated: search.focusInput()
     }
 
-    Loader {
+    Stage {
         id: page
 
         anchors.fill: parent
         focus: true
+        way: root.way
+        sideways: true
         sourceComponent: root.tab === "performance" ? performancePage : root.tab === "startup" ? startupPage : processesPage
     }
 

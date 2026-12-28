@@ -2,7 +2,7 @@ import QtQuick
 import qs.widgets
 import qs.services
 
-Page {
+Step {
     about: I18n.tr("settings.security.about")
     title: I18n.tr("settings.security")
 

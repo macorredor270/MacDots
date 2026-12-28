@@ -30,8 +30,8 @@ TextEdit {
         active: root.hoveredLink !== ""
 
         sourceComponent: Tooltip {
-            anchor.item: root
             shown: true
+            target: root
             text: root.hoveredLink.slice(0, 100)
         }
     }

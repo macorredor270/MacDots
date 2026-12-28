@@ -7,8 +7,11 @@ Rectangle {
     required property string label
     property alias icon: image.name
     property alias iconSize: image.size
+    // Optional coloured SVG that crossfades in on hover/press while keeping a neutral backdrop.
+    property string hoverIcon: ""
     property bool active
     property bool filled
+    readonly property bool showHoverIcon: hoverIcon !== "" && (mouse.containsMouse || active || mouse.pressed)
 
     signal clicked
 
@@ -21,11 +24,19 @@ Rectangle {
     color: filled ? Colors.text : mouse.pressed ? Colors.pressed : mouse.containsMouse || active ? Colors.control : "transparent"
     implicitHeight: Metrics.control
     implicitWidth: implicitHeight
-    opacity: enabled ? 1 : 0.4
+    opacity: !enabled ? 0.4 : filled && mouse.containsMouse ? 0.88 : 1
     radius: filled ? height / 2 : Metrics.radiusControl
 
     Keys.onReturnPressed: clicked()
     Keys.onSpacePressed: clicked()
+
+    scale: mouse.pressed ? 0.94 : 1
+
+    Behavior on scale {
+        Glide {
+            duration: Motion.normal
+        }
+    }
 
     Behavior on color {
         ColorAnimation {
@@ -37,7 +48,27 @@ Rectangle {
         id: image
 
         anchors.centerIn: parent
-        opacity: root.filled || root.active || mouse.containsMouse ? 1 : 0.7
+        opacity: root.showHoverIcon ? 0 : root.filled || root.active || mouse.containsMouse ? 1 : 0.7
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Motion.fast
+            }
+        }
+    }
+
+    Icon {
+        anchors.centerIn: parent
+        name: root.hoverIcon
+        opacity: root.showHoverIcon ? 1 : 0
+        size: root.iconSize
+        visible: root.hoverIcon !== ""
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Motion.fast
+            }
+        }
     }
 
     MouseArea {

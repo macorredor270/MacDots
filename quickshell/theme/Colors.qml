@@ -16,7 +16,11 @@ QtObject {
     // Side columns and window headers.
     readonly property color sidebar: "#141415"
     // Menus, dialogs and notifications.
-    readonly property color raised: "#1c1c1e"
+    readonly property color raised: "#141415"
+
+    // The messages of the others and the own ones.
+    readonly property color theirs: "#1b1b1d"
+    readonly property color mine: "#2d2d31"
 
     readonly property color line: "#14ffffff"
     readonly property color outline: "#40ffffff"
@@ -25,6 +29,8 @@ QtObject {
     readonly property color pressed: "#21ffffff"
     readonly property color track: "#2effffff"
     readonly property color scrim: "#99000000"
+    // Over what the compositor blurs.
+    readonly property color veil: "#73000000"
 
     readonly property color text: "#ededed"
     readonly property color textMuted: "#a1a1a6"
@@ -37,6 +43,11 @@ QtObject {
     readonly property color positive: "#46a758"
     readonly property color warning: "#f5a623"
     readonly property color critical: "#ff6166"
+    // The same in small text over a picture, and behind white text.
+    readonly property color criticalText: "#ff8a8e"
+    readonly property color danger: "#c4373d"
+    // The bar that marks where one types; the terminal has it a step darker.
+    readonly property color cursor: "#d0d0d4"
 
     // Colour of a value that is worse the higher it gets.
     function level(value: real, warningAt: real, criticalAt: real): color {

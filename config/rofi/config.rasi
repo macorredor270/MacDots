@@ -1,7 +1,8 @@
 configuration {
     modi: "drun,run,window";
     show-icons: true;
-    drun-display-format: "{name}[  <span foreground='#a1a1a6'>{generic}</span>]";
+    drun-display-format: "{name}";
+    drun-show-actions: false;
     window-format: "{t}";
     matching: "fuzzy";
     sorting-method: "fzf";

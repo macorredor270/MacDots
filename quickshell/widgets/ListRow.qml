@@ -12,6 +12,8 @@ Item {
     property list<string> trailingIcons
     property bool marked
     property bool selected
+    // Off where a `Highlight` marks the selected one.
+    property bool backdrop: true
     // Pointed with the keyboard from outside, by a list that keeps the focus.
     property bool current
     // Rows without an icon keep a place for the check, so their names line up.
@@ -39,8 +41,14 @@ Item {
         anchors.rightMargin: anchors.leftMargin
         border.color: root.activeFocus ? Colors.accent : "transparent"
         border.width: 2
-        color: mouse.pressed ? Colors.pressed : mouse.containsMouse || root.selected || root.current ? Colors.control : "transparent"
+        color: mouse.pressed ? Colors.pressed : root.selected && root.backdrop || root.current ? Colors.control : mouse.containsMouse ? Colors.hover : "transparent"
         radius: Metrics.radiusControl
+
+        Behavior on color {
+            ColorAnimation {
+                duration: Motion.fast
+            }
+        }
     }
 
     Separator {
@@ -63,6 +71,13 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             name: root.icon
             opacity: root.selected ? 1 : 0.7
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Motion.normal
+                }
+            }
+
             visible: root.icon !== ""
         }
 
@@ -81,6 +96,7 @@ Item {
         Label {
             anchors.verticalCenter: parent.verticalCenter
             font.family: root.fontFamily
+            font.weight: root.selected ? Font.DemiBold : Font.Normal
             text: root.text
             width: Math.min(implicitWidth, parent.width - x)
         }

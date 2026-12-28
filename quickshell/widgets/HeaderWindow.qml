@@ -27,6 +27,45 @@ FloatingWindow {
     Component.onCompleted: {
         implicitWidth = Math.min(preferred.width, Screens.focused.width - Metrics.space6 * 2);
         implicitHeight = Math.min(preferred.height, Screens.focused.height - Metrics.barHeight - Metrics.space6 * 2);
+        Qt.callLater(openAnim.restart);
+    }
+    onVisibleChanged: {
+        if (visible)
+            openAnim.restart();
+    }
+
+    // Shared lightweight entrance animation declared in animations.json.
+    SequentialAnimation {
+        id: openAnim
+
+        ScriptAction {
+            script: {
+                body.opacity = Motion.windowOpen > 0 ? 0 : 1;
+                body.slideY = Motion.windowSlideY;
+            }
+        }
+
+        PauseAnimation {
+            duration: Motion.sharedOpenDelay
+        }
+
+        ParallelAnimation {
+            NumberAnimation {
+                duration: Motion.windowOpen
+                easing.type: Motion.windowEasing
+                property: "opacity"
+                target: body
+                to: 1
+            }
+
+            NumberAnimation {
+                duration: Motion.windowOpen
+                easing.type: Motion.windowEasing
+                property: "slideY"
+                target: body
+                to: 0
+            }
+        }
     }
 
     Shortcut {
@@ -38,7 +77,14 @@ FloatingWindow {
     FocusScope {
         id: body
 
+        property real slideY: 0
+
         focus: true
+
+        // Not with the margins: that would lay the whole window out again on every frame.
+        transform: Shift {
+            down: body.slideY
+        }
 
         anchors {
             bottom: parent.bottom

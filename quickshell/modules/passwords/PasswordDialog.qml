@@ -30,11 +30,40 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "macdots-password"
-    color: Colors.scrim
+    color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     screen: Screens.focused
 
-    Component.onCompleted: field.focusInput()
+    Component.onCompleted: {
+        field.focusInput();
+        appear.start();
+    }
+
+    Rectangle {
+        id: shade
+
+        anchors.fill: parent
+        color: Colors.scrim
+    }
+
+    ParallelAnimation {
+        id: appear
+
+        NumberAnimation {
+            duration: Motion.normal
+            from: 0
+            properties: "opacity"
+            targets: [shade, dialog]
+            to: 1
+        }
+
+        Glide {
+            from: 0.94
+            property: "scale"
+            target: dialog
+            to: 1
+        }
+    }
 
     anchors {
         bottom: true
@@ -44,6 +73,8 @@ PanelWindow {
     }
 
     Rectangle {
+        id: dialog
+
         anchors.centerIn: parent
         border.color: Colors.line
         color: Colors.window

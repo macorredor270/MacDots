@@ -439,7 +439,7 @@ pub fn fase_perfil(ctx: &mut Ctx) {
     }
 }
 
-/// El logo sobre negro, solo si todavía no se ha elegido ningún fondo.
+/// El logo de cristal azul, solo si todavía no se ha elegido ningún fondo.
 fn fondo_inicial(ctx: &mut Ctx) {
     let estado = ctx.home.join(".local/state/fondos/actual");
     let elegido = fs::read_to_string(&estado)
@@ -450,7 +450,7 @@ fn fondo_inicial(ctx: &mut Ctx) {
             let p = Path::new(&l);
             p.is_file() && !p.file_stem().is_some_and(|n| n == "avatar")
         });
-    let imagen = ctx.home.join("Pictures/wallpapers/samples/sample-01.jpg");
+    let imagen = ctx.home.join("Pictures/wallpapers/samples/sample-06.jpg");
     if elegido || !imagen.is_file() {
         return;
     }
@@ -461,7 +461,7 @@ fn fondo_inicial(ctx: &mut Ctx) {
         .and_then(|()| fs::write(&estado, format!("{ruta}\n")))
         .and_then(|()| fs::write(cache.join("fondo_current"), &ruta));
     match escrito {
-        Ok(()) => ctx.ok("fondo de pantalla inicial: el logo sobre negro"),
+        Ok(()) => ctx.ok("fondo de pantalla inicial: el logo de cristal"),
         Err(e) => ctx.aviso(&format!("no pude poner el fondo inicial: {e}")),
     }
 }

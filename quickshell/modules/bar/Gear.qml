@@ -4,12 +4,14 @@ import qs.theme
 
 Pill {
     acceptedButtons: Qt.LeftButton
-    rightPadding: Metrics.space3
+    leftPadding: 6
+    rightPadding: Metrics.space2
     tooltip: I18n.tr("settings.title")
 
     onClicked: Windows.toggle("settings")
 
     Stat {
         icon: "settings"
+        iconSize: Metrics.icon
     }
 }

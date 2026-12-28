@@ -13,15 +13,27 @@ Item {
     readonly property string popover: "workspaces"
     readonly property int activeId: Workspaces.activeOn(screen)
     readonly property var shownIds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(id => id <= 5 || id === activeId || Workspaces.usedIds.includes(id))
+    readonly property int activeIndex: Math.max(0, shownIds.indexOf(activeId))
+    readonly property int cellWidth: 24
 
-    implicitHeight: numbers.height
-    implicitWidth: numbers.width
+    implicitHeight: Metrics.barHeight
+    implicitWidth: numbers.implicitWidth
 
     Component.onCompleted: Popovers.register(root)
     Component.onDestruction: Popovers.unregister(root)
 
+    Highlight {
+        // The same as the background of a `Pill`.
+        across: Metrics.barHeight - 7
+        extent: root.cellWidth - 2
+        place: root.activeIndex * root.cellWidth + 1
+        shift: 3
+    }
+
     Row {
         id: numbers
+
+        height: parent.height
 
         Repeater {
             model: root.shownIds
@@ -34,8 +46,9 @@ Item {
                 readonly property bool occupied: Workspaces.windows(modelData).length > 0
 
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
-                leftPadding: Metrics.space1 + 2
-                rightPadding: Metrics.space1 + 2
+                hoverBackdrop: !button.current
+                leftPadding: 4
+                rightPadding: 4
                 tooltip: Workspaces.describe(modelData)
 
                 onClicked: pressed => {
@@ -48,31 +61,21 @@ Item {
 
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
-                    color: button.current || button.occupied ? Colors.text : Colors.textMuted
+                    color: Colors.text
+                    font.pixelSize: Typography.body
                     font.weight: button.current ? Font.DemiBold : Font.Normal
                     horizontalAlignment: Text.AlignHCenter
+                    opacity: button.current ? 1 : button.hovered ? 0.85 : button.occupied ? 0.65 : 0.35
                     text: button.modelData
-                    // The same for all: a bold one or the 10 do not move the rest.
                     width: Metrics.icon
+
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: Motion.normal
+                            easing.type: Motion.easing
+                        }
+                    }
                 }
-            }
-        }
-    }
-
-    // Under the one in use.
-    Rectangle {
-        readonly property real step: root.width / root.shownIds.length
-
-        anchors.bottom: parent.bottom
-        color: Colors.accent
-        height: 2
-        width: Metrics.icon
-        x: root.shownIds.indexOf(root.activeId) * step + (step - width) / 2
-
-        Behavior on x {
-            NumberAnimation {
-                duration: Motion.normal
-                easing.type: Motion.easing
             }
         }
     }

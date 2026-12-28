@@ -46,18 +46,22 @@ Rectangle {
         color: root.checked ? Colors.accentText : Colors.text
         height: 14
         radius: 7
-        width: 14
+        // Pressed, it leans towards where it is going.
+        width: mouse.pressed ? 18 : 14
         x: root.checked ? root.width - width - 3 : 3
 
         Behavior on x {
-            NumberAnimation {
-                duration: Motion.normal
-                easing.type: Motion.easing
-            }
+            Glide {}
+        }
+
+        Behavior on width {
+            Glide {}
         }
     }
 
     MouseArea {
+        id: mouse
+
         anchors.fill: parent
 
         onClicked: root.toggled(!root.checked)

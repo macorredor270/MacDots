@@ -18,6 +18,7 @@ Rectangle {
     Accessible.name: current ? `${name}, ${I18n.tr("wallpapers.active")}` : name
     Accessible.role: Accessible.Button
     Accessible.onPressAction: chosen()
+    clip: true
     color: Colors.control
 
     Image {
@@ -26,14 +27,30 @@ Rectangle {
         fillMode: Image.PreserveAspectCrop
         // Names can have "#", "%" or "?", which mean something else in an address.
         source: Units.address(root.path)
+        opacity: status === Image.Ready ? 1 : 0
+        scale: mouse.containsMouse || root.selected ? 1.05 : 1
         sourceSize.width: 480
+
+        Behavior on opacity {
+            Glide {}
+        }
+
+        Behavior on scale {
+            Glide {}
+        }
     }
 
-    // The name, only of the one pointed at.
+    // The name, only of the one pointed at, over a soft dark scrim.
     Rectangle {
-        color: Colors.window
+        color: Colors.scrim
         height: Metrics.control
-        visible: mouse.containsMouse || root.selected
+        opacity: mouse.containsMouse || root.selected ? 1 : 0
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Motion.fast
+            }
+        }
 
         anchors {
             bottom: parent.bottom
@@ -46,34 +63,45 @@ Rectangle {
             anchors.leftMargin: Metrics.space2
             anchors.rightMargin: Metrics.space2
             font.pixelSize: Typography.small
-            text: root.name
+            text: root.name.replace(/\.[^.]+$/, "")
         }
     }
 
-    // The dark line inside keeps it visible on an image of the same colour.
+    // Crisp accent ring for active wallpaper, subtle outline for keyboard focus.
     Rectangle {
         anchors.fill: parent
-        border.color: root.selected ? Colors.text : Colors.accent
-        border.width: 3
+        border.color: root.current ? Colors.accent : Colors.outline
+        border.width: 2
         color: "transparent"
-        visible: root.current || root.selected
+        opacity: root.current || root.selected ? 1 : 0
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Motion.normal
+            }
+        }
 
         Rectangle {
             anchors.fill: parent
-            anchors.margins: 3
+            anchors.margins: 2
             border.color: Colors.window
             color: "transparent"
         }
     }
 
     Rectangle {
-        anchors.margins: 3
+        anchors.margins: Metrics.space2
         anchors.right: parent.right
         anchors.top: parent.top
         color: Colors.accent
-        height: 24
-        visible: root.current
+        height: 22
+        radius: Metrics.radiusControl
+        scale: root.current ? 1 : 0
         width: height
+
+        Behavior on scale {
+            Glide {}
+        }
 
         Label {
             anchors.centerIn: parent

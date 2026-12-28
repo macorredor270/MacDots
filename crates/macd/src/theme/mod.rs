@@ -34,25 +34,13 @@ pub fn change(image: &Path) -> Result<Event, String> {
 /// The terminal after Settings change; without the previous ones, all of it.
 pub fn terminal(previous: Option<&Settings>, next: &Settings) -> Result<(), String> {
     let kitty = |s: &Settings| (s.terminal_colors, s.terminal_opacity, s.terminal_font_size);
-    let greeting = |s: &Settings| (s.terminal_colors, s.terminal_greeting);
-    let kitty_changed = previous.is_none_or(|old| kitty(old) != kitty(next));
-    let greeting_changed = previous.is_none_or(|old| greeting(old) != greeting(next));
-    if !(kitty_changed || greeting_changed) {
-        return Ok(());
+    if previous.is_none_or(|old| kitty(old) != kitty(next)) {
+        terminal::kitty(&current()?.1, next)?;
     }
-    let palette = current()?.1;
-    if kitty_changed {
-        terminal::kitty(&palette, next)?;
-    }
-    if greeting_changed {
-        terminal::greeting(&palette, next)?;
+    if previous.is_none_or(|old| old.terminal_greeting != next.terminal_greeting) {
+        terminal::greeting(next)?;
     }
     Ok(())
-}
-
-/// The summary of a new terminal, after a change of wallpaper.
-pub fn greeting() -> Result<(), String> {
-    terminal::greeting(&current()?.1, &settings::load()?)
 }
 
 pub fn apply_border() -> Result<(), String> {

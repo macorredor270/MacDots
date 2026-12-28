@@ -17,6 +17,7 @@ Rectangle {
     readonly property bool searchable: options.length > 14
     readonly property int chosenIndex: options.findIndex(option => option.value === value)
     readonly property var chosen: options[chosenIndex] ?? null
+    readonly property bool hasText: shown.text !== ""
     readonly property alias open: menu.opened
 
     signal picked(value: var)
@@ -35,7 +36,7 @@ Rectangle {
     border.width: 2
     color: mouse.pressed || menu.visible ? Colors.track : mouse.containsMouse ? Colors.pressed : Colors.control
     implicitHeight: Metrics.control
-    implicitWidth: Math.min(260, shown.implicitWidth + Metrics.icon + Metrics.space3 * 2 + Metrics.space1)
+    implicitWidth: hasText ? Math.min(260, shown.implicitWidth + arrow.size + Metrics.space3 * 2 + Metrics.space2 - 2) : Metrics.control
     opacity: enabled ? 1 : 0.4
     radius: Metrics.radiusControl
 
@@ -49,12 +50,13 @@ Rectangle {
 
         font.family: root.chosen?.font ?? Typography.family
         text: root.chosen?.text ?? root.other
+        visible: root.hasText
 
         anchors {
             left: parent.left
             leftMargin: Metrics.space3
             right: arrow.left
-            rightMargin: Metrics.space1
+            rightMargin: Metrics.space2
             verticalCenter: parent.verticalCenter
         }
     }
@@ -62,11 +64,18 @@ Rectangle {
     Icon {
         id: arrow
 
-        anchors.right: parent.right
-        anchors.rightMargin: Metrics.space2
+        anchors.horizontalCenter: root.hasText ? undefined : parent.horizontalCenter
+        anchors.right: root.hasText ? parent.right : undefined
+        anchors.rightMargin: Metrics.space3 - 2
         anchors.verticalCenter: parent.verticalCenter
         name: "chevron-down"
-        opacity: 0.7
+        opacity: 0.72
+        rotation: menu.opened ? 180 : 0
+        size: 14
+
+        Behavior on rotation {
+            Glide {}
+        }
     }
 
     MouseArea {
@@ -88,6 +97,7 @@ Rectangle {
         modal: true
         height: Math.min(contentHeight + padding * 2, 400, root.Window.height - margins * 2)
         padding: Metrics.space1
+        transformOrigin: T.Popup.TopRight
         width: Math.max(root.width, Math.min(320, widest.width + Metrics.space3 * 5))
         x: root.width - width
         y: root.height + Metrics.space1
@@ -99,9 +109,33 @@ Rectangle {
         enter: Transition {
             NumberAnimation {
                 duration: Motion.fast
+                easing.type: Motion.popoverEasing
                 from: 0
                 property: "opacity"
                 to: 1
+            }
+
+            NumberAnimation {
+                duration: Motion.popoverOpen
+                easing.type: Motion.popoverEasing
+                from: 0.94
+                property: "scale"
+                to: 1
+            }
+        }
+        exit: Transition {
+            NumberAnimation {
+                duration: Motion.popoverClose
+                easing.type: Motion.popoverEasing
+                property: "opacity"
+                to: 0
+            }
+
+            NumberAnimation {
+                duration: Motion.popoverClose
+                easing.type: Motion.popoverEasing
+                property: "scale"
+                to: 0.97
             }
         }
 

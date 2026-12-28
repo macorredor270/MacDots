@@ -83,4 +83,18 @@ Column {
         tint: Colors.level(root.metrics?.disk_percent ?? 0, 85, 95)
         value: `${root.metrics?.disk_percent ?? 0}%`
     }
+
+    Separator {
+        width: root.width
+    }
+
+    TextButton {
+        text: I18n.tr("tasks.title")
+        width: root.width
+
+        onClicked: {
+            Popovers.close();
+            Windows.show("tasks");
+        }
+    }
 }

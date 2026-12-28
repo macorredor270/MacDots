@@ -12,16 +12,20 @@ const CONF: &str = "/etc/sddm.conf.d/zz-macdots.conf";
 const CONF_PROPIA: &str = "/etc/sddm.conf";
 
 /// Textos del tema y su clave en `i18n/<idioma>.json`.
-const TEXTOS: [(&str, &str); 9] = [
+const TEXTOS: [(&str, &str); 13] = [
+    ("textDate", "date.long"),
     ("textPassword", "password.label"),
+    ("textHint", "lock.hint"),
+    ("textShow", "lock.show"),
+    ("textHide", "lock.hide"),
     ("textWrong", "password.wrong"),
     ("textCaps", "lock.caps"),
-    ("textUnlock", "lock.unlock"),
-    ("textSuspend", "lock.suspend.ask"),
-    ("textReboot", "lock.reboot.ask"),
-    ("textPowerOff", "lock.poweroff.ask"),
-    ("textYes", "common.yes"),
-    ("textNo", "common.no"),
+    ("textPower", "session.title"),
+    ("textSuspend", "session.suspend"),
+    ("textReboot", "session.reboot"),
+    ("textRebootAgain", "lock.reboot.again"),
+    ("textPowerOff", "session.off"),
+    ("textPowerOffAgain", "lock.poweroff.again"),
 ];
 
 /// Gestor de inicio habilitado («sddm», «gdm»…), por su enlace de systemd.
@@ -45,7 +49,7 @@ fn theme_conf(repo: &Path, idioma: &str) -> String {
         .ok()
         .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
         .unwrap_or_default();
-    let mut out = format!("[General]\nbackground=background.jpg\nlogo=logo.png\nidioma={idioma}\n");
+    let mut out = format!("[General]\nbackground=background.jpg\nidioma={idioma}\n");
     for (clave, id) in TEXTOS {
         let propio = textos[id].as_str().unwrap_or_default();
         out.push_str(&format!(
@@ -62,6 +66,8 @@ struct PrefBloqueo {
     fuente: String,
     tamano: u32,
     peso: u32,
+    veinticuatro: bool,
+    animaciones: bool,
 }
 
 impl PrefBloqueo {
@@ -83,6 +89,11 @@ impl PrefBloqueo {
                 .unwrap_or(d)
                 .clamp(min, max) as u32
         };
+        let activo = |k: &str, d: bool| {
+            json.get(k)
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(d)
+        };
         // Fondo propio; si no, el del escritorio, como el bloqueo.
         let propio =
             Some(PathBuf::from(texto("lockWallpaper"))).filter(|p| p.is_absolute() && p.is_file());
@@ -99,15 +110,17 @@ impl PrefBloqueo {
             } else {
                 fuente
             },
-            tamano: num("lockClockSize", 112.0, 72.0, 240.0),
+            tamano: num("lockClockSize", 248.0, 72.0, 280.0),
             peso: num("lockClockWeight", 600.0, 100.0, 900.0),
+            veinticuatro: activo("clock24h", true),
+            animaciones: !activo("reducedMotion", false),
         }
     }
 
     fn conf(&self) -> String {
         format!(
-            "fuente=\"{}\"\ntamanoReloj={}\npesoReloj={}\n",
-            self.fuente, self.tamano, self.peso
+            "fuente=\"{}\"\ntamanoReloj={}\npesoReloj={}\nreloj24h={}\nanimaciones={}\n",
+            self.fuente, self.tamano, self.peso, self.veinticuatro, self.animaciones
         )
     }
 }
@@ -122,19 +135,15 @@ fn preparar(ctx: &Ctx) -> std::io::Result<PathBuf> {
         fs::copy(origen.join(nombre), destino.join(nombre))?;
     }
     let iconos = ctx.repo.join("quickshell/assets/icons");
-    for nombre in ["chevron-right.svg", "moon.svg", "refresh.svg", "power.svg"] {
+    for nombre in ["mac.svg", "moon.svg", "refresh.svg", "power.svg"] {
         fs::copy(iconos.join(nombre), destino.join(nombre))?;
     }
     let pref = PrefBloqueo::leer(&ctx.home);
     fs::copy(
         pref.fondo
             .clone()
-            .unwrap_or_else(|| ctx.repo.join("samples/sample-01.jpg")),
+            .unwrap_or_else(|| ctx.repo.join("samples/sample-06.jpg")),
         destino.join("background.jpg"),
-    )?;
-    fs::copy(
-        ctx.repo.join("assets/mac-logo.png"),
-        destino.join("logo.png"),
     )?;
     let idioma = crate::language::elegido(&ctx.home);
     let mut conf = theme_conf(&ctx.repo, idioma);
@@ -236,9 +245,13 @@ mod tests {
         let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         for idioma in crate::language::IDIOMAS {
             let conf = theme_conf(&repo, idioma);
-            assert_eq!(conf.lines().count(), 4 + TEXTOS.len(), "{idioma}");
+            assert_eq!(conf.lines().count(), 3 + TEXTOS.len(), "{idioma}");
             assert!(!conf.contains("\"\""), "{idioma}");
-            assert_eq!(conf.contains("\"¿Apagar?\""), idioma == "es", "{idioma}");
+            assert_eq!(
+                conf.contains("\"Pulsa otra vez para apagar\""),
+                idioma == "es",
+                "{idioma}"
+            );
         }
         assert_eq!(
             con_tema("[Theme]\nCurrent=breeze\nX=1\n"),

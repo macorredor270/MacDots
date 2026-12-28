@@ -58,7 +58,7 @@ MacDots/
 ├── quickshell/                    QML: solo pinta
 │   ├── shell.qml                  entrada de la barra y las ventanas
 │   ├── apps/                      una entrada por aplicación, cada una en su proceso: Settings, Wallpapers,
-│   │                              Tasks, Updates, Help. Los enlaces a las demás carpetas hacen falta para que `qs.` las encuentre
+│   │                              Tasks, Updates, Help, Cube. Los enlaces a las demás carpetas hacen falta para que `qs.` las encuentre
 │   ├── lock.qml                   entrada del bloqueo, en otro proceso
 │   ├── theme/                     Colors · Metrics · Typography · Motion
 │   ├── services/                  Macd (cliente del demonio) · I18n · Popovers · Audio · Wifi · Notifications…
@@ -90,7 +90,7 @@ MacDots/
 ├── system/etc/                    → /etc: sysctl, NetworkManager, systemd
 ├── packages/                      pacman.txt · aur.txt
 ├── extras/                        grub/ · plymouth/ · sddm/
-├── samples/                       fondos de muestra; el SVG de origen, junto a cada uno
+├── samples/                       fondos de muestra; los planos, con su SVG de origen
 │
 ├── tests/                         lo que cruza varias piezas: actualizador, zsh, vuelta atrás
 └── docs/

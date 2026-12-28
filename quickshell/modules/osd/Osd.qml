@@ -13,6 +13,7 @@ PanelWindow {
     property int percent
     property string caption
     property bool dimmed
+    property bool shown
 
     function show(icon: string, percent: int, caption: string, dimmed: bool): void {
         if (settling.running || !(Macd.settings.osdEnabled ?? true) || Popovers.current === "connections")
@@ -21,7 +22,7 @@ PanelWindow {
         root.percent = percent;
         root.caption = caption;
         root.dimmed = dimmed;
-        visible = true;
+        shown = true;
         hide.restart();
     }
 
@@ -37,11 +38,12 @@ PanelWindow {
     WlrLayershell.namespace: "macdots-osd"
     color: "transparent"
     exclusiveZone: 0
-    implicitHeight: 44
+    // With room under it to come from.
+    implicitHeight: 72
     implicitWidth: 260
-    margins.bottom: 52
+    margins.bottom: 24
     screen: Screens.focused
-    visible: false
+    visible: shown || box.opacity > 0
 
     anchors.bottom: true
     // Clicks go through to whatever is below.
@@ -59,7 +61,7 @@ PanelWindow {
         id: hide
 
         interval: 1200
-        onTriggered: root.visible = false
+        onTriggered: root.shown = false
     }
 
     Connections {
@@ -103,10 +105,30 @@ PanelWindow {
     }
 
     Rectangle {
-        anchors.fill: parent
+        id: box
+
         border.color: Colors.line
         color: Colors.raised
+        height: 44
+        opacity: root.shown ? 1 : 0
         radius: Metrics.radiusMenu
+        scale: root.shown ? 1 : 0.94
+        width: parent.width
+        y: root.shown ? 0 : 20
+
+        Behavior on opacity {
+            Glide {
+                duration: Motion.normal
+            }
+        }
+
+        Behavior on scale {
+            Glide {}
+        }
+
+        Behavior on y {
+            Glide {}
+        }
 
         Icon {
             id: symbol

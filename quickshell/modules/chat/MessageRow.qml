@@ -5,11 +5,11 @@ import qs.theme
 import qs.utils
 import qs.widgets
 
-// Only what the user has written has a background; the rest is text on the window.
+// The own ones at the right; those of the same person, one after another, are drawn as one block.
 Item {
     id: root
 
-    // `{ message, day, first }`: `day` starts one, `first` starts a group of the same person.
+    // `{ message, day, first, last }`: `day` starts one; the others are the ends of a block of the same person.
     required property var entry
     // Chosen with the keyboard, or with its menu open.
     property bool current
@@ -17,7 +17,9 @@ Item {
     readonly property var file: message.file
     readonly property bool mine: message.from === Chat.me
     readonly property int indent: Metrics.space4 + 32 + Metrics.space3
-    readonly property int most: Math.min(560, width - indent - 120)
+    readonly property int most: Math.min(540, width - indent - 140)
+    // Under the date, if there is one.
+    readonly property int start: (date.visible ? date.y + date.height + Metrics.space2 : 0) + (entry.first ? Metrics.space4 : 3)
 
     // Its menu, at that place of the row.
     signal asked(place: point)
@@ -34,7 +36,8 @@ Item {
         asked(Qt.point(options.x + actions.x, bubble.y + actions.height));
     }
 
-    implicitHeight: bubble.y + bubble.height
+    implicitHeight: bubble.y + bubble.height + (stamp.visible ? stamp.height + Metrics.space1 : 0)
+    transformOrigin: mine ? Item.BottomRight : Item.BottomLeft
 
     HoverHandler {
         id: hover
@@ -47,7 +50,7 @@ Item {
     }
 
     Label {
-        id: day
+        id: date
 
         anchors.horizontalCenter: parent.horizontalCenter
         color: Colors.textMuted
@@ -62,7 +65,7 @@ Item {
         uid: root.message.from
         visible: root.entry.first && !root.mine
         x: Metrics.space4
-        y: bubble.y
+        y: root.start
 
         TapHandler {
             onTapped: Chat.panel = {
@@ -71,41 +74,52 @@ Item {
         }
     }
 
+    Row {
+        id: author
+
+        spacing: Metrics.space1
+        visible: root.entry.first && !root.mine
+        x: root.indent + 2
+        y: root.start
+
+        Label {
+            id: nick
+
+            font.weight: Font.DemiBold
+            text: Chat.nick(root.message.from)
+        }
+
+        Label {
+            anchors.baseline: nick.baseline
+            color: Colors.textFaint
+            font.pixelSize: Typography.small
+            text: `${Chat.tag(root.message.from)}  ${Chat.time(root.message.time)}`
+        }
+    }
+
     Rectangle {
         id: bubble
 
-        readonly property int side: root.mine ? Metrics.space3 : 0
-        readonly property int above: root.mine ? Metrics.space2 : 0
+        readonly property int above: root.entry.first ? Metrics.radiusBubble : Metrics.radiusJoint
+        readonly property int below: root.entry.last ? Metrics.radiusBubble : Metrics.radiusJoint
 
-        color: root.mine ? Colors.control : "transparent"
-        height: content.implicitHeight + above * 2
-        radius: Metrics.radiusMenu
-        width: content.implicitWidth + side * 2
+        bottomLeftRadius: root.mine ? Metrics.radiusBubble : below
+        bottomRightRadius: root.mine ? below : Metrics.radiusBubble
+        color: root.mine ? Colors.mine : Colors.theirs
+        height: content.implicitHeight + Metrics.space2 * 2
+        radius: Metrics.radiusBubble
+        topLeftRadius: root.mine ? Metrics.radiusBubble : above
+        topRightRadius: root.mine ? above : Metrics.radiusBubble
+        width: content.implicitWidth + Metrics.space3 * 2
         x: root.mine ? root.width - width - Metrics.space4 : root.indent
-        y: (day.visible ? day.y + day.height : 0) + (root.entry.first ? Metrics.space4 : Metrics.space1)
+        y: root.start + (author.visible ? author.height + Metrics.space1 : 0)
 
         ColumnLayout {
             id: content
 
             spacing: 2
-            x: bubble.side
-            y: bubble.above
-
-            Row {
-                spacing: Metrics.space1
-                visible: root.entry.first && !root.mine
-
-                Label {
-                    font.weight: Font.DemiBold
-                    text: Chat.people[root.message.from]?.nick ?? "anon"
-                }
-
-                // Two people can have the same name.
-                Label {
-                    color: Colors.textMuted
-                    text: `#${root.message.from.slice(0, 4)}`
-                }
-            }
+            x: Metrics.space3
+            y: Metrics.space2
 
             Label {
                 color: Colors.textMuted
@@ -182,22 +196,46 @@ Item {
         }
     }
 
+    Label {
+        id: stamp
+
+        anchors.right: bubble.right
+        anchors.rightMargin: 2
+        anchors.top: bubble.bottom
+        anchors.topMargin: Metrics.space1
+        color: Colors.textFaint
+        font.pixelSize: Typography.small
+        text: Chat.time(root.message.time)
+        visible: root.mine && root.entry.last
+    }
+
     Row {
         id: actions
 
+        // What is not written beside the message.
+        readonly property bool timed: root.mine ? !root.entry.last : !root.entry.first
+
         height: Metrics.control
         layoutDirection: root.mine ? Qt.RightToLeft : Qt.LeftToRight
+        opacity: hover.hovered || root.current ? 1 : 0
         spacing: Metrics.space1
-        visible: hover.hovered || root.current
+        visible: opacity > 0
         x: root.mine ? bubble.x - width - Metrics.space2 : bubble.x + bubble.width + Metrics.space2
         // In line with the first row of text.
-        y: bubble.y + (root.mine ? 2 : root.entry.first ? 12 : -6)
+        y: bubble.y + 4
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Motion.fast
+            }
+        }
 
         Label {
             anchors.verticalCenter: parent.verticalCenter
-            color: Colors.textMuted
+            color: Colors.textFaint
             font.pixelSize: Typography.small
             text: Chat.time(root.message.time)
+            visible: actions.timed
         }
 
         IconButton {

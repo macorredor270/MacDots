@@ -38,14 +38,23 @@ Singleton {
         all.find(note => note.id === id)?.dismiss();
     }
 
-    // What a click on it does: the application decides; without an answer, it only leaves the screen.
+    // What a click on it does: the application decides; for local file previews (e.g. screenshots), open them.
     function activate(note: Notification): void {
         const action = note.actions.find(action => action.identifier === "default");
         hidePopup(note.id);
-        if (!action)
+        if (action) {
+            Popovers.close();
+            action.invoke();
             return;
-        Popovers.close();
-        action.invoke();
+        }
+        for (const value of [note.image ?? "", note.appIcon ?? ""]) {
+            const path = value.match(/^(?:image:\/\/icon\/|file:\/\/)?(\/.*)$/)?.[1];
+            if (path) {
+                Popovers.close();
+                Quickshell.execDetached(["xdg-open", path]);
+                return;
+            }
+        }
     }
 
     onAllChanged: shared.setText(JSON.stringify(all.map(note => ({

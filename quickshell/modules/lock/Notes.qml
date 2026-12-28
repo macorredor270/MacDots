@@ -16,6 +16,7 @@ Column {
 
     // Whole cards from the first in sight: four at most, and those that fit.
     property int first
+    property bool clearing: false
     readonly property int shown: {
         let index = first;
         while (index < Math.min(cards.count, first + 4) && end(index) - offset <= available - 40)
@@ -40,7 +41,21 @@ Column {
     }
 
     function clear(): void {
+        if (clearing || notes.length === 0)
+            return;
+        if (Motion.popoverClose <= 0) {
+            finishClear();
+            return;
+        }
+        clearing = true;
+        clearAnim.restart();
+    }
+
+    function finishClear(): void {
+        clearing = false;
         session.notes = [];
+        stack.x = 0;
+        stack.opacity = 1;
         call("clear");
     }
 
@@ -58,7 +73,8 @@ Column {
     spacing: Metrics.space2
 
     Label {
-        anchors.right: parent.right
+        anchors.horizontalCenter: parent.horizontalCenter
+        font.pixelSize: Typography.title
         text: root.notes.length === 1 ? I18n.tr("lock.notes.one") : I18n.tr("lock.notes.many", root.notes.length)
         visible: (root.shows === "numero" || root.cramped) && root.notes.length > 0
     }
@@ -68,6 +84,13 @@ Column {
         height: root.shown ? root.end(root.first + root.shown - 1) - root.offset : 0
         visible: root.listed
         width: parent.width
+
+        Behavior on height {
+            NumberAnimation {
+                duration: Motion.normal
+                easing.type: Motion.windowEasing
+            }
+        }
 
         Column {
             id: stack
@@ -79,7 +102,15 @@ Column {
             Behavior on y {
                 NumberAnimation {
                     duration: Motion.normal
-                    easing.type: Motion.easing
+                    easing.type: Motion.windowEasing
+                }
+            }
+
+            move: Transition {
+                NumberAnimation {
+                    duration: Motion.normal
+                    easing.type: Motion.windowEasing
+                    properties: "y"
                 }
             }
 
@@ -112,10 +143,39 @@ Column {
         }
     }
 
+    ParallelAnimation {
+        id: clearAnim
+
+        NumberAnimation {
+            duration: Motion.popoverClose
+            easing.type: Motion.windowEasing
+            property: "x"
+            target: stack
+            to: 28
+        }
+
+        NumberAnimation {
+            duration: Motion.popoverClose
+            easing.type: Motion.windowEasing
+            property: "opacity"
+            target: stack
+            to: 0
+        }
+
+        onFinished: root.finishClear()
+    }
+
     Row {
-        anchors.right: parent.right
+        anchors.horizontalCenter: parent.horizontalCenter
+        opacity: root.clearing ? 0 : 1
         spacing: Metrics.space2
         visible: root.listed && root.notes.length > 0
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Motion.fast
+            }
+        }
 
         TextButton {
             text: root.hidden > 0 ? I18n.tr("lock.notes.more", root.hidden) : I18n.tr("lock.notes.top")

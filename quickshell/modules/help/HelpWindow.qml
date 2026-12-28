@@ -8,10 +8,11 @@ AppWindow {
     id: root
 
     readonly property list<string> tabs: ["shortcuts", "news"]
-    property string tab: Quickshell.env("MACDOTS_PAGE") === "news" ? "news" : "shortcuts"
+    property string initialPage: ""
+    property string tab: tabs.includes(initialPage) ? initialPage : Quickshell.env("MACDOTS_PAGE") === "news" ? "news" : "shortcuts"
 
     appId: "dev.macorredor.MacDots.Help"
-    preferred: Qt.size(640, 600)
+    preferred: Qt.size(660, 620)
     title: I18n.tr("help.title")
 
     leading: Tabs {
@@ -21,18 +22,20 @@ AppWindow {
                     text: I18n.tr(`help.${id}`)
                 }))
 
-        onChosen: id => root.tab = id
+        onChosen: id => {
+            root.tab = id;
+            search.text = "";
+        }
     }
     trailing: Field {
         id: search
 
         placeholder: I18n.tr("common.search")
-        visible: root.tab === "shortcuts"
-        width: 160
+        width: 176
 
         // What is found is read, not chosen: the list moves without leaving the search.
-        Keys.onDownPressed: shortcuts.scroll(1)
-        Keys.onUpPressed: shortcuts.scroll(-1)
+        Keys.onDownPressed: root.tab === "shortcuts" ? shortcuts.scroll(1) : news.scroll(1)
+        Keys.onUpPressed: root.tab === "shortcuts" ? shortcuts.scroll(-1) : news.scroll(-1)
         onCancelled: text = ""
     }
 
@@ -45,10 +48,7 @@ AppWindow {
     Shortcut {
         sequences: [StandardKey.Find]
 
-        onActivated: {
-            root.tab = "shortcuts";
-            search.focusInput();
-        }
+        onActivated: search.focusInput()
     }
 
     ShortcutsView {
@@ -61,7 +61,10 @@ AppWindow {
     }
 
     NewsView {
+        id: news
+
         anchors.fill: parent
+        filter: search.text
         focus: root.tab === "news"
         visible: focus
     }

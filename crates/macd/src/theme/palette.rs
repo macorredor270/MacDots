@@ -37,20 +37,6 @@ impl Palette {
             monochrome,
         }
     }
-
-    /// A light tone of the accent, the accent and a neighbouring hue.
-    pub fn ramp(&self) -> [Rgb; 3] {
-        let (hue, lightness, saturation) = to_hls(self.accent);
-        [
-            mix(self.accent, [1.0; 3], 0.65),
-            self.accent,
-            from_hls((hue + 0.11) % 1.0, lightness.max(0.72), saturation),
-        ]
-    }
-}
-
-pub fn mix(a: Rgb, b: Rgb, t: f64) -> Rgb {
-    [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t)
 }
 
 pub fn extract(image: &Path) -> Result<Palette, String> {

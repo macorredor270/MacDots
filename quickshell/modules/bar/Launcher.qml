@@ -5,7 +5,9 @@ import qs.widgets
 
 Pill {
     acceptedButtons: Qt.LeftButton
-    leftPadding: Metrics.space3
+    highlighted: Home.opened
+    leftPadding: Metrics.space2
+    rightPadding: Metrics.space2
     tooltip: I18n.tr("bar.menu")
 
     onClicked: Home.toggle("")
@@ -13,6 +15,6 @@ Pill {
     Icon {
         anchors.verticalCenter: parent.verticalCenter
         name: "mac"
-        size: 20
+        size: 18
     }
 }

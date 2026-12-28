@@ -31,6 +31,7 @@ Page {
                         value: node.id,
                         text: Audio.nameOf(node)
                     }))
+            other: device.current ? Audio.nameOf(device.current) : "—"
             value: device.current?.id
 
             onPicked: value => device.chosen(device.nodes.find(node => node.id === value))

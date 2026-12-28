@@ -203,10 +203,11 @@ pub fn fase_enlaces(ctx: &mut Ctx) {
     let share = ctx.repo.join("local-share");
     if share.is_dir() {
         for f in archivos(&share) {
-            // Las entradas del menú y sus iconos, cada cosa en su sitio.
+            // Las entradas del menú, sus iconos y la fuente, cada cosa en su sitio.
             let destino = match f.extension().and_then(|e| e.to_str()) {
                 Some("desktop") => ".local/share/applications",
                 Some("svg") => ".local/share/icons/hicolor/scalable/apps",
+                Some("otf") => ".local/share/fonts",
                 _ => continue,
             };
             if let Some(name) = f.file_name() {

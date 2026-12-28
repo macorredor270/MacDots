@@ -106,26 +106,8 @@ AppWindow {
             }
         }
 
-        ListView {
-            id: list
-
-            Layout.fillHeight: true
-            Layout.fillWidth: true
-            Layout.topMargin: Metrics.space6
-            boundsBehavior: Flickable.StopAtBounds
-            clip: true
-            model: root.logging ? Updates.log : root.steps
-
-            delegate: root.logging ? line : step
-
-            onCountChanged: Qt.callLater(positionViewAtEnd)
-
-            ScrollMark {
-                view: list
-            }
-        }
-
         SettingRow {
+            Layout.topMargin: Metrics.space6
             title: "MacDots"
             visible: !root.progress
 
@@ -143,6 +125,25 @@ AppWindow {
             Label {
                 color: Colors.textMuted
                 text: Macd.updates ? Updates.packages : ""
+            }
+        }
+
+        ListView {
+            id: list
+
+            Layout.fillHeight: true
+            Layout.fillWidth: true
+            Layout.topMargin: Metrics.space4
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
+            model: root.logging ? Updates.log : root.steps
+
+            delegate: root.logging ? line : step
+
+            onCountChanged: Qt.callLater(positionViewAtEnd)
+
+            ScrollMark {
+                view: list
             }
         }
 

@@ -34,9 +34,9 @@ Row {
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             color: Colors.critical
-            height: 8
-            radius: 4
-            width: 8
+            height: 7
+            radius: 3.5
+            width: 7
         }
     }
 
@@ -50,6 +50,7 @@ Row {
         Stat {
             dimmed: Audio.micMuted
             icon: "mic"
+            iconSize: Metrics.icon
         }
     }
 
@@ -62,6 +63,7 @@ Row {
 
         Stat {
             icon: "moon"
+            iconSize: Metrics.icon
         }
     }
 }

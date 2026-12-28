@@ -1,33 +1,44 @@
-pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Layouts
+import Quickshell
 import qs.services
+import qs.theme
 import qs.widgets
 
-Page {
+Step {
     about: I18n.tr("setup.done.about")
     title: I18n.tr("setup.done")
 
-    Group {
-        Repeater {
-            model: [["Super + D", "setup.done.launcher"], ["Super + ,", "settings.title"], ["Super + H", "help.title"]]
-
-            SettingRow {
-                id: row
-
-                required property var modelData
-
-                title: I18n.tr(modelData[1])
-
-                Keycap {
-                    text: row.modelData[0]
-                }
-            }
-        }
+    Avatar {
+        Layout.alignment: Qt.AlignHCenter
+        name: Quickshell.env("USER") ?? ""
+        size: 96
+        source: Macd.face
     }
 
-    Group {
-        ToggleRow {
-            key: "welcomeOnBoot"
+    ColumnLayout {
+        Layout.alignment: Qt.AlignHCenter
+        Layout.fillWidth: false
+        Layout.preferredWidth: Metrics.sceneWidth / 2
+        spacing: Metrics.space3
+
+        TextButton {
+            Layout.fillWidth: true
+            Layout.preferredHeight: Metrics.sceneButton
+            primary: true
+            radius: Metrics.radiusMenu
+            text: I18n.tr("setup.tour")
+
+            onClicked: Windows.show("tour")
+        }
+
+        TextButton {
+            Layout.fillWidth: true
+            Layout.preferredHeight: Metrics.sceneButton
+            radius: Metrics.radiusMenu
+            text: I18n.tr("setup.finish")
+
+            onClicked: Windows.close()
         }
     }
 }

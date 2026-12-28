@@ -1,7 +1,9 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import qs.services
 import qs.theme
+import qs.widgets
 
 // Against the edges of the screen, so that a corner is enough to reach what is in it.
 PanelWindow {
@@ -20,10 +22,24 @@ PanelWindow {
         top: true
     }
 
+    HoverHandler {
+        onHoveredChanged: Popovers.overBar = hovered
+    }
+
+    // The empty space opens the menu of the system, only with the right button.
+    MouseArea {
+        acceptedButtons: Qt.RightButton
+        anchors.fill: parent
+
+        onClicked: event => Popovers.toggleBarMenu(root.screen, event.x)
+    }
+
     Row {
         id: leftSide
 
         height: parent.height
+        spacing: Metrics.space1
+        x: Metrics.space1
 
         Launcher {}
 
@@ -45,24 +61,37 @@ PanelWindow {
     Clock {
         id: clock
 
-        x: Math.round(Math.max(leftSide.width + indicators.width, Math.min((parent.width - width) / 2, rightSide.x - width)))
+        x: Math.round(Math.max(leftSide.x + leftSide.width + indicators.width, Math.min((parent.width - width) / 2, rightSide.x - width)))
     }
 
     Row {
         id: rightSide
 
         anchors.right: parent.right
+        anchors.rightMargin: Metrics.space1
         height: parent.height
+        spacing: 2
 
         // What changes goes first, so the icons of the corner keep their place.
-        System {}
+        System {
+            id: system
+        }
 
-        Tray {}
+        Tray {
+            id: tray
+        }
 
-        Output {}
+        Output {
+            id: output
+        }
 
         Bell {}
 
         Gear {}
+    }
+
+    Separator {
+        anchors.bottom: parent.bottom
+        width: parent.width
     }
 }

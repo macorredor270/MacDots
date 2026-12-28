@@ -1,0 +1,42 @@
+{
+  "enabled": true,
+  "reduced": false,
+  "shared": {
+    "openDelayMs": 0,
+    "closeDelayMs": 0
+  },
+  "durationsMs": {
+    "fast": 130,
+    "normal": 220,
+    "windowOpen": 340,
+    "windowClose": 180,
+    "popoverOpen": 320,
+    "popoverClose": 220,
+    "homeOpen": 320,
+    "homeClose": 170,
+    "pageSwitch": 320,
+    "trayDrawer": 320,
+    "notificationIn": 360,
+    "glide": 360,
+    "scene": 900
+  },
+  "delaysMs": {
+    "tooltipShow": 300,
+    "notificationAutoHide": 6000,
+    "windowUnload": 600,
+    "popoverLeave": 450,
+    "greeting": 2600
+  },
+  "offsetsPx": {
+    "windowSlideY": 14,
+    "popoverSlideY": 12,
+    "pageSlideY": 18,
+    "sceneSlide": 56
+  },
+  "easing": {
+    "default": "OutQuint",
+    "window": "OutQuint",
+    "popover": "OutQuint",
+    "page": "OutQuint"
+  }
+}

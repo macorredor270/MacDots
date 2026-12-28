@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pam
 import qs.services
+import qs.utils
 
 // Shared by all the screens: what is typed on one is on the others.
 Scope {
@@ -15,6 +16,17 @@ Scope {
     property bool wrong
     readonly property bool checking: pam.active
     property bool capsLock
+    // The password was right and the screen is about to go.
+    property bool leaving
+    // The compositor shows the windows where the lock is transparent.
+    property bool seeThrough
+
+    // The picture, loaded before there is any screen to show it on: they find it ready.
+    readonly property size pixels: Quickshell.screens.reduce((most, screen) => {
+        const width = screen.width * screen.devicePixelRatio;
+        return width > most.width ? Qt.size(width, screen.height * screen.devicePixelRatio) : most;
+    }, Qt.size(1, 1))
+    readonly property bool pictured: early.status === Image.Ready || early.status === Image.Error
 
     // Waiting for a yes: "suspend", "reboot" or "poweroff".
     property string asking
@@ -61,6 +73,15 @@ Scope {
             wrong = false;
     }
     Component.onCompleted: checkCapsLock()
+
+    Image {
+        id: early
+
+        asynchronous: true
+        fillMode: Image.PreserveAspectCrop
+        source: Units.address(Macd.lockPicture)
+        sourceSize: root.pixels
+    }
 
     PamContext {
         id: pam

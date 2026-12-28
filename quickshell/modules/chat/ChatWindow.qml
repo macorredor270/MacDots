@@ -111,7 +111,7 @@ LazyLoader {
                 anchors {
                     bottom: parent.bottom
                     left: sidebar.right
-                    right: panel.visible ? panel.left : parent.right
+                    right: panel.left
                     top: parent.top
                 }
 
@@ -144,16 +144,20 @@ LazyLoader {
 
                 height: parent.height
                 wanted: search.text.trim().toLowerCase()
-                width: 260
+                width: 280
             }
 
             InfoPanel {
                 id: panel
 
-                anchors.right: parent.right
                 height: parent.height
-                visible: Chat.panel !== null
-                width: 260
+                visible: x < parent.width
+                width: 280
+                x: parent.width - (Chat.panel ? width : 0)
+
+                Behavior on x {
+                    Glide {}
+                }
             }
 
             Unlock {
@@ -181,8 +185,15 @@ LazyLoader {
                     anchors.fill: parent
                     border.color: Colors.accent
                     border.width: 2
-                    color: Colors.window
-                    visible: drop.containsDrag
+                    color: Qt.alpha(Colors.window, 0.92)
+                    opacity: drop.containsDrag ? 1 : 0
+                    radius: Metrics.radiusWindow
+
+                    Behavior on opacity {
+                        Glide {
+                            duration: Motion.normal
+                        }
+                    }
 
                     Label {
                         anchors.centerIn: parent

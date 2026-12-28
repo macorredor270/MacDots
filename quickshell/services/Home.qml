@@ -31,10 +31,44 @@ Singleton {
             return copied;
         }
         if (query)
-            return [...apps, ...windows, ...actions, ...tasks];
-        // Nothing typed yet: what is used the most, and below what the desktop can do.
-        return [...[...apps].sort((a, b) => (uses[b.key] ?? 0) - (uses[a.key] ?? 0) || a.text.localeCompare(b.text)), ...actions];
+            return [...windows, ...apps, ...actions, ...tasks];
+        // Nothing typed yet: core MacDots system apps pinned first, followed by user apps by usage.
+        const sortedApps = [...apps].sort((a, b) => (uses[b.key] ?? 0) - (uses[a.key] ?? 0) || a.text.localeCompare(b.text));
+        return [...systemApps, ...sortedApps];
     }
+
+    // The core MacDots applications, always pinned at the top of the launcher.
+    readonly property var systemApps: [
+        {
+            key: "chat.title",
+            text: I18n.tr("chat.title"),
+            detail: Chat.unread ? I18n.tr("home.unread", Chat.unread) : "MacDots",
+            words: "macdots mensajes messages",
+            icon: "chat",
+            run: () => Windows.show("chat")
+        },
+        {
+            key: "tasks.title",
+            text: I18n.tr("tasks.title"),
+            detail: "MacDots",
+            icon: "cpu",
+            run: () => Windows.show("tasks")
+        },
+        {
+            key: "updates.title",
+            text: I18n.tr("updates.title"),
+            detail: "MacDots",
+            icon: "download",
+            run: () => Windows.show("updater")
+        },
+        {
+            key: "help.title",
+            text: I18n.tr("help.title"),
+            detail: "MacDots",
+            icon: "help",
+            run: () => Windows.show("welcome")
+        }
+    ]
     readonly property var results: Search.rank(query, entries, mode === "clipboard" ? {} : uses)
 
     // Waits for this screen to leave: it would be in the picture, and it gives the focus back on its way out.
@@ -50,7 +84,54 @@ Singleton {
     property var uses: ({})
     property var copied: []
 
-    readonly property var apps: DesktopEntries.applications.values.map(app => ({
+    // System utilities and duplicates that clutter application launchers.
+    readonly property var hiddenApps: ({
+            "avahi-discover": true,
+            "bssh": true,
+            "bvnc": true,
+            "cmake-gui": true,
+            "foot-server": true,
+            "footclient": true,
+            "gcr-prompter": true,
+            "gcr-viewer": true,
+            "jconsole-java-openjdk": true,
+            "jshell-java-openjdk": true,
+            "kitty-open": true,
+            "lstopo": true,
+            "nvidia-settings": true,
+            "org.freedesktop.Xwayland": true,
+            "org.gnupg.pinentry-qt": true,
+            "org.kde.polkit-kde-authentication-agent-1": true,
+            "org.quickshell": true,
+            "qt5ct": true,
+            "qt6ct": true,
+            "qv4l2": true,
+            "qvidcap": true,
+            "rofi": true,
+            "rofi-theme-selector": true,
+            "scrcpy-console": true,
+            "uuctl": true,
+            "vkcube": true,
+            "vkcubepp": true,
+            "xdg-desktop-portal-gtk": true,
+            "xgps": true,
+            "xgpsspeed": true
+        })
+
+    readonly property var apps: {
+        const seen = {};
+        const list = [];
+        for (const app of DesktopEntries.applications.values) {
+            if (!app.name || app.noDisplay || hiddenApps[app.id])
+                continue;
+            // MacDots apps already live in `actions` with native icons and translations.
+            if (app.id.startsWith("dev.macorredor.MacDots.") || app.id.startsWith("userapp-"))
+                continue;
+            const norm = app.name.toLowerCase();
+            if (seen[norm])
+                continue;
+            seen[norm] = true;
+            list.push({
                 key: app.id,
                 text: app.name,
                 detail: app.genericName,
@@ -58,10 +139,13 @@ Singleton {
                 image: app.icon ? Quickshell.iconPath(app.icon, true) : "",
                 icon: "desktop",
                 run: () => app.runInTerminal ? Quickshell.execDetached(["kitty", "-e", ...app.command]) : app.execute()
-            })).sort((a, b) => a.text.localeCompare(b.text))
+            });
+        }
+        return list.sort((a, b) => a.text.localeCompare(b.text));
+    }
 
     // "New private window" and the like, that each application declares.
-    readonly property var tasks: [].concat(...DesktopEntries.applications.values.map(app => app.actions.map(action => ({
+    readonly property var tasks: [].concat(...DesktopEntries.applications.values.filter(app => app.name && !app.noDisplay && !hiddenApps[app.id] && !app.id.startsWith("dev.macorredor.MacDots.")).map(app => app.actions.map(action => ({
                     key: `${app.id}/${action.id}`,
                     text: action.name,
                     detail: app.name,
@@ -177,16 +261,19 @@ Singleton {
     Process {
         id: history
 
-        command: ["cliphist", "list"]
+        command: ["sh", "-c", "dir=\"${XDG_RUNTIME_DIR:-/tmp}/macdots-clip\"; mkdir -p \"$dir\"; cliphist list | awk -F '\\t' 'NR<=40 {print}' | while IFS=\"$(printf '\\t')\" read -r id rest; do case \"$rest\" in '[[ binary data '*) ext=$(printf '%s' \"$rest\" | awk '{print tolower($(NF-1))}'); f=\"$dir/$id.$ext\"; [ -s \"$f\" ] || printf '%s\\t%s\\n' \"$id\" \"$rest\" | cliphist decode > \"$f\" 2>/dev/null; printf '%s\\t%s\\t%s\\n' \"$id\" \"$rest\" \"$f\" ;; *) printf '%s\\t%s\\t\\n' \"$id\" \"$rest\" ;; esac; done"]
         stdout: StdioCollector {
             onStreamFinished: root.copied = text.split("\n").filter(line => line).map(line => {
-                const [id, ...rest] = line.split("\t");
-                const content = rest.join(" ");
+                const parts = line.split("\t");
+                const id = parts[0] ?? "";
+                const content = parts[1] ?? "";
+                const thumb = parts[2] ?? "";
                 const image = content.match(/^\[\[ binary data (.+) (\w+) (\d+)x(\d+) \]\]$/);
                 return {
                     key: `copy/${id}`,
                     text: image ? I18n.tr("home.image", image[3], image[4]) : content.trim(),
                     detail: image ? image[2].toUpperCase() : "",
+                    preview: image && thumb ? `file://${thumb}` : "",
                     icon: image ? "image" : "",
                     run: () => Quickshell.execDetached(["mac", "clipboard", id])
                 };
