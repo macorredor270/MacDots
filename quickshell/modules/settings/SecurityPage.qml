@@ -44,7 +44,7 @@ Page {
         Label {
             Layout.fillWidth: true
             color: Colors.warning
-            font.pixelSize: Typography.small
+            Layout.topMargin: Metrics.space1
             text: I18n.tr("security.mitigations.cost")
             visible: root.mitigations === true
             wrapMode: Text.Wrap
@@ -53,7 +53,7 @@ Page {
         Label {
             Layout.fillWidth: true
             color: Colors.textMuted
-            font.pixelSize: Typography.small
+            Layout.topMargin: Metrics.space1
             text: I18n.tr("security.mitigations.restart")
             visible: typeof root.mitigations === "boolean" && root.mitigations !== (Admin.state.mitigations_now ?? root.mitigations)
             wrapMode: Text.Wrap

@@ -1,19 +1,12 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Layouts
 import qs.services
-import qs.theme
 import qs.widgets
 
 Page {
     id: root
 
     readonly property var checks: Macd.checks
-    readonly property var levels: ({
-            ok: Colors.positive,
-            warning: Colors.warning,
-            error: Colors.critical
-        })
     property bool running
     property bool asking
     readonly property var machines: Macd.machines
@@ -42,53 +35,27 @@ Page {
         Macd.send("get_reports", {});
     }
 
-    Group {
-        SettingRow {
-            title: root.running ? I18n.tr("diagnostics.running") : I18n.tr("settings.diagnostics")
+    actions: TextButton {
+        enabled: !root.running
+        text: I18n.tr("diagnostics.run")
 
-            TextButton {
-                enabled: !root.running
-                text: I18n.tr("diagnostics.run")
-
-                onClicked: root.run()
-            }
-        }
-
-        Repeater {
-            model: root.checks
-
-            RowLayout {
-                id: check
-
-                required property var modelData
-
-                Layout.fillWidth: true
-                spacing: Metrics.space3
-
-                Rectangle {
-                    color: root.levels[check.modelData.level]
-                    implicitHeight: 8
-                    implicitWidth: 8
-                    radius: 4
-                }
-
-                SettingRow {
-                    about: I18n.tr(`diagnostics.${check.modelData.id}.${check.modelData.text}`, ...check.modelData.values)
-                    title: I18n.tr(`diagnostics.${check.modelData.id}`)
-                }
-            }
-        }
+        onClicked: root.run()
     }
 
     Group {
-        SettingRow {
-            about: I18n.tr("diagnostics.tasks")
-            title: I18n.tr("tasks.title")
+        Repeater {
+            model: root.checks
 
-            TextButton {
-                text: I18n.tr("diagnostics.tasks.open")
+            SettingRow {
+                required property var modelData
 
-                onClicked: Windows.show("tasks")
+                about: I18n.tr(`diagnostics.${modelData.id}.${modelData.text}`, ...modelData.values)
+                title: I18n.tr(`diagnostics.${modelData.id}`)
+
+                Icon {
+                    name: modelData.level === "ok" ? "check" : "alert"
+                    opacity: modelData.level === "ok" ? 0.7 : 1
+                }
             }
         }
     }
@@ -117,6 +84,7 @@ Page {
             TextButton {
                 enabled: !root.asking
                 text: I18n.tr("common.see")
+                visible: !root.machines?.machines
 
                 onClicked: {
                     root.asking = true;
@@ -128,24 +96,11 @@ Page {
         Repeater {
             model: root.machines?.machines ?? []
 
-            RowLayout {
-                id: machine
-
+            ValueRow {
                 required property var modelData
 
-                Layout.fillWidth: true
-
-                Label {
-                    Layout.fillWidth: true
-                    font.pixelSize: Typography.small
-                    text: machine.modelData.model
-                }
-
-                Label {
-                    color: Colors.textMuted
-                    font.pixelSize: Typography.small
-                    text: I18n.tr("reports.machines.row", machine.modelData.installs, machine.modelData.clean)
-                }
+                title: modelData.model
+                value: I18n.tr("reports.machines.row", modelData.installs, modelData.clean)
             }
         }
     }

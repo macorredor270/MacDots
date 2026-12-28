@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Quickshell
 import qs.services
 import qs.theme
+import qs.utils
 import qs.widgets
 
 Page {
@@ -15,7 +16,6 @@ Page {
     readonly property var failures: (system?.failures ?? []).slice(0, maxFailures)
 
     function open(path: string): void {
-        Windows.close();
         Qt.openUrlExternally(`https://${repository}${path}`);
     }
 
@@ -27,11 +27,11 @@ Page {
     }
 
     function report(): void {
-        const body = [`MacDots ${Macd.version} (${system.commit})`, `${system.os} · ${system.kernel} · ${system.compositor}`, "", ...failures.map(failure => `- ${failure}`)].join("\n");
+        const body = [`MacDots ${Macd.version} (${system.commit})`, `${system.os}, ${system.kernel}, ${system.compositor}`, "", ...failures.map(failure => `- ${failure}`)].join("\n");
         open(`/issues/new?title=${encodeURIComponent("Installation failures")}&body=${encodeURIComponent(anonymous(body))}`);
     }
 
-    about: [I18n.tr("welcome.about.text"), Macd.version].filter(Boolean).join(" · ")
+    about: I18n.tr("welcome.about.text")
     logo: "mac"
     title: "MacDots"
 
@@ -50,9 +50,9 @@ Page {
             Label {
                 required property string modelData
 
+                Layout.bottomMargin: Metrics.space2
                 Layout.fillWidth: true
                 color: Colors.warning
-                font.pixelSize: Typography.small
                 text: modelData
                 wrapMode: Text.Wrap
             }
@@ -66,64 +66,51 @@ Page {
     }
 
     Group {
-        SettingRow {
-            about: root.system?.commit ?? ""
+        ValueRow {
             title: I18n.tr("about.version")
-
-            Label {
-                color: Colors.textMuted
-                text: Macd.version
-            }
-
-            TextButton {
-                text: I18n.tr("updates.open")
-
-                onClicked: Windows.show("updater")
-            }
+            value: [Macd.version, root.system?.commit].filter(Boolean).join(", ")
         }
 
-        SettingRow {
+        ValueRow {
             title: I18n.tr("about.author")
+            value: "macorredor270"
+        }
 
-            Label {
-                color: Colors.textMuted
-                text: "macorredor270"
-            }
+        ValueRow {
+            family: Typography.mono
+            title: I18n.tr("about.path")
+            value: root.system?.project ?? ""
         }
 
         SettingRow {
             title: I18n.tr("about.repository")
 
-            Label {
-                color: Colors.textMuted
-                text: root.repository
+            TextButton {
+                text: I18n.tr("about.report")
+
+                onClicked: root.open("/issues/new")
             }
-        }
 
-        SettingRow {
-            title: I18n.tr("about.path")
-            visible: root.system !== null
+            TextButton {
+                text: I18n.tr("about.open")
 
-            Label {
-                color: Colors.textMuted
-                text: root.system?.project ?? ""
+                onClicked: root.open("")
             }
         }
     }
 
-    RowLayout {
-        spacing: Metrics.space2
+    Group {
+        title: I18n.tr("welcome.system")
 
-        TextButton {
-            text: I18n.tr("about.open")
+        Repeater {
+            model: root.system ? [["welcome.system.os", root.system.os], ["Kernel", root.system.kernel], ["welcome.system.compositor", root.system.compositor], ["CPU", root.system.processor], ["GPU", root.system.graphics], ["system.memory", Units.size(root.system.memory)]].filter(row => row[1]) : []
 
-            onClicked: root.open("")
-        }
+            ValueRow {
+                required property var modelData
 
-        TextButton {
-            text: I18n.tr("about.report")
-
-            onClicked: root.open("/issues/new")
+                title: I18n.tr(modelData[0])
+                value: modelData[1]
+            }
         }
     }
 }

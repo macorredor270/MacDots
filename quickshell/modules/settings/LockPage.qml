@@ -7,10 +7,6 @@ import qs.utils
 import qs.widgets
 
 Page {
-    id: root
-
-    readonly property string background: Macd.settings.lockWallpaper || Macd.lockPicture
-
     resets: ["lockWallpaper", "lockFont", "lockClockSize", "lockClockWeight", "lockNotifs"]
     title: I18n.tr("settings.lock")
 
@@ -26,99 +22,90 @@ Page {
             TextButton {
                 text: I18n.tr("lock.preview.open")
 
-                onClicked: {
-                    Windows.close();
-                    Quickshell.execDetached(["mac", "shell", "preview"]);
-                }
+                onClicked: Quickshell.execDetached(["mac", "shell", "preview"])
             }
         }
-    }
 
-    Group {
-        title: I18n.tr("lock.face")
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Metrics.space3
+        SettingRow {
+            about: I18n.tr("lock.face.about")
+            title: I18n.tr("lock.face")
 
             Avatar {
                 name: Quickshell.env("USER") ?? ""
-                size: 56
+                size: 40
                 source: Macd.face
             }
 
-            SettingRow {
-                about: I18n.tr("lock.face.about")
-                title: Quickshell.env("USER") ?? ""
+            TextButton {
+                text: I18n.tr(Macd.face ? "lock.face.change" : "lock.face.choose")
 
-                TextButton {
-                    text: I18n.tr(Macd.face ? "lock.face.change" : "lock.face.choose")
-
-                    onClicked: Windows.choosePhoto()
-                }
+                onClicked: Windows.choosePhoto()
             }
         }
-    }
 
-    Group {
-        title: I18n.tr("lock.background")
+        SettingRow {
+            about: I18n.tr("lock.background.about")
+            title: I18n.tr("lock.background")
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Metrics.space4
-
-            Rectangle {
-                Layout.preferredHeight: 90
-                Layout.preferredWidth: 160
-                border.color: Colors.line
-                color: Colors.control
-
-                Image {
-                    anchors.fill: parent
-                    anchors.margins: 1
-                    asynchronous: true
-                    fillMode: Image.PreserveAspectCrop
-                    source: Units.address(root.background)
-                    sourceSize.width: 320
-                }
+            Image {
+                Layout.preferredHeight: 54
+                Layout.preferredWidth: 96
+                asynchronous: true
+                fillMode: Image.PreserveAspectCrop
+                source: Units.address(Macd.settings.lockWallpaper || Macd.lockPicture)
+                sourceSize.width: 192
             }
 
             ColumnLayout {
-                Layout.fillWidth: true
-                spacing: Metrics.space2
+                // Otherwise the description squeezes the buttons.
+                Layout.fillWidth: false
+                spacing: Metrics.space1
 
-                Label {
+                TextButton {
                     Layout.fillWidth: true
-                    color: Colors.textMuted
-                    font.pixelSize: Typography.small
-                    text: I18n.tr("lock.background.about")
-                    wrapMode: Text.Wrap
+                    text: I18n.tr("lock.background.choose")
+
+                    onClicked: Files.choose(I18n.tr("lock.background.title"), Files.images, path => Macd.set("lockWallpaper", path))
                 }
 
-                RowLayout {
-                    spacing: Metrics.space2
+                TextButton {
+                    Layout.fillWidth: true
+                    text: I18n.tr("lock.background.desktop")
+                    visible: !!Macd.settings.lockWallpaper
 
-                    TextButton {
-                        text: I18n.tr("lock.background.choose")
-
-                        onClicked: Files.choose(I18n.tr("lock.background.title"), Files.images, path => Macd.set("lockWallpaper", path))
-                    }
-
-                    TextButton {
-                        text: I18n.tr("lock.background.desktop")
-                        visible: !!Macd.settings.lockWallpaper
-
-                        onClicked: Macd.set("lockWallpaper", "")
-                    }
+                    onClicked: Macd.set("lockWallpaper", "")
                 }
             }
+        }
+
+        ChoiceRow {
+            choices: ["titulo", "todo", "numero", "nada"].map(value => ({
+                        value,
+                        text: `lock.notifs.${value}`
+                    }))
+            key: "lockNotifs"
         }
     }
 
     Group {
         title: I18n.tr("lock.clock")
 
-        FontRow {}
+        SettingRow {
+            title: I18n.tr("lock.font")
+
+            Select {
+                label: I18n.tr("lock.font")
+                options: Qt.fontFamilies().filter(name => !/emoji|symbol|^\./i.test(name)).map(name => ({
+                            value: name,
+                            text: name,
+                            font: name
+                        }))
+                other: Macd.settings.lockFont ?? ""
+                value: Macd.settings.lockFont
+
+                onPicked: name => Macd.set("lockFont", name)
+            }
+        }
 
         SliderRow {
             from: 72
@@ -137,27 +124,13 @@ Page {
     }
 
     Group {
-        title: I18n.tr("notifications.title")
-
-        ChoiceRow {
-            choices: ["titulo", "todo", "numero", "nada"].map(value => ({
-                        value,
-                        text: `lock.notifs.${value}`
-                    }))
-            key: "lockNotifs"
-        }
-    }
-
-    Group {
-        title: I18n.tr("lock.login")
-
         SettingRow {
             about: Admin.last === "login" && !Admin.failed ? I18n.tr("lock.login.done") : Admin.result("login") || I18n.tr("lock.login.about")
             title: I18n.tr("lock.login")
 
             TextButton {
                 enabled: !Admin.working
-                text: I18n.tr("lock.login.apply")
+                text: I18n.tr("common.apply")
 
                 onClicked: Admin.run("login", "style_login", {})
             }

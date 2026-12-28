@@ -17,12 +17,12 @@ bind(mod .. " + R",        run("rofi -show run"))
 bind(mod .. " + L",            run("mac shell lock"))
 bind(mod .. " + SHIFT + V",    run("rofi-clipboard"))
 bind(mod .. " + period",       run("rofi -modi emoji -show emoji"))
-bind(mod .. " + W",            run("mac shell call settings toggle network"))
-bind(mod .. " + B",            run("mac shell call settings toggle network"))
-bind(mod .. " + A",            run("mac shell call settings toggle sound"))
+bind(mod .. " + W",            run("mac app settings network"))
+bind(mod .. " + B",            run("mac app settings network"))
+bind(mod .. " + A",            run("mac app settings sound"))
 bind(mod .. " + N",            run("mac shell call popovers toggle notifications"))
 bind(mod .. " + M",            run("mac shell call windows toggle chat"))
-bind(mod .. " + Escape",       run("mac shell call settings toggle session"))
+bind(mod .. " + Escape",       run("mac app settings session"))
 bind("CTRL + SHIFT + Escape",  run("mac shell call windows toggle tasks"))
 
 -- Ventanas
@@ -69,7 +69,7 @@ bind("CTRL + ALT + down", run("mac vol down"),  { locked = true, repeating = tru
 bind(mod .. " + SHIFT + E", hl.dsp.exit())
 
 -- Ajustes (Super + ,) y Bienvenida / Ayuda (Super + H)
-bind(mod .. " + comma",       run("mac shell call windows toggle settings"))
+bind(mod .. " + comma",       run("mac app settings"))
 bind(mod .. " + H",           run("mac shell call windows toggle welcome"))
 
 -- Multimedia y portátil (volumen perceptual vía `mac vol`, brillo y controles MPRIS)

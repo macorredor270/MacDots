@@ -39,6 +39,7 @@ FocusScope {
 
     Keys.onPressed: event => {
         const actions = {
+            [Qt.Key_Escape]: () => closed(),
             [Qt.Key_Return]: () => save(),
             [Qt.Key_Enter]: () => save(),
             [Qt.Key_Plus]: () => zoomTo(zoom + 0.25),
@@ -119,7 +120,6 @@ FocusScope {
                 property point last
 
                 anchors.fill: parent
-                cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
 
                 onDoubleClicked: {
                     root.centre = Qt.point(0.5, 0.5);

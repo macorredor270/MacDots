@@ -1,22 +1,13 @@
-pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Layouts
 import qs.services
-import qs.theme
 import qs.widgets
 
 Page {
-    resets: ["gapsIn", "gapsOut", "rounding", "borderSize", "blur", "blurSize", "blurPasses", "animations", "gameMode"]
+    resets: ["gapsIn", "gapsOut", "rounding", "borderSize", "blur", "blurSize", "blurPasses", "animations", "reducedMotion", "gameMode"]
     title: I18n.tr("settings.desktop")
 
-    onReset: Macd.send("reset_settings", {
-        keys: resets
-    })
-
     Group {
-        title: Macd.language === "en" ? "Language" : `${I18n.tr("settings.language")} · Language`
-
-        LanguageGrid {}
+        LanguageRow {}
     }
 
     Group {
@@ -44,7 +35,7 @@ Page {
     }
 
     Group {
-        title: I18n.tr("settings.glass")
+        title: I18n.tr("settings.effects")
 
         ToggleRow {
             key: "blur"
@@ -54,6 +45,7 @@ Page {
             from: 1
             key: "blurSize"
             to: 16
+            visible: Macd.settings.blur ?? false
         }
 
         SliderRow {
@@ -61,10 +53,15 @@ Page {
             from: 1
             key: "blurPasses"
             to: 5
+            visible: Macd.settings.blur ?? false
         }
 
         ToggleRow {
             key: "animations"
+        }
+
+        ToggleRow {
+            key: "reducedMotion"
         }
 
         ToggleRow {

@@ -7,9 +7,6 @@ Singleton {
 
     property string current: ""
     property ShellScreen screen: null
-    // Kept while the shell runs, to reopen where it was.
-    property string settingsPage: "desktop"
-
     property string welcomePage: "home"
     property int setupStep
 
@@ -38,7 +35,17 @@ Singleton {
         Chat.open(conversation);
     }
 
+    // Those that are an application of their own.
+    function openApp(name: string, page: string): void {
+        Popovers.close();
+        Quickshell.execDetached(["mac", "app", name, ...(page ? [page] : [])]);
+    }
+
     function show(name: string): void {
+        if (name === "settings" || Macd.app && name !== "photo") {
+            openApp(name, "");
+            return;
+        }
         if (name === "chat") {
             showChat("");
             return;
@@ -53,21 +60,9 @@ Singleton {
         current = "";
     }
 
-    function showSettings(page: string): void {
-        settingsPage = page;
-        show("settings");
-    }
-
     function showWelcome(page: string): void {
         welcomePage = page;
         show("welcome");
-    }
-
-    function toggleSettings(page: string): void {
-        if (current === "settings" && settingsPage === page)
-            close();
-        else
-            showSettings(page);
     }
 
     function toggle(name: string): void {

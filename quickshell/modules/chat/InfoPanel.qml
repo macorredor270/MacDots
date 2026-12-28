@@ -90,7 +90,48 @@ ColumnLayout {
     Loader {
         Layout.fillWidth: true
         active: root.mine
-        sourceComponent: ProfileFields {}
+        sourceComponent: ColumnLayout {
+            spacing: Metrics.space3
+
+            ProfileFields {}
+
+            RowLayout {
+                Label {
+                    Layout.fillWidth: true
+                    text: I18n.tr("chat.notify")
+                    wrapMode: Text.Wrap
+                }
+
+                Switch {
+                    checked: !Chat.muted(Chat.all)
+                    label: I18n.tr("chat.notify")
+
+                    onToggled: checked => {
+                        if (!checked) {
+                            Chat.mute(Chat.all, 0);
+                            return;
+                        }
+                        // Also those of a single conversation.
+                        for (const conversation of Object.keys(Chat.info.mutes))
+                            Chat.mute(conversation, null);
+                    }
+                }
+            }
+
+            TextButton {
+                Layout.fillWidth: true
+                text: I18n.tr("chat.protect.title")
+                visible: !protection.visible
+
+                onClicked: protection.visible = true
+            }
+
+            ChatPassword {
+                id: protection
+
+                visible: false
+            }
+        }
         visible: active
     }
 

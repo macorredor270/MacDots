@@ -1,17 +1,14 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Layouts
 import qs.services
-import qs.theme
 import qs.widgets
 
 Page {
-    title: I18n.tr("settings.displays")
     resettable: true
-
-    onReset: Macd.send("reset_monitors", {})
+    title: I18n.tr("settings.displays")
 
     Component.onCompleted: Macd.send("get_monitors", {})
+    onReset: Macd.send("reset_monitors", {})
 
     Group {
         visible: Displays.previous !== null
@@ -49,29 +46,46 @@ Page {
 
             required property var modelData
 
+            function readable(mode: string): string {
+                const [size, rate] = mode.split("@");
+                return `${size.replace("x", " × ")}, ${Number(rate)} Hz`;
+            }
+
             // One change at a time: there is a single question.
             enabled: Displays.previous === null || Displays.previous.name === modelData.name
-            title: [modelData.name, modelData.description].filter(text => text).join(" · ")
+            note: modelData.description
+            title: modelData.name
+
+            SettingRow {
+                title: I18n.tr("displays.mode")
+
+                Select {
+                    label: `${I18n.tr("displays.mode")}, ${monitor.modelData.name}`
+                    options: monitor.modelData.modes.map(value => ({
+                                value,
+                                text: monitor.readable(value)
+                            }))
+                    other: monitor.readable(monitor.modelData.mode)
+                    value: monitor.modelData.mode
+
+                    onPicked: mode => Displays.change(monitor.modelData.name, mode, monitor.modelData.scale)
+                }
+            }
 
             SettingRow {
                 title: I18n.tr("displays.scale")
 
-                Repeater {
-                    model: monitor.modelData.scales
+                Select {
+                    label: `${I18n.tr("displays.scale")}, ${monitor.modelData.name}`
+                    options: monitor.modelData.scales.map(value => ({
+                                value,
+                                text: `${Math.round(value * 100)} %`
+                            }))
+                    other: `${Math.round(monitor.modelData.scale * 100)} %`
+                    value: monitor.modelData.scale
 
-                    TextButton {
-                        required property real modelData
-
-                        primary: modelData === monitor.modelData.scale
-                        text: `${modelData}×`
-
-                        onClicked: Displays.change(monitor.modelData.name, monitor.modelData.mode, modelData)
-                    }
+                    onPicked: scale => Displays.change(monitor.modelData.name, monitor.modelData.mode, scale)
                 }
-            }
-
-            Label {
-                text: I18n.tr("displays.mode")
             }
 
             SettingRow {
@@ -88,11 +102,11 @@ Page {
                             Displays.change(monitor.modelData.name, mode, monitor.modelData.scale);
                     }
 
-                    implicitWidth: 170
+                    implicitWidth: 160
                     placeholder: "1920x1080@60"
 
                     onAccepted: apply()
-                    onCancelled: Windows.close()
+                    onCancelled: text = ""
                 }
 
                 TextButton {
@@ -100,29 +114,6 @@ Page {
                     text: I18n.tr("common.apply")
 
                     onClicked: exact.apply()
-                }
-            }
-
-            ListView {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(contentHeight, 192)
-                boundsBehavior: Flickable.StopAtBounds
-                clip: true
-                model: monitor.modelData.modes
-
-                delegate: ListRow {
-                    required property string modelData
-                    readonly property var parts: modelData.split("@")
-
-                    marked: modelData === monitor.modelData.mode
-                    meta: `${parts[1]} Hz`
-                    text: parts[0].replace("x", " × ")
-                    width: ListView.view.width
-
-                    onClicked: {
-                        if (!marked)
-                            Displays.change(monitor.modelData.name, modelData, monitor.modelData.scale);
-                    }
                 }
             }
         }

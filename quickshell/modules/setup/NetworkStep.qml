@@ -20,7 +20,7 @@ Page {
     }
 
     about: I18n.tr("setup.network.about")
-    title: I18n.tr("settings.network")
+    title: I18n.tr("network.name")
 
     Component.onCompleted: Macd.send("get_networks", {})
     onActiveChanged: Macd.send("get_networks", {})
@@ -34,6 +34,7 @@ Page {
 
     Group {
         WifiSection {
+            roomy: true
             Layout.fillWidth: true
         }
     }

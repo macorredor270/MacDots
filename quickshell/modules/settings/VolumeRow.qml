@@ -4,10 +4,9 @@ import qs.services
 import qs.theme
 import qs.widgets
 
-RowLayout {
+SettingRow {
     id: root
 
-    required property string name
     property string icon: "vol"
     property int percent
     property bool muted
@@ -15,27 +14,18 @@ RowLayout {
     signal moved(percent: real)
     signal toggled
 
-    Layout.fillWidth: true
-    spacing: Metrics.space2
-
     IconButton {
-        active: !root.muted
+        active: root.muted
         icon: root.icon
-        label: I18n.tr("audio.mute")
+        label: `${I18n.tr("audio.mute")}: ${root.title}`
         opacity: root.muted ? 0.4 : 1
 
         onClicked: root.toggled()
     }
 
-    Label {
-        Layout.preferredWidth: 150
-        text: root.name
-        visible: text !== ""
-    }
-
     Slider {
-        Layout.fillWidth: true
-        label: root.name || I18n.tr("audio.volume")
+        Layout.preferredWidth: 200
+        label: root.title
         value: root.percent
         wheel: false
 
@@ -43,11 +33,9 @@ RowLayout {
     }
 
     Label {
-        Layout.preferredWidth: 38
+        Layout.preferredWidth: 56
         color: root.muted ? Colors.textMuted : Colors.text
-        font.family: Typography.mono
-        font.pixelSize: Typography.small
         horizontalAlignment: Text.AlignRight
-        text: `${root.percent}%`
+        text: `${root.percent} %`
     }
 }

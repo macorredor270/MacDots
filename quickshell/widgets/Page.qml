@@ -13,6 +13,8 @@ ColumnLayout {
     // Settings that "restore" takes back to their default value.
     property var resets: []
     property bool resettable: resets.length > 0
+    // On the right of the title.
+    property alias actions: extra.data
 
     signal reset
 
@@ -33,9 +35,11 @@ ColumnLayout {
 
             Label {
                 Layout.fillWidth: true
+                Layout.minimumHeight: Metrics.control
                 font.pixelSize: Typography.page
                 font.weight: Font.DemiBold
                 text: root.title
+                verticalAlignment: Text.AlignVCenter
             }
 
             Label {
@@ -47,12 +51,25 @@ ColumnLayout {
             }
         }
 
+        RowLayout {
+            id: extra
+
+            Layout.alignment: Qt.AlignTop
+            spacing: Metrics.space2
+        }
+
         TextButton {
             Layout.alignment: Qt.AlignTop
             text: I18n.tr("settings.reset")
             visible: root.resettable
 
-            onClicked: root.reset()
+            onClicked: {
+                if (root.resets.length > 0)
+                    Macd.send("reset_settings", {
+                        keys: root.resets
+                    });
+                root.reset();
+            }
         }
     }
 }

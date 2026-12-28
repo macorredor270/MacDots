@@ -26,7 +26,7 @@ Page {
         });
     }
 
-    title: `${I18n.tr("settings.network")} · Bluetooth`
+    title: I18n.tr("settings.network")
 
     Component.onCompleted: Macd.send("get_networks", {})
     onActiveChanged: Macd.send("get_networks", {})
@@ -41,6 +41,7 @@ Page {
 
     Group {
         WifiSection {
+            roomy: true
             Layout.fillWidth: true
         }
 
@@ -61,6 +62,7 @@ Page {
         }
 
         RowLayout {
+            Layout.topMargin: Metrics.space1
             // A hidden field keeps the keyboard; a disabled one gives it back.
             enabled: root.adding && !root.joining
             spacing: Metrics.space2
@@ -89,7 +91,6 @@ Page {
 
             TextButton {
                 enabled: hiddenName.text !== ""
-                implicitHeight: hiddenName.implicitHeight
                 primary: true
                 text: I18n.tr(root.joining ? "wifi.connecting" : "wifi.connect")
 
@@ -121,22 +122,17 @@ Page {
                 return [["network.name", name], ["network.link", link], ["network.address", address], ["network.gateway", gateway], ["DNS", dns?.join(", ")]].filter(row => row[1]);
             }
 
-            SettingRow {
-                id: detail
-
+            ValueRow {
                 required property var modelData
 
                 title: I18n.tr(modelData[0])
-
-                Label {
-                    color: Colors.textMuted
-                    text: detail.modelData[1]
-                }
+                value: modelData[1]
             }
         }
     }
 
     Group {
+        note: I18n.tr("wifi.autoconnect")
         title: I18n.tr("wifi.saved")
         visible: (root.networks?.saved.length ?? 0) > 0
 
@@ -175,12 +171,6 @@ Page {
                     }
                 }
 
-                Label {
-                    color: Colors.textMuted
-                    font.pixelSize: Typography.small
-                    text: I18n.tr("wifi.autoconnect")
-                }
-
                 Switch {
                     checked: saved.modelData.autoconnect
                     label: `${I18n.tr("wifi.autoconnect")}: ${saved.modelData.name}`
@@ -198,6 +188,9 @@ Page {
         visible: BluetoothDevices.adapter !== null
 
         BluetoothSection {
+            expanded: true
+            foldable: false
+            roomy: true
             Layout.fillWidth: true
         }
     }

@@ -43,6 +43,8 @@ Package names: `macd`, `mac`, `macdots-install`, `macdots-server`, `macdots-prot
   Polkit) is used straight from QML, not duplicated in Rust.
 - QML modules use `widgets/`, `services/`, `utils/` and `theme/`; a module never imports another.
   Colours and sizes live only in `theme/`.
+- Each file in `quickshell/apps/` is an application in its own process, with its own `macd --quiet`;
+  `mac app NAME [page]` opens it or changes its page. The folders next to it are symlinks.
 - The lock screen (`quickshell/lock.qml`) is a separate process, so it survives the bar closing.
 - UI text goes through `I18n.tr("key")`. A new key goes in all 12 `i18n/*.json` with the same
   `{gaps}`; `es.json` is the reference.

@@ -18,6 +18,8 @@ ColumnLayout {
     property bool usable: true
     property bool foldable: true
     property bool expanded
+    // In a window: tall rows and the whole list, because the page scrolls.
+    property bool roomy
     readonly property bool listing: visible && usable && on && expanded
 
     signal toggled(on: bool)
@@ -30,6 +32,7 @@ ColumnLayout {
         Icon {
             name: root.icon
             opacity: root.usable && root.on ? 1 : 0.4
+            visible: !root.roomy
         }
 
         ColumnLayout {
@@ -38,6 +41,7 @@ ColumnLayout {
 
             Label {
                 Layout.fillWidth: true
+                font.weight: root.roomy ? Font.DemiBold : Font.Normal
                 text: root.title
             }
 
@@ -46,7 +50,8 @@ ColumnLayout {
                 color: Colors.textMuted
                 font.pixelSize: Typography.small
                 text: root.status
-                visible: text !== ""
+                // The tall list already says it.
+                visible: text !== "" && !(root.roomy && root.listing && root.items.length > 0)
                 wrapMode: Text.Wrap
             }
         }
@@ -71,10 +76,11 @@ ColumnLayout {
 
     ListView {
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(contentHeight, 196)
+        Layout.preferredHeight: root.roomy ? contentHeight : Math.min(contentHeight, 196)
         boundsBehavior: Flickable.StopAtBounds
-        clip: true
+        clip: !root.roomy
         delegate: root.row
+        interactive: !root.roomy
         // Not by its height: layouts give none to what is hidden, and it would never show up.
         visible: root.listing && count > 0
 

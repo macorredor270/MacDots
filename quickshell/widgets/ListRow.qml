@@ -2,7 +2,7 @@ import QtQuick
 import qs.theme
 
 // Of a menu or, with `ruled`, of a list inside a window.
-Rectangle {
+Item {
     id: root
 
     required property string text
@@ -24,20 +24,27 @@ Rectangle {
     Accessible.role: Accessible.Button
     Accessible.onPressAction: clicked()
     activeFocusOnTab: true
-    border.color: activeFocus ? Colors.accent : "transparent"
-    border.width: 2
-    color: mouse.pressed ? Colors.pressed : mouse.containsMouse || selected || current ? Colors.control : "transparent"
     implicitHeight: ruled ? Metrics.row : 32
     opacity: enabled ? 1 : 0.5
-    radius: ruled ? 0 : Metrics.radiusControl
 
     Keys.onDownPressed: nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason)
     Keys.onReturnPressed: clicked()
     Keys.onSpacePressed: clicked()
     Keys.onUpPressed: nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason)
 
+    // In a window the names line up with the rest of the page, and only the highlight sticks out.
+    Rectangle {
+        anchors.fill: parent
+        anchors.leftMargin: root.ruled ? -Metrics.space2 : 0
+        anchors.rightMargin: anchors.leftMargin
+        border.color: root.activeFocus ? Colors.accent : "transparent"
+        border.width: 2
+        color: mouse.pressed ? Colors.pressed : mouse.containsMouse || root.selected || root.current ? Colors.control : "transparent"
+        radius: Metrics.radiusControl
+    }
+
     Separator {
-        visible: root.ruled && !root.activeFocus
+        visible: root.ruled
         width: parent.width
     }
 
@@ -62,7 +69,7 @@ Rectangle {
         Item {
             anchors.verticalCenter: parent.verticalCenter
             height: Metrics.icon
-            visible: root.icon === "" && (root.markable || root.marked)
+            visible: root.icon === "" && !root.ruled && (root.markable || root.marked)
             width: Metrics.icon
 
             Icon {

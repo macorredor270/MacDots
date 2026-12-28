@@ -1,5 +1,6 @@
 import QtQuick
 import qs.services
+import qs.widgets
 
 Page {
     title: I18n.tr("settings.bar")
@@ -26,6 +27,10 @@ Page {
         ToggleRow {
             key: "showNet"
         }
+    }
+
+    Group {
+        title: I18n.tr("settings.time")
 
         ToggleRow {
             key: "clock24h"
@@ -33,14 +38,10 @@ Page {
     }
 
     Group {
-        title: I18n.tr("settings.legibility")
+        title: I18n.tr("notifications.title")
 
         ToggleRow {
-            key: "highOpacity"
-        }
-
-        ToggleRow {
-            key: "reducedMotion"
+            key: "dnd"
         }
 
         ToggleRow {

@@ -22,13 +22,12 @@ Page {
             off: ["systemctl", "poweroff"]
         })
 
-    function run(action: string): void {
-        Windows.close();
-        Quickshell.execDetached(commands[action]);
-    }
-
     title: I18n.tr("settings.session")
 
+    onAskingChanged: {
+        if (asking)
+            cancel.forceActiveFocus(Qt.TabFocusReason);
+    }
     onTimezoneChanged: searching = false
     Component.onCompleted: {
         Macd.send("get_timezone", {});
@@ -36,47 +35,43 @@ Page {
     }
 
     Group {
-        title: I18n.tr("session.title")
+        SettingRow {
+            title: root.asking ? I18n.tr(`session.${root.asking}.ask`) : I18n.tr("session.title")
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Metrics.space2
-            uniformCellSizes: true
+            Keys.onEscapePressed: root.asking = ""
 
             Repeater {
-                model: Object.keys(root.commands)
+                model: root.asking ? [] : Object.keys(root.commands)
 
                 TextButton {
                     required property string modelData
 
-                    Layout.fillWidth: true
                     text: I18n.tr(`session.${modelData}`)
 
                     onClicked: {
                         if (modelData === "suspend")
-                            root.run(modelData);
+                            Quickshell.execDetached(root.commands.suspend);
                         else
                             root.asking = modelData;
                     }
                 }
             }
-        }
-
-        SettingRow {
-            title: root.asking ? I18n.tr(`session.${root.asking}.ask`) : ""
-            visible: root.asking !== ""
 
             TextButton {
+                id: cancel
+
                 text: I18n.tr("common.cancel")
+                visible: root.asking !== ""
 
                 onClicked: root.asking = ""
             }
 
             TextButton {
                 primary: true
-                text: I18n.tr("session.confirm")
+                text: root.asking ? I18n.tr(`session.${root.asking}`) : ""
+                visible: root.asking !== ""
 
-                onClicked: root.run(root.asking)
+                onClicked: Quickshell.execDetached(root.commands[root.asking])
             }
         }
     }
@@ -100,37 +95,49 @@ Page {
             title: I18n.tr("power.title")
             visible: root.profiles
 
-            Repeater {
-                model: [
+            Select {
+                label: I18n.tr("power.title")
+                options: [
                     {
-                        text: "power.saver",
-                        profile: PowerProfile.PowerSaver
+                        value: PowerProfile.PowerSaver,
+                        text: I18n.tr("power.saver")
                     },
                     {
-                        text: "power.balanced",
-                        profile: PowerProfile.Balanced
+                        value: PowerProfile.Balanced,
+                        text: I18n.tr("power.balanced")
                     },
                     {
-                        text: "power.performance",
-                        profile: PowerProfile.Performance
+                        value: PowerProfile.Performance,
+                        text: I18n.tr("power.performance")
                     }
-                ]
+                ].filter(option => option.value !== PowerProfile.Performance || PowerProfiles.hasPerformanceProfile)
+                value: PowerProfiles.profile
 
-                TextButton {
-                    required property var modelData
-
-                    enabled: modelData.profile !== PowerProfile.Performance || PowerProfiles.hasPerformanceProfile
-                    primary: PowerProfiles.profile === modelData.profile
-                    text: I18n.tr(modelData.text)
-
-                    onClicked: {
-                        PowerProfiles.profile = modelData.profile;
-                        Macd.send("dim_for_saving", {
-                            on: modelData.profile === PowerProfile.PowerSaver
-                        });
-                    }
+                onPicked: profile => {
+                    PowerProfiles.profile = profile;
+                    Macd.send("dim_for_saving", {
+                        on: profile === PowerProfile.PowerSaver
+                    });
                 }
             }
+        }
+    }
+
+    Group {
+        title: I18n.tr("settings.idle")
+
+        SliderRow {
+            format: value => value ? `${value} min` : I18n.tr("settings.never")
+            key: "idleOffMin"
+            step: 5
+            to: 120
+        }
+
+        SliderRow {
+            format: value => value ? `${value} min` : I18n.tr("settings.never")
+            key: "idleLockMin"
+            step: 5
+            to: 120
         }
     }
 
@@ -165,30 +172,6 @@ Page {
 
                 onToggled: checked => Macd.set("autoTimezone", checked)
             }
-        }
-    }
-
-    Group {
-        ToggleRow {
-            key: "dnd"
-        }
-    }
-
-    Group {
-        title: I18n.tr("settings.idle")
-
-        SliderRow {
-            format: value => value ? `${value} min` : I18n.tr("settings.never")
-            key: "idleOffMin"
-            step: 5
-            to: 120
-        }
-
-        SliderRow {
-            format: value => value ? `${value} min` : I18n.tr("settings.never")
-            key: "idleLockMin"
-            step: 5
-            to: 120
         }
     }
 }

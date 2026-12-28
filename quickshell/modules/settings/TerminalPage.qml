@@ -1,15 +1,10 @@
 import QtQuick
 import qs.services
+import qs.widgets
 
 Page {
-    id: root
-
     resets: ["terminalColors", "terminalOpacity", "terminalFontSize", "terminalGreeting"]
     title: I18n.tr("settings.terminal")
-
-    onReset: Macd.send("reset_settings", {
-        keys: root.resets
-    })
 
     Group {
         title: I18n.tr("settings.terminal.look")

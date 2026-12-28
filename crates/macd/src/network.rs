@@ -207,7 +207,7 @@ fn values(details: &str, key: &str) -> impl Iterator<Item = String> {
         .into_iter()
 }
 
-/// `yes:5500 MHz:65 Mbit/s` as `5 GHz · 65 Mbit/s`.
+/// `yes:5500 MHz:65 Mbit/s` as `5 GHz, 65 Mbit/s`.
 fn wifi_link(list: &str) -> Option<String> {
     let active = list.lines().find_map(|line| line.strip_prefix("yes:"))?;
     let (frequency, rate) = active.split_once(':')?;
@@ -216,7 +216,7 @@ fn wifi_link(list: &str) -> Option<String> {
         3000..5925 => "5",
         _ => "6",
     };
-    Some(format!("{band} GHz · {rate}"))
+    Some(format!("{band} GHz, {rate}"))
 }
 
 fn saved(list: &str) -> Vec<SavedNetwork> {
@@ -285,7 +285,7 @@ mod tests {
         assert_eq!(values(details, "IP4.GATEWAY").next(), None);
 
         let wifi = "no:2412 MHz:130 Mbit/s\nyes:5500 MHz:65 Mbit/s";
-        assert_eq!(wifi_link(wifi).unwrap(), "5 GHz · 65 Mbit/s");
+        assert_eq!(wifi_link(wifi).unwrap(), "5 GHz, 65 Mbit/s");
     }
 
     #[test]

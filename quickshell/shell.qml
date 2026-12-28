@@ -9,7 +9,6 @@ import qs.modules.osd
 import qs.modules.passwords
 import qs.modules.photo
 import qs.modules.popovers
-import qs.modules.settings
 import qs.modules.setup
 import qs.modules.taskmanager
 import qs.modules.updater
@@ -47,8 +46,6 @@ ShellRoot {
     ChatNotices {}
 
     Start {}
-
-    SettingsWindow {}
 
     WallpapersWindow {}
 
@@ -91,7 +88,12 @@ ShellRoot {
 
     IpcHandler {
         function toggle(page: string): void {
-            Windows.toggleSettings(page);
+            Windows.openApp("settings", page);
+        }
+
+        // The application of the settings has saved something.
+        function refresh(): void {
+            Macd.send("get_settings", {});
         }
 
         target: "settings"

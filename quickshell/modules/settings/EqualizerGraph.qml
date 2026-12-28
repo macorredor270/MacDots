@@ -93,7 +93,7 @@ Item {
 
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
-                border.color: band.activeFocus ? Colors.accent : Colors.raised
+                border.color: band.activeFocus ? Colors.accent : Colors.window
                 border.width: 2
                 color: Colors.text
                 height: band.held ? 16 : 12
@@ -112,7 +112,6 @@ Item {
                 anchors.bottom: frequency.top
                 anchors.horizontalCenter: parent.horizontalCenter
                 color: band.held ? Colors.text : Colors.textMuted
-                font.family: Typography.mono
                 font.pixelSize: Typography.small
                 text: Units.decibels(band.gain)
             }
@@ -130,15 +129,12 @@ Item {
             MouseArea {
                 id: mouse
 
-                property int wheel: 0
-
                 function follow(y: real): void {
                     const gain = root.range * (1 - 2 * y / root.plotHeight);
                     Equalizer.setGain(band.index, Math.round(gain / Equalizer.limits.step) * Equalizer.limits.step);
                 }
 
                 anchors.fill: parent
-                cursorShape: Qt.SizeVerCursor
                 hoverEnabled: true
                 preventStealing: true
 
@@ -146,13 +142,6 @@ Item {
                 onPositionChanged: event => {
                     if (pressed)
                         follow(event.y);
-                }
-                onWheel: event => {
-                    wheel += event.angleDelta.y;
-                    if (Math.abs(wheel) >= 120) {
-                        band.move(Math.sign(wheel));
-                        wheel = 0;
-                    }
                 }
             }
         }

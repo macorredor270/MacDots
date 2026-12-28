@@ -9,6 +9,8 @@ import qs.theme
 ColumnLayout {
     id: root
 
+    property alias roomy: section.roomy
+
     function status(): string {
         if (!Wifi.reachable)
             return I18n.tr("wifi.no_service");
@@ -62,6 +64,7 @@ ColumnLayout {
             ListRow {
                 required property WifiNetwork modelData
 
+                ruled: root.roomy
                 marked: modelData?.connected ?? false
                 meta: modelData?.stateChanging ? I18n.tr("wifi.connecting") : modelData?.connected ? I18n.tr("bluetooth.connected") : ""
                 text: modelData?.name ?? ""
@@ -90,9 +93,13 @@ ColumnLayout {
     }
 
     Loader {
+        Layout.bottomMargin: root.roomy ? Metrics.space4 : 0
         Layout.fillWidth: true
+        Layout.maximumWidth: 360
         active: Wifi.asking !== null
         visible: active
+
+        Keys.onEscapePressed: Wifi.cancel()
 
         sourceComponent: ColumnLayout {
             spacing: Metrics.space2

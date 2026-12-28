@@ -1,15 +1,12 @@
 import qs.services
+import qs.widgets
 
 Page {
     title: I18n.tr("settings.input")
 
     Group {
-        title: I18n.tr("settings.kbLayout")
+        KeyboardRow {}
 
-        KeyboardPicker {}
-    }
-
-    Group {
         SliderRow {
             format: value => value.toFixed(2)
             from: -1

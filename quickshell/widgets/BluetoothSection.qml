@@ -25,6 +25,7 @@ DeviceSection {
             required property BluetoothDevice modelData
             readonly property bool busy: modelData.pairing || modelData.state === BluetoothDeviceState.Connecting
 
+            ruled: root.roomy
             marked: modelData.connected
             meta: busy ? I18n.tr("wifi.connecting") : modelData.connected ? I18n.tr("bluetooth.connected") : modelData.paired ? I18n.tr("bluetooth.saved") : ""
             text: modelData.name

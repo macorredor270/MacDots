@@ -7,17 +7,15 @@ import qs.utils
 import qs.widgets
 
 Group {
-    title: I18n.tr("eq.title")
-
     Component.onCompleted: Macd.send("get_equalizer", {})
 
     SettingRow {
         about: I18n.tr("eq.about")
-        title: "MAC EQ"
+        title: I18n.tr("eq.title")
 
         Switch {
             checked: Equalizer.on
-            label: "MAC EQ"
+            label: I18n.tr("eq.title")
 
             onToggled: checked => Macd.send("set_equalizer", {
                     on: checked
@@ -25,36 +23,28 @@ Group {
         }
     }
 
-    RowLayout {
-        spacing: Metrics.space2
+    SettingRow {
+        about: I18n.tr("eq.preamp", Units.decibels(Equalizer.state?.preamp ?? 0))
+        title: I18n.tr("eq.profile")
         visible: Equalizer.on
 
-        Repeater {
-            model: Equalizer.profiles
+        Select {
+            label: I18n.tr("eq.profile")
+            options: Equalizer.profiles.map(value => ({
+                        value,
+                        text: I18n.tr(`eq.${value}`)
+                    }))
+            value: Equalizer.profile
 
-            TextButton {
-                required property string modelData
-
-                Layout.fillWidth: true
-                primary: Equalizer.profile === modelData
-                text: I18n.tr(`eq.${modelData}`)
-
-                onClicked: Macd.send("set_equalizer_profile", {
-                    profile: modelData
+            onPicked: profile => Macd.send("set_equalizer_profile", {
+                    profile
                 })
-            }
         }
     }
 
     EqualizerGraph {
         Layout.fillWidth: true
-        visible: Equalizer.on
-    }
-
-    Label {
-        color: Colors.textMuted
-        font.pixelSize: Typography.small
-        text: I18n.tr("eq.preamp", Units.decibels(Equalizer.state?.preamp ?? 0))
+        Layout.topMargin: Metrics.space2
         visible: Equalizer.on
     }
 }

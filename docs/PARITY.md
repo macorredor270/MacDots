@@ -63,13 +63,13 @@ Hyprland dentro de otro, con el ratón y el teclado movidos por un programa y si
 
 | Función en 1.x | 2.0 | Comprobada |
 |---|---|---|
-| Ventana de Ajustes, con teclado y Esc | Hecho | Sí |
+| Ventana de Ajustes, con teclado | Hecho; es una aplicación con su proceso, su icono y su entrada de menú. Se cierra con `Ctrl+W`, no con Esc ni al pulsar fuera | Sí: mover, maximizar, cerrar de tres maneras y dos procesos guardando a la vez |
 | Idioma: 12, al instante | Hecho | Sí |
 | Separación, radio, borde, desenfoque, animaciones, modo juego | Hecho | Sí, en un escritorio aparte |
-| Datos visibles, 24 h, opacidad, movimiento reducido, OSD | Hecho | Sí, en un escritorio aparte |
+| Datos visibles, 24 h, movimiento reducido, OSD | Hecho; sin opacidad, porque las superficies son lisas | Sí, en un escritorio aparte |
 | Distribución de teclado con buscador, ratón y panel táctil | Hecho | Sí, en un escritorio aparte |
 | Mezclador por aplicación, salida y entrada | Hecho | Sí, en un escritorio aparte |
-| Red y Bluetooth en Ajustes | Hecho | La lista de Wi-Fi, sí |
+| Red y Bluetooth en Ajustes | Hecho | Con servicios falsos, sí; dispositivos Bluetooth reales, a mano |
 | Redes guardadas: olvidar (con confirmación) y conectar sola; datos de la conexión actual | Hecho | Olvidar, con un `nmcli` falso, sí; una red real, a mano |
 | Suspender, cerrar sesión, reiniciar y apagar, con confirmación | Hecho | Con órdenes falsas, sí; las de verdad, a mano |
 | Apagar la pantalla y bloquear por inactividad | Hecho | El archivo y el reinicio de hypridle, sí; esperar los minutos, a mano |
@@ -85,7 +85,7 @@ Hyprland dentro de otro, con el ratón y el teclado movidos por un programa y si
 | MAC EQ, ahora con bandas en vivo | Hecho | El sonido, en un PipeWire aparte, sí; los altavoces reales, a mano |
 | Seguridad: cada capa pide la contraseña | Hecho | Con un instalador falso: aceptar y cancelar, sí |
 | Diagnóstico | Hecho | Sí |
-| Pantalla de bloqueo y chat en Ajustes | Hecho | Sí |
+| Pantalla de bloqueo y chat en Ajustes | Hecho; la contraseña del chat y sus avisos están en el chat | Sí |
 | Fondos: buscar, carpetas, miniaturas, aplicar | Hecho | Sí, en un escritorio aparte |
 | Fondo por pantalla, modo de ajuste, subcarpetas, aleatorio | Hecho; comparte estado con 1.x y añade `por-pantalla.json` | Sí, con una segunda pantalla virtual; varios monitores reales, a mano |
 | Poner el fondo al iniciar sesión y al conectar una pantalla | Hecho, al arrancar la interfaz | Sí |
