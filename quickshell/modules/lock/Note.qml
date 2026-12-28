@@ -13,9 +13,9 @@ Rectangle {
 
     signal dismissed
 
-    border.color: "#33ffffff"
-    color: "#b3101014"
-    height: layout.implicitHeight + Metrics.space3 * 2
+    border.color: Colors.line
+    color: Colors.raised
+    height: layout.implicitHeight + Metrics.space2 + Metrics.space3
     opacity: Math.max(0.15, 1 - Math.abs(x) / 260)
     radius: Metrics.radiusMenu
 
@@ -52,6 +52,8 @@ Rectangle {
             margins: Metrics.space3
             right: parent.right
             top: parent.top
+            // The button of the first line has its own gap.
+            topMargin: Metrics.space2
         }
 
         RowLayout {
@@ -59,18 +61,19 @@ Rectangle {
 
             Label {
                 Layout.fillWidth: true
-                color: "#b3ffffff"
+                color: Colors.textMuted
                 font.pixelSize: Typography.small
                 text: root.note.app
             }
 
             Label {
-                color: "#b3ffffff"
+                color: Colors.textMuted
                 font.pixelSize: Typography.small
                 text: root.note.time
             }
 
             IconButton {
+                Layout.rightMargin: -Metrics.space2
                 icon: "close"
                 iconSize: 14
                 implicitHeight: 28
@@ -89,7 +92,6 @@ Rectangle {
 
         Label {
             Layout.fillWidth: true
-            color: "#d9ffffff"
             font.pixelSize: Typography.small
             maximumLineCount: 2
             text: root.note.body

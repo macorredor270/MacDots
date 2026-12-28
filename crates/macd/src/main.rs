@@ -22,7 +22,7 @@ mod updates;
 mod wallpapers;
 mod welcome;
 
-use std::{env, io};
+use std::{env, io, thread};
 
 use macdots_proto::message::Event;
 
@@ -45,6 +45,12 @@ fn main() -> io::Result<()> {
             bus::send(&Event::Error { message })?;
         }
     }
+    // Nobody waits for it, and it only works when the picture is not the current one.
+    thread::spawn(|| {
+        if let Err(error) = wallpapers::lock::refresh() {
+            eprintln!("macd: {error}");
+        }
+    });
     chat::start();
     bus::answer_requests(io::stdin().lock())
 }

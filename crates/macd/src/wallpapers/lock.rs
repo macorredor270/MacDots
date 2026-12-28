@@ -16,7 +16,10 @@ use crate::{files, magick, settings};
 /// Two changes in a row must not write the same files at the same time.
 static WORKING: Mutex<()> = Mutex::new(());
 
-/// The one chosen in Settings; otherwise the wallpaper, blurred.
+/// Enough to fill a 4K screen; the lock screen reads it at the size of its own.
+const SIZE: &str = "3840x2160";
+
+/// The one chosen in Settings; otherwise the wallpaper.
 pub fn event() -> Event {
     let find = || {
         let chosen = PathBuf::from(settings::load()?.lock_wallpaper);
@@ -53,8 +56,8 @@ pub fn refresh() -> Result<(), String> {
         &image,
         &picture,
         "jpg",
-        "960x960",
-        &["-resize", "960x", "-blur", "0x4", "-quality", "88"],
+        SIZE,
+        &["-resize", &format!("{SIZE}^>"), "-quality", "92"],
     )?;
     // For hyprlock, which takes over if the lock screen fails and only reads PNG.
     convert(
@@ -81,14 +84,18 @@ fn picture() -> Result<PathBuf, String> {
         .join("macdots/lock.jpg"))
 }
 
-/// The same name may have another image tomorrow.
+/// The same name may have another image tomorrow, and another version another size.
 fn key(image: &Path) -> Result<String, String> {
     let changed = fs::metadata(image)
         .and_then(|metadata| metadata.modified())
         .map_err(|error| format!("{}: {error}", image.display()))?
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();
-    Ok(format!("{}\n{}\n", image.display(), changed.as_nanos()))
+    Ok(format!(
+        "{SIZE}\n{}\n{}\n",
+        image.display(),
+        changed.as_nanos()
+    ))
 }
 
 fn convert(

@@ -99,9 +99,9 @@ Hyprland dentro de otro, con el ratón y el teclado movidos por un programa y si
 
 | Función en 1.x | 2.0 | Comprobada |
 |---|---|---|
-| Bloqueo: contraseña, notas, música y apagado | Hecho, en otro proceso; si se cae, `mac` abre hyprlock | Con un PAM de prueba, sí; tu contraseña, varios monitores y suspender, a mano |
+| Bloqueo: contraseña, notas, música y apagado | Hecho, en otro proceso; fondo nítido, hora, fecha y contraseña abajo a la izquierda, sin foto ni nombre; si se cae, `mac` abre hyprlock | Con un PAM de prueba, sí; tu contraseña, varios monitores y suspender, a mano |
 | Bloqueo: reproductor que se despliega al pulsar el título | Nuevo en 2.0 | Vista previa |
-| Inicio de sesión (SDDM) con el mismo aspecto | Hecho | A mano |
+| Inicio de sesión (SDDM) con el mismo aspecto | Hecho; antes no hacía caso del tamaño ni del grosor elegidos | Con `sddm-greeter-qt6 --test-mode`, sí; entrar de verdad, a mano |
 | Foto de perfil: elegir, recortar y guardar | Hecho | Sí, en un escritorio aparte, con el recorte arrastrado |
 | Administrador de tareas: lista, filtro y señales | Hecho, agrupado por aplicación; es una aplicación con su proceso | Sí, con procesos de prueba: pausar, reanudar, forzar y finalizar |
 | Administrador: rendimiento en vivo (CPU, memoria, disco, red, GPU) | Nuevo en 2.0 | Con NVIDIA; AMD sin probar |

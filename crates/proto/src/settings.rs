@@ -35,7 +35,7 @@ pub struct Settings {
     pub nick: String,
     pub frase: String,
     pub welcome_on_boot: bool,
-    /// Empty: the desktop wallpaper, blurred.
+    /// Empty: the desktop wallpaper.
     pub lock_wallpaper: String,
     pub lock_font: String,
     pub lock_clock_size: f64,
@@ -86,8 +86,8 @@ impl Default for Settings {
             welcome_on_boot: true,
             lock_wallpaper: String::new(),
             lock_font: "Inter".into(),
-            lock_clock_size: 160.0,
-            lock_clock_weight: 300.0,
+            lock_clock_size: 112.0,
+            lock_clock_weight: 600.0,
             lock_notifs: "titulo".into(),
             auto_timezone: true,
             power_profile: String::new(),

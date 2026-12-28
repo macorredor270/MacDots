@@ -73,7 +73,7 @@ MacDots/
 │   │   │                          Network, Session, Lock, Security, Community, Diagnostics, About
 │   │   ├── wallpapers/  taskmanager/  help/  setup/  updater/  photo/
 │   │   ├── chat/                  Sidebar, MessageList, MessageText, Composer, InfoPanel, Unlock…
-│   │   └── lock/                  Password, Clock, Notes, Media, Power
+│   │   └── lock/                  LockScreen, Password, Notes, Music, Power
 │   ├── assets/icons/              SVG de la interfaz
 │   └── tests/                     tst_*.qml con qmltestrunner
 │

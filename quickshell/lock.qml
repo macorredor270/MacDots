@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.modules.lock
 import qs.services
+import qs.theme
 
 // Another process on purpose: if the bar fails, the screen stays locked.
 // It only ends well when the password was right; otherwise `mac` starts hyprlock.
@@ -36,7 +37,7 @@ ShellRoot {
         WlSessionLockSurface {
             id: surface
 
-            color: "#0a0a0c"
+            color: Colors.window
 
             LockScreen {
                 anchors.fill: parent
@@ -64,7 +65,7 @@ ShellRoot {
         active: root.preview
 
         FloatingWindow {
-            color: "#0a0a0c"
+            color: Colors.window
             implicitHeight: 900
             implicitWidth: 1600
             title: I18n.tr("lock.preview")

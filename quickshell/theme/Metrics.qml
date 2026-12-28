@@ -7,6 +7,8 @@ QtObject {
     readonly property int row: 44
     readonly property int control: 28
     readonly property int icon: 16
+    // From the edge of the screen to everything on the lock screen.
+    readonly property int lockMargin: 64
 
     // Never the same for a control and for what contains it.
     readonly property int radiusControl: 6

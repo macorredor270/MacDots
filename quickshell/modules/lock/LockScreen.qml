@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import qs.services
 import qs.theme
@@ -15,8 +14,6 @@ FocusScope {
 
     readonly property var settings: Macd.settings
     readonly property string fontFamily: settings.lockFont ?? Typography.family
-    // On a laptop everything has to fit.
-    readonly property real fit: height >= 980 ? 1 : height >= 820 ? 0.78 : 0.6
 
     focus: true
 
@@ -54,7 +51,7 @@ FocusScope {
         fillMode: Image.PreserveAspectCrop
         opacity: status === Image.Ready ? 1 : 0
         source: Units.address(Macd.lockPicture)
-        sourceSize.width: width
+        sourceSize: Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
 
         Behavior on opacity {
             NumberAnimation {
@@ -63,25 +60,10 @@ FocusScope {
         }
     }
 
+    // The least black that leaves the text readable on a white picture.
     Rectangle {
         anchors.fill: parent
-
-        gradient: Gradient {
-            GradientStop {
-                color: "#7a000000"
-                position: 0
-            }
-
-            GradientStop {
-                color: "#57000000"
-                position: 0.45
-            }
-
-            GradientStop {
-                color: "#70000000"
-                position: 1
-            }
-        }
+        color: Colors.scrim
     }
 
     MouseArea {
@@ -90,68 +72,87 @@ FocusScope {
         onClicked: password.focusInput()
     }
 
-    ColumnLayout {
-        anchors.fill: parent
-        anchors.margins: Math.round(48 * root.fit)
-        spacing: 0
+    Column {
+        id: block
+
+        spacing: Metrics.space1
+
+        anchors {
+            bottom: parent.bottom
+            left: parent.left
+            margins: Metrics.lockMargin
+        }
 
         Label {
-            Layout.alignment: Qt.AlignHCenter
+            id: time
+
             font.family: root.fontFamily
-            font.letterSpacing: -4 * root.fit
-            font.pixelSize: Math.round((root.settings.lockClockSize ?? 160) * root.fit)
-            font.weight: root.settings.lockClockWeight ?? 300
+            // The largest ones do not fit on a laptop.
+            font.pixelSize: Math.round(Math.min(root.settings.lockClockSize ?? 112, root.height * 0.22))
+            font.weight: root.settings.lockClockWeight ?? Font.DemiBold
+            // Every digit leaves its own gap on the left, and at this size it shows.
+            leftPadding: -ink.tightBoundingRect.x
             text: Qt.formatTime(clock.date, root.settings.clock24h ?? true ? "HH:mm" : "h:mm")
+
+            TextMetrics {
+                id: ink
+
+                font: time.font
+                text: time.text
+            }
         }
 
         Label {
-            Layout.alignment: Qt.AlignHCenter
-            color: "#d9ffffff"
+            bottomPadding: Metrics.space6
             font.family: root.fontFamily
-            font.pixelSize: Math.round(22 * Math.max(0.8, root.fit))
+            font.pixelSize: Typography.lockDate
             text: clock.date.toLocaleDateString(Qt.locale(Macd.language), Locale.LongFormat)
-        }
-
-        Item {
-            Layout.fillHeight: true
-            Layout.fillWidth: true
-            Layout.margins: Metrics.space4
-            // Kept for the count and the button that clears it.
-            Layout.minimumHeight: root.main && root.session.notes.length ? 64 : 0
-
-            Notes {
-                anchors.centerIn: parent
-                available: parent.height
-                session: root.session
-                visible: root.main
-                width: Math.min(400, parent.width)
-            }
         }
 
         Password {
             id: password
 
-            Layout.alignment: Qt.AlignHCenter
-            fontFamily: root.fontFamily
-            pictureSize: Math.round(80 * Math.max(0.7, root.fit))
             session: root.session
         }
+    }
 
-        RowLayout {
-            Layout.preferredHeight: 40
-            Layout.topMargin: Math.round(40 * root.fit)
-            opacity: root.main ? 1 : 0
-            enabled: root.main
+    Notes {
+        available: root.height - Metrics.lockMargin * 2 - tray.height - Metrics.space6
+        session: root.session
+        visible: root.main
+        width: Math.min(360, root.width - block.width - Metrics.lockMargin * 2 - Metrics.space6)
 
-            Music {}
+        anchors {
+            margins: Metrics.lockMargin
+            right: parent.right
+            top: parent.top
+        }
+    }
 
-            Item {
-                Layout.fillWidth: true
-            }
+    Row {
+        id: tray
 
-            Power {
-                session: root.session
-            }
+        spacing: Metrics.space6
+        visible: root.main
+
+        anchors {
+            bottom: parent.bottom
+            margins: Metrics.lockMargin
+            right: parent.right
+            // The last icon ends at the margin, not its button.
+            rightMargin: Metrics.lockMargin - (root.session.asking ? 0 : Metrics.space2)
+        }
+
+        Music {
+            anchors.verticalCenter: parent.verticalCenter
+            room: root.width - password.width - power.width - Metrics.lockMargin * 2 - Metrics.space6 * 2
+        }
+
+        Power {
+            id: power
+
+            anchors.verticalCenter: parent.verticalCenter
+            session: root.session
         }
     }
 }

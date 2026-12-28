@@ -11,10 +11,27 @@ Column {
     required property LockState session
     required property real available
     readonly property string shows: Macd.settings.lockNotifs ?? "titulo"
+    readonly property bool listed: ["titulo", "todo"].includes(shows)
     readonly property var notes: shows === "nada" ? [] : root.session.notes
 
-    // Not even one card: only how many there are, instead of drawing over the password.
-    readonly property bool cramped: list.row > 0 && available < list.row + 40
+    // Whole cards from the first in sight: four at most, and those that fit.
+    property int first
+    readonly property int shown: {
+        let index = first;
+        while (index < Math.min(cards.count, first + 4) && end(index) - offset <= available - 40)
+            index++;
+        return index - first;
+    }
+    readonly property int hidden: cards.count - first - shown
+    readonly property real offset: stack.height && first ? end(first - 1) + stack.spacing : 0
+
+    // Not even one card: only how many there are.
+    readonly property bool cramped: cards.count > 0 && shown === 0
+
+    function end(index: int): real {
+        const card = stack.height ? cards.itemAt(index) : null;
+        return card ? card.y + card.height : 0;
+    }
 
     // Gone from here at once; the bar, when there is one to ask, forgets it too.
     function dismiss(id: int): void {
@@ -32,77 +49,79 @@ Column {
             Quickshell.execDetached(["mac", "shell", "call", "notifications", ...command]);
     }
 
+    // The ones in sight may be the last to go.
+    onNotesChanged: {
+        if (first >= notes.length)
+            first = 0;
+    }
+
     spacing: Metrics.space2
 
     Label {
-        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.right: parent.right
         text: root.notes.length === 1 ? I18n.tr("lock.notes.one") : I18n.tr("lock.notes.many", root.notes.length)
         visible: (root.shows === "numero" || root.cramped) && root.notes.length > 0
     }
 
-    ListView {
-        id: list
-
-        // Whole cards: four at most, and those that fit.
-        readonly property real row: contentHeight > 0 ? (contentHeight + spacing) / count : 0
-        readonly property int fitting: Math.max(1, Math.min(4, Math.floor((root.available - 40) / Math.max(1, row))))
-        readonly property int hidden: Math.max(0, count - Math.round(contentY / Math.max(1, row)) - fitting)
-
-        function page(): void {
-            scroll.to = hidden > 0 ? Math.min(contentHeight - height, contentY + row * fitting) : 0;
-            scroll.restart();
-        }
-
-        boundsBehavior: Flickable.StopAtBounds
+    Item {
         clip: true
-        height: root.cramped ? 0 : Math.min(contentHeight, row * fitting - spacing)
-        opacity: root.cramped ? 0 : 1
-        spacing: Metrics.space2
-        visible: count > 0 && ["titulo", "todo"].includes(root.shows)
+        height: root.shown ? root.end(root.first + root.shown - 1) - root.offset : 0
+        visible: root.listed
         width: parent.width
 
-        model: ScriptModel {
-            objectProp: "id"
-            values: root.notes
-        }
-        delegate: Item {
-            id: cell
+        Column {
+            id: stack
 
-            required property var modelData
+            spacing: Metrics.space2
+            width: parent.width
+            y: -root.offset
 
-            height: note.height
-            width: list.width
-
-            Note {
-                id: note
-
-                full: root.shows === "todo"
-                note: cell.modelData
-                width: parent.width
-
-                onDismissed: root.dismiss(cell.modelData.id)
+            Behavior on y {
+                NumberAnimation {
+                    duration: Motion.normal
+                    easing.type: Motion.easing
+                }
             }
-        }
 
-        NumberAnimation on contentY {
-            id: scroll
+            Repeater {
+                id: cards
 
-            duration: Motion.normal
-            easing.type: Motion.easing
-            running: false
+                model: ScriptModel {
+                    objectProp: "id"
+                    values: root.listed ? root.notes : []
+                }
+                delegate: Item {
+                    id: cell
+
+                    required property var modelData
+
+                    height: note.height
+                    width: stack.width
+
+                    Note {
+                        id: note
+
+                        full: root.shows === "todo"
+                        note: cell.modelData
+                        width: parent.width
+
+                        onDismissed: root.dismiss(cell.modelData.id)
+                    }
+                }
+            }
         }
     }
 
     Row {
-        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.right: parent.right
         spacing: Metrics.space2
-        visible: list.visible
+        visible: root.listed && root.notes.length > 0
 
         TextButton {
-            text: list.hidden > 0 ? I18n.tr("lock.notes.more", list.hidden) : I18n.tr("lock.notes.top")
-            visible: !root.cramped && (list.hidden > 0 || list.contentY > 1)
+            text: root.hidden > 0 ? I18n.tr("lock.notes.more", root.hidden) : I18n.tr("lock.notes.top")
+            visible: !root.cramped && (root.hidden > 0 || root.first > 0)
 
-            onClicked: list.page()
+            onClicked: root.first = root.hidden > 0 ? root.first + root.shown : 0
         }
 
         TextButton {

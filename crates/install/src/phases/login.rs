@@ -12,13 +12,16 @@ const CONF: &str = "/etc/sddm.conf.d/zz-macdots.conf";
 const CONF_PROPIA: &str = "/etc/sddm.conf";
 
 /// Textos del tema y su clave en `i18n/<idioma>.json`.
-const TEXTOS: [(&str, &str); 6] = [
+const TEXTOS: [(&str, &str); 9] = [
     ("textPassword", "password.label"),
     ("textWrong", "password.wrong"),
     ("textCaps", "lock.caps"),
-    ("textSuspend", "session.suspend"),
-    ("textReboot", "session.reboot"),
-    ("textPowerOff", "session.off"),
+    ("textUnlock", "lock.unlock"),
+    ("textSuspend", "lock.suspend.ask"),
+    ("textReboot", "lock.reboot.ask"),
+    ("textPowerOff", "lock.poweroff.ask"),
+    ("textYes", "common.yes"),
+    ("textNo", "common.no"),
 ];
 
 /// Gestor de inicio habilitado («sddm», «gdm»…), por su enlace de systemd.
@@ -74,30 +77,30 @@ impl PrefBloqueo {
                 .unwrap_or("")
                 .to_string()
         };
-        let num = |k: &str, d: u64, min: u64, max: u64| {
+        let num = |k: &str, d: f64, min: f64, max: f64| {
             json.get(k)
-                .and_then(|v| v.as_u64())
+                .and_then(|v| v.as_f64())
                 .unwrap_or(d)
                 .clamp(min, max) as u32
         };
-        // Fondo propio; si no, el del escritorio difuminado que usa el bloqueo.
+        // Fondo propio; si no, el del escritorio, como el bloqueo.
         let propio =
             Some(PathBuf::from(texto("lockWallpaper"))).filter(|p| p.is_absolute() && p.is_file());
-        let difuminado = Some(home.join(".cache/macdots/lock.jpg")).filter(|p| p.is_file());
+        let escritorio = Some(home.join(".cache/macdots/lock.jpg")).filter(|p| p.is_file());
         let fuente: String = texto("lockFont")
             .chars()
             .filter(|c| c.is_alphanumeric() || " ._-".contains(*c))
             .take(60)
             .collect();
         Self {
-            fondo: propio.or(difuminado),
+            fondo: propio.or(escritorio),
             fuente: if fuente.is_empty() {
                 "Inter".into()
             } else {
                 fuente
             },
-            tamano: num("lockClockSize", 160, 72, 240),
-            peso: num("lockClockWeight", 300, 100, 900),
+            tamano: num("lockClockSize", 112.0, 72.0, 240.0),
+            peso: num("lockClockWeight", 600.0, 100.0, 900.0),
         }
     }
 
@@ -117,6 +120,10 @@ fn preparar(ctx: &Ctx) -> std::io::Result<PathBuf> {
     let origen = ctx.repo.join("extras/sddm/macdots");
     for nombre in ["Main.qml", "metadata.desktop"] {
         fs::copy(origen.join(nombre), destino.join(nombre))?;
+    }
+    let iconos = ctx.repo.join("quickshell/assets/icons");
+    for nombre in ["chevron-right.svg", "moon.svg", "refresh.svg", "power.svg"] {
+        fs::copy(iconos.join(nombre), destino.join(nombre))?;
     }
     let pref = PrefBloqueo::leer(&ctx.home);
     fs::copy(
@@ -231,7 +238,7 @@ mod tests {
             let conf = theme_conf(&repo, idioma);
             assert_eq!(conf.lines().count(), 4 + TEXTOS.len(), "{idioma}");
             assert!(!conf.contains("\"\""), "{idioma}");
-            assert_eq!(conf.contains("\"Apagar\""), idioma == "es", "{idioma}");
+            assert_eq!(conf.contains("\"¿Apagar?\""), idioma == "es", "{idioma}");
         }
         assert_eq!(
             con_tema("[Theme]\nCurrent=breeze\nX=1\n"),

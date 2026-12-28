@@ -115,7 +115,7 @@ Page {
         }
 
         ChoiceRow {
-            choices: [200, 300, 500, 700].map(value => ({
+            choices: [200, 300, 500, 600, 700].map(value => ({
                         value,
                         text: `lock.weight.${value}`
                     }))

@@ -8,11 +8,13 @@ Item {
     id: root
 
     readonly property var player: Players.current
+    // What the password and the power buttons leave.
+    required property real room
     property bool unfolded
 
     implicitHeight: row.implicitHeight
     implicitWidth: row.implicitWidth
-    visible: player !== null
+    visible: player !== null && room >= 120
 
     Row {
         id: row
@@ -33,16 +35,24 @@ Item {
 
         TextButton {
             anchors.verticalCenter: parent.verticalCenter
-            text: [root.player?.trackTitle, root.player?.trackArtist].filter(Boolean).join(" · ")
-            width: Math.min(implicitWidth, 320)
+            text: root.player?.trackTitle || (root.player?.identity ?? "")
+            width: Math.min(implicitWidth, 200, root.room - 40)
 
             onClicked: root.unfolded = !root.unfolded
+        }
+
+        Label {
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.player?.trackArtist ?? ""
+            visible: root.room >= 460 && text !== ""
+            width: Math.min(implicitWidth, 200)
         }
     }
 
     Card {
         anchors.bottom: parent.top
         anchors.bottomMargin: Metrics.space3
+        anchors.right: parent.right
         height: media.height + Metrics.space4 * 2
         visible: root.unfolded
         width: media.width + Metrics.space4 * 2

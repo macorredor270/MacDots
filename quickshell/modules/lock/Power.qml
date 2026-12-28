@@ -12,7 +12,6 @@ Row {
 
     Label {
         anchors.verticalCenter: parent.verticalCenter
-        color: root.session.failedAction ? Colors.critical : Colors.text
         text: {
             if (root.session.failedAction)
                 return I18n.tr(`lock.${root.session.failedAction}.failed`);
