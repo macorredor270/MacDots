@@ -85,6 +85,7 @@ Rectangle {
         margins: Metrics.space2
         closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
         focus: true
+        modal: true
         height: Math.min(contentHeight + padding * 2, 400, root.Window.height - margins * 2)
         padding: Metrics.space1
         width: Math.max(root.width, Math.min(320, widest.width + Metrics.space3 * 5))

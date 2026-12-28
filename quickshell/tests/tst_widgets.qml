@@ -3,8 +3,8 @@ import QtTest
 import qs.widgets
 
 Item {
-    height: 100
-    width: 200
+    height: 400
+    width: 400
 
     Slider {
         id: slider
@@ -19,6 +19,14 @@ Item {
 
         label: "switch"
         y: 40
+    }
+
+    MenuButton {
+        id: button
+
+        label: "menu"
+        x: 300
+        y: 80
     }
 
     SignalSpy {
@@ -44,6 +52,18 @@ Item {
             toggled.clear();
         }
 
+        function test_menu_closes_with_its_button_and_takes_the_click_outside(): void {
+            mouseClick(button);
+            tryCompare(button, "active", true);
+            mouseClick(button);
+            tryCompare(button, "active", false);
+            mouseClick(button);
+            tryCompare(button, "active", true);
+            mouseClick(toggle);
+            tryCompare(button, "active", false);
+            compare(toggled.count, 0);
+        }
+
         function test_slider_follows_the_pointer_inside_its_range(): void {
             mouseClick(slider, 40, 9);
             compare(moved.signalArguments[0][0], 20);
@@ -51,7 +71,9 @@ Item {
             mouseMove(slider, 500, 9);
             compare(slider.shown, 1);
             mouseRelease(slider, 500, 9);
-            compare(slider.shown, 0.5);
+            // The new value takes a moment to come back; without one, it returns.
+            compare(slider.shown, 1);
+            tryCompare(slider, "shown", 0.5);
         }
 
         function test_slider_leaves_the_wheel_to_a_page_that_scrolls(): void {

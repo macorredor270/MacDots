@@ -19,6 +19,8 @@ T.Popup {
     focus: true
     height: Math.min(contentHeight + padding * 2, (parent?.Window.height ?? 0) - margins * 2)
     margins: Metrics.space2
+    // Takes the click outside: on its own button it would open it again, and on another thing it would press it.
+    modal: true
     padding: Metrics.space1
     width: 260
 
