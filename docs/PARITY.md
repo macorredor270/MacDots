@@ -86,7 +86,7 @@ Hyprland dentro de otro, con el ratón y el teclado movidos por un programa y si
 | Seguridad: cada capa pide la contraseña | Hecho | Con un instalador falso: aceptar y cancelar, sí |
 | Diagnóstico | Hecho | Sí |
 | Pantalla de bloqueo y chat en Ajustes | Hecho; la contraseña del chat y sus avisos están en el chat | Sí |
-| Fondos: buscar, carpetas, miniaturas, aplicar | Hecho | Sí, en un escritorio aparte |
+| Fondos: buscar, carpetas, miniaturas, aplicar | Hecho; es una aplicación con su proceso | Sí, en un escritorio aparte |
 | Fondo por pantalla, modo de ajuste, subcarpetas, aleatorio | Hecho; comparte estado con 1.x y añade `por-pantalla.json` | Sí, con una segunda pantalla virtual; varios monitores reales, a mano |
 | Poner el fondo al iniciar sesión y al conectar una pantalla | Hecho, al arrancar la interfaz | Sí |
 | Colores a partir del fondo: interfaz, borde y kitty | Hecho | 5 de 6 fondos iguales a 1.x; el otro, a 1/255 |
@@ -103,11 +103,11 @@ Hyprland dentro de otro, con el ratón y el teclado movidos por un programa y si
 | Bloqueo: reproductor que se despliega al pulsar el título | Nuevo en 2.0 | Vista previa |
 | Inicio de sesión (SDDM) con el mismo aspecto | Hecho | A mano |
 | Foto de perfil: elegir, recortar y guardar | Hecho | Sí, en un escritorio aparte, con el recorte arrastrado |
-| Administrador de tareas: lista, filtro y señales | Hecho, agrupado por aplicación | Sí, con procesos de prueba: pausar, reanudar, forzar y finalizar |
+| Administrador de tareas: lista, filtro y señales | Hecho, agrupado por aplicación; es una aplicación con su proceso | Sí, con procesos de prueba: pausar, reanudar, forzar y finalizar |
 | Administrador: rendimiento en vivo (CPU, memoria, disco, red, GPU) | Nuevo en 2.0 | Con NVIDIA; AMD sin probar |
 | Administrador: aplicaciones de arranque; `mac shell start` ejecuta `~/.config/autostart` una vez por sesión | Nuevo en 2.0 | Activar y desactivar, con un HOME temporal; falta un inicio de sesión real |
-| Bienvenida, atajos y novedades | Hecho | Sí |
-| Asistente del primer inicio, 8 pasos | Hecho | Se dibujan todos |
+| Atajos y novedades | Hecho; es la aplicación Ayuda. La portada de bienvenida desaparece | Sí |
+| Asistente del primer inicio, ahora en 5 pasos | Hecho; es una ventana normal | Sí, solo con teclado, con cambio de foto y en alemán y ruso |
 
 ## Chat (fase 5)
 
@@ -128,7 +128,7 @@ líneas necesita allí el servidor nuevo. En los directos funciona con los dos.
 
 | Función en 1.x | 2.0 | Comprobada |
 |---|---|---|
-| Buscar versión y paquetes, actualizar y reiniciar la interfaz | Hecho | Con un proyecto falso, sí. Sin versión nueva solo actualiza los paquetes (`pacman -Syu`) |
+| Buscar versión y paquetes, actualizar y reiniciar la interfaz | Hecho; es una aplicación, y cerrarla no corta la actualización | Con un demonio falso, sí. Sin versión nueva solo actualiza los paquetes (`pacman -Syu`) |
 | Informes de fallos y máquinas | Hecho | Encender, apagar y consultar, sí |
 | Instalador, migración desde 1.x y vuelta atrás | Hecho | En máquinas virtuales: instalación limpia, actualización real desde 1.x y `mac restaurar original --sistema` |
 | Órdenes `mac` | Hecho | Captura entera y por zona, sí; la grabación real, a mano |

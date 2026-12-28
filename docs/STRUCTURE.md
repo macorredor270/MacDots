@@ -57,13 +57,13 @@ MacDots/
 │
 ├── quickshell/                    QML: solo pinta
 │   ├── shell.qml                  entrada de la barra y las ventanas
-│   ├── apps/                      una entrada por aplicación, cada una en su proceso: Settings. Los enlaces
-│   │                              a las demás carpetas hacen falta para que `qs.` las encuentre
+│   ├── apps/                      una entrada por aplicación, cada una en su proceso: Settings, Wallpapers,
+│   │                              Tasks, Updates, Help. Los enlaces a las demás carpetas hacen falta para que `qs.` las encuentre
 │   ├── lock.qml                   entrada del bloqueo, en otro proceso
 │   ├── theme/                     Colors · Metrics · Typography · Motion
 │   ├── services/                  Macd (cliente del demonio) · I18n · Popovers · Audio · Wifi · Notifications…
 │   ├── utils/                     funciones puras, con pruebas: Units · Month
-│   ├── widgets/                   Label, Icon, Card, TextButton, Slider, Switch, Select, ListRow, AppWindow…
+│   ├── widgets/                   Label, Icon, Card, TextButton, Slider, Switch, Select, ListRow, HeaderWindow, AppWindow…
 │   ├── modules/
 │   │   ├── bar/                   Launcher, Workspaces, Media, Clock, Tray, System, Output
 │   │   ├── popovers/              PopoverHost y su contenido: Calendar, System, Connections, Media…
@@ -71,7 +71,7 @@ MacDots/
 │   │   ├── notifications/  osd/  passwords/
 │   │   ├── settings/              SettingsWindow, sus filas y *Page: Desktop, Bar, Displays, Input, Sound,
 │   │   │                          Network, Session, Lock, Security, Community, Diagnostics, About
-│   │   ├── wallpapers/  taskmanager/  welcome/  setup/  updater/  photo/
+│   │   ├── wallpapers/  taskmanager/  help/  setup/  updater/  photo/
 │   │   ├── chat/                  Sidebar, MessageList, MessageText, Composer, InfoPanel, Unlock…
 │   │   └── lock/                  Password, Clock, Notes, Media, Power
 │   ├── assets/icons/              SVG de la interfaz
@@ -105,7 +105,8 @@ MacDots/
 2. **QML no decide:** `modules/` usa `widgets/`, `services/`, `utils/` y `theme/`. Un módulo no importa otro.
    Solo `services/Macd` habla con el demonio.
    Cada aplicación de `apps/` lanza su propio `macd --quiet` y avisa a la barra de lo que guarda.
-   Se abren con `mac app NOMBRE [página]`. Hace falta Quickshell 0.3.
+   Se abren con `mac app NOMBRE [página]`. El chat es otra ventana, pero vive en el proceso de la
+   barra, que recibe los mensajes. Hace falta Quickshell 0.3.
 3. **Un cambio de protocolo** toca `proto`, su JSON en `fixtures/` y las pruebas de ambos lados
    en el mismo commit.
 4. **Pruebas:** las unitarias, junto al código; las de un proceso entero, en el `tests/` de su
