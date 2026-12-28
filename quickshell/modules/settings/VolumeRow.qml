@@ -37,6 +37,7 @@ RowLayout {
         Layout.fillWidth: true
         label: root.name || I18n.tr("audio.volume")
         value: root.percent
+        wheel: false
 
         onMoved: value => root.moved(value)
     }

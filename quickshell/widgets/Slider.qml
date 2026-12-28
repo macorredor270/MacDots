@@ -10,6 +10,8 @@ Item {
     property real from: 0
     property real to: 100
     property real step: 5
+    // Off inside a page that scrolls: the wheel is for the page, not for what passes below.
+    property bool wheel: true
     // While dragging, the handle follows the pointer and not the value that comes back.
     property real dragged: 0
     readonly property real shown: Math.max(0, Math.min(1, ((mouse.pressed ? dragged : value) - from) / Math.max(to - from, 0.001)))
@@ -60,7 +62,7 @@ Item {
     MouseArea {
         id: mouse
 
-        property int wheel: 0
+        property int turned: 0
 
         function follow(x: real): void {
             root.dragged = root.from + Math.max(0, Math.min(1, x / width)) * (root.to - root.from);
@@ -78,10 +80,14 @@ Item {
         }
         onPressed: event => follow(event.x)
         onWheel: event => {
-            wheel += event.angleDelta.y;
-            if (Math.abs(wheel) >= 120) {
-                root.moved(Math.max(root.from, Math.min(root.to, root.value + (wheel > 0 ? root.step : -root.step))));
-                wheel = 0;
+            if (!root.wheel) {
+                event.accepted = false;
+                return;
+            }
+            turned += event.angleDelta.y;
+            if (Math.abs(turned) >= 120) {
+                root.moved(Math.max(root.from, Math.min(root.to, root.value + (turned > 0 ? root.step : -root.step))));
+                turned = 0;
             }
         }
     }

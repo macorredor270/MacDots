@@ -54,6 +54,13 @@ Item {
             compare(slider.shown, 0.5);
         }
 
+        function test_slider_leaves_the_wheel_to_a_page_that_scrolls(): void {
+            slider.wheel = false;
+            mouseWheel(slider, 100, 9, 0, 120);
+            compare(moved.count, 0);
+            slider.wheel = true;
+        }
+
         function test_slider_wheel_moves_one_step(): void {
             mouseWheel(slider, 100, 9, 0, 60);
             compare(moved.count, 0);

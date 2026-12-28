@@ -34,6 +34,7 @@ ColumnLayout {
         label: I18n.tr(`settings.${root.key}`)
         step: 1
         value: Macd.settings[root.key] ?? 0
+        wheel: false
 
         // Without the decimals that binary fractions leave.
         onMoved: value => Macd.set(root.key, Number((Math.round(value / step) * step).toFixed(2)))
