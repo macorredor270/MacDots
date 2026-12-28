@@ -15,7 +15,8 @@ PanelWindow {
     implicitHeight: Math.max(1, list.implicitHeight)
     implicitWidth: 340
     screen: Screens.focused
-    visible: Notifications.popups.length > 0
+    // An open popover takes their place: they wait instead of covering it.
+    visible: Notifications.popups.length > 0 && Popovers.current === ""
 
     anchors {
         right: true
@@ -53,7 +54,7 @@ PanelWindow {
 
                 Timer {
                     interval: 6000
-                    running: !card.critical && !pointer.hovered
+                    running: !card.critical && !pointer.hovered && Popovers.current === ""
 
                     onTriggered: Notifications.hidePopup(card.modelData.id)
                 }
