@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.services
 import qs.theme
+import qs.utils
 import qs.widgets
 
 ColumnLayout {
@@ -45,6 +46,26 @@ ColumnLayout {
 
     WifiSection {
         Layout.fillWidth: true
+    }
+
+    // Under the list, which is what grows.
+    RowLayout {
+        spacing: Metrics.space4
+        visible: Macd.metrics !== null
+
+        Label {
+            Layout.fillWidth: true
+            color: Colors.textMuted
+            font.pixelSize: Typography.small
+            text: `${I18n.tr("tasks.perf.download")} ${Units.speed(Macd.metrics?.download_per_second ?? 0)}`
+        }
+
+        Label {
+            Layout.fillWidth: true
+            color: Colors.textMuted
+            font.pixelSize: Typography.small
+            text: `${I18n.tr("tasks.perf.upload")} ${Units.speed(Macd.metrics?.upload_per_second ?? 0)}`
+        }
     }
 
     Separator {

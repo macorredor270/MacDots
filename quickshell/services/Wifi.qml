@@ -18,11 +18,19 @@ Singleton {
         return [...(device?.networks.values ?? [])].filter(network => network.name).sort((a, b) => rank(b) - rank(a));
     }
     readonly property var active: networks.find(network => network.connected) ?? null
+    readonly property bool connected: Networking.devices.values.some(device => device.connected)
+    // The one of the network in use, by cable or not.
+    readonly property string icon: active ? signalIcon(active.signalStrength) : connected ? "wired" : "wifi"
 
     // Network whose password is being asked, and what went wrong last time.
     property var asking: null
     property var trying: null
     property string error: ""
+
+    function signalIcon(strength: real): string {
+        // The same steps as the bars of nmcli.
+        return strength > 0.8 ? "wifi" : strength > 0.55 ? "wifi-3" : strength > 0.3 ? "wifi-2" : "wifi-1";
+    }
 
     function setEnabled(on: bool): void {
         trying = null;

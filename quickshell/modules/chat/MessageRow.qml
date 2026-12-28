@@ -27,7 +27,7 @@ Item {
         const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(date).setHours(0, 0, 0, 0)) / 86400000);
         if (days < 2)
             return I18n.tr(days < 1 ? "calendar.today" : "chat.yesterday");
-        return date.toLocaleDateString(Qt.locale(Macd.language), "ddd d MMM");
+        return date.toLocaleDateString(Qt.locale(Macd.language), I18n.tr("date.short"));
     }
 
     function ask(): void {

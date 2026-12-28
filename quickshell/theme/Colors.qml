@@ -28,6 +28,8 @@ QtObject {
 
     readonly property color text: "#ededed"
     readonly property color textMuted: "#a1a1a6"
+    // The faintest that can still be read, 4.6:1 on a window.
+    readonly property color textFaint: "#7d7d82"
     readonly property color link: "#8ab4f8"
     // Behind the code inside a sentence, which cannot be transparent.
     readonly property color code: "#2c2c2e"

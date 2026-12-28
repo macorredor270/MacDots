@@ -92,7 +92,7 @@ mod tests {
     fn a_bar_setting_does_not_reach_hyprland() {
         let default = Settings::default();
         let bar = Settings {
-            show_cpu: false,
+            show_cpu: true,
             ..Settings::default()
         };
         let gaps = Settings {

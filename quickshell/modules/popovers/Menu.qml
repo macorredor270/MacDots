@@ -39,6 +39,15 @@ Column {
     }
 
     ListRow {
+        icon: "pulse"
+        text: I18n.tr("system.title")
+        width: parent.width
+
+        // In the same place: the bar may not have its own.
+        onClicked: Popovers.current = "system"
+    }
+
+    ListRow {
         icon: "cpu"
         text: I18n.tr("tasks.title")
         width: parent.width

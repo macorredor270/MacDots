@@ -4,7 +4,7 @@ import qs.services
 import qs.theme
 import qs.widgets
 
-// Part of an island that reacts to the pointer; it can own a popover or a tooltip.
+// Part of the bar that reacts to the pointer; it can own a popover or a tooltip.
 Rectangle {
     id: root
 
@@ -14,7 +14,8 @@ Rectangle {
     property string popover
     property bool opensOnHover: true
     property int acceptedButtons: Qt.NoButton
-    property int padding: Metrics.space2
+    property int leftPadding: Metrics.space2
+    property int rightPadding: Metrics.space2
     readonly property ShellScreen screen: QsWindow.window?.screen ?? null
     readonly property bool active: popover !== "" && Popovers.isOpen(root)
     readonly property alias pointed: mouse.containsMouse
@@ -25,9 +26,8 @@ Rectangle {
     Accessible.name: tooltip || popover
     Accessible.role: Accessible.Button
     color: mouse.pressed || active ? Colors.pressed : mouse.containsMouse ? Colors.hover : "transparent"
-    implicitHeight: Metrics.control
-    implicitWidth: row.implicitWidth + padding * 2
-    radius: Metrics.radiusControl
+    implicitHeight: Metrics.barHeight - 1
+    implicitWidth: row.implicitWidth + leftPadding + rightPadding
 
     Component.onDestruction: Popovers.unregister(root)
     onScreenChanged: {
@@ -77,9 +77,9 @@ Rectangle {
     Row {
         id: row
 
-        anchors.centerIn: parent
         height: parent.height
         spacing: Metrics.space3
+        x: root.leftPadding
     }
 
     Tooltip {

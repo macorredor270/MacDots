@@ -23,11 +23,6 @@ ColumnLayout {
         return Wifi.active?.name ?? "";
     }
 
-    function signalIcon(strength: real): string {
-        // The same steps as the bars of nmcli.
-        return strength > 0.8 ? "wifi" : strength > 0.55 ? "wifi-3" : strength > 0.3 ? "wifi-2" : "wifi-1";
-    }
-
     spacing: Metrics.space3
 
     Component.onDestruction: {
@@ -68,7 +63,7 @@ ColumnLayout {
                 marked: modelData?.connected ?? false
                 meta: modelData?.stateChanging ? I18n.tr("wifi.connecting") : modelData?.connected ? I18n.tr("bluetooth.connected") : ""
                 text: modelData?.name ?? ""
-                trailingIcons: [...(modelData && Wifi.needsPassword(modelData) ? ["lock"] : []), root.signalIcon(modelData?.signalStrength ?? 0)]
+                trailingIcons: [...(modelData && Wifi.needsPassword(modelData) ? ["lock"] : []), Wifi.signalIcon(modelData?.signalStrength ?? 0)]
                 width: ListView.view.width
 
                 onClicked: Wifi.toggle(modelData)

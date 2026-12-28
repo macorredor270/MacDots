@@ -9,12 +9,11 @@ Pill {
     id: root
 
     readonly property MprisPlayer player: Players.current
-    readonly property string title: [player?.trackTitle, player?.trackArtist].filter(text => text).join(" · ")
 
     acceptedButtons: Qt.MiddleButton
     popover: "media"
     spacing: Metrics.space2
-    visible: title !== "" && (Macd.settings.showMediaChip ?? true)
+    visible: Boolean(player?.trackTitle || player?.trackArtist) && (Macd.settings.showMediaChip ?? true)
 
     onClicked: {
         if (player.canTogglePlaying)
@@ -30,7 +29,7 @@ Pill {
     Image {
         anchors.verticalCenter: parent.verticalCenter
         height: Metrics.icon
-        opacity: root.player?.isPlaying ? 1 : 0.5
+        opacity: root.player?.isPlaying ? 1 : 0.4
         source: Players.icon || Qt.resolvedUrl("../../assets/icons/music.svg")
         sourceSize: Qt.size(Metrics.icon * 2, Metrics.icon * 2)
         width: Metrics.icon
@@ -39,7 +38,15 @@ Pill {
     Label {
         anchors.verticalCenter: parent.verticalCenter
         color: root.player?.isPlaying ? Colors.text : Colors.textMuted
-        text: root.title
-        width: Math.min(implicitWidth, 190)
+        text: root.player?.trackTitle || root.player?.trackArtist || ""
+        width: Math.min(implicitWidth, 200)
+    }
+
+    Label {
+        anchors.verticalCenter: parent.verticalCenter
+        color: Colors.textMuted
+        text: root.player?.trackArtist ?? ""
+        visible: text !== "" && Boolean(root.player?.trackTitle)
+        width: Math.min(implicitWidth, 120)
     }
 }

@@ -2,10 +2,11 @@ import QtQuick
 import qs.theme
 import qs.widgets
 
-// Icon and value.
+// Icon and, if it has one, its value.
 Row {
     id: root
 
+    default property alias badge: image.data
     property bool dimmed
     property alias icon: image.name
     property alias text: label.text
@@ -14,13 +15,13 @@ Row {
     property alias widest: room.text
 
     anchors.verticalCenter: parent?.verticalCenter
-    spacing: Metrics.space1 + 1
+    spacing: Metrics.space1
 
     Icon {
         id: image
 
         anchors.verticalCenter: parent.verticalCenter
-        opacity: root.dimmed ? 0.3 : 0.65
+        opacity: root.dimmed ? 0.4 : 1
     }
 
     TextMetrics {
@@ -32,10 +33,8 @@ Row {
     Label {
         id: label
 
-        width: Math.max(implicitWidth, room.advanceWidth)
-
-        font.pixelSize: Typography.small
-
         anchors.verticalCenter: parent.verticalCenter
+        visible: text !== ""
+        width: Math.max(implicitWidth, Math.ceil(room.advanceWidth))
     }
 }

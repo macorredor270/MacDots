@@ -2,15 +2,17 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.theme
+import qs.widgets
 
+// Against the edges of the screen, so that a corner is enough to reach what is in it.
 PanelWindow {
     id: root
 
     required property var modelData
 
     WlrLayershell.namespace: "macdots-bar"
-    color: "transparent"
-    implicitHeight: Metrics.barHeight + Metrics.space2
+    color: Colors.window
+    implicitHeight: Metrics.barHeight
     screen: modelData
 
     anchors {
@@ -19,52 +21,44 @@ PanelWindow {
         top: true
     }
 
-    Item {
-        anchors {
-            fill: parent
-            leftMargin: Metrics.space2
-            rightMargin: Metrics.space2
-            topMargin: Metrics.space2
+    Row {
+        id: leftSide
+
+        height: parent.height
+
+        Launcher {}
+
+        WorkspaceNumbers {
+            screen: root.screen
         }
 
-        Island {
-            id: leftSide
+        Media {}
+    }
 
-            anchors.left: parent.left
+    // Centred, but it gives way when a side grows into the middle.
+    Clock {
+        x: Math.round(Math.max(leftSide.width, Math.min((parent.width - width) / 2, rightSide.x - width)))
+    }
 
-            Launcher {}
+    Row {
+        id: rightSide
 
-            WorkspaceDots {
-                screen: root.screen
-            }
+        anchors.right: parent.right
+        height: parent.height
 
-            Media {}
-        }
+        Tray {}
 
-        // Centred, but it gives way when a side grows into the middle.
-        Island {
-            x: Math.max(leftSide.width + Metrics.space2, Math.min((parent.width - width) / 2, rightSide.x - width - Metrics.space2))
+        Output {}
 
-            Clock {}
-        }
+        System {}
 
-        Row {
-            id: rightSide
+        Bell {}
 
-            anchors.right: parent.right
-            spacing: Metrics.space2
+        Gear {}
+    }
 
-            Tray {}
-
-            Island {
-                System {}
-
-                Output {}
-            }
-
-            Bell {}
-
-            Gear {}
-        }
+    Separator {
+        anchors.bottom: parent.bottom
+        width: parent.width
     }
 }

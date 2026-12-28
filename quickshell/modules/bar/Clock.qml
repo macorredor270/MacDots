@@ -23,6 +23,6 @@ Pill {
     Label {
         anchors.verticalCenter: parent.verticalCenter
         color: Colors.textMuted
-        text: clock.date.toLocaleDateString(Qt.locale(Macd.language), "ddd d MMM")
+        text: clock.date.toLocaleDateString(Qt.locale(Macd.language), I18n.tr("date.short"))
     }
 }

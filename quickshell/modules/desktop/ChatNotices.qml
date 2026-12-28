@@ -26,7 +26,7 @@ Scope {
         // It is left in the history of notifications, which is not encrypted.
         const text = conversation && Chat.info.protected ? I18n.tr("chat.direct.new") : Chat.preview(message);
         const body = text.replace(/</g, "‹").replace(/>/g, "›").replace(/&/g, "&amp;");
-        command.push("--", conversation ? nick : `${nick} · general`, body);
+        command.push("--", conversation ? nick : `${nick} (general)`, body);
         old?.stop();
         current[conversation] = waiting.createObject(root, {
             conversation,

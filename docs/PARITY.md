@@ -15,17 +15,17 @@ Una fila se cierra cuando la función está hecha y comprobada.
 | Multimedia: icono de la aplicación | Hecho | Sí |
 | Multimedia: icono de la web (YouTube, etc.) | Hecho, en el desplegable y si no hay carátula | Sí, en un escritorio aparte; un navegador real, a mano |
 | Hora (12 o 24 h) y fecha | Hecho | 24 h |
-| CPU, temperatura y memoria, con avisos de color | Hecho | Sí |
+| CPU, temperatura y memoria, con avisos de color | Hecho; apagadas de serie, se encienden en Ajustes. El desplegable también se abre desde el menú | Sí |
 | Batería | Hecho, con UPower | Con un UPower falso, sí; falta un portátil |
 | Volumen: misma curva, rueda y silencio | Hecho | Sí, en un escritorio aparte |
-| Velocidad de descarga | Hecho | Sí |
-| Icono de Wi-Fi atenuado si está apagado | Hecho | Sí, en un escritorio aparte |
+| Velocidad de descarga | Hecho; en el desplegable de la red. En la barra solo está el icono | Sí |
+| Icono de la red: Wi-Fi con su señal, cable, o atenuado sin conexión | Hecho | El cable, sí; la señal, con un NetworkManager falso |
 | Bandeja: abrir, menú, clic central | Hecho, con menú propio | Sí, en un escritorio aparte, con submenús y clic central |
 | Mostrar u ocultar cada dato según los ajustes | Hecho, lee el `settings.json` de 1.x | Lectura, sí |
 | Logo: clic abre el menú, clic derecho Rofi | Hecho | Sí, en un escritorio aparte |
 | Escritorios: clic derecho abre su mapa | Hecho | Sí, en un escritorio aparte |
 | Desplegables al pasar por reloj, sistema, sonido y música | Hecho | Sí |
-| Botón de avisos | Hecho | Sí |
+| Botón de avisos | Hecho; un punto dice que hay alguno | Sí |
 | Mensajes y actualizaciones en ese botón | Hecho | Las actualizaciones, sí; los mensajes, en el chat |
 | Botón de Ajustes | Hecho | Sí, en un escritorio aparte |
 

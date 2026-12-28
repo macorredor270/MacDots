@@ -9,14 +9,15 @@ Pill {
     readonly property int memoryPercent: metrics ? metrics.memory_used / metrics.memory_total * 100 : 0
 
     popover: "system"
-    visible: metrics !== null || Battery.present
+    // Off by default: the menu opens the same popover.
+    visible: Battery.present || metrics !== null && [Macd.settings.showCpu, Macd.settings.showTemp, Macd.settings.showMem].some(Boolean)
 
     Stat {
         color: Colors.level(root.metrics?.cpu_percent ?? 0, 80, 95)
         icon: "cpu"
         widest: "100%"
         text: `${root.metrics?.cpu_percent ?? 0}%`
-        visible: root.metrics !== null && (Macd.settings.showCpu ?? true)
+        visible: root.metrics !== null && (Macd.settings.showCpu ?? false)
     }
 
     Stat {
@@ -24,7 +25,7 @@ Pill {
         icon: "temp"
         widest: "100°"
         text: `${root.metrics?.temperature ?? 0}°`
-        visible: (root.metrics?.temperature ?? null) !== null && (Macd.settings.showTemp ?? true)
+        visible: (root.metrics?.temperature ?? null) !== null && (Macd.settings.showTemp ?? false)
     }
 
     Stat {
@@ -32,14 +33,14 @@ Pill {
         icon: "mem"
         widest: "100%"
         text: `${root.memoryPercent}%`
-        visible: root.metrics !== null && (Macd.settings.showMem ?? true)
+        visible: root.metrics !== null && (Macd.settings.showMem ?? false)
     }
 
     Stat {
         color: Battery.charging ? Colors.text : Colors.level(100 - Battery.percent, 75, 85)
-        icon: "bat"
-        widest: "100%+"
-        text: `${Battery.percent}%${Battery.charging ? "+" : ""}`
+        icon: Battery.charging ? "bat-charging" : "bat"
+        widest: "100%"
+        text: `${Battery.percent}%`
         visible: Battery.present
     }
 }

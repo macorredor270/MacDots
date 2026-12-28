@@ -4,9 +4,10 @@ import Quickshell.Services.SystemTray
 import qs.services
 import qs.theme
 
-Island {
+Row {
     id: root
 
+    height: parent.height
     visible: SystemTray.items.values.length > 0
 
     Repeater {
