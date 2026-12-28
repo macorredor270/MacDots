@@ -82,7 +82,7 @@ MacDots/
 │
 ├── config/                        → ~/.config       (ruta fija)
 │   ├── hypr/                      Lua: hyprland.lua carga un archivo por tema
-│   ├── kitty/  rofi/  fastfetch/  bat/  fish/  nano/  gtk-3.0/  gtk-4.0/  qt6ct/
+│   ├── fontconfig/  kitty/  rofi/  fastfetch/  bat/  fish/  nano/  gtk-3.0/  gtk-4.0/  qt6ct/
 │   ├── pipewire/  wireplumber/  macdots/
 │   └── starship.toml  mimeapps.list  code-flags.conf  community.url
 ├── shell/                         → ~/.zshrc y ~/.bashrc    (ruta fija)

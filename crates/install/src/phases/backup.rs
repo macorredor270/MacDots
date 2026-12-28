@@ -89,8 +89,9 @@ const OTRAS: [&str; 34] = [
 const TOPE_AJENO: u64 = 300 * 1024 * 1024;
 
 /// Lo que el instalador gestiona dentro de `~/.config`: se copia siempre.
-const PROPIAS: [&str; 22] = [
+const PROPIAS: [&str; 23] = [
     "fish",
+    "fontconfig",
     "macdots",
     "typetest",
     "qt6ct",

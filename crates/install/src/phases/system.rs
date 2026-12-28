@@ -182,7 +182,8 @@ pub fn fase_tema(ctx: &mut Ctx) {
         ("gtk-theme", "adw-gtk3-dark"),
         ("icon-theme", "Adwaita"),
         ("cursor-theme", "Bibata-Modern-Ice"),
-        ("font-name", "Adwaita Sans 11"),
+        ("font-name", "Inter 11"),
+        ("document-font-name", "Inter 11"),
         ("monospace-font-name", "JetBrainsMono Nerd Font 11"),
     ] {
         completo &= ctx.run("gsettings", &["set", s, clave, valor], false);

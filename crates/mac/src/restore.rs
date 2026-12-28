@@ -14,8 +14,9 @@ use macdots_proto::system;
 use crate::util;
 
 /// Lo que MacDots gestiona en `~/.config` (igual que en el instalador).
-const PROPIAS: [&str; 22] = [
+const PROPIAS: [&str; 23] = [
     "fish",
+    "fontconfig",
     "macdots",
     "typetest",
     "qt6ct",
