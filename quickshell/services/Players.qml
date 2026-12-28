@@ -15,4 +15,5 @@ Singleton {
         return all.find(player => player.isPlaying) ?? all.find(player => player.trackTitle) ?? null;
     }
     readonly property string icon: current ? Apps.icon(current.desktopEntry || current.identity) : ""
+    readonly property bool inBrowser: current !== null && Apps.isBrowser(current.desktopEntry || current.identity)
 }

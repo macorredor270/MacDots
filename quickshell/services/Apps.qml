@@ -17,4 +17,10 @@ Singleton {
         const entry = DesktopEntries.heuristicLookup(name);
         return entry?.icon ? Quickshell.iconPath(entry.icon, true) : "";
     }
+
+    function isBrowser(name: string): bool {
+        if (DesktopEntries.applications.values.length === 0)
+            return false;
+        return DesktopEntries.heuristicLookup(name)?.categories.includes("WebBrowser") ?? false;
+    }
 }

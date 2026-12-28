@@ -89,7 +89,7 @@ ColumnLayout {
                 id: art
 
                 // The picture of the track; otherwise the one of the web that plays it, or of the application.
-                readonly property string site: String(root.player?.metadata["xesam:url"] ?? "").match(/^https?:\/\/[^\/?#@]+(?=[\/?#]|$)/i)?.[0] ?? ""
+                readonly property string site: !Players.inBrowser ? "" : String(root.player?.metadata["xesam:url"] ?? "").match(/^https?:\/\/[^\/?#@]+(?=[\/?#]|$)/i)?.[0] ?? ""
                 readonly property var sources: [root.player?.trackArtUrl ?? "", ...(site ? [`${site}/apple-touch-icon.png`, `${site}/favicon.ico`] : []), Players.icon].filter(source => source)
                 readonly property string wanted: sources.join("\n")
                 property int attempt
