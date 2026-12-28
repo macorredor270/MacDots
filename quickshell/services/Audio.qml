@@ -8,12 +8,13 @@ Singleton {
     id: root
 
     readonly property PwNode sink: Pipewire.defaultAudioSink
-    readonly property bool ready: sink?.ready ?? false
+    // Quickshell gives no `audio` to some virtual devices.
+    readonly property bool ready: (sink?.ready && sink.audio) ? true : false
     readonly property bool muted: sink?.audio?.muted ?? false
     readonly property int percent: Units.volumeToPercent(sink?.audio?.volume ?? 0)
 
     readonly property PwNode source: Pipewire.defaultAudioSource
-    readonly property bool micReady: source?.ready ?? false
+    readonly property bool micReady: (source?.ready && source.audio) ? true : false
     readonly property bool micMuted: source?.audio?.muted ?? false
     readonly property int micPercent: Units.volumeToPercent(source?.audio?.volume ?? 0)
 

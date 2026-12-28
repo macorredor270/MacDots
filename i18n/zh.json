@@ -259,6 +259,7 @@
   "notifications.system": "系统",
   "notifications.title": "通知",
   "osd.mic": "麦克风 {0}%",
+  "osd.muted": "已静音",
   "password.accept": "授权",
   "password.label": "密码",
   "password.show": "显示或隐藏密码",

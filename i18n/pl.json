@@ -259,6 +259,7 @@
   "notifications.system": "System",
   "notifications.title": "Powiadomienia",
   "osd.mic": "mikr. {0}%",
+  "osd.muted": "Wyciszono",
   "password.accept": "Autoryzuj",
   "password.label": "Hasło",
   "password.show": "Pokaż lub ukryj hasło",

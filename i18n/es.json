@@ -259,6 +259,7 @@
   "notifications.system": "Sistema",
   "notifications.title": "Notificaciones",
   "osd.mic": "mic {0}%",
+  "osd.muted": "Silenciado",
   "password.accept": "Autorizar",
   "password.label": "Contraseña",
   "password.show": "Mostrar u ocultar la contraseña",

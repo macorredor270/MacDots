@@ -259,6 +259,7 @@
   "notifications.system": "システム",
   "notifications.title": "通知",
   "osd.mic": "マイク {0}%",
+  "osd.muted": "ミュート",
   "password.accept": "許可",
   "password.label": "パスワード",
   "password.show": "パスワードの表示/非表示",

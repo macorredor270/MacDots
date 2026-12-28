@@ -259,6 +259,7 @@
   "notifications.system": "Система",
   "notifications.title": "Уведомления",
   "osd.mic": "микр. {0}%",
+  "osd.muted": "Без звука",
   "password.accept": "Разрешить",
   "password.label": "Пароль",
   "password.show": "Показать или скрыть пароль",

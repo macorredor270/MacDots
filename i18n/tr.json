@@ -259,6 +259,7 @@
   "notifications.system": "Sistem",
   "notifications.title": "Bildirimler",
   "osd.mic": "mik. %{0}",
+  "osd.muted": "Sessiz",
   "password.accept": "Yetkilendir",
   "password.label": "Parola",
   "password.show": "Parolayı göster veya gizle",

@@ -26,11 +26,11 @@ PanelWindow {
     }
 
     function showVolume(): void {
-        show("vol", Audio.percent, Audio.muted ? "mute" : `${Audio.percent}%`, Audio.muted);
+        show("vol", Audio.percent, Audio.muted ? I18n.tr("osd.muted") : `${Audio.percent}%`, Audio.muted);
     }
 
     function showMic(): void {
-        show("mic", Audio.micPercent, Audio.micMuted ? "mic mute" : I18n.tr("osd.mic", Audio.micPercent), Audio.micMuted);
+        show("mic", Audio.micPercent, Audio.micMuted ? I18n.tr("osd.muted") : I18n.tr("osd.mic", Audio.micPercent), Audio.micMuted);
     }
 
     WlrLayershell.layer: WlrLayer.Overlay

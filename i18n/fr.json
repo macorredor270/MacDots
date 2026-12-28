@@ -259,6 +259,7 @@
   "notifications.system": "Système",
   "notifications.title": "Notifications",
   "osd.mic": "micro {0} %",
+  "osd.muted": "Muet",
   "password.accept": "Autoriser",
   "password.label": "Mot de passe",
   "password.show": "Afficher ou masquer le mot de passe",

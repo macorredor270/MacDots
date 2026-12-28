@@ -259,6 +259,7 @@
   "notifications.system": "시스템",
   "notifications.title": "알림",
   "osd.mic": "마이크 {0}%",
+  "osd.muted": "음소거",
   "password.accept": "승인",
   "password.label": "비밀번호",
   "password.show": "비밀번호 표시 또는 숨기기",
