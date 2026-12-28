@@ -439,7 +439,7 @@ pub fn fase_perfil(ctx: &mut Ctx) {
     }
 }
 
-/// La M de cristal con los rayos, solo si todavía no se ha elegido ningún fondo.
+/// El logo sobre negro, solo si todavía no se ha elegido ningún fondo.
 fn fondo_inicial(ctx: &mut Ctx) {
     let estado = ctx.home.join(".local/state/fondos/actual");
     let elegido = fs::read_to_string(&estado)
@@ -461,7 +461,7 @@ fn fondo_inicial(ctx: &mut Ctx) {
         .and_then(|()| fs::write(&estado, format!("{ruta}\n")))
         .and_then(|()| fs::write(cache.join("fondo_current"), &ruta));
     match escrito {
-        Ok(()) => ctx.ok("fondo de pantalla inicial: la M de cristal"),
+        Ok(()) => ctx.ok("fondo de pantalla inicial: el logo sobre negro"),
         Err(e) => ctx.aviso(&format!("no pude poner el fondo inicial: {e}")),
     }
 }
