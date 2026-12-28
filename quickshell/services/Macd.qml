@@ -65,10 +65,17 @@ Singleton {
 
     signal brightness(percent: int)
 
+    // Asked before the daemon is up; it would not hear it.
+    property var early: []
+
     function send(type: string, fields: var): void {
-        daemon.write(JSON.stringify(Object.assign({
+        const line = JSON.stringify(Object.assign({
             type
-        }, fields)) + "\n");
+        }, fields)) + "\n";
+        if (daemon.processId)
+            daemon.write(line);
+        else
+            early.push(line);
     }
 
     function set(key: string, value: var): void {
@@ -213,6 +220,7 @@ Singleton {
             root.send("get_palette", {});
             if (locking)
                 root.send("get_lock_picture", {});
+            root.early.splice(0).forEach(line => write(line));
         }
         onRunningChanged: {
             if (!running) {
