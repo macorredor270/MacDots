@@ -48,7 +48,7 @@ Las capturas son de un escritorio aislado y las personas del chat son inventadas
 | Atajo | Acción |
 |---|---|
 | `Super + Enter` | Terminal |
-| `Super + D` | Aplicaciones |
+| `Super + Espacio` | Inicio: aplicaciones, ventanas, ajustes y órdenes |
 | `Super + ,` | Ajustes |
 | `Super + H` | Ayuda, todos los atajos y novedades |
 | `Super + Q` | Cerrar la ventana |

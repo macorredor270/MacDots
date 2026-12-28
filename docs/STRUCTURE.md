@@ -62,11 +62,12 @@ MacDots/
 │   ├── lock.qml                   entrada del bloqueo, en otro proceso
 │   ├── theme/                     Colors · Metrics · Typography · Motion
 │   ├── services/                  Macd (cliente del demonio) · I18n · Popovers · Audio · Wifi · Notifications…
-│   ├── utils/                     funciones puras, con pruebas: Units · Month
+│   ├── utils/                     funciones puras, con pruebas: Units · Month · Search
 │   ├── widgets/                   Label, Icon, Card, TextButton, Slider, Switch, Select, ListRow, HeaderWindow, AppWindow…
 │   ├── modules/
 │   │   ├── bar/                   Launcher, Workspaces, Media, Clock, Tray, System, Output
 │   │   ├── popovers/              PopoverHost y su contenido: Calendar, System, Connections, Media…
+│   │   ├── home/                  Inicio: el reloj, la línea para buscar y lo que se puede abrir
 │   │   ├── desktop/               sin ventana: NightLight, Timezone, Wallpapers, avisos del chat y de versiones
 │   │   ├── notifications/  osd/  passwords/
 │   │   ├── settings/              SettingsWindow, sus filas y *Page: Desktop, Bar, Displays, Input, Sound,

@@ -15,14 +15,15 @@ Una fila se cierra cuando la función está hecha y comprobada.
 | Multimedia: icono de la aplicación | Hecho | Sí |
 | Multimedia: icono de la web (YouTube, etc.) | Hecho, en el desplegable y si no hay carátula | Sí, en un escritorio aparte; un navegador real, a mano |
 | Hora (12 o 24 h) y fecha | Hecho | 24 h |
-| CPU, temperatura y memoria, con avisos de color | Hecho; apagadas de serie, se encienden en Ajustes. El desplegable también se abre desde el menú | Sí |
+| CPU, temperatura y memoria, con avisos de color | Hecho; apagadas de serie, se encienden en Ajustes. El desplegable también se abre desde Inicio | Sí |
 | Batería | Hecho, con UPower | Con un UPower falso, sí; falta un portátil |
 | Volumen: misma curva, rueda y silencio | Hecho | Sí, en un escritorio aparte |
 | Velocidad de descarga | Hecho; en el desplegable de la red. En la barra solo está el icono | Sí |
 | Icono de la red: Wi-Fi con su señal, cable, o atenuado sin conexión | Hecho | El cable, sí; la señal, con un NetworkManager falso |
 | Bandeja: abrir, menú, clic central | Hecho, con menú propio | Sí, en un escritorio aparte, con submenús y clic central |
 | Mostrar u ocultar cada dato según los ajustes | Hecho, lee el `settings.json` de 1.x | Lectura, sí |
-| Logo: clic abre el menú, clic derecho Rofi | Hecho | Sí, en un escritorio aparte |
+| Logo: clic abre Inicio, clic derecho Rofi | Hecho | Sí, en un escritorio aparte |
+| Menú del logo, buscador, ventanas y portapapeles | Cambia: todo en Inicio, a pantalla completa y con la letra del bloqueo. Super + Espacio, Super + D o el logo; Super + Tab, las ventanas; Super + Shift + V, lo copiado | Sí, en un escritorio aparte, con dos pantallas; apagar, con un `systemctl` falso |
 | Escritorios: clic derecho abre su mapa | Hecho | Sí, en un escritorio aparte |
 | Desplegables de reloj, sistema, sonido y música | Hecho, con un clic; al pasar el ratón se abrían y cerraban sin querer | Sí |
 | Botón de avisos | Hecho; un punto dice que hay alguno | Sí |
@@ -92,7 +93,7 @@ Hyprland dentro de otro, con el ratón y el teclado movidos por un programa y si
 | Colores a partir del fondo: interfaz, borde y kitty | Hecho | 5 de 6 fondos iguales a 1.x; el otro, a 1/255 |
 | Terminal: colores, opacidad, letra y resumen al abrir con la M teñida (fija, sin animación) | Hecho | Ajustes > Terminal. Ventanas nuevas al instante con `kitty --single-instance` |
 | Colores en rofi (solo el acento) y GTK | Hecho; un `gtk.css` propio no se toca. Las ventanas GTK abiertas cambian al reabrirse | Sí, con Nautilus, zenity y una ventana GTK 3 |
-| Rofi: apps de MacDots arriba del menú | Hecho, con el diseño de la shell; el buscador ya no lleva textos que traducir | Sí, en un escritorio aparte: apps, ventanas, órdenes, portapapeles y emojis |
+| Rofi: apps de MacDots arriba del menú | Hecho, con el diseño de la shell; queda para órdenes, emojis y para cuando la interfaz no responde; el buscador ya no lleva textos que traducir | Sí, en un escritorio aparte: apps, ventanas, órdenes, portapapeles y emojis |
 | Menú de arranque: tema en GRUB, Limine, rEFInd y Syslinux; logo en las imágenes unificadas (systemd-boot no admite temas) | Limine, rEFInd, Syslinux y UKI nuevos en 2.0 | Los menús, arrancados en QEMU; falta ejecutar el instalador en un equipo con Limine o rEFInd |
 
 ## Bloqueo, tareas, bienvenida y asistente (fase 4)

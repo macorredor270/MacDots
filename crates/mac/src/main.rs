@@ -26,6 +26,7 @@ const HELP: &str = "mac — herramientas del escritorio MacDots
   mac grabar | color | anotar           grabar pantalla, cuentagotas, captura anotada
   mac vol up|down|set|mute|get          volumen
   mac rofi-clipboard                    historial del portapapeles
+  mac clipboard NÚMERO                  vuelve a copiar una entrada de `cliphist list`
   mac fmt-code [--lang X] ARCHIVO       formatea un archivo
   mac limpiar [--aplicar]               libera espacio (pregunta antes de borrar)
   mac restaurar [original] [--sistema]  vuelve a tu escritorio de antes de MacDots
@@ -65,6 +66,7 @@ fn run() -> Result<(), String> {
         "fondo" => wallpaper::run(&args),
         "screenshot" => screenshot::run(&args),
         "rofi-clipboard" => rofi::clipboard(),
+        "clipboard" => rofi::copy(args.first().ok_or("uso: mac clipboard NÚMERO")?),
         "fmt-code" => format::run(&args),
         "vol" => volume::run(&args),
         "limpiar" => clean::run(&args),

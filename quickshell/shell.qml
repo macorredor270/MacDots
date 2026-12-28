@@ -5,6 +5,7 @@ import Quickshell.Io
 import qs.modules.bar
 import qs.modules.chat
 import qs.modules.desktop
+import qs.modules.home
 import qs.modules.notifications
 import qs.modules.osd
 import qs.modules.passwords
@@ -25,6 +26,8 @@ ShellRoot {
 
         PopoverHost {}
     }
+
+    HomeWindow {}
 
     Popups {}
 
@@ -60,6 +63,15 @@ ShellRoot {
         }
 
         target: "popovers"
+    }
+
+    IpcHandler {
+        // Everything, or only "apps", "windows" or "clipboard".
+        function toggle(mode: string): void {
+            Home.toggle(mode === "all" ? "" : mode);
+        }
+
+        target: "home"
     }
 
     IpcHandler {

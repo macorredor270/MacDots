@@ -1,16 +1,14 @@
 import QtQuick
-import Quickshell
 import qs.services
 import qs.theme
 import qs.widgets
 
 Pill {
-    acceptedButtons: Qt.RightButton
+    acceptedButtons: Qt.LeftButton
     leftPadding: Metrics.space3
-    popover: "menu"
     tooltip: I18n.tr("bar.menu")
 
-    onClicked: Quickshell.execDetached(["rofi", "-show", "drun"])
+    onClicked: Home.toggle("")
 
     Icon {
         anchors.verticalCenter: parent.verticalCenter

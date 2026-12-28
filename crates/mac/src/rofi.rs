@@ -30,7 +30,11 @@ pub fn clipboard() -> Result<(), String> {
         Some(s) => s,
         None => return Ok(()),
     };
+    copy(&sel)
+}
 
+/// Puts back an entry of `cliphist list`: the line, or only its number.
+pub fn copy(entry: &str) -> Result<(), String> {
     let mut decode = Command::new("cliphist")
         .arg("decode")
         .stdin(Stdio::piped())
@@ -40,7 +44,7 @@ pub fn clipboard() -> Result<(), String> {
         .map_err(|e| format!("no pude abrir cliphist: {e}"))?;
     if let Some(mut stdin) = decode.stdin.take() {
         stdin
-            .write_all(sel.as_bytes())
+            .write_all(entry.as_bytes())
             .map_err(|e| format!("no pude enviar la entrada a cliphist: {e}"))?;
     }
     let stdout = decode

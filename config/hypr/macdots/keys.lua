@@ -7,15 +7,17 @@ local function run(cmd) return hl.dsp.exec_cmd(cmd) end
 bind(mod .. " + Return",   run("kitty --single-instance"))
 bind("CTRL + ALT + T",     run("kitty --single-instance"))
 bind(mod .. " + E",        run("nautilus"))
-bind(mod .. " + D",        run("rofi -show drun"))
-bind("ALT + SPACE",        run("rofi -show drun"))
-bind(mod .. " + Tab",      run("rofi -show window"))
+-- Inicio de MacDots; si la interfaz no responde, rofi.
+bind(mod .. " + SPACE",    run("mac shell call home toggle all || rofi -show drun"))
+bind(mod .. " + D",        run("mac shell call home toggle all || rofi -show drun"))
+bind("ALT + SPACE",        run("mac shell call home toggle all || rofi -show drun"))
+bind(mod .. " + Tab",      run("mac shell call home toggle windows || rofi -show window"))
 bind(mod .. " + R",        run("rofi -show run"))
 
 -- Menús y utilidades
 -- Bloqueo de MacDots; si falla, `mac` abre hyprlock.
 bind(mod .. " + L",            run("mac shell lock"))
-bind(mod .. " + SHIFT + V",    run("rofi-clipboard"))
+bind(mod .. " + SHIFT + V",    run("mac shell call home toggle clipboard || rofi-clipboard"))
 bind(mod .. " + period",       run("rofi -modi emoji -show emoji -emoji-format '{emoji}  {name}'"))
 bind(mod .. " + W",            run("mac app settings network"))
 bind(mod .. " + B",            run("mac app settings network"))

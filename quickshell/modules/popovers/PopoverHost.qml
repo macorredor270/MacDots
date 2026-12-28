@@ -13,7 +13,6 @@ PanelWindow {
     required property var modelData
     readonly property bool opened: Popovers.current !== "" && Popovers.screen === modelData
     readonly property var pages: ({
-            menu: "Menu.qml",
             workspaces: "WorkspaceMap.qml",
             media: "Media.qml",
             calendar: "Calendar.qml",
