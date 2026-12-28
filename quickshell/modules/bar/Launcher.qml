@@ -14,6 +14,6 @@ Pill {
     Icon {
         anchors.verticalCenter: parent.verticalCenter
         name: "mac"
-        size: 17
+        size: 20
     }
 }
