@@ -52,6 +52,6 @@ QtObject {
             }) => ({
                     entry,
                     score: score + Math.min(0.25, Math.log2(1 + (uses[entry.key] ?? 0)) * 0.05)
-                })).sort((a, b) => b.score - a.score || a.entry.text.length - b.entry.text.length).map(found => found.entry);
+                })).sort((a, b) => b.score - a.score || a.entry.text.length - b.entry.text.length || a.entry.text.localeCompare(b.entry.text)).map(found => found.entry);
     }
 }

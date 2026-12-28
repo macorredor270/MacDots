@@ -5,7 +5,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import qs.utils
 
-// What can be opened from the start screen, and what is being looked for.
+// What can be opened from the start panel, and what is being looked for.
 Singleton {
     id: root
 
@@ -13,27 +13,27 @@ Singleton {
     // Still on screen, fading out: the list stays until the end.
     property bool shown
     property ShellScreen screen: null
-    // "" is the clock and any search; "apps", "windows" and "clipboard" list only that.
+    // "" is any search; "windows" and "clipboard" list only that.
     property string mode
     property string query
     // Waiting for a yes: "suspend", "reboot", "poweroff" or "exit".
     property string asking
 
-    readonly property bool listing: query !== "" || mode !== "" || asking !== ""
     readonly property var entries: {
         if (!opened && !shown)
             return [];
         if (asking)
             return answers;
         switch (mode) {
-        case "apps":
-            return apps;
         case "windows":
             return windows;
         case "clipboard":
             return copied;
         }
-        return [...apps, ...windows, ...actions, ...tasks];
+        if (query)
+            return [...apps, ...windows, ...actions, ...tasks];
+        // Nothing typed yet: what is used the most, and below what the desktop can do.
+        return [...[...apps].sort((a, b) => (uses[b.key] ?? 0) - (uses[a.key] ?? 0) || a.text.localeCompare(b.text)), ...actions];
     }
     readonly property var results: Search.rank(query, entries, mode === "clipboard" ? {} : uses)
 

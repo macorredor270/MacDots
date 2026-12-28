@@ -3,17 +3,17 @@ import qs.services
 import qs.theme
 import qs.widgets
 
-Item {
+Rectangle {
     id: root
 
     required property var modelData
     required property int index
-    required property string fontFamily
-    readonly property bool current: ListView.isCurrentItem
 
     Accessible.name: modelData.detail ? `${modelData.text}, ${modelData.detail}` : modelData.text
     Accessible.role: Accessible.Button
     Accessible.onPressAction: Home.run(modelData)
+    color: mouse.pressed ? Colors.pressed : ListView.isCurrentItem ? Colors.control : "transparent"
+    radius: Metrics.radiusControl
 
     Item {
         id: picture
@@ -21,23 +21,22 @@ Item {
         readonly property bool drawn: !root.modelData.image && !!root.modelData.icon
 
         anchors.verticalCenter: parent.verticalCenter
-        height: 32
+        height: 24
         visible: Boolean(root.modelData.image || root.modelData.icon)
-        width: visible ? 32 : 0
-        x: Metrics.space4
+        width: visible ? 24 : 0
+        x: Metrics.space2
 
         Image {
             anchors.fill: parent
             asynchronous: true
             source: root.modelData.image ?? ""
-            sourceSize: Qt.size(64, 64)
+            sourceSize: Qt.size(48, 48)
             visible: !picture.drawn
         }
 
         Icon {
             anchors.centerIn: parent
             name: root.modelData.icon ?? ""
-            size: 24
             visible: picture.drawn
         }
     }
@@ -45,30 +44,31 @@ Item {
     Label {
         id: name
 
-        anchors.left: picture.right
-        anchors.leftMargin: picture.visible ? Metrics.space4 : 0
-        anchors.verticalCenter: parent.verticalCenter
-        font.family: root.fontFamily
-        font.pixelSize: Typography.display
-        // The least that can be read on a white picture.
-        opacity: root.current ? 1 : 0.9
         text: root.modelData.text
-        width: Math.min(implicitWidth, root.width - x - (detail.visible ? detail.width + Metrics.space3 : 0))
+        width: Math.min(implicitWidth, detail.x - x - Metrics.space3)
+
+        anchors {
+            left: picture.right
+            leftMargin: picture.visible ? Metrics.space3 : 0
+            verticalCenter: parent.verticalCenter
+        }
     }
 
+    // All in one column at the right: it is read down, not across.
     Label {
         id: detail
 
-        anchors.baseline: name.baseline
-        anchors.left: name.right
-        anchors.leftMargin: Metrics.space3
-        opacity: name.opacity
+        anchors.verticalCenter: parent.verticalCenter
+        color: Colors.textMuted
+        font.pixelSize: Typography.small
         text: root.modelData.detail ?? ""
-        visible: text !== ""
-        width: Math.min(implicitWidth, 260)
+        width: Math.min(implicitWidth, 200)
+        x: parent.width - width - Metrics.space2
     }
 
     MouseArea {
+        id: mouse
+
         anchors.fill: parent
         hoverEnabled: true
 

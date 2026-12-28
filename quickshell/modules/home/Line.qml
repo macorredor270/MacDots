@@ -1,18 +1,18 @@
+pragma ComponentBehavior: Bound
 import QtQuick
+import Quickshell
 import qs.services
 import qs.theme
 import qs.widgets
 
-// The line of the password, in large.
+// Where one types, and how to leave for whoever comes with the pointer.
 FocusScope {
     id: root
-
-    required property string fontFamily
 
     signal accepted
     signal moved(steps: int)
 
-    implicitHeight: 56
+    implicitHeight: 52
 
     TextInput {
         id: input
@@ -22,55 +22,33 @@ FocusScope {
         clip: true
         color: Colors.text
         focus: true
-        font.family: root.fontFamily
-        font.pixelSize: Typography.display
+        font.family: Typography.family
+        font.pixelSize: Typography.title
         readOnly: Home.asking !== ""
         verticalAlignment: TextInput.AlignVCenter
 
-        cursorDelegate: Rectangle {
-            id: caret
-
-            color: Colors.accent
-            visible: input.activeFocus && !input.readOnly
-            width: 2
-
-            SequentialAnimation on opacity {
-                loops: Animation.Infinite
-                running: caret.visible && !Motion.reduced
-
-                PropertyAction {
-                    value: 1
-                }
-
-                PauseAnimation {
-                    duration: 530
-                }
-
-                PropertyAction {
-                    value: 0
-                }
-
-                PauseAnimation {
-                    duration: 530
-                }
-            }
-        }
-
-        Keys.onDownPressed: root.moved(-1)
-        Keys.onTabPressed: root.moved(1)
         Keys.onBacktabPressed: root.moved(-1)
-        Keys.onUpPressed: root.moved(1)
+        Keys.onDownPressed: root.moved(1)
         Keys.onPressed: event => {
             if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
-                root.moved(event.key === Qt.Key_PageUp ? 8 : -8);
+                root.moved(event.key === Qt.Key_PageUp ? -7 : 7);
                 event.accepted = true;
             }
         }
+        Keys.onTabPressed: root.moved(1)
+        Keys.onUpPressed: root.moved(-1)
 
         onAccepted: root.accepted()
         onTextEdited: Home.query = text
 
-        anchors.fill: parent
+        anchors {
+            bottom: parent.bottom
+            left: parent.left
+            leftMargin: Metrics.space4
+            right: power.left
+            rightMargin: Metrics.space3
+            top: parent.top
+        }
 
         // Typing breaks the binding of `text`.
         Binding {
@@ -83,25 +61,57 @@ FocusScope {
             id: hint
 
             anchors.verticalCenter: parent.verticalCenter
-            font.family: root.fontFamily
-            font.pixelSize: Typography.display
+            color: Home.asking ? Colors.text : Colors.textMuted
+            font.pixelSize: Typography.title
             text: {
                 if (Home.asking)
                     return I18n.tr(Home.asking === "exit" ? "session.exit.ask" : `lock.${Home.asking}.ask`);
                 return I18n.tr({
                     windows: "shortcuts.switch",
-                    clipboard: "shortcuts.clipboard",
-                    apps: "menu.apps"
+                    clipboard: "shortcuts.clipboard"
                 }[Home.mode] ?? "home.hint");
             }
             visible: input.text === ""
         }
     }
 
-    Rectangle {
+    Row {
+        id: power
+
+        visible: Home.mode === "" && !Home.asking
+
+        anchors {
+            right: parent.right
+            rightMargin: Metrics.space3
+            verticalCenter: parent.verticalCenter
+        }
+
+        IconButton {
+            icon: "lock"
+            label: I18n.tr("menu.lock")
+
+            onClicked: {
+                Home.close();
+                Quickshell.execDetached(["mac", "shell", "lock"]);
+            }
+        }
+
+        Repeater {
+            model: [["suspend", "moon", "session.suspend"], ["reboot", "refresh", "session.reboot"], ["poweroff", "power", "session.off"]]
+
+            IconButton {
+                required property var modelData
+
+                icon: modelData[1]
+                label: I18n.tr(modelData[2])
+
+                onClicked: Home.ask(modelData[0])
+            }
+        }
+    }
+
+    Separator {
         anchors.bottom: parent.bottom
-        color: Colors.text
-        height: 1
         width: parent.width
     }
 }

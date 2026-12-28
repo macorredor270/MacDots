@@ -66,7 +66,7 @@ ShellRoot {
     }
 
     IpcHandler {
-        // Everything, or only "apps", "windows" or "clipboard".
+        // Everything ("all"), or only "windows" or "clipboard".
         function toggle(mode: string): void {
             Home.toggle(mode === "all" ? "" : mode);
         }
