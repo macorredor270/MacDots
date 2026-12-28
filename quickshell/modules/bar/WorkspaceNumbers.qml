@@ -59,7 +59,7 @@ Item {
         }
     }
 
-    // The line of the start screen, under the one in use.
+    // Under the one in use.
     Rectangle {
         readonly property real step: root.width / root.shownIds.length
 

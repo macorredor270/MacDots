@@ -25,8 +25,6 @@ QtObject {
     readonly property color pressed: "#21ffffff"
     readonly property color track: "#2effffff"
     readonly property color scrim: "#99000000"
-    // Darker, for the smaller texts of the bar: the grey ones are 4.9:1 on a white picture.
-    readonly property color bar: "#cc000000"
 
     readonly property color text: "#ededed"
     readonly property color textMuted: "#a1a1a6"

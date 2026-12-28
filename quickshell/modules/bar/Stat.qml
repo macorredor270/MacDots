@@ -34,6 +34,7 @@ Row {
         id: label
 
         anchors.verticalCenter: parent.verticalCenter
+        horizontalAlignment: Text.AlignRight
         visible: text !== ""
         width: Math.max(implicitWidth, Math.ceil(room.advanceWidth))
     }

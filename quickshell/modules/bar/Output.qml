@@ -2,10 +2,11 @@ import QtQuick
 import qs.services
 import qs.theme
 
-// Network and volume. Middle click: mute. Wheel: volume.
+// Network and volume; how much, in its popover and when it changes. Middle click: mute. Wheel: volume.
 Pill {
     acceptedButtons: Qt.MiddleButton
     popover: "connections"
+    spacing: Metrics.space4
 
     onClicked: Audio.toggleMute()
     onScrolled: up => Audio.step(up ? 5 : -5)
@@ -17,11 +18,8 @@ Pill {
     }
 
     Stat {
-        color: Audio.muted ? Colors.textMuted : Colors.text
         dimmed: Audio.muted
         icon: "vol"
-        widest: "100%"
-        text: `${Audio.percent}%`
         visible: Audio.ready
     }
 }

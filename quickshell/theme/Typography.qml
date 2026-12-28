@@ -11,8 +11,6 @@ QtObject {
     readonly property int title: 15
     readonly property int page: 20
     readonly property int lockDate: 18
-    // Written straight on the picture, on the start screen.
-    readonly property int display: 32
     // Digits of equal width: values that change do not move their neighbours.
     readonly property var tabular: ({
             "tnum": 1

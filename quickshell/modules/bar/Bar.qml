@@ -3,14 +3,14 @@ import Quickshell
 import Quickshell.Wayland
 import qs.theme
 
-// Written on the picture, and against the edges of the screen: a corner is enough to reach what is in it.
+// Against the edges of the screen, so that a corner is enough to reach what is in it.
 PanelWindow {
     id: root
 
     required property var modelData
 
     WlrLayershell.namespace: "macdots-bar"
-    color: Colors.bar
+    color: Colors.window
     implicitHeight: Metrics.barHeight
     screen: modelData
 
@@ -54,11 +54,12 @@ PanelWindow {
         anchors.right: parent.right
         height: parent.height
 
+        // What changes goes first, so the icons of the corner keep their place.
+        System {}
+
         Tray {}
 
         Output {}
-
-        System {}
 
         Bell {}
 

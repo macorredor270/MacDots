@@ -15,7 +15,7 @@ Pill {
     Stat {
         color: Colors.level(root.metrics?.cpu_percent ?? 0, 80, 95)
         icon: "cpu"
-        widest: "100%"
+        widest: "00%"
         text: `${root.metrics?.cpu_percent ?? 0}%`
         visible: root.metrics !== null && (Macd.settings.showCpu ?? false)
     }
@@ -23,7 +23,7 @@ Pill {
     Stat {
         color: Colors.level(root.metrics?.temperature ?? 0, 75, 85)
         icon: "temp"
-        widest: "100°"
+        widest: "00°"
         text: `${root.metrics?.temperature ?? 0}°`
         visible: (root.metrics?.temperature ?? null) !== null && (Macd.settings.showTemp ?? false)
     }
@@ -31,7 +31,7 @@ Pill {
     Stat {
         color: Colors.level(root.memoryPercent, 80, 92)
         icon: "mem"
-        widest: "100%"
+        widest: "00%"
         text: `${root.memoryPercent}%`
         visible: root.metrics !== null && (Macd.settings.showMem ?? false)
     }
@@ -39,7 +39,7 @@ Pill {
     Stat {
         color: Battery.charging ? Colors.text : Colors.level(100 - Battery.percent, 75, 85)
         icon: Battery.charging ? "bat-charging" : "bat"
-        widest: "100%"
+        widest: "00%"
         text: `${Battery.percent}%`
         visible: Battery.present
     }
