@@ -16,6 +16,7 @@ use crate::util;
 
 const USAGE: &str =
     "usage: mac shell <start|stop|restart|lock|preview|call TARGET FUNCTION [ARGUMENTS]>";
+const APP_USAGE: &str = "usage: mac app <settings|wallpapers|tasks|updates|help|chat> [PAGE]";
 const MAX_LOG: u64 = 2 * 1024 * 1024;
 /// Pixels per second the processor draws without losing frames: 4K at 75 Hz.
 const SOFTWARE_LIMIT: f64 = 625e6;
@@ -61,6 +62,45 @@ pub fn call(arguments: &[String]) -> Result<(), String> {
         .success()
         .then_some(())
         .ok_or_else(|| "la interfaz no responde".into())
+}
+
+/// Opens an application or, if it is already open, brings it to the front.
+pub fn app(args: &[String]) -> Result<(), String> {
+    let (name, page) = match args {
+        [name] => (name.as_str(), ""),
+        [name, page] => (name.as_str(), page.as_str()),
+        _ => return Err(APP_USAGE.into()),
+    };
+    let entry = match name {
+        "settings" => "quickshell/apps/Settings.qml",
+        // Still windows of the bar.
+        "wallpapers" | "tasks" | "chat" => return open_in_bar(name),
+        "updates" => return open_in_bar("updater"),
+        "help" => return open_in_bar("welcome"),
+        _ => return Err(APP_USAGE.into()),
+    };
+    let open = Command::new("quickshell")
+        .args(["ipc", "-p"])
+        .arg(project()?.join(entry))
+        .args(["call", "app", "open", page])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map_err(|error| format!("quickshell: {error}"))?
+        .success();
+    if open {
+        return Ok(());
+    }
+    quickshell(entry)?
+        .env("MACDOTS_PAGE", page)
+        .process_group(0)
+        .spawn()
+        .map(drop)
+        .map_err(|error| format!("quickshell: {error}"))
+}
+
+fn open_in_bar(window: &str) -> Result<(), String> {
+    call(&["windows".into(), "open".into(), window.into()])
 }
 
 fn quickshell(entry: &str) -> Result<Command, String> {

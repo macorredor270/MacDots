@@ -20,6 +20,7 @@ use std::{env, path::Path, process::ExitCode};
 const HELP: &str = "mac — herramientas del escritorio MacDots
 
   mac shell start|stop|restart|lock     la interfaz y el bloqueo
+  mac app NOMBRE [página]               settings, wallpapers, tasks, updates, help o chat
   mac fondo […]                         fondos (también como `fondo`)
   mac screenshot region|full|path       captura al portapapeles
   mac grabar | color | anotar           grabar pantalla, cuentagotas, captura anotada
@@ -60,6 +61,7 @@ fn run() -> Result<(), String> {
     match order.as_str() {
         "askpass" => askpass::run(args.first().map_or("", String::as_str)),
         "shell" => shell::run(&args),
+        "app" => shell::app(&args),
         "fondo" => wallpaper::run(&args),
         "screenshot" => screenshot::run(&args),
         "rofi-clipboard" => rofi::clipboard(),
