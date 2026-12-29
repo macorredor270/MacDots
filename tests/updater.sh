@@ -242,6 +242,23 @@ autor -C "$dev" commit -qam v3
 correr
 comprobar "con versión nueva, el instalador" instala
 
+echo "los binarios de una versión publicada, después de actualizar"
+preparar binarios
+mkdir -p "$dev/scripts" "$dev/i18n" "$dev/releases/download/v9.0.0"
+cp "$raiz/scripts/fetch-binaries.sh" "$raiz/scripts/language.sh" "$dev/scripts/"
+cp "$raiz/i18n/install.jsonl" "$dev/i18n/"
+git -C "$dev" add scripts i18n
+autor -C "$dev" commit -qm v9
+git -C "$dev" tag v9.0.0
+(
+  cd "$dev/releases/download/v9.0.0" || exit 1
+  for b in macdots-install mac macd; do printf '#!/bin/sh\n' >"$b" && chmod +x "$b"; done
+  tar -czf macdots-x86_64.tar.gz macdots-install mac macd && sha256sum macdots-x86_64.tar.gz >SHA256SUMS
+)
+actualizar
+comprobar "se descargan sin compilar" \
+  env MACDOTS_BINARIOS_URL="file://$dev/releases/download" sh "$equipo/scripts/fetch-binaries.sh" "$equipo"
+
 [ "$fallos" = 0 ] && echo "actualizador: todo bien" && exit 0
 echo "actualizador: $fallos comprobaciones fallan"
 exit 1

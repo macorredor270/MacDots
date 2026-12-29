@@ -27,7 +27,12 @@ if [ -f "$MARCA" ] && [ "$(cat "$MARCA")" = "$head" ] &&
 fi
 # Con cambios locales en el código Rust, lo publicado no vale.
 git -C "$REPO_DIR" diff --quiet HEAD -- crates Cargo.toml Cargo.lock 2>/dev/null || exit 1
-tag=$(git -C "$REPO_DIR" describe --exact-match --tags --match 'v*' HEAD 2>/dev/null) || exit 1
+version() { git -C "$REPO_DIR" describe --exact-match --tags --match 'v*' HEAD 2>/dev/null; }
+# `git fetch origin main`, el de update.sh, no trae las etiquetas.
+tag=$(version) || {
+  git -C "$REPO_DIR" fetch -q "${URL_BASE%/releases/download}" 'refs/tags/v*:refs/tags/v*' 2>/dev/null || exit 1
+  tag=$(version) || exit 1
+}
 
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT INT TERM
