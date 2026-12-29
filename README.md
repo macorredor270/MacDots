@@ -2,7 +2,7 @@
 
 **Un escritorio completo para Arch y CachyOS con Hyprland: se instala con una orden y se actualiza con un botón.**
 
-![Escritorio de MacDots](docs/assets/desktop.jpg)
+![Escritorio de MacDots](docs/assets/desktop.webp)
 
 La barra, los ajustes, el bloqueo y el resto de ventanas son [Quickshell](https://quickshell.org) (QML). Toda la lógica está en Rust.
 
@@ -26,6 +26,12 @@ Puedes clonarlo en cualquier carpeta. Si la mueves, ejecuta `./install.sh` desde
 **Actualizar:** con el botón de la barra o escribiendo `actualizar` en una terminal.
 **Volver atrás:** `mac restaurar` recupera el escritorio que tenías antes.
 
+## Los escritorios, en un cubo
+
+Pulsa `Super` y gira entre tus escritorios.
+
+![El cubo de escritorios girando](docs/assets/cube.webp)
+
 ## Qué incluye
 
 - **Barra:** escritorios, reloj, métricas, música, bandeja y avisos, con desplegables.
@@ -37,10 +43,15 @@ Puedes clonarlo en cualquier carpeta. Si la mueves, ejecuta `./install.sh` desde
 - **Arranque:** temas para GRUB, Limine, rEFInd, Syslinux, Plymouth y SDDM, y logo en las imágenes unificadas del kernel. Funciona con discos LUKS2. Para volver atrás en Limine, rEFInd, Syslinux o un preset de mkinitcpio, restaura su copia `.macdots-backup`.
 - **Además:** administrador de tareas, luz nocturna, ecualizador, historial del portapapeles, capturas y grabación.
 
+### Desplegables de la barra
+
+![Música, calendario, avisos y sistema](docs/assets/popovers.webp)
+
 | | |
 |---|---|
-| ![Ajustes](docs/assets/settings.jpg) | ![Fondos](docs/assets/wallpapers.jpg) |
-| ![Chat](docs/assets/chat.jpg) | ![Bloqueo](docs/assets/lock.jpg) |
+| **Ajustes en vivo**<br>![Ajustes](docs/assets/settings.webp) | **Fondos**<br>![Fondos de pantalla](docs/assets/wallpapers.webp) |
+| **Agentes**<br>![Chat de agentes en la terminal](docs/assets/agents.webp) | **Chat**<br>![Chat de la comunidad](docs/assets/chat.webp) |
+| **Bloqueo**<br>![Pantalla de bloqueo](docs/assets/lock.webp) | **Administrador de tareas**<br>![Administrador de tareas](docs/assets/tasks.webp) |
 
 Las capturas son de un escritorio aislado y las personas del chat son inventadas.
 
