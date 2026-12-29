@@ -11,6 +11,8 @@ use std::process::{Command, Stdio};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use crate::diagnosis::{Informe, reconocer};
+use crate::frase;
+use crate::language::{Frase, tr};
 use crate::phases::packages::RamaNvidia;
 
 pub const BINARIOS: [&str; 7] = [
@@ -59,7 +61,7 @@ pub struct Options {
 }
 
 impl Options {
-    pub fn parse(args: impl Iterator<Item = String>) -> Result<Self, String> {
+    pub fn parse(args: impl Iterator<Item = String>) -> Result<Self, Frase> {
         let mut o = Options::default();
         let mut iter = args.peekable();
         while let Some(a) = iter.next() {
@@ -77,22 +79,23 @@ impl Options {
                 s if s.starts_with("--idioma=") => {
                     let id = s.trim_start_matches("--idioma=");
                     o.idioma = Some(crate::language::conocido(id).ok_or_else(|| {
-                        format!(
-                            "idioma desconocido: {id} (usa uno de: {})",
-                            crate::language::IDIOMAS.join(", ")
+                        frase!(
+                            "idioma desconocido: {id} (usa uno de: {lista})",
+                            id,
+                            lista = crate::language::IDIOMAS.join(", ")
                         )
                     })?);
                 }
                 "--solo" => {
                     let fase = iter
                         .next()
-                        .ok_or_else(|| "falta el nombre de fase tras --solo".to_string())?;
+                        .ok_or_else(|| frase!("falta el nombre de fase tras --solo"))?;
                     o.solo = Some(fase);
                 }
                 s if s.starts_with("--solo=") => {
                     let fase = s.trim_start_matches("--solo=").to_string();
                     if fase.is_empty() {
-                        return Err("falta el nombre de fase en --solo=FASE".to_string());
+                        return Err(frase!("falta el nombre de fase tras --solo"));
                     }
                     o.solo = Some(fase);
                 }
@@ -100,15 +103,16 @@ impl Options {
                     print_help();
                     std::process::exit(0);
                 }
-                x => return Err(format!("orden desconocida: {x} (usa --help)")),
+                x => return Err(frase!("orden desconocida: {x} (usa --help)", x)),
             }
         }
         if let Some(fase) = o.solo.as_deref()
             && !FASES.contains(&fase)
         {
-            return Err(format!(
-                "fase desconocida: {fase} (usa una de: {})",
-                FASES.join(", ")
+            return Err(frase!(
+                "fase desconocida: {fase} (usa una de: {lista})",
+                fase,
+                lista = FASES.join(", ")
             ));
         }
         Ok(o)
@@ -123,7 +127,12 @@ pub struct Counts {
 
 /// Botón de actualizar sin forma de pedir la contraseña: solo lo de usuario.
 pub fn solo_barra() -> bool {
-    std::env::var_os("MACDOTS_GUI").is_some() && std::env::var_os("MACDOTS_SISTEMA").is_none()
+    con_interfaz() && std::env::var_os("MACDOTS_SISTEMA").is_none()
+}
+
+/// Lo lanza el botón de actualizar de la barra, que lee lo que se escribe.
+pub fn con_interfaz() -> bool {
+    std::env::var_os("MACDOTS_GUI").is_some()
 }
 
 /// `sudo`, pidiendo la contraseña con `SUDO_ASKPASS` si lo hay.
@@ -183,12 +192,12 @@ pub struct Ctx {
 }
 
 impl Ctx {
-    pub fn new(opts: Options) -> Result<Self, String> {
+    pub fn new(opts: Options) -> Result<Self, Frase> {
         let repo = find_repo()?;
         let home = env::var_os("HOME")
             .filter(|v| !v.is_empty())
             .map(PathBuf::from)
-            .ok_or_else(|| "no encuentro HOME".to_string())?;
+            .ok_or_else(|| frase!("no encuentro HOME"))?;
         let stamp = Command::new("date")
             .arg("+%Y%m%d-%H%M%S")
             .output()
@@ -328,9 +337,19 @@ impl Ctx {
         Path::new("/run/systemd/system").is_dir()
     }
 
-    pub fn say(&mut self, msg: &str) {
+    /// La marca de cada línea. El actualizador de la barra lee las españolas.
+    fn marca(&self, es: &str) -> String {
+        let propia = if con_interfaz() { es.into() } else { tr(es) };
+        let hueco = 7usize
+            .saturating_sub(crate::language::ancho(&propia))
+            .max(1);
+        propia + &" ".repeat(hueco)
+    }
+
+    pub fn say(&mut self, msg: impl Into<Frase>) {
+        let msg = msg.into().vista;
         let out = if self.utf8() {
-            msg.to_string()
+            msg
         } else {
             msg.replace(['▌', '◆'], ">")
                 .replace('·', "-")
@@ -351,8 +370,9 @@ impl Ctx {
         self.log_line(&out);
     }
 
-    pub fn nota(&mut self, msg: &str) {
-        self.log_line(&format!("  NOTA   {msg}"));
+    pub fn nota(&mut self, msg: impl Into<Frase>) {
+        let msg = msg.into();
+        self.log_line(&format!("  · {msg}"));
         if self.color() && self.utf8() {
             println!("  \x1b[38;5;239m│\x1b[0m  \x1b[38;5;243m· {msg}\x1b[0m");
         } else if self.color() {
@@ -379,14 +399,20 @@ impl Ctx {
         let _ = fs::write(&self.estado_fallos, resto);
     }
 
-    fn guardar_fallo(&self, msg: &str) {
+    fn guardar_fallo(&self, msg: &Frase) {
         if self.opts.simular {
             return;
         }
         if let Some(dir) = self.estado_fallos.parent() {
             let _ = fs::create_dir_all(dir);
         }
-        let linea = format!("{}\t{}", self.fase_actual, msg.replace(['\n', '\t'], " "));
+        // La fase va también en español: con ella se busca y se cuentan los fallos.
+        let linea = format!(
+            "{}\t{}: {}",
+            self.fase_actual,
+            tr(&self.fase_actual),
+            msg.vista.replace(['\n', '\t'], " ")
+        );
         let actual = fs::read_to_string(&self.estado_fallos).unwrap_or_default();
         if !actual.lines().any(|l| l == linea) {
             let _ = fs::write(&self.estado_fallos, format!("{actual}{linea}\n"));
@@ -394,17 +420,19 @@ impl Ctx {
     }
 
     /// Algo que se queda sin instalar sin ser un error: aviso y queda anotado.
-    pub fn pendiente(&mut self, msg: &str) {
-        self.aviso(msg);
-        self.guardar_fallo(msg);
+    pub fn pendiente(&mut self, msg: impl Into<Frase>) {
+        let msg = msg.into();
+        self.pintar_aviso(&msg);
+        self.guardar_fallo(&msg);
     }
 
     pub fn fase(&mut self, nombre: &str) {
         self.fase_actual = nombre.to_string();
         self.olvidar_fallos(nombre);
+        let nombre = tr(nombre);
         self.log_line(&format!("\n== {nombre} =="));
         if self.color() && self.utf8() {
-            let line_len = 46usize.saturating_sub(nombre.chars().count());
+            let line_len = 46usize.saturating_sub(crate::language::ancho(&nombre));
             let rule = "─".repeat(line_len.max(4));
             println!(
                 "\n  \x1b[38;5;239m╭─\x1b[0m \x1b[1;38;5;255m{nombre}\x1b[0m \x1b[38;5;239m{rule}\x1b[0m"
@@ -419,54 +447,59 @@ impl Ctx {
         }
     }
 
-    pub fn ok(&mut self, msg: &str) {
+    pub fn ok(&mut self, msg: impl Into<Frase>) {
+        let msg = msg.into();
+        let marca = self.marca("OK");
         self.counts.ok += 1;
         if self.color() && self.utf8() {
             println!(
                 "  \x1b[38;5;239m│\x1b[0m  \x1b[38;5;114m✓\x1b[0m  \x1b[38;5;252m{msg}\x1b[0m"
             );
         } else if self.color() {
-            println!("  \x1b[32mOK\x1b[0m     {msg}");
+            println!("  \x1b[32m{marca}\x1b[0m{msg}");
         } else {
-            println!("  OK     {msg}");
+            println!("  {marca}{msg}");
         }
-        self.log_line(&format!("  OK     {msg}"));
+        self.log_line(&format!("  {marca}{msg}"));
     }
 
-    pub fn aviso(&mut self, msg: &str) {
-        self.pintar_aviso(msg);
+    pub fn aviso(&mut self, msg: impl Into<Frase>) {
+        self.pintar_aviso(&msg.into());
     }
 
-    fn pintar_aviso(&mut self, msg: &str) {
+    fn pintar_aviso(&mut self, msg: &Frase) {
+        let marca = self.marca("AVISO");
         self.counts.avisos += 1;
         if self.color() && self.utf8() {
             println!(
                 "  \x1b[38;5;239m│\x1b[0m  \x1b[38;5;221m!\x1b[0m  \x1b[38;5;221m{msg}\x1b[0m"
             );
         } else if self.color() {
-            println!("  \x1b[33mAVISO\x1b[0m  {msg}");
+            println!("  \x1b[33m{marca}\x1b[0m{msg}");
         } else {
-            println!("  AVISO  {msg}");
+            println!("  {marca}{msg}");
         }
-        self.log_line(&format!("  AVISO  {msg}"));
+        self.log_line(&format!("  {marca}{msg}"));
     }
 
-    pub fn fallo(&mut self, msg: &str) {
+    pub fn fallo(&mut self, msg: impl Into<Frase>) {
+        let msg = msg.into();
+        let marca = self.marca("FALLO");
         self.counts.fallos += 1;
         if self.color() && self.utf8() {
             println!(
                 "  \x1b[38;5;239m│\x1b[0m  \x1b[38;5;203m×\x1b[0m  \x1b[38;5;203m{msg}\x1b[0m"
             );
         } else if self.color() {
-            println!("  \x1b[31mFALLO\x1b[0m  {msg}");
+            println!("  \x1b[31m{marca}\x1b[0m{msg}");
         } else {
-            println!("  FALLO  {msg}");
+            println!("  {marca}{msg}");
         }
-        self.log_line(&format!("  FALLO  {msg}"));
-        self.guardar_fallo(msg);
+        self.log_line(&format!("  {marca}{msg}"));
+        self.guardar_fallo(&msg);
         let salida = std::mem::take(&mut self.ultima_salida);
-        if let Some(causa) = self.informe.anotar(msg, &salida, true) {
-            self.nota(&format!("por qué: {causa}"));
+        if let Some(causa) = self.informe.anotar(&msg, &salida, true) {
+            self.nota(frase!("por qué: {causa}", causa = tr(causa)));
         }
     }
 
@@ -528,7 +561,7 @@ impl Ctx {
             Ok(c) => c,
             Err(e) => {
                 self.ultima_salida = e.to_string();
-                self.fallo_de_orden(&format!("no pude ejecutar {texto}: {e}"));
+                self.fallo_de_orden(frase!("no pude ejecutar {texto}: {e}", texto, e));
                 return false;
             }
         };
@@ -556,22 +589,23 @@ impl Ctx {
             Ok(estado) if estado.success() => true,
             Ok(_) => {
                 self.ultima_salida = Vec::from(cola).join("\n");
-                self.fallo_de_orden(&format!("falló: {texto}"));
+                self.fallo_de_orden(frase!("falló: {texto}", texto));
                 false
             }
             Err(e) => {
-                self.aviso(&format!("no pude esperar a {texto}: {e}"));
+                self.aviso(frase!("no pude esperar a {texto}: {e}", texto, e));
                 false
             }
         }
     }
 
     /// Una orden que falla es un aviso; quien la pidió decide si es un fallo.
-    fn fallo_de_orden(&mut self, msg: &str) {
-        self.pintar_aviso(msg);
+    fn fallo_de_orden(&mut self, msg: impl Into<Frase>) {
+        let msg = msg.into();
+        self.pintar_aviso(&msg);
         let salida = self.ultima_salida.clone();
-        if let Some(causa) = self.informe.anotar(msg, &salida, false) {
-            self.nota(&format!("por qué: {causa}"));
+        if let Some(causa) = self.informe.anotar(&msg, &salida, false) {
+            self.nota(frase!("por qué: {causa}", causa = tr(causa)));
         }
     }
 
@@ -586,13 +620,17 @@ impl Ctx {
         if lineas.is_empty() {
             return;
         }
-        println!("\n  Qué pasó y cómo arreglarlo");
-        self.log_line("\n== Qué pasó y cómo arreglarlo ==");
+        let titulo = tr("Qué pasó y cómo arreglarlo");
+        println!("\n  {titulo}");
+        self.log_line(&format!("\n== {titulo} =="));
         for l in lineas {
             println!("  {l}");
             self.log_line(&l);
         }
-        println!("\n  Cuando lo arregles, vuelve a ejecutar ./install.sh (es seguro repetirlo).");
+        println!(
+            "{}",
+            tr("\n  Cuando lo arregles, vuelve a ejecutar ./install.sh (es seguro repetirlo).")
+        );
     }
 
     // ── enlaces y estado ──────────────────────────────────────────────────
@@ -692,7 +730,7 @@ fn walk_huella(base: &Path, dir: &Path, out: &mut Vec<String>) {
     }
 }
 
-fn find_repo() -> Result<PathBuf, String> {
+pub fn find_repo() -> Result<PathBuf, Frase> {
     if let Some(p) = env::var_os("MACDOTS_REPO") {
         return Ok(PathBuf::from(p));
     }
@@ -708,7 +746,9 @@ fn find_repo() -> Result<PathBuf, String> {
             return Ok(p);
         }
     }
-    Err("no encuentro el repositorio (config/hypr y packages/pacman.txt)".to_string())
+    Err(frase!(
+        "no encuentro el repositorio (config/hypr y packages/pacman.txt)"
+    ))
 }
 
 pub fn tiene_bateria() -> bool {
@@ -820,9 +860,11 @@ pub fn epoch() -> u64 {
 
 pub fn copiar_con_permisos(from: &Path, to: &Path) -> Result<(), String> {
     if let Some(dir) = to.parent() {
-        fs::create_dir_all(dir).map_err(|e| format!("no pude crear {}: {e}", dir.display()))?;
+        fs::create_dir_all(dir)
+            .map_err(|e| frase!("no pude crear {ruta}: {e}", ruta = dir.display(), e).vista)?;
     }
-    fs::copy(from, to).map_err(|e| format!("no pude copiar {}: {e}", from.display()))?;
+    fs::copy(from, to)
+        .map_err(|e| frase!("no pude copiar {ruta}: {e}", ruta = from.display(), e).vista)?;
     if let Ok(md) = fs::metadata(from) {
         let _ = fs::set_permissions(to, fs::Permissions::from_mode(md.permissions().mode()));
     }
@@ -830,15 +872,27 @@ pub fn copiar_con_permisos(from: &Path, to: &Path) -> Result<(), String> {
 }
 
 pub fn print_help() {
+    let opciones = [
+        (
+            "./install.sh",
+            tr("instala todo (repetirlo repara lo que falte)"),
+        ),
+        ("./update.sh", tr("baja la última versión y la aplica")),
+        (
+            "--mantener-kde",
+            tr(
+                "con KDE Plasma instalado, no quita sus paquetes (por defecto se sustituye por Hyprland, con copia antes)",
+            ),
+        ),
+        ("--idioma=XX", crate::language::IDIOMAS.join(" ")),
+    ];
+    println!("MacDots\n");
+    for (orden, que) in opciones {
+        println!("  {orden:<16} {que}");
+    }
     println!(
-        "MacDots\n\
-\n\
-  ./install.sh      instala todo (repetirlo repara lo que falte)\n\
-  ./update.sh    baja la última versión y la aplica\n\
-  --mantener-kde     con KDE Plasma instalado, no quita sus paquetes (por defecto se sustituye por Hyprland, con copia antes)\n\
-  --idioma=XX        es en pt fr de it ru pl tr zh ja ko (por defecto, el del sistema)\n\
-\n\
-Después de instalar puedes escribir «instalar» o «actualizar» en cualquier carpeta."
+        "{}",
+        tr("\nDespués de instalar puedes escribir «instalar» o «actualizar» en cualquier carpeta.")
     );
 }
 

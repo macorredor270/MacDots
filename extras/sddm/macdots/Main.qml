@@ -41,6 +41,8 @@ Rectangle {
         property string password
         property bool revealed
         property bool wrong
+        // Minutes until PAM takes a password again, after too many wrong ones.
+        property int locked
         property bool checking
         property bool leaving
         property string asking
@@ -66,6 +68,7 @@ Rectangle {
             if (checking)
                 return;
             checking = true;
+            locked = 0;
             wrong = false;
             sddm.login(userName, password, session);
         }
@@ -124,6 +127,19 @@ Rectangle {
             }
         }
 
+        // Counts down, and takes the notice away when it is time to try again.
+        Timer {
+            interval: 60000
+            repeat: true
+            running: root.locked > 0
+
+            onTriggered: {
+                root.locked--;
+                if (!root.locked)
+                    root.wrong = false;
+            }
+        }
+
         Connections {
             function onLoginFailed(): void {
                 root.checking = false;
@@ -133,6 +149,11 @@ Rectangle {
                 input.forceActiveFocus();
                 if (root.animated)
                     shake.restart();
+            }
+
+            // "(2 minutes left to unlock)", in the language of the system.
+            function onInformationMessage(message: string): void {
+                root.locked = Number(message.match(/[(（]\D*(\d+)\D*[)）]/)?.[1] ?? 0) || root.locked;
             }
 
             function onLoginSucceeded(): void {
@@ -540,7 +561,7 @@ Rectangle {
                     id: notes
 
                     // What it says; when it changes, the new text fades in instead of jumping.
-                    readonly property string says: [root.wrong, keyboard.capsLock, root.checking, root.typing, input.length > 0].join()
+                    readonly property string says: [root.wrong, root.locked, keyboard.capsLock, root.checking, root.typing, input.length > 0].join()
 
                     anchors.horizontalCenter: parent.horizontalCenter
                     height: 28
@@ -569,7 +590,7 @@ Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         color: root.criticalText
                         font.pixelSize: 15
-                        text: config.textWrong || "Wrong password"
+                        text: root.locked ? (config.textLocked || "Too many attempts: wait {0} min").replace("{0}", root.locked) : config.textWrong || "Wrong password"
                         visible: root.wrong
                     }
 

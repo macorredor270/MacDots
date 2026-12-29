@@ -6,6 +6,7 @@ use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
 use crate::context::{BINARIOS, Ctx, copiar_con_permisos, which};
+use crate::frase;
 
 /// Lo que se compila y se copia a `~/.local/bin`: la interfaz los llama por su nombre.
 const PROGRAMAS: [&str; 3] = ["mac", "macd", "macdots-install"];
@@ -46,11 +47,7 @@ pub fn respaldar(ctx: &mut Ctx, path: &Path) -> bool {
         return true;
     }
     if ctx.opts.simular {
-        println!(
-            "  [sim] apartar {} en {}",
-            path.display(),
-            ctx.backup_dir.display()
-        );
+        println!("  [sim] {} → {}", path.display(), ctx.backup_dir.display());
         return true;
     }
     let rel = path.strip_prefix("/").unwrap_or(path);
@@ -59,7 +56,11 @@ pub fn respaldar(ctx: &mut Ctx, path: &Path) -> bool {
         let _ = fs::create_dir_all(dir);
     }
     if let Err(e) = fs::rename(path, &dst) {
-        ctx.fallo(&format!("no pude apartar {}: {e}", path.display()));
+        ctx.fallo(frase!(
+            "no pude apartar {ruta}: {e}",
+            ruta = path.display(),
+            e
+        ));
         return false;
     }
     true
@@ -79,7 +80,7 @@ pub fn sustituir(
     let _ = fs::remove_file(&tmp);
     if let Err(e) = fs::create_dir_all(dir).and_then(|()| crear(&tmp)) {
         let _ = fs::remove_file(&tmp);
-        ctx.fallo(&format!("no pude crear {}: {e}", to.display()));
+        ctx.fallo(frase!("no pude crear {ruta}: {e}", ruta = to.display(), e));
         return false;
     }
     if !respaldar(ctx, to) {
@@ -88,7 +89,11 @@ pub fn sustituir(
     }
     if let Err(e) = fs::rename(&tmp, to) {
         let _ = fs::remove_file(&tmp);
-        ctx.fallo(&format!("no pude instalar {}: {e}", to.display()));
+        ctx.fallo(frase!(
+            "no pude instalar {ruta}: {e}",
+            ruta = to.display(),
+            e
+        ));
         return false;
     }
     true
@@ -113,9 +118,9 @@ pub fn enlazar(ctx: &mut Ctx, from: &Path, to: &Path) {
     if dentro_del_repo(&ctx.repo, to) {
         let mismo = fs::canonicalize(to).ok() == fs::canonicalize(from).ok();
         if !mismo || contenido_ajustado(ctx, from).is_some() {
-            ctx.aviso(&format!(
-                "{} está dentro del repo por un enlace de carpeta: no lo toco",
-                to.display()
+            ctx.aviso(frase!(
+                "{to} está dentro del repo por un enlace de carpeta: no lo toco",
+                to = to.display()
             ));
         }
         return;
@@ -128,7 +133,7 @@ pub fn enlazar(ctx: &mut Ctx, from: &Path, to: &Path) {
             return;
         }
         if ctx.opts.simular {
-            println!("  [sim] copiar ajustado {}", to.display());
+            println!("  [sim] {}", to.display());
             return;
         }
         let escrito = sustituir(ctx, to, |tmp| {
@@ -139,9 +144,9 @@ pub fn enlazar(ctx: &mut Ctx, from: &Path, to: &Path) {
             return;
         }
         ctx.apuntar(to);
-        ctx.nota(&format!(
-            "copiado con ajustes de este equipo: {}",
-            to.display()
+        ctx.nota(frase!(
+            "copiado con ajustes de este equipo: {to}",
+            to = to.display()
         ));
         return;
     }
@@ -154,7 +159,7 @@ pub fn enlazar(ctx: &mut Ctx, from: &Path, to: &Path) {
         return;
     }
     if ctx.opts.simular {
-        println!("  [sim] enlazar {} → {}", to.display(), source.display());
+        println!("  [sim] {} → {}", to.display(), source.display());
         return;
     }
     if !sustituir(ctx, to, |tmp| symlink(&source, tmp)) {
@@ -261,14 +266,14 @@ pub fn fase_enlaces(ctx: &mut Ctx) {
                 ctx.apuntar(&dst);
             }
         }
-        ctx.nota("muestras en ~/Pictures/wallpapers/samples (carpeta «samples» en el selector)");
+        ctx.nota("muestras en ~/Pictures/wallpapers/samples");
     }
 
-    ctx.ok(&format!("enlaces: {n} nuevos o actualizados"));
+    ctx.ok(frase!("enlaces: {n} nuevos o actualizados", n));
     if ctx.backup_dir.is_dir() {
-        ctx.ok(&format!(
-            "copias de lo anterior en {}",
-            ctx.backup_dir.display()
+        ctx.ok(frase!(
+            "copias de lo anterior en {backup_dir}",
+            backup_dir = ctx.backup_dir.display()
         ));
     }
     let path = std::env::var("PATH").unwrap_or_default();
@@ -307,7 +312,7 @@ pub fn instalar_binarios(ctx: &mut Ctx) {
         ctx.ok("binarios de la versión publicada (verificados): sin compilar");
     } else if which("cargo").is_some() || !estan {
         if ctx.opts.simular {
-            ctx.nota("[sim] compilaría workspace Rust con cargo build --release --workspace");
+            println!("  [sim] cargo build --release --workspace");
             return;
         }
         if ctx.compilacion_fallida {
@@ -338,7 +343,7 @@ pub fn instalar_binarios(ctx: &mut Ctx) {
     let bin = ctx.home.join(".local/bin");
     for (nombre, compilado) in PROGRAMAS.iter().zip(&compilados) {
         if !compilado.is_file() {
-            ctx.fallo(&format!("falta target/release/{nombre}"));
+            ctx.fallo(frase!("falta target/release/{nombre}", nombre));
             return;
         }
         let dst = bin.join(nombre);
@@ -347,7 +352,7 @@ pub fn instalar_binarios(ctx: &mut Ctx) {
             continue;
         }
         if ctx.opts.simular {
-            println!("  [sim] instalar {}", dst.display());
+            println!("  [sim] {}", dst.display());
             continue;
         }
         let copiado = sustituir(ctx, &dst, |tmp| {
@@ -370,7 +375,7 @@ pub fn instalar_binarios(ctx: &mut Ctx) {
             continue;
         }
         if ctx.opts.simular {
-            println!("  [sim] enlazar {} → mac", enlace.display());
+            println!("  [sim] {} → mac", enlace.display());
             continue;
         }
         if !sustituir(ctx, &enlace, |tmp| symlink(&dst, tmp)) {
@@ -505,14 +510,11 @@ fn retirar_huerfanos(ctx: &mut Ctx) {
         return;
     }
     if ctx.opts.simular {
-        ctx.nota(&format!(
-            "[sim] retiraría {} enlaces que ya no apuntan a nada",
-            rotos.len()
-        ));
+        println!("  [sim] rm × {}", rotos.len());
         return;
     }
     let n = rotos.iter().filter(|l| fs::remove_file(l).is_ok()).count();
-    ctx.ok(&format!("{n} enlaces antiguos retirados"));
+    ctx.ok(frase!("{n} enlaces antiguos retirados", n));
 }
 
 pub fn enlaces_rotos(ctx: &Ctx) -> Vec<PathBuf> {

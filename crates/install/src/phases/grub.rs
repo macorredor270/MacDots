@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::context::{Ctx, which};
+use crate::frase;
 use crate::phases::packages::{escribir_root, escribir_root_modo, instalar_pacman};
 
 const TEMA: &str = "/boot/grub/themes/macdots";
@@ -433,7 +434,7 @@ pub fn copiar_tema(ctx: &mut Ctx) -> (bool, bool) {
     let origen = match preparar_tema(ctx) {
         Ok(o) => o,
         Err(e) => {
-            ctx.fallo(&format!("no pude preparar el tema de GRUB: {e}"));
+            ctx.fallo(frase!("no pude preparar el tema de GRUB: {e}", e));
             return (false, false);
         }
     };
@@ -521,9 +522,10 @@ pub fn regenerar(ctx: &mut Ctx, ajustes: Option<&str>) -> bool {
     }
     // grub-mkconfig revisa la sintaxis y solo reemplaza el menú si es válida.
     if !ctx.run("grub-mkconfig", &["-o", CFG], true) {
-        ctx.fallo(
-            "no pude regenerar el menú de GRUB: ejecuta sudo grub-mkconfig -o /boot/grub/grub.cfg",
-        );
+        ctx.fallo(frase!(
+            "no pude regenerar el menú de GRUB: ejecuta {orden}",
+            orden = "sudo grub-mkconfig -o /boot/grub/grub.cfg"
+        ));
         return false;
     }
     let despues = fs::read_to_string(CFG).unwrap_or_default();
@@ -532,9 +534,10 @@ pub fn regenerar(ctx: &mut Ctx, ajustes: Option<&str>) -> bool {
         .filter(|t| !ctx.opts.simular && !otros_sistemas(&despues).contains(t))
         .collect();
     if !perdidos.is_empty() {
-        ctx.fallo(&format!(
-            "el menú de GRUB perdió {}: el anterior está en {copia}",
-            perdidos.join(", ")
+        ctx.fallo(frase!(
+            "el menú de GRUB perdió {perdidos}: el anterior está en {copia}",
+            copia,
+            perdidos = perdidos.join(", ")
         ));
         return false;
     }

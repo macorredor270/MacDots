@@ -12,6 +12,8 @@ use std::process::Command;
 use serde_json::Value;
 
 use crate::context::{Ctx, tiene_bateria};
+use crate::frase;
+use crate::language::tr;
 
 fn leer(ruta: &str) -> String {
     fs::read_to_string(ruta)
@@ -245,7 +247,7 @@ fn bateria() -> String {
                 .unwrap_or(false)
         })
     }) else {
-        return "sin batería (sobremesa)".to_string();
+        return tr("sin batería");
     };
     let cap = leer(&format!("{}/capacity", dir.display()));
     let estado = leer(&format!("{}/status", dir.display()));
@@ -253,10 +255,10 @@ fn bateria() -> String {
     let ciclos = leer(&format!("{}/cycle_count", dir.display()));
     let mut t = format!("{}% · {estado}", if cap.is_empty() { "?" } else { &cap });
     if !salud.is_empty() {
-        t.push_str(&format!(" · salud {salud}"));
+        t.push_str(&format!(" · {salud}"));
     }
     if !ciclos.is_empty() {
-        t.push_str(&format!(" · {ciclos} ciclos"));
+        t.push_str(&format!(" · {}", frase!("{ciclos} ciclos", ciclos)));
     }
     t
 }
@@ -276,14 +278,7 @@ fn pantallas() -> Vec<String> {
             let h = m.get("height").and_then(Value::as_u64).unwrap_or(0);
             let r = m.get("refreshRate").and_then(Value::as_f64).unwrap_or(0.0);
             let s = m.get("scale").and_then(Value::as_f64).unwrap_or(1.0);
-            let modos = m
-                .get("availableModes")
-                .and_then(Value::as_array)
-                .map(|a| a.len())
-                .unwrap_or(0);
-            res.push(format!(
-                "{name}: {w}x{h} @ {r:.2} Hz · escala {s} · {modos} modos"
-            ));
+            res.push(format!("{name}: {w}x{h} @ {r:.2} Hz · {s}×"));
         }
     }
     if res.is_empty()
@@ -297,12 +292,12 @@ fn pantallas() -> Vec<String> {
             if leer(&format!("{}/status", e.path().display())) == "connected" {
                 let modes = leer(&format!("{}/modes", e.path().display()));
                 let first = modes.lines().next().unwrap_or("?");
-                res.push(format!("{name}: {first} (DRM, sin sesión Hyprland)"));
+                res.push(format!("{name}: {first}"));
             }
         }
     }
     if res.is_empty() {
-        res.push("sin pantallas detectadas".to_string());
+        res.push(tr("sin pantallas detectadas"));
     }
     res
 }
@@ -490,38 +485,36 @@ pub fn fase_reconocimiento(ctx: &mut Ctx) {
     let _ = writeln!(informe, "Instalación previa: {aplicado}");
 
     // Resumen corto para la terminal; el detalle completo va al archivo.
-    ctx.say(&format!(
-        "  {} · {} · kernel {}",
-        if portatil { "portátil" } else { "sobremesa" },
-        distro,
-        kernel
+    let tipo = tr(if portatil { "portátil" } else { "sobremesa" });
+    println!("  {tipo} · {distro} · kernel {kernel}");
+    ctx.say(frase!(
+        "  CPU {cpu_modelo} · {nucleos} hilos · RAM {ram_txt}",
+        cpu_modelo,
+        nucleos,
+        ram_txt
     ));
-    ctx.say(&format!(
-        "  CPU {} · {} hilos · RAM {}",
-        cpu_modelo, nucleos, ram_txt
+    println!("  GPU: {}", gpus.join(" · "));
+    ctx.say(frase!(
+        "  Red: wifi={wifi} · bluetooth={bt} · SSD={ssd}",
+        wifi = tr(si(wifi)),
+        bt = tr(si(bt)),
+        ssd = tr(si(ssd))
     ));
-    ctx.say(&format!("  GPU: {}", gpus.join(" · ")));
-    ctx.say(&format!(
-        "  Red: wifi={} · bluetooth={} · SSD={}",
-        if wifi { "sí" } else { "no" },
-        if bt { "sí" } else { "no" },
-        if ssd { "sí" } else { "no" }
+    ctx.say(frase!(
+        "  Pantallas: {monitores}",
+        monitores = monitores.join(" · ")
     ));
-    ctx.say(&format!("  Pantallas: {}", monitores.join(" · ")));
-    ctx.say(&format!("  Batería: {bateria_txt}"));
+    ctx.say(frase!("  Batería: {bateria_txt}", bateria_txt));
 
     let ruta = ctx.home.join(".local/state/dotfiles/detection.txt");
     if ctx.opts.simular {
-        ctx.nota(&format!(
-            "[sim] escribiría el informe en {}",
-            ruta.display()
-        ));
+        println!("  [sim] {}", ruta.display());
     } else {
         if let Some(dir) = ruta.parent() {
             let _ = fs::create_dir_all(dir);
         }
         if fs::write(&ruta, informe).is_ok() {
-            ctx.ok(&format!("informe completo: {}", ruta.display()));
+            ctx.ok(frase!("informe completo: {ruta}", ruta = ruta.display()));
         } else {
             ctx.aviso("no pude escribir el informe de reconocimiento");
         }

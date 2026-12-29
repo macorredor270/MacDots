@@ -131,6 +131,30 @@ actualizar
 comprobar "aplica la copia local" test -f "$caso/instalado"
 comprobar "lo dice" contiene "$caso/salida" "No pude conectar"
 
+echo "en el idioma elegido"
+preparar idioma
+mkdir -p "$dev/scripts" "$dev/i18n" "$HOME/.config/macdots"
+cp "$raiz/scripts/language.sh" "$dev/scripts/"
+cp "$raiz/i18n/install.jsonl" "$dev/i18n/"
+git -C "$dev" add -A
+autor -C "$dev" commit -qm idiomas
+git -C "$equipo" pull -q
+git -C "$equipo" remote set-url origin "$caso/no-existe"
+echo de >"$HOME/.config/macdots/language"
+actualizar
+comprobar "habla el guardado" contiene "$caso/salida" "Keine Verbindung zu GitHub"
+TERM=linux "$equipo/update.sh" --idioma=pl >"$caso/salida" 2>&1
+comprobar "--idioma manda, y la consola va sin letras raras" contiene "$caso/salida" "sie polaczyc z GitHubem"
+TERM=linux "$equipo/update.sh" --idioma=ja >"$caso/salida" 2>&1
+comprobar "en la consola, el japonés va en inglés" contiene "$caso/salida" "Could not connect to GitHub"
+# Las frases de shell con valores, comillas y signos.
+frase() { sh -c '. "$1/scripts/language.sh"; idioma=$2; shift 2; t "$@"' _ "$raiz" "$@"; }
+MACDOTS_FRASES_DIR=$raiz
+export MACDOTS_FRASES_DIR
+comprobar "pone los valores tal cual" test "$(frase en "Aparté tu {0} en {1}" 'a\nb & "c"' /x)" = 'Your a\nb & "c" was moved to /x'
+comprobar "sin traducción, en español" test "$(frase en "no está en la tabla")" = "no está en la tabla"
+rm "$HOME/.config/macdots/language"
+
 echo "lo que el botón no puede hacer sin contraseña"
 preparar boton
 mkdir -p "$equipo/scripts" "$equipo/packages" "$equipo/src" "$caso/bin"

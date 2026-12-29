@@ -5,6 +5,7 @@ use std::path::Path;
 use std::process::Command;
 
 use crate::context::{Ctx, command_ok, falta_reiniciar, which};
+use crate::frase;
 
 pub fn fase_shell(ctx: &mut Ctx) {
     if !ctx.quiere("shell") {
@@ -41,13 +42,13 @@ fn habilitar(ctx: &mut Ctx, unidad: &str) {
         .map(|o| String::from_utf8_lossy(&o.stdout).contains(unidad))
         .unwrap_or(false);
     if !existe {
-        ctx.nota(&format!("{unidad} no existe, lo salto"));
+        ctx.nota(frase!("{unidad} no existe, lo salto", unidad));
         return;
     }
     if command_ok("systemctl", &["is-enabled", unidad]) {
-        ctx.ok(&format!("{unidad} ya habilitado"));
+        ctx.ok(frase!("{unidad} ya habilitado", unidad));
     } else if ctx.run("systemctl", &["enable", unidad], true) {
-        ctx.ok(&format!("{unidad} habilitado"));
+        ctx.ok(frase!("{unidad} habilitado", unidad));
     }
 }
 
@@ -123,7 +124,7 @@ pub fn fase_servicios(ctx: &mut Ctx) {
     if command_ok("systemctl", &["is-enabled", "display-manager.service"]) {
         ctx.ok("ya hay un gestor de inicio de sesión habilitado");
     } else if crate::phases::login::entra_sin_login() {
-        ctx.nota("autologin en tty1: no habilito SDDM");
+        ctx.nota("entras sin pantalla de inicio (autologin en tty1): la dejo así");
     } else {
         habilitar(ctx, "sddm.service");
     }
@@ -209,7 +210,7 @@ fn instalar_etc(ctx: &mut Ctx, rel: &str) -> bool {
     let from = ctx.repo.join("system").join(rel);
     let to = Path::new("/").join(rel);
     if fs::read(&from).ok() == fs::read(&to).ok() {
-        ctx.nota(&format!("ya al día: {}", to.display()));
+        ctx.nota(frase!("ya al día: {to}", to = to.display()));
         return false;
     }
     if ctx.run(
@@ -217,7 +218,7 @@ fn instalar_etc(ctx: &mut Ctx, rel: &str) -> bool {
         &["-Dm", "644", &from.to_string_lossy(), &to.to_string_lossy()],
         true,
     ) {
-        ctx.ok(&format!("instalado: {}", to.display()));
+        ctx.ok(frase!("instalado: {to}", to = to.display()));
         true
     } else {
         false
@@ -238,7 +239,7 @@ pub fn fase_sistema(ctx: &mut Ctx) {
         }
     } else if falta_reiniciar() {
         if instalar_etc(ctx, "etc/sysctl.d/99-macdots-performance.conf") {
-            ctx.nota("el kernel se ha actualizado: el ajuste de red se aplica al reiniciar");
+            ctx.nota("el kernel se ha actualizado: esto se aplica al reiniciar");
         }
     } else {
         ctx.aviso("tu kernel no trae tcp_bbr: salto el ajuste de red");

@@ -1,6 +1,9 @@
 //! Traduce un error (el mensaje propio o la salida de una orden) a su causa y
 //! a los pasos para arreglarlo, y junta los repetidos en un solo informe.
 
+use crate::frase;
+use crate::language::{Frase, tr};
+
 pub struct Diagnostico {
     /// Fragmentos en minúsculas; basta con que aparezca uno.
     pistas: &'static [&'static str],
@@ -324,7 +327,7 @@ pub fn reconocer(texto: &str) -> Option<&'static Diagnostico> {
 struct Problema {
     diag: &'static Diagnostico,
     grave: bool,
-    afectados: Vec<String>,
+    afectados: Vec<Frase>,
 }
 
 #[derive(Default)]
@@ -335,9 +338,9 @@ pub struct Informe {
 impl Informe {
     /// Anota un fallo. `salida` es lo que imprimió la orden y pesa más que
     /// `mensaje`. Devuelve la causa solo la primera vez que aparece.
-    pub fn anotar(&mut self, mensaje: &str, salida: &str, grave: bool) -> Option<&'static str> {
+    pub fn anotar(&mut self, mensaje: &Frase, salida: &str, grave: bool) -> Option<&'static str> {
         let diag = reconocer(salida)
-            .or_else(|| reconocer(mensaje))
+            .or_else(|| reconocer(&mensaje.es))
             .unwrap_or(&DESCONOCIDO);
         if let Some(p) = self
             .problemas
@@ -345,13 +348,13 @@ impl Informe {
             .find(|p| p.diag.causa == diag.causa)
         {
             p.grave |= grave;
-            p.afectados.push(mensaje.to_string());
+            p.afectados.push(mensaje.clone());
             return None;
         }
         self.problemas.push(Problema {
             diag,
             grave,
-            afectados: vec![mensaje.to_string()],
+            afectados: vec![mensaje.clone()],
         });
         Some(diag.causa)
     }
@@ -364,18 +367,28 @@ impl Informe {
         for (i, p) in orden.iter().enumerate() {
             let tipo = if p.grave { "FALLO" } else { "AVISO" };
             out.push(String::new());
-            out.push(format!("{}. [{tipo}] {}", i + 1, p.diag.causa));
-            out.push(format!("   Qué falló: {}", recortar(&p.afectados[0])));
+            out.push(format!("{}. [{}] {}", i + 1, tr(tipo), tr(p.diag.causa)));
+            out.push(frase!("   Qué falló: {que}", que = recortar(&p.afectados[0].vista)).vista);
             if p.afectados.len() > 1 {
-                out.push(format!(
-                    "   ...y {} más por lo mismo",
-                    p.afectados.len() - 1
-                ));
+                out.push(frase!("   ...y {n} más por lo mismo", n = p.afectados.len() - 1).vista);
             }
-            out.push("   Cómo arreglarlo:".to_string());
-            out.extend(p.diag.arreglo.iter().map(|a| format!("     $ {a}")));
+            out.push(tr("   Cómo arreglarlo:"));
+            out.extend(
+                p.diag
+                    .arreglo
+                    .iter()
+                    .map(|a| format!("     $ {}", con_nota(a))),
+            );
         }
         out
+    }
+}
+
+/// La orden se deja igual; se traduce lo que explica detrás del `# `.
+fn con_nota(arreglo: &str) -> String {
+    match arreglo.rsplit_once(" # ") {
+        Some((orden, nota)) => format!("{orden} # {}", tr(nota)),
+        None => arreglo.to_string(),
     }
 }
 
@@ -437,9 +450,15 @@ mod tests {
     #[test]
     fn agrupa_repetidos_y_pone_lo_grave_primero() {
         let mut i = Informe::default();
-        assert!(i.anotar("tema", "gsettings: fail", false).is_some());
-        assert!(i.anotar("a", "Could not resolve host", false).is_some());
-        assert!(i.anotar("b", "Could not resolve host", true).is_none());
+        assert!(i.anotar(&"tema".into(), "gsettings: fail", false).is_some());
+        assert!(
+            i.anotar(&"a".into(), "Could not resolve host", false)
+                .is_some()
+        );
+        assert!(
+            i.anotar(&"b".into(), "Could not resolve host", true)
+                .is_none()
+        );
         let texto = i.lineas().join("\n");
         assert!(texto.contains("1. [FALLO] No hay conexión"));
         assert!(texto.contains("y 1 más"));
@@ -449,7 +468,7 @@ mod tests {
     #[test]
     fn lo_desconocido_tambien_da_pasos() {
         let mut i = Informe::default();
-        i.anotar("algo raro", "", true);
+        i.anotar(&"algo raro".into(), "", true);
         assert!(i.lineas().join("\n").contains("dotfiles-install.log"));
     }
 }

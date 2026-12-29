@@ -108,7 +108,6 @@ libjxl
 librsvg
 webp-pixbuf-loader  # miniaturas .webp
 gdk-pixbuf2
-mpv
 zathura
 zathura-pdf-mupdf
 tesseract-data-eng   # lo pide mupdf; sin elegirlo, pacman pone el afrikáans

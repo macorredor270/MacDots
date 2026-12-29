@@ -10,7 +10,7 @@ use std::{
     process::{Command, ExitCode},
 };
 
-type Result = std::result::Result<(), String>;
+type Result<T = ()> = std::result::Result<T, String>;
 
 const USAGE: &str = "usage: cargo xtask <check|format|i18n|qml>";
 

@@ -17,6 +17,7 @@ use std::time::Duration;
 
 use context::{Ctx, Options, which};
 use hardware::{compat, detect, machine, platform, power};
+use language::{Frase, dice_si, tr};
 use phases::{
     backup, boot, conflicts, kde, links, login, packages, reload, security, stability, system,
     verify,
@@ -457,7 +458,10 @@ fn mostrar_banner(ctx: &mut Ctx) {
 
 fn main() {
     std::panic::set_hook(Box::new(|info| {
-        eprintln!("\n  error interno del instalador: {info}")
+        eprintln!(
+            "\n  {}",
+            frase!("error interno del instalador: {info}", info)
+        )
     }));
     if let Err(e) = run() {
         explicar(&e);
@@ -466,18 +470,31 @@ fn main() {
 }
 
 /// Error que impide seguir: se muestra con su causa y su arreglo.
-fn explicar(error: &str) {
+fn explicar(error: &Frase) {
     let mut informe = diagnosis::Informe::default();
     informe.anotar(error, "", true);
-    eprintln!("\n  El instalador se detuvo");
+    eprintln!("{}", tr("\n  El instalador se detuvo"));
     for linea in informe.lineas() {
         eprintln!("  {linea}");
     }
 }
 
-fn run() -> Result<(), String> {
+/// `--idioma` ya cuenta para el primer mensaje, aunque sea el de un error.
+fn cargar_idioma(args: &[String]) {
+    let pedido = args
+        .iter()
+        .find_map(|a| language::conocido(a.strip_prefix("--idioma=")?));
+    let casa = std::env::var_os("HOME").unwrap_or_default();
+    if let Ok(repo) = context::find_repo() {
+        let idioma = pedido.unwrap_or_else(|| language::elegido(casa.as_ref()));
+        language::cargar(&repo, idioma);
+    }
+}
+
+fn run() -> Result<(), Frase> {
     // Ajustes → Seguridad usa el instalador para poner o quitar cada capa.
     let args: Vec<String> = std::env::args().collect();
+    cargar_idioma(&args);
     if args.get(1).map(String::as_str) == Some("sddm") {
         std::process::exit(login::cli());
     }
@@ -493,7 +510,8 @@ fn run() -> Result<(), String> {
     let opts = Options::parse(std::env::args().skip(1))?;
     let mut ctx = Ctx::new(opts)?;
     if let Some(id) = ctx.opts.idioma.filter(|_| !ctx.opts.simular) {
-        language::guardar(&ctx.home, id).map_err(|e| format!("no pude guardar el idioma: {e}"))?;
+        language::guardar(&ctx.home, id)
+            .map_err(|e| frase!("no pude guardar el idioma: {e}", e))?;
     }
     instalar(&mut ctx)
 }
@@ -509,7 +527,7 @@ fn boot_sin_montar(fstab: &str, mounts: &str) -> bool {
     en(fstab) && !en(mounts)
 }
 
-fn preflight(ctx: &mut Ctx) -> Result<(), String> {
+fn preflight(ctx: &mut Ctx) -> Result<(), Frase> {
     if context::solo_barra() {
         ctx.do_paquetes = false;
         ctx.do_sistema = false;
@@ -523,7 +541,9 @@ fn preflight(ctx: &mut Ctx) -> Result<(), String> {
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
         .unwrap_or_default();
     if uid == "0" {
-        return Err("no lo ejecutes como root: usa tu usuario y deja que pida sudo".to_string());
+        return Err(frase!(
+            "no lo ejecutes como root: usa tu usuario y deja que pida sudo"
+        ));
     }
     if std::env::var_os("SUDO_USER").is_some() {
         ctx.aviso("lo has lanzado con sudo: mejor ejecútalo sin sudo");
@@ -534,18 +554,18 @@ fn preflight(ctx: &mut Ctx) -> Result<(), String> {
         .filter(|p| which(p).is_none())
         .collect();
     if !faltan.is_empty() {
-        ctx.fallo(&format!(
-            "faltan herramientas básicas: {} (instala base-devel, tar y rust)",
-            faltan.join(", ")
+        ctx.fallo(frase!(
+            "faltan herramientas básicas: {faltan} (instala base-devel, tar y rust)",
+            faltan = faltan.join(", ")
         ));
     }
 
     if ctx.es_arch() {
-        ctx.ok(&format!("distro: {}", ctx.pretty_os()));
+        ctx.ok(frase!("distro: {pretty_os}", pretty_os = ctx.pretty_os()));
     } else {
-        ctx.aviso(&format!(
-            "distro no basada en Arch ({}): solo se enlazan las configuraciones",
-            ctx.pretty_os()
+        ctx.aviso(frase!(
+            "distro no basada en Arch ({pretty_os}): solo se enlazan las configuraciones",
+            pretty_os = ctx.pretty_os()
         ));
         ctx.do_paquetes = false;
         ctx.do_sistema = false;
@@ -567,12 +587,12 @@ fn preflight(ctx: &mut Ctx) -> Result<(), String> {
                 .ok()
         });
     match libre {
-        Some(gb) if gb >= 10 => ctx.ok(&format!("espacio libre en /: {gb} GB")),
+        Some(gb) if gb >= 10 => ctx.ok(frase!("espacio libre en /: {gb} GB", gb)),
         Some(gb) if gb < 2 && ctx.do_paquetes && !ctx.opts.simular && ctx.quiere("paquetes") => {
-            ctx.fallo(&format!("solo {gb} GB libres en /: no instalo paquetes"));
+            ctx.fallo(frase!("solo {gb} GB libres en /: no instalo paquetes", gb));
             ctx.do_paquetes = false;
         }
-        Some(gb) => ctx.aviso(&format!("poco espacio libre en /: {gb} GB")),
+        Some(gb) => ctx.aviso(frase!("poco espacio libre en /: {gb} GB", gb)),
         None => ctx.aviso("no pude medir el espacio libre en /"),
     }
 
@@ -608,12 +628,12 @@ fn preflight(ctx: &mut Ctx) -> Result<(), String> {
     }
 
     if !ctx.repo.join("config").is_dir() {
-        return Err(format!(
-            "no encuentro {}",
-            ctx.repo.join("config").display()
+        return Err(frase!(
+            "no encuentro {ruta}",
+            ruta = ctx.repo.join("config").display()
         ));
     }
-    ctx.ok(&format!("repositorio: {}", ctx.repo.display()));
+    ctx.ok(frase!("repositorio: {repo}", repo = ctx.repo.display()));
     let repo_s = ctx.repo.to_string_lossy().to_string();
     if ["/tmp/", "/var/tmp/", "/run/", "/media/", "/mnt/"]
         .iter()
@@ -661,7 +681,7 @@ fn preflight(ctx: &mut Ctx) -> Result<(), String> {
             ctx.do_rendimiento = false;
         }
     } else if ctx.opts.simular {
-        ctx.nota("[sim] sin red ni sudo");
+        ctx.nota("simulación: no se cambia nada");
     }
 
     if ctx.do_paquetes
@@ -681,14 +701,19 @@ fn preflight(ctx: &mut Ctx) -> Result<(), String> {
             ".local/share/applications",
         ] {
             let dir = ctx.home.join(d);
-            fs::create_dir_all(&dir)
-                .map_err(|e| format!("no puedo escribir en tu HOME ({}): {e}", dir.display()))?;
+            fs::create_dir_all(&dir).map_err(|e| {
+                frase!(
+                    "no puedo escribir en tu HOME ({ruta}): {e}",
+                    ruta = dir.display(),
+                    e
+                )
+            })?;
         }
     }
     Ok(())
 }
 
-fn instalar(ctx: &mut Ctx) -> Result<(), String> {
+fn instalar(ctx: &mut Ctx) -> Result<(), Frase> {
     mostrar_banner(ctx);
     preflight(ctx)?;
     migrate::fase_migrar(ctx);
@@ -784,14 +809,18 @@ fn paso(
 ) {
     let avance = avance.filter(|_| progress::REANUDABLES.contains(&nombre));
     if avance.is_some_and(|(_, hechas)| hechas.iter().any(|h| h == nombre)) {
-        ctx.nota(&format!(
-            "«{nombre}» ya quedó hecho antes de cortarse: sigo"
+        ctx.nota(frase!(
+            "«{nombre}» ya quedó hecho antes de cortarse: sigo",
+            nombre
         ));
         return;
     }
     let antes = ctx.counts.fallos;
     if std::panic::catch_unwind(AssertUnwindSafe(|| f(ctx))).is_err() {
-        ctx.fallo(&format!("error interno en «{nombre}»: sigo con lo demás"));
+        ctx.fallo(frase!(
+            "error interno en «{nombre}»: sigo con lo demás",
+            nombre
+        ));
     }
     // Lo que pide reiniciar se repite: así el aviso no se pierde.
     if let Some((archivo, _)) = avance
@@ -803,53 +832,70 @@ fn paso(
 }
 
 fn resumen(ctx: &mut Ctx) {
-    let titulo = if ctx.counts.fallos > 0 {
+    let titulo = tr(if ctx.counts.fallos > 0 {
         "Terminó con fallos — abajo tienes cómo arreglarlos"
     } else if ctx.counts.avisos > 0 {
         "Instalación lista con avisos"
     } else {
         "Todo listo"
-    };
+    });
     let ok = ctx.counts.ok;
     let avisos = ctx.counts.avisos;
     let fallos = ctx.counts.fallos;
-    let secs = ctx.inicio.elapsed().as_secs_f32();
-    let log = ctx.log.display().to_string();
+    let secs = format!("{:.1}", ctx.inicio.elapsed().as_secs_f32());
+    let log = frase!("Registro: {ruta}", ruta = ctx.log.display()).vista;
 
     if ctx.color() && ctx.utf8() {
-        let head_plain = format!("MAC · {titulo} ({secs:.1}s)");
-        let stats_plain = format!("{ok} ok · {avisos} avisos · {fallos} fallos");
-        let log_plain = format!("Registro: {log}");
-        let inner = head_plain
-            .chars()
-            .count()
-            .max(stats_plain.chars().count())
-            .max(log_plain.chars().count())
-            .max(46);
-        let pad_head = " ".repeat(inner - head_plain.chars().count());
-        let pad_stats = " ".repeat(inner - stats_plain.chars().count());
-        let pad_log = " ".repeat(inner - log_plain.chars().count());
+        let head = format!("MAC · {titulo} ({secs}s)");
+        let cuentas = [
+            (114, format!("{ok} ok")),
+            (221, frase!("{avisos} avisos", avisos).vista),
+            (203, frase!("{fallos} fallos", fallos).vista),
+        ];
+        let stats: Vec<&str> = cuentas.iter().map(|(_, t)| t.as_str()).collect();
+        let stats = stats.join(" · ");
+        let ancho = language::ancho;
+        let inner = ancho(&head).max(ancho(&stats)).max(ancho(&log)).max(46);
+        let hueco = |texto: &str| " ".repeat(inner - ancho(texto));
         let bar = "─".repeat(inner + 4);
+        let borde = "\x1b[38;5;239m│\x1b[0m";
+        let pintadas: Vec<String> = cuentas
+            .iter()
+            .map(|(color, texto)| format!("\x1b[38;5;{color}m{texto}\x1b[0m"))
+            .collect();
 
         println!("\n  \x1b[38;5;239m╭{bar}╮\x1b[0m");
         println!(
-            "  \x1b[38;5;239m│\x1b[0m  \x1b[1;38;5;255mMAC\x1b[0m \x1b[38;5;244m·\x1b[0m \x1b[1;38;5;252m{titulo}\x1b[0m \x1b[38;5;242m({secs:.1}s)\x1b[0m{pad_head}  \x1b[38;5;239m│\x1b[0m"
+            "  {borde}  \x1b[1;38;5;255mMAC\x1b[0m \x1b[38;5;244m·\x1b[0m \x1b[1;38;5;252m{titulo}\x1b[0m \x1b[38;5;242m({secs}s)\x1b[0m{}  {borde}",
+            hueco(&head)
         );
         println!(
-            "  \x1b[38;5;239m│\x1b[0m  \x1b[38;5;114m{ok} ok\x1b[0m \x1b[38;5;240m·\x1b[0m \x1b[38;5;221m{avisos} avisos\x1b[0m \x1b[38;5;240m·\x1b[0m \x1b[38;5;203m{fallos} fallos\x1b[0m{pad_stats}  \x1b[38;5;239m│\x1b[0m"
+            "  {borde}  {}{}  {borde}",
+            pintadas.join(" \x1b[38;5;240m·\x1b[0m "),
+            hueco(&stats)
         );
         println!(
-            "  \x1b[38;5;239m│\x1b[0m  \x1b[38;5;243mRegistro: {log}\x1b[0m{pad_log}  \x1b[38;5;239m│\x1b[0m"
+            "  {borde}  \x1b[38;5;243m{log}\x1b[0m{}  {borde}",
+            hueco(&log)
         );
         println!("  \x1b[38;5;239m╰{bar}╯\x1b[0m");
     } else {
-        ctx.say("");
-        ctx.say(&format!("> MAC - {titulo} ({secs:.1}s)"));
-        ctx.say(&format!("  {ok} ok - {avisos} avisos - {fallos} fallos"));
-        ctx.say(&format!("  Registro: {log}"));
+        println!("\n> MAC - {titulo} ({secs}s)");
+        if context::con_interfaz() {
+            // La ventana de actualizar cuenta con estas palabras.
+            println!("  {ok} ok - {avisos} avisos - {fallos} fallos");
+            println!("  Registro: {}", ctx.log.display());
+        } else {
+            println!(
+                "  {ok} ok - {} - {}",
+                frase!("{avisos} avisos", avisos),
+                frase!("{fallos} fallos", fallos)
+            );
+            println!("  {log}");
+        }
     }
     ctx.log_line(&format!(
-        "Resumen: {ok} ok, {avisos} avisos, {fallos} fallos ({secs:.1}s, {titulo})"
+        "{titulo}: {ok} ok, {avisos} avisos, {fallos} fallos ({secs}s)"
     ));
     ctx.mostrar_informe();
     if fallos == 0 {
@@ -890,16 +936,11 @@ fn ofrecer_reinicio(ctx: &mut Ctx) {
     {
         return;
     }
-    print!("\n  ¿Reiniciar ahora? [s/N] ");
+    print!("{}", tr("\n  ¿Reiniciar ahora? [s/N] "));
     let _ = std::io::stdout().flush();
     let mut r = String::new();
-    if std::io::stdin().read_line(&mut r).is_ok()
-        && matches!(
-            r.trim().to_lowercase().as_str(),
-            "s" | "si" | "sí" | "y" | "yes"
-        )
-    {
-        ctx.log_line("reinicio pedido al terminar");
+    if std::io::stdin().read_line(&mut r).is_ok() && dice_si(&r) == Some(true) {
+        ctx.log_line("systemctl reboot");
         let _ = std::process::Command::new("systemctl")
             .arg("reboot")
             .status();

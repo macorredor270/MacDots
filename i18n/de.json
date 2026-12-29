@@ -302,6 +302,7 @@
   "osd.muted": "Stumm",
   "password.accept": "Autorisieren",
   "password.label": "Passwort",
+  "password.locked": "Zu viele Versuche: warte {0} Min.",
   "password.show": "Passwort ein- oder ausblenden",
   "password.title": "Dein Passwort wird benötigt",
   "password.wrong": "Falsches Passwort",

@@ -302,6 +302,7 @@
   "osd.muted": "已静音",
   "password.accept": "授权",
   "password.label": "密码",
+  "password.locked": "尝试次数过多：请等待 {0} 分钟",
   "password.show": "显示或隐藏密码",
   "password.title": "需要您的密码",
   "password.wrong": "密码错误",

@@ -5,6 +5,7 @@ use std::fs;
 use std::path::Path;
 
 use crate::context::{Ctx, orden_sudo};
+use crate::frase;
 use crate::phases::grub;
 use crate::phases::packages::regenerar_initramfs;
 use crate::phases::stability::mb_libres;
@@ -184,7 +185,11 @@ fn replace(ctx: &mut Ctx, path: &str, text: &str) -> bool {
     let dir = ctx.home.join(".local/state/dotfiles");
     let draft = dir.join("loader.conf.new");
     if let Err(error) = fs::create_dir_all(&dir).and_then(|()| fs::write(&draft, text)) {
-        ctx.fallo(&format!("no pude preparar {path}: {error}"));
+        ctx.fallo(frase!(
+            "no pude preparar {ruta}: {e}",
+            ruta = path,
+            e = error
+        ));
         return false;
     }
     let done = ctx.run("cp", &["--", &draft.to_string_lossy(), path], true);
@@ -227,11 +232,11 @@ pub fn limine(ctx: &mut Ctx) {
         read(ctx, &path).map(|data| (path, data))
     });
     let Some((path, data)) = found else {
-        ctx.nota("Limine: no encuentro limine.conf");
+        ctx.nota(frase!("no encuentro {ruta}", ruta = "limine.conf"));
         return;
     };
     let Ok(actual) = String::from_utf8(data) else {
-        ctx.aviso(&format!("{path} no es texto: no lo toco"));
+        ctx.aviso(frase!("{path} no es texto: no lo toco", path));
         return;
     };
     let others: Vec<_> = OTHERS
@@ -257,12 +262,12 @@ pub fn refind(ctx: &mut Ctx) {
         read(ctx, &format!("{dir}/refind.conf")).map(|data| (dir, data))
     });
     let Some((dir, data)) = found else {
-        ctx.nota("rEFInd: no encuentro refind.conf");
+        ctx.nota(frase!("no encuentro {ruta}", ruta = "refind.conf"));
         return;
     };
     let path = format!("{dir}/refind.conf");
     let Ok(actual) = String::from_utf8(data) else {
-        ctx.aviso(&format!("{path} no es texto: no lo toco"));
+        ctx.aviso(frase!("{path} no es texto: no lo toco", path));
         return;
     };
     // The theme file and its folder of images, next to rEFInd.

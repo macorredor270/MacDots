@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::context::{Ctx, command_ok, which};
+use crate::frase;
 
 fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
     let rd = match fs::read_dir(dir) {
@@ -27,7 +28,7 @@ pub fn fase_verificar(ctx: &mut Ctx) {
     }
     ctx.fase("Verificación");
     if ctx.opts.simular {
-        ctx.nota("simulación: no verifico archivos que todavía no se han creado");
+        ctx.nota("simulación: no se cambia nada");
         return;
     }
 
@@ -64,7 +65,10 @@ pub fn fase_verificar(ctx: &mut Ctx) {
     if faltan.is_empty() {
         ctx.ok("todos los programas de la sesión están instalados");
     } else {
-        ctx.pendiente(&format!("faltan programas: {}", faltan.join(" ")));
+        ctx.pendiente(frase!(
+            "faltan programas: {faltan}",
+            faltan = faltan.join(" ")
+        ));
     }
 
     let config = ctx.repo.join("config");
@@ -80,7 +84,7 @@ pub fn fase_verificar(ctx: &mut Ctx) {
         }
         let dst = ctx.home.join(".config").join(rel);
         if !dst.exists() {
-            ctx.fallo(&format!("falta {}", dst.display()));
+            ctx.fallo(frase!("falta {dst}", dst = dst.display()));
             malos += 1;
         }
     }
@@ -99,9 +103,9 @@ pub fn fase_verificar(ctx: &mut Ctx) {
         ("Inter", "Inter"),
     ] {
         if fuentes.to_lowercase().contains(&nombre.to_lowercase()) {
-            ctx.ok(&format!("fuente {etiqueta}"));
+            ctx.ok(frase!("fuente {etiqueta}", etiqueta));
         } else {
-            ctx.aviso(&format!("falta la fuente {etiqueta}"));
+            ctx.aviso(frase!("falta la fuente {etiqueta}", etiqueta));
         }
     }
 
@@ -110,7 +114,10 @@ pub fn fase_verificar(ctx: &mut Ctx) {
     } else if ctx.home.join(".config/hypr/machine.lua").is_file() {
         ctx.ok("machine.lua con las pantallas de este PC");
     } else {
-        ctx.aviso("falta ~/.config/hypr/machine.lua: vuelve a ejecutar el instalador");
+        ctx.aviso(frase!(
+            "falta {ruta}: vuelve a ejecutar el instalador",
+            ruta = "~/.config/hypr/machine.lua"
+        ));
     }
 
     // Nada de otro escritorio debe seguir cruzándose con MacDots.
@@ -118,10 +125,7 @@ pub fn fase_verificar(ctx: &mut Ctx) {
     if cruces.is_empty() {
         ctx.ok("ningún programa de otro escritorio se cruza con MacDots");
     } else {
-        ctx.aviso(&format!(
-            "de otro escritorio: {} (se arregla al reiniciar; si no: mac restaurar o vuelve a instalar)",
-            cruces.join(", ")
-        ));
+        ctx.aviso(frase!("de otro escritorio: {cruces} (se arregla al reiniciar; si no: mac restaurar o vuelve a instalar)", cruces = cruces.join(", ")));
     }
 
     let bin = ctx.home.join(".local/bin/mac");
@@ -136,14 +140,20 @@ pub fn fase_verificar(ctx: &mut Ctx) {
     {
         ctx.ok("herramientas Rust (MAC) instaladas");
     } else {
-        ctx.aviso("falta ~/.local/bin/mac: vuelve a ejecutar el instalador");
+        ctx.aviso(frase!(
+            "falta {ruta}: vuelve a ejecutar el instalador",
+            ruta = "~/.local/bin/mac"
+        ));
     }
 
     if ctx.home.join(".local/bin/macd").is_file() && ctx.repo.join("quickshell/shell.qml").is_file()
     {
         ctx.ok("interfaz (Quickshell) y su demonio (macd) instalados");
     } else {
-        ctx.aviso("falta ~/.local/bin/macd: vuelve a ejecutar el instalador");
+        ctx.aviso(frase!(
+            "falta {ruta}: vuelve a ejecutar el instalador",
+            ruta = "~/.local/bin/macd"
+        ));
     }
 
     if ctx.opts.claude && ctx.repo.join("extras/claude").is_dir() {
@@ -151,7 +161,7 @@ pub fn fase_verificar(ctx: &mut Ctx) {
         let ok_base = claude.join("settings.json").is_file() && claude.join("CLAUDE.md").is_file();
         let ok_dirs = claude.join("skills").is_dir() && claude.join("agents").is_dir();
         if ok_base && ok_dirs {
-            ctx.ok("Claude Code: configuración custom, agentes y skills enlazados");
+            ctx.ok("Claude Code: configuración custom enlazada en ~/.claude");
         } else {
             ctx.aviso("Claude Code: falta enlazar ~/.claude (ejecuta --solo=enlaces)");
         }
@@ -197,9 +207,9 @@ pub fn fase_verificar(ctx: &mut Ctx) {
     if rotos.is_empty() {
         ctx.ok("sin enlaces rotos");
     } else {
-        ctx.aviso(&format!(
-            "{} enlaces rotos (apuntan a otra copia): vuelve a ejecutar el instalador",
-            rotos.len()
+        ctx.aviso(frase!(
+            "{n} enlaces rotos (apuntan a otra copia): vuelve a ejecutar el instalador",
+            n = rotos.len()
         ));
     }
 }

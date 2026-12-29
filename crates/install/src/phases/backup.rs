@@ -17,6 +17,7 @@ use std::process::Command;
 use macdots_proto::system;
 
 use crate::context::{BINARIOS, Ctx, orden_sudo};
+use crate::frase;
 
 /// Dotfiles sueltos de la carpeta personal.
 const SUELTOS: [&str; 22] = [
@@ -116,7 +117,8 @@ const PROPIAS: [&str; 23] = [
 ];
 
 /// Archivos de sistema que el instalador puede escribir o cambiar.
-pub const SISTEMA: [&str; 42] = [
+pub const SISTEMA: [&str; 43] = [
+    "etc/security/faillock.conf",
     "etc/ssh/sshd_config.d",
     "etc/ufw",
     "etc/pacman.d/hooks",
@@ -396,7 +398,7 @@ fn tar(ctx: &mut Ctx, args: &[String], sudo: bool) -> bool {
 /// `true` si la copia del sistema quedó hecha.
 fn copia_sistema(ctx: &mut Ctx) -> bool {
     if !ctx.do_sistema {
-        ctx.nota("sin sudo: no copio los archivos de sistema (/etc, /boot)");
+        ctx.nota("sin sudo: se saltan los pasos de sistema");
         return false;
     }
     let rutas: Vec<String> = SISTEMA
@@ -418,7 +420,10 @@ fn copia_sistema(ctx: &mut Ctx) -> bool {
     args.extend(rutas);
     let usuario = std::env::var("USER").unwrap_or_default();
     if tar(ctx, &args, true) && ctx.run("chown", &[&usuario, &destino_s], true) {
-        ctx.ok(&format!("copia del sistema: {}", destino.display()));
+        ctx.ok(frase!(
+            "copia del sistema: {destino}",
+            destino = destino.display()
+        ));
         true
     } else {
         let _ = ctx.run("rm", &["-f", &destino_s], true);
@@ -461,7 +466,7 @@ fn versiones_de(salida: &str, nombres: &[String]) -> Vec<(String, String)> {
 fn guardar_paquetes(ctx: &mut Ctx, lista: &[String]) -> bool {
     let dir = carpeta_paquetes(&ctx.home, &ctx.stamp);
     if let Err(e) = fs::create_dir_all(&dir) {
-        ctx.aviso(&format!("no pude crear {}: {e}", dir.display()));
+        ctx.aviso(frase!("no pude crear {ruta}: {e}", ruta = dir.display(), e));
         return false;
     }
     let cache: Vec<String> = fs::read_dir("/var/cache/pacman/pkg")
@@ -477,7 +482,7 @@ fn guardar_paquetes(ctx: &mut Ctx, lista: &[String]) -> bool {
             Some(f) => {
                 let origen = Path::new("/var/cache/pacman/pkg").join(&f);
                 if let Err(e) = fs::copy(&origen, dir.join(&f)) {
-                    ctx.aviso(&format!("no pude guardar {f}: {e}"));
+                    ctx.aviso(frase!("no pude guardar {f}: {e}", f, e));
                     return false;
                 }
             }
@@ -513,14 +518,13 @@ fn guardar_paquetes(ctx: &mut Ctx, lista: &[String]) -> bool {
             .map(|p| p.0.as_str())
             .collect();
         if !sin.is_empty() {
-            ctx.aviso(&format!(
-                "{} paquetes ya no están en su versión exacta (se restaurarán con la del repositorio): {}",
-                sin.len(),
-                sin.join(" ")
-            ));
+            ctx.aviso(frase!("{n} paquetes ya no están en su versión exacta (se restaurarán con la del repositorio): {sin}", n = sin.len(), sin = sin.join(" ")));
         }
     }
-    ctx.ok(&format!("paquetes de KDE guardados en {}", dir.display()));
+    ctx.ok(frase!(
+        "paquetes de KDE guardados en {dir}",
+        dir = dir.display()
+    ));
     true
 }
 
@@ -568,18 +572,19 @@ pub fn fase_copia(ctx: &mut Ctx) -> Result<(), String> {
 
     let (mut hay, fuera, grandes) = elegir(&ctx.home, kde);
     for (rel, t) in &fuera {
-        ctx.nota(&format!(
-            "no copio ~/{rel} ({}): MacDots no lo toca",
-            humano(*t)
+        ctx.nota(frase!(
+            "no copio ~/{rel} ({t}): MacDots no lo toca",
+            rel,
+            t = humano(*t)
         ));
     }
     if !grandes.is_empty() {
         let total: u64 = grandes.iter().map(|g| g.1).sum();
-        ctx.aviso(&format!(
-            "con KDE se copia todo: {} carpetas grandes de ~/.config suman {} ({})",
-            grandes.len(),
-            humano(total),
-            grandes
+        ctx.aviso(frase!(
+            "con KDE se copia todo: {n} carpetas grandes de ~/.config suman {total} ({lista})",
+            n = grandes.len(),
+            total = humano(total),
+            lista = grandes
                 .iter()
                 .map(|g| g.0.as_str())
                 .collect::<Vec<_>>()
@@ -587,15 +592,16 @@ pub fn fase_copia(ctx: &mut Ctx) -> Result<(), String> {
         ));
     }
     if ctx.opts.simular {
-        println!("  [sim] copiar {} rutas de tu carpeta personal", hay.len());
+        println!("  [sim] ~ → {}", hay.len());
         return Ok(());
     }
 
     let ficha_rel = format!(".local/state/dotfiles/copia-{}", ctx.stamp);
     match ficha(ctx, &ctx.home.join(&ficha_rel)) {
         Ok(()) => hay.push(ficha_rel),
-        Err(e) => ctx.aviso(&format!(
-            "no pude guardar la lista de paquetes y servicios: {e}"
+        Err(e) => ctx.aviso(frase!(
+            "no pude guardar la lista de paquetes y servicios: {e}",
+            e
         )),
     }
     if hay.is_empty() {
@@ -617,10 +623,10 @@ pub fn fase_copia(ctx: &mut Ctx) -> Result<(), String> {
     args.extend(hay);
     if tar(ctx, &args, false) {
         let peso = fs::metadata(&destino).map(|m| m.len()).unwrap_or(0);
-        ctx.ok(&format!(
-            "copia completa: {} ({})",
-            destino.display(),
-            humano(peso)
+        ctx.ok(frase!(
+            "copia completa: {destino} ({peso})",
+            destino = destino.display(),
+            peso = humano(peso)
         ));
         let sistema_ok = copia_sistema(ctx);
         if kde {

@@ -8,6 +8,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 use crate::context::{Ctx, epoch};
+use crate::frase;
 
 /// Controlador que admite una NVIDIA, según su identificador PCI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -60,17 +61,16 @@ pub fn detectar_hardware(ctx: &mut Ctx) {
     ctx.cpu_amd = cpu.contains("AuthenticAMD");
     ctx.cpu_intel = cpu.contains("GenuineIntel");
     let multilib = crate::context::multilib_activo();
-    ctx.say(&format!(
-        "  hardware: GPU nvidia={} amd={} intel={} hibrida={} · CPU amd={} intel={} · surface={} · vm={} · multilib={}",
-        ctx.gpu_nvidia as u8,
-        ctx.gpu_amd as u8,
-        ctx.gpu_intel as u8,
-        ctx.gpu_hibrida as u8,
-        ctx.cpu_amd as u8,
-        ctx.cpu_intel as u8,
-        ctx.es_surface as u8,
-        ctx.es_vm as u8,
-        multilib as u8
+    ctx.log_line(&format!(
+        "GPU nvidia={} amd={} intel={} hybrid={} · CPU amd={} intel={} · surface={} · vm={} · multilib={multilib}",
+        ctx.gpu_nvidia,
+        ctx.gpu_amd,
+        ctx.gpu_intel,
+        ctx.gpu_hibrida,
+        ctx.cpu_amd,
+        ctx.cpu_intel,
+        ctx.es_surface,
+        ctx.es_vm
     ));
 }
 
@@ -114,9 +114,9 @@ pub fn instalar_pacman(ctx: &mut Ctx, nombres: &[String]) {
     .map(str::to_string)
     .collect();
     if faltan.is_empty() {
-        ctx.ok(&format!(
-            "pacman: los {} paquetes ya están instalados",
-            nombres.len()
+        ctx.ok(frase!(
+            "pacman: los {n} paquetes ya están instalados",
+            n = nombres.len()
         ));
         return;
     }
@@ -128,7 +128,7 @@ pub fn instalar_pacman(ctx: &mut Ctx, nombres: &[String]) {
         .map(str::to_string)
         .collect();
     if disponibles_set.is_empty() && !ctx.opts.simular {
-        ctx.fallo("no pude leer la lista de paquetes de tus repos (pacman -Slq): no instalo nada");
+        ctx.fallo("no pude leer la lista de paquetes de tus repos: no instalo paquetes");
         return;
     }
     let mut disponibles = Vec::new();
@@ -141,29 +141,32 @@ pub fn instalar_pacman(ctx: &mut Ctx, nombres: &[String]) {
         }
     }
     if !noexiste.is_empty() {
-        ctx.pendiente(&format!(
-            "no existen en tus repos (se omiten): {}",
-            noexiste.join(" ")
+        ctx.pendiente(frase!(
+            "no existen en tus repos (se omiten): {noexiste}",
+            noexiste = noexiste.join(" ")
         ));
     }
     if disponibles.is_empty() {
         return;
     }
-    ctx.say(&format!(
-        "  instalando {} paquetes: {}",
-        disponibles.len(),
-        disponibles.join(" ")
+    ctx.say(frase!(
+        "  instalando {n} paquetes: {disponibles}",
+        n = disponibles.len(),
+        disponibles = disponibles.join(" ")
     ));
     let mut args: Vec<&str> = vec!["-S", "--needed", "--noconfirm"];
     args.extend(disponibles.iter().map(String::as_str));
     if ctx.run("pacman", &args, true) {
-        ctx.ok(&format!(
-            "pacman: {} paquetes instalados",
-            disponibles.len()
+        ctx.ok(frase!(
+            "pacman: {n} paquetes instalados",
+            n = disponibles.len()
         ));
     } else {
         if ctx.fallo_sistemico() {
-            ctx.fallo(&format!("no se instalaron {} paquetes", disponibles.len()));
+            ctx.fallo(frase!(
+                "no se instalaron {n} paquetes",
+                n = disponibles.len()
+            ));
             return;
         }
         ctx.aviso("falló la instalación en bloque; pruebo uno a uno");
@@ -173,7 +176,7 @@ pub fn instalar_pacman(ctx: &mut Ctx, nombres: &[String]) {
                 &["-S", "--needed", "--noconfirm", p.as_str()],
                 true,
             ) {
-                ctx.fallo(&format!("no se pudo instalar: {p}"));
+                ctx.fallo(frase!("no se pudo instalar: {p}", p));
             }
         }
     }
@@ -189,7 +192,7 @@ fn asegurar_paru(ctx: &mut Ctx) -> Option<String> {
         return Some("yay".to_string());
     }
     if ctx.opts.simular {
-        ctx.nota("[sim] compilar paru-bin desde el AUR");
+        println!("  [sim] paru-bin (AUR)");
         return Some("paru".to_string());
     }
     ctx.say("  paru no está: lo compilo desde el AUR (paru-bin)");
@@ -270,8 +273,9 @@ fn agregar_nvidia(ctx: &mut Ctx, rama: RamaNvidia, lista: &mut Vec<String>) -> V
         RamaNvidia::Nouveau => {
             ctx.nota("NVIDIA antigua (Kepler o anterior): uso nouveau, su controlador no sirve para Hyprland");
             if let Some(previo) = modulo_nvidia_instalado() {
-                ctx.pendiente(&format!(
-                    "{previo} bloquea nouveau y Hyprland no arranca con él: quítalo y reinicia"
+                ctx.pendiente(frase!(
+                    "{previo} bloquea nouveau y Hyprland no arranca con él: quítalo y reinicia",
+                    previo
                 ));
             }
             lista.extend(["mesa".into(), "vulkan-nouveau".into()]);
@@ -280,8 +284,9 @@ fn agregar_nvidia(ctx: &mut Ctx, rama: RamaNvidia, lista: &mut Vec<String>) -> V
     };
     let multilib = crate::context::multilib_activo();
     if let Some(previo) = modulo_nvidia_instalado() {
-        ctx.ok(&format!(
-            "NVIDIA: {previo} ya trae el módulo; no instalo otro controlador"
+        ctx.ok(frase!(
+            "NVIDIA: {previo} ya trae el módulo; no instalo otro controlador",
+            previo
         ));
         for p in [utils, settings, "libva-nvidia-driver", "egl-wayland"] {
             lista.push(p.into());
@@ -354,15 +359,16 @@ fn configurar_nvidia(ctx: &mut Ctx) {
     let suspension = unidad_sistema("nvidia-suspend.service");
     let conf = "/etc/modprobe.d/macdots-nvidia.conf";
     escribir_root(ctx, conf, &nvidia_modprobe(suspension, fbdev));
-    ctx.ok(&format!(
-        "NVIDIA: modeset=1{}{}",
-        if fbdev { ", fbdev=1" } else { "" },
-        if suspension {
-            ", VRAM preservada en suspensión"
-        } else {
-            ""
-        }
-    ));
+    let extras = [
+        (fbdev, ", fbdev=1"),
+        (suspension, ", NVreg_PreserveVideoMemoryAllocations=1"),
+    ];
+    let extras: String = extras
+        .iter()
+        .filter(|(hay, _)| *hay)
+        .map(|(_, e)| *e)
+        .collect();
+    println!("  NVIDIA: modeset=1{extras}");
 
     if crate::context::which("mkinitcpio").is_some() {
         escribir_root(
@@ -371,29 +377,36 @@ fn configurar_nvidia(ctx: &mut Ctx) {
             nvidia_dropin(),
         );
         if regenerar_initramfs(ctx) {
-            ctx.ok("initramfs regenerado con mkinitcpio (módulos NVIDIA incluidos)");
+            ctx.ok("initramfs regenerado");
         } else {
-            ctx.aviso("no pude regenerar el initramfs; ejecuta sudo mkinitcpio -P");
+            ctx.aviso(frase!(
+                "no pude regenerar el initramfs: ejecuta {orden}",
+                orden = "sudo mkinitcpio -P"
+            ));
             ctx.pendiente_reinicio = true;
         }
     } else if crate::context::which("dracut").is_some() {
         if ctx.run("dracut", &["--regenerate-all", "--force"], true) {
-            ctx.ok("initramfs regenerado con dracut");
+            ctx.ok("initramfs regenerado");
         } else {
-            ctx.aviso(
-                "no pude regenerar el initramfs; ejecuta sudo dracut --regenerate-all --force",
-            );
+            ctx.aviso(frase!(
+                "no pude regenerar el initramfs: ejecuta {orden}",
+                orden = "sudo dracut --regenerate-all --force"
+            ));
             ctx.pendiente_reinicio = true;
         }
     } else if crate::context::which("booster").is_some() {
         if ctx.run("booster", &["build", "--force"], true) {
-            ctx.ok("initramfs regenerado con booster");
+            ctx.ok("initramfs regenerado");
         } else {
-            ctx.aviso("no pude regenerar el initramfs; ejecuta sudo booster build --force");
+            ctx.aviso(frase!(
+                "no pude regenerar el initramfs: ejecuta {orden}",
+                orden = "sudo booster build --force"
+            ));
             ctx.pendiente_reinicio = true;
         }
     } else {
-        ctx.nota("sin mkinitcpio/dracut/booster: no toco el initramfs");
+        ctx.nota("sin mkinitcpio: no toco el initramfs");
     }
     ctx.nota("reinicia para que NVIDIA arranque con modeset");
 }
@@ -446,9 +459,9 @@ pub fn fase_paquetes(ctx: &mut Ctx) {
 
     let mut lista: Vec<String> = leer_lista(&lista_pacman);
     if lista.is_empty() {
-        ctx.fallo(&format!(
-            "lista de paquetes vacía o ilegible: {}",
-            lista_pacman.display()
+        ctx.fallo(frase!(
+            "lista de paquetes vacía o ilegible: {lista_pacman}",
+            lista_pacman = lista_pacman.display()
         ));
         return;
     }
@@ -566,10 +579,13 @@ fn instalar_aur(ctx: &mut Ctx, aur: Vec<String>) {
             let mut args: Vec<&str> = vec!["-S", "--needed", "--noconfirm"];
             args.extend(faltan.iter().map(String::as_str));
             if ctx.run(helper.as_str(), &args, false) {
-                ctx.ok(&format!("AUR: {}", faltan.join(" ")));
+                ctx.ok(frase!("AUR: {faltan}", faltan = faltan.join(" ")));
             } else {
                 if ctx.fallo_sistemico() {
-                    ctx.fallo(&format!("AUR: no se instalaron {}", faltan.join(" ")));
+                    ctx.fallo(frase!(
+                        "AUR: no se instalaron {faltan}",
+                        faltan = faltan.join(" ")
+                    ));
                     return;
                 }
                 ctx.aviso("AUR en bloque falló; uno a uno");
@@ -579,7 +595,7 @@ fn instalar_aur(ctx: &mut Ctx, aur: Vec<String>) {
                         &["-S", "--needed", "--noconfirm", p.as_str()],
                         false,
                     ) {
-                        ctx.fallo(&format!("AUR: {p}"));
+                        ctx.fallo(frase!("AUR: {p}", p));
                     }
                 }
             }
@@ -649,7 +665,7 @@ pub fn escribir_root(ctx: &mut Ctx, path: &str, contenido: &str) {
 
 pub fn escribir_root_modo(ctx: &mut Ctx, path: &str, contenido: &str, modo: &str) {
     if ctx.opts.simular {
-        println!("  [sim] escribir {path}");
+        println!("  [sim] {path}");
         return;
     }
     // En tu propia carpeta y creado en exclusiva: en /tmp otro usuario podría
@@ -666,12 +682,12 @@ pub fn escribir_root_modo(ctx: &mut Ctx, path: &str, contenido: &str, modo: &str
         })
         .and_then(|mut f| f.write_all(contenido.as_bytes()));
     if let Err(e) = escrito {
-        ctx.fallo(&format!("no pude preparar {path}: {e}"));
+        ctx.fallo(frase!("no pude preparar {ruta}: {e}", ruta = path, e));
         return;
     }
     let tmp_s = tmp.to_string_lossy().to_string();
     if ctx.run("install", &["-Dm", modo, tmp_s.as_str(), path], true) {
-        ctx.ok(&format!("instalado: {path}"));
+        ctx.ok(frase!("instalado: {path}", path));
     }
     let _ = fs::remove_file(&tmp);
 }

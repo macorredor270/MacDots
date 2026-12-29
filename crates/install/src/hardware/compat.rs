@@ -8,6 +8,8 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 use crate::context::{Ctx, which};
+use crate::frase;
+use crate::language::tr;
 
 fn leer(ruta: &str) -> String {
     fs::read_to_string(ruta)
@@ -165,22 +167,31 @@ pub fn mostrar(ctx: &mut Ctx) {
         return;
     };
     let Some(e) = v["equipos"].get(0) else {
-        ctx.nota(&format!(
-            "{modelo}: aún nadie lo ha instalado en este modelo"
+        ctx.nota(frase!(
+            "{modelo}: aún nadie lo ha instalado en este modelo",
+            modelo
         ));
         return;
     };
     let total = e["instalaciones"].as_u64().unwrap_or(0);
     let bien = e["sin_fallos"].as_u64().unwrap_or(0);
-    let mut texto = format!("{modelo}: instalaciones: {total}, sin fallos: {bien}");
     let fases: Vec<&str> = e["fases_con_fallos"]
         .as_array()
         .map(|a| a.iter().filter_map(|f| f.as_str()).collect())
         .unwrap_or_default();
+    ctx.nota(frase!(
+        "{modelo}: instalaciones: {total}, sin fallos: {bien}",
+        modelo,
+        total,
+        bien
+    ));
     if !fases.is_empty() {
-        texto.push_str(&format!(" (fallos sobre todo en: {})", fases.join(", ")));
+        let fases: Vec<String> = fases.into_iter().map(tr).collect();
+        ctx.nota(frase!(
+            "fallos sobre todo en: {fases}",
+            fases = fases.join(", ")
+        ));
     }
-    ctx.nota(&texto);
 }
 
 /// Al terminar: el resultado de esta instalación, sin nada que identifique a la persona.
@@ -196,10 +207,7 @@ pub fn enviar(ctx: &mut Ctx) {
         "ok"
     };
     if mandar(ctx, resultado) {
-        ctx.log_line("compatibilidad: resultado enviado (anónimo)");
-        println!(
-            "  Resultado anónimo enviado a la lista de compatibilidad (MACDOTS_SIN_INFORMES=1 lo evita)."
-        );
+        ctx.nota("Resultado anónimo enviado a la lista de compatibilidad (MACDOTS_SIN_INFORMES=1 lo evita).");
     }
 }
 

@@ -88,13 +88,14 @@ fn packages() -> u32 {
     })
 }
 
-/// Parts of the installation that failed and were not repaired, as `part: reason`.
+/// Parts of the installation that failed and were not repaired. The first column is only
+/// for the installer.
 pub fn failures() -> Vec<String> {
     paths::state_dir()
         .and_then(|dir| fs::read_to_string(dir.join("install.tsv")).ok())
         .unwrap_or_default()
         .lines()
         .filter(|line| !line.trim().is_empty())
-        .map(|line| line.replacen('\t', ": ", 1))
+        .map(|line| line.split_once('\t').map_or(line, |(_, text)| text).into())
         .collect()
 }

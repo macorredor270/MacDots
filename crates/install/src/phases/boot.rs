@@ -5,6 +5,7 @@ use std::fs;
 use std::path::Path;
 
 use crate::context::{Ctx, which};
+use crate::frase;
 use crate::phases::packages::{escribir_root, instalar_pacman, regenerar_initramfs};
 use crate::phases::stability::mb_libres;
 use crate::phases::{grub, loaders};
@@ -127,9 +128,7 @@ fn ajustar_grub(ctx: &mut Ctx, animacion: bool) {
     if tema {
         nuevo = grub::gfxmode_legible(&nuevo, grub::alto_del_panel());
         if consola_de_texto(&actual) {
-            ctx.aviso(&format!(
-                "GRUB usa la consola de texto: quita GRUB_TERMINAL…=console de {GRUB_DEFAULT} para ver el tema"
-            ));
+            ctx.aviso(frase!("GRUB usa la consola de texto: quita GRUB_TERMINAL…=console de {GRUB_DEFAULT} para ver el tema", GRUB_DEFAULT));
         }
         nuevo = grub_con_tema(&nuevo);
         cambiado |= grub::preparar_entradas(ctx);
@@ -137,8 +136,9 @@ fn ajustar_grub(ctx: &mut Ctx, animacion: bool) {
     if animacion {
         match grub_con_splash(&nuevo) {
             Some(con) => nuevo = con,
-            None => ctx.aviso(&format!(
-                "no entiendo {GRUB_DEFAULT}: añade «splash» a mano a GRUB_CMDLINE_LINUX_DEFAULT"
+            None => ctx.aviso(frase!(
+                "no entiendo {GRUB_DEFAULT}: añade «splash» a mano a GRUB_CMDLINE_LINUX_DEFAULT",
+                GRUB_DEFAULT
             )),
         }
     }
@@ -181,7 +181,7 @@ fn tema_elegido() -> bool {
 /// Instala la animación de Plymouth. Devuelve `true` si quedó puesta.
 fn preparar_animacion(ctx: &mut Ctx) -> bool {
     if which("mkinitcpio").is_none() {
-        ctx.nota("sin mkinitcpio: no configuro la animación de arranque (no es un error)");
+        ctx.nota("sin mkinitcpio: no toco el initramfs");
         return false;
     }
     // El initramfs crece unos MB; si /boot se llena a medias no arranca.
@@ -242,8 +242,9 @@ pub fn fase_arranque(ctx: &mut Ctx) {
     match grub::gestor_ajeno() {
         Some("Limine") => loaders::limine(ctx),
         Some("rEFInd") => loaders::refind(ctx),
-        Some(gestor) => ctx.nota(&format!(
-            "arrancas con {gestor}, que no admite temas: su menú se queda como está"
+        Some(gestor) => ctx.nota(frase!(
+            "arrancas con {gestor}, que no admite temas: su menú se queda como está",
+            gestor
         )),
         None if Path::new(loaders::SYSLINUX_CONF).is_file()
             && !Path::new("/sys/firmware/efi").exists() =>

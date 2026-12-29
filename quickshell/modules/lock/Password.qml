@@ -225,7 +225,7 @@ Column {
         anchors.horizontalCenter: parent.horizontalCenter
 
         // What it says; when it changes, the new text fades in instead of jumping.
-        readonly property string says: [session.wrong, session.capsLock, session.checking, typing, input.length > 0].join()
+        readonly property string says: [session.wrong, session.locked, session.capsLock, session.checking, typing, input.length > 0].join()
         readonly property LockState session: root.session
         readonly property bool typing: root.typing
 
@@ -255,7 +255,7 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             color: Colors.criticalText
             font.pixelSize: Typography.title
-            text: I18n.tr("password.wrong")
+            text: root.session.locked ? I18n.tr("password.locked", root.session.locked) : I18n.tr("password.wrong")
             visible: root.session.wrong
         }
 

@@ -302,6 +302,7 @@
   "osd.muted": "음소거",
   "password.accept": "승인",
   "password.label": "비밀번호",
+  "password.locked": "시도 횟수가 너무 많습니다: {0}분 기다리세요",
   "password.show": "비밀번호 표시 또는 숨기기",
   "password.title": "비밀번호가 필요합니다",
   "password.wrong": "비밀번호가 틀렸습니다",

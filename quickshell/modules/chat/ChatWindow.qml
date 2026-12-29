@@ -35,7 +35,7 @@ LazyLoader {
 
         heading: locked ? title : Chat.name(conversation)
         preferred: Qt.size(1040, 680)
-        subtitle: locked ? "" : state()
+        subtitle: locked || !Chat.enabled ? "" : state()
         title: I18n.tr("chat.title")
 
         leading: Field {

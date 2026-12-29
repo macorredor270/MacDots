@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::context::{Ctx, command_ok};
+use crate::frase;
 use crate::phases::links::respaldar;
 
 /// (nombre, marca en la carpeta personal).
@@ -148,9 +149,9 @@ pub fn fase_conflictos(ctx: &mut Ctx) {
     if encontrados.is_empty() {
         ctx.ok("no hay otro escritorio instalado encima");
     } else {
-        ctx.ok(&format!(
-            "detectado {}: se aparta lo suyo para que se aplique MacDots entero",
-            encontrados.join(", ")
+        ctx.ok(frase!(
+            "detectado {encontrados}: se aparta lo suyo para que se aplique MacDots entero",
+            encontrados = encontrados.join(", ")
         ));
     }
     let mut hecho: Vec<String> = Vec::new();
@@ -177,8 +178,9 @@ pub fn fase_conflictos(ctx: &mut Ctx) {
         }
     }
     if apartadas > 0 {
-        ctx.ok(&format!(
-            "{apartadas} configuraciones de otro escritorio apartadas (están en la copia)"
+        ctx.ok(frase!(
+            "{apartadas} configuraciones de otro escritorio apartadas (están en la copia)",
+            apartadas
         ));
     }
 
@@ -205,9 +207,9 @@ pub fn fase_conflictos(ctx: &mut Ctx) {
         }
     }
     if !parados.is_empty() {
-        ctx.ok(&format!(
-            "servicios de otro escritorio parados: {}",
-            parados.join(", ")
+        ctx.ok(frase!(
+            "servicios de otro escritorio parados: {parados}",
+            parados = parados.join(", ")
         ));
     }
 
@@ -223,7 +225,7 @@ pub fn fase_conflictos(ctx: &mut Ctx) {
                 continue;
             }
             if (p.exists() && !respaldar(ctx, &p)) || fs::write(&p, contenido).is_err() {
-                ctx.aviso(&format!("no pude anular {nombre}"));
+                ctx.aviso(frase!("no pude anular {nombre}", nombre));
                 continue;
             }
             ctx.apuntar(&p);
@@ -252,7 +254,10 @@ pub fn fase_conflictos(ctx: &mut Ctx) {
             }
         }
         if !cerrados.is_empty() {
-            ctx.ok(&format!("cerrados en esta sesión: {}", cerrados.join(", ")));
+            ctx.ok(frase!(
+                "cerrados en esta sesión: {cerrados}",
+                cerrados = cerrados.join(", ")
+            ));
             hecho.push(format!("cerrados {}", cerrados.join(" ")));
         }
     }

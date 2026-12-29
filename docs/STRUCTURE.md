@@ -78,7 +78,7 @@ MacDots/
 │   ├── assets/icons/              SVG de la interfaz
 │   └── tests/                     tst_*.qml con qmltestrunner
 │
-├── i18n/                          un JSON por idioma (12) y grub.jsonl
+├── i18n/                          un JSON por idioma (12); grub.jsonl e install.jsonl, una frase por línea en los 12
 │
 ├── config/                        → ~/.config       (ruta fija)
 │   ├── hypr/                      Lua: hyprland.lua carga un archivo por tema

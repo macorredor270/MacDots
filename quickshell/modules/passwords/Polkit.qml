@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.Polkit
 import qs.services
+import qs.utils
 
 // Asks for the password when an application needs administrator rights.
 Scope {
@@ -15,8 +16,10 @@ Scope {
         PasswordDialog {
             readonly property AuthFlow flow: agent.flow
 
+            readonly property int locked: Units.minutesLocked(flow?.supplementaryMessage ?? "")
+
             busy: !(flow?.isResponseRequired ?? false)
-            error: flow?.failed ? I18n.tr("password.wrong") : flow?.supplementaryIsError ? flow.supplementaryMessage : ""
+            error: locked ? I18n.tr("password.locked", locked) : flow?.failed ? I18n.tr("password.wrong") : flow?.supplementaryIsError ? flow.supplementaryMessage : ""
             message: flow?.message ?? ""
             secret: !(flow?.responseVisible ?? false)
 

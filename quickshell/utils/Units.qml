@@ -44,6 +44,11 @@ QtObject {
         return `${(bytes / Math.pow(1024, unit)).toFixed(unit > 2 ? 1 : 0)} ${units[unit]}`;
     }
 
+    // What PAM says when it locks the account, in any language: "(2 minutes left to unlock)".
+    function minutesLocked(message: string): int {
+        return Number(message.match(/^\s*[(（]\D*(\d+)\D*[)）]\s*$/)?.[1] ?? 0);
+    }
+
     // The program a startup command is about: `sh -c '…; exec x'` runs x, `wl-paste --watch x` feeds x.
     function program(command: string): string {
         const found = command.match(/--watch (\S+)/) ?? command.match(/^sh -c .*\bexec (\S+)/) ?? command.match(/^(\S+)/);

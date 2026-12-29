@@ -10,6 +10,7 @@ use std::path::Path;
 use std::process::Command;
 
 use crate::context::{Ctx, command_ok, which};
+use crate::frase;
 use crate::phases::conflicts::registro;
 use crate::phases::links::respaldar;
 use crate::phases::packages::{escribir_root, leer_lista};
@@ -266,7 +267,7 @@ fn sesion_por_defecto(ctx: &mut Ctx) {
             .and_then(|t| autologin_a_hyprland(&t))
         {
             escribir_root(ctx, &a, &nuevo);
-            ctx.ok(&format!("autologin de {a}: de Plasma a Hyprland"));
+            ctx.ok(frase!("autologin de {a}: de Plasma a Hyprland", a));
         }
     }
 }
@@ -295,7 +296,7 @@ fn quitar(ctx: &mut Ctx, lista: &[String]) {
     let mut a = vec!["-Rn", "--noconfirm"];
     a.extend(lista.iter().map(String::as_str));
     if ctx.run("pacman", &a, true) {
-        ctx.ok(&format!("{} paquetes de KDE quitados", lista.len()));
+        ctx.ok(frase!("{n} paquetes de KDE quitados", n = lista.len()));
         return;
     }
     // Alguno lo necesita otro: se quitan de uno en uno los que se puedan.
@@ -305,9 +306,10 @@ fn quitar(ctx: &mut Ctx, lista: &[String]) {
             quitados += 1;
         }
     }
-    ctx.aviso(&format!(
-        "quité {quitados} de {} paquetes de KDE (el resto lo necesita otro paquete)",
-        lista.len()
+    ctx.aviso(frase!(
+        "quité {quitados} de {n} paquetes de KDE (el resto lo necesita otro paquete)",
+        quitados,
+        n = lista.len()
     ));
 }
 
@@ -318,7 +320,7 @@ pub fn fase_kde(ctx: &mut Ctx) {
     ctx.fase("Sustituir KDE Plasma");
     // Sin copia completa no se toca nada de KDE: ni sesión, ni servicios, ni paquetes.
     if !ctx.opts.simular && !ctx.kde_copia_ok {
-        ctx.aviso("la copia de seguridad no se completó: dejo KDE tal cual (nada se ha tocado)");
+        ctx.aviso("la copia de seguridad no se completó: no toco KDE");
         return;
     }
     ctx.ok("detectado KDE Plasma: se sustituye por Hyprland (todo queda en la copia)");
@@ -340,7 +342,10 @@ pub fn fase_kde(ctx: &mut Ctx) {
         }
     }
     if apartados > 0 {
-        ctx.ok(&format!("{apartados} inicios automáticos de KDE apartados"));
+        ctx.ok(frase!(
+            "{apartados} inicios automáticos de KDE apartados",
+            apartados
+        ));
     }
 
     // 2. Servicios de usuario de Plasma.
@@ -381,7 +386,7 @@ pub fn fase_kde(ctx: &mut Ctx) {
     if ctx.do_sistema {
         sesion_por_defecto(ctx);
     } else {
-        ctx.nota("sin sudo: no cambio la sesión por defecto de SDDM");
+        ctx.nota("sin sudo: se saltan los pasos de sistema");
     }
 
     // 4. Paquetes.
@@ -415,18 +420,17 @@ fn paquetes(ctx: &mut Ctx) {
         ctx.ok("no hay paquetes de KDE que quitar");
         return;
     }
-    println!(
-        "  paquetes de KDE a quitar ({}): {}",
-        lista.len(),
-        lista.join(" ")
-    );
-    ctx.log_line(&format!("kde: quitar {}", lista.join(" ")));
+    ctx.nota(frase!(
+        "paquetes de KDE a quitar ({n}): {lista}",
+        n = lista.len(),
+        lista = lista.join(" ")
+    ));
     if !ctx.do_sistema {
-        ctx.aviso("sin sudo: no quito los paquetes de KDE");
+        ctx.aviso("sin sudo: se saltan los pasos de sistema");
         return;
     }
     if !ctx.opts.simular && !ctx.kde_copia_ok {
-        ctx.aviso("la copia de seguridad no se completó: no quito KDE (nada se ha tocado)");
+        ctx.aviso("la copia de seguridad no se completó: no toco KDE");
         return;
     }
     // Sin Hyprland instalado no se deja el equipo sin escritorio.
@@ -442,7 +446,7 @@ fn paquetes(ctx: &mut Ctx) {
         return;
     }
     if !instantanea(ctx) {
-        ctx.aviso("no pude crear la instantánea previa: no quito KDE (nada se ha tocado)");
+        ctx.aviso("no pude crear la instantánea previa: no toco KDE");
         return;
     }
     quitar(ctx, &lista);

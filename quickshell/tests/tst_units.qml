@@ -13,6 +13,13 @@ TestCase {
         compare(Units.speed(1.5 * 1073741824), "1.5 GB/s");
     }
 
+    function test_minutes_locked(): void {
+        compare(Units.minutesLocked("(2 minutes left to unlock)"), 2);
+        compare(Units.minutesLocked("(quedan 10 minutos para desbloquear)"), 10);
+        compare(Units.minutesLocked("The account is locked due to 5 failed logins."), 0);
+        compare(Units.minutesLocked("Password: "), 0);
+    }
+
     function test_size(): void {
         compare(Units.size(0), "0 B");
         compare(Units.size(1023), "1023 B");

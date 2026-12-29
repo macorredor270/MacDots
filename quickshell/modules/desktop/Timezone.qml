@@ -27,8 +27,14 @@ Scope {
         interval: 20000
         running: true
 
-        onTriggered: Macd.send("sync_timezone", {
-            manual: false
-        })
+        // It may ask for the password, and not in the middle of the first start.
+        onTriggered: {
+            if (["setup", "photo", "tour"].includes(Windows.current))
+                restart();
+            else
+                Macd.send("sync_timezone", {
+                    manual: false
+                });
+        }
     }
 }

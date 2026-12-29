@@ -38,7 +38,7 @@ pub fn fase_recarga(ctx: &mut Ctx) {
         return;
     }
     if ctx.opts.simular {
-        ctx.nota("[sim] relanzaría la barra");
+        println!("  [sim] mac shell restart");
         return;
     }
     cerrar_anterior();

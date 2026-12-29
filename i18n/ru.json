@@ -302,6 +302,7 @@
   "osd.muted": "Без звука",
   "password.accept": "Разрешить",
   "password.label": "Пароль",
+  "password.locked": "Слишком много попыток: подождите {0} мин",
   "password.show": "Показать или скрыть пароль",
   "password.title": "Требуется ваш пароль",
   "password.wrong": "Неверный пароль",

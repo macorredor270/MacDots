@@ -8,6 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::context::{Ctx, Options, command_ok, falta_reiniciar, which};
+use crate::frase;
 use crate::phases::packages::{escribir_root, instalar_pacman, regenerar_initramfs};
 
 pub const CAPAS: [&str; 5] = ["cortafuegos", "ssh", "nucleo", "llavero", "mitigaciones"];
@@ -263,7 +264,7 @@ fn cortafuegos(ctx: &mut Ctx, activar: bool) -> bool {
             true,
         ) && ctx.run("systemctl", &["enable", "ufw"], true);
         if ok {
-            ctx.nota("el kernel se ha actualizado: el cortafuegos se enciende al reiniciar");
+            ctx.nota("el kernel se ha actualizado: esto se aplica al reiniciar");
         }
         return ok;
     }
@@ -361,11 +362,11 @@ fn ssh(ctx: &mut Ctx, activar: bool) -> bool {
             let _ = ctx.run("systemctl", &["enable", "--now", "sshguard"], true);
         }
     }
-    ctx.ok(if claves {
-        "SSH endurecido: sin root, 3 intentos y solo con clave"
+    if claves {
+        ctx.ok("SSH endurecido: sin root, 3 intentos y solo con clave");
     } else {
-        "SSH endurecido: sin root y 3 intentos (añade una clave para quitar la contraseña)"
-    });
+        ctx.ok("SSH endurecido: sin root y 3 intentos (añade una clave para quitar la contraseña)");
+    }
     true
 }
 
@@ -516,6 +517,33 @@ pub fn estado(home: &Path, capa: &str) -> Option<bool> {
     }
 }
 
+const FAILLOCK: &str = "/etc/security/faillock.conf";
+
+/// De fábrica, tres despistes cierran la cuenta diez minutos, también con la contraseña
+/// buena. Quien ya puso sus valores se queda con ellos.
+fn con_margen(conf: &str) -> Option<String> {
+    let puesto = conf
+        .lines()
+        .filter_map(|l| l.split(['=', '#']).next())
+        .any(|clave| matches!(clave.trim(), "deny" | "unlock_time"));
+    (!puesto).then(|| {
+        format!(
+            "{}\n\n# MacDots: cinco intentos y dos minutos de espera.\ndeny = 5\nunlock_time = 120\n",
+            conf.trim_end()
+        )
+    })
+}
+
+fn margen_de_contrasena(ctx: &mut Ctx) {
+    let Ok(conf) = fs::read_to_string(FAILLOCK) else {
+        return;
+    };
+    if let Some(nuevo) = con_margen(&conf) {
+        escribir_root(ctx, FAILLOCK, &nuevo);
+        ctx.ok("contraseña equivocada: 5 intentos y 2 minutos de espera");
+    }
+}
+
 pub fn fase_seguridad(ctx: &mut Ctx) {
     if !ctx.quiere("seguridad") {
         return;
@@ -525,11 +553,13 @@ pub fn fase_seguridad(ctx: &mut Ctx) {
         ctx.nota("sin sudo: la seguridad se configura en Ajustes → Seguridad");
         return;
     }
+    margen_de_contrasena(ctx);
     for capa in CAPAS {
         let on = elegido(&ctx.home, capa);
         if !aplicar(ctx, capa, on) {
-            ctx.aviso(&format!(
-                "{capa}: no se pudo dejar como elegiste; se puede repetir en Ajustes → Seguridad"
+            ctx.aviso(frase!(
+                "{capa}: no se pudo dejar como elegiste; se puede repetir en Ajustes → Seguridad",
+                capa
             ));
         }
     }
@@ -581,7 +611,9 @@ pub fn cli(args: &[String]) -> i32 {
             i32::from(!ok)
         }
         Some(otra) => {
-            eprintln!("orden desconocida: {otra} (estado | activar CAPA | desactivar CAPA)");
+            eprintln!(
+                "macdots-install seguridad: {otra} (estado | activar CAPA | desactivar CAPA)"
+            );
             2
         }
     }
@@ -590,6 +622,15 @@ pub fn cli(args: &[String]) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn el_margen_respeta_lo_que_haya_puesto_el_dueno() {
+        let nuevo = con_margen("# deny = 3\n# unlock_time = 600\n").unwrap();
+        assert!(nuevo.starts_with("# deny = 3\n"));
+        assert!(nuevo.contains("\ndeny = 5\nunlock_time = 120\n"));
+        assert_eq!(con_margen(&nuevo), None);
+        assert_eq!(con_margen("deny = 0\n"), None);
+    }
 
     #[test]
     fn lee_claves_sysctl() {

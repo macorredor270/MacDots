@@ -8,6 +8,7 @@ use std::fs;
 use std::path::Path;
 
 use crate::context::Ctx;
+use crate::frase;
 
 fn driver() -> Option<String> {
     let rd = fs::read_dir("/sys/class/net").ok()?;
@@ -37,12 +38,13 @@ pub fn opciones(driver: &str) -> Option<String> {
 
 pub fn configurar(ctx: &mut Ctx) {
     let Some(drv) = driver() else {
-        ctx.nota("wifi: no encuentro el driver, no escribo modprobe");
+        ctx.nota("wifi: no encuentro el driver");
         return;
     };
     let Some(opciones) = opciones(&drv) else {
-        ctx.nota(&format!(
-            "wifi {drv}: no hay opciones extra seguras, no escribo modprobe"
+        ctx.nota(frase!(
+            "wifi {drv}: no hay opciones extra seguras, no escribo modprobe",
+            drv
         ));
         return;
     };
@@ -54,7 +56,7 @@ pub fn configurar(ctx: &mut Ctx) {
     );
 
     if ctx.opts.simular {
-        println!("  [sim] escribiría /etc/modprobe.d/macdots-wifi.conf para {drv}");
+        println!("  [sim] /etc/modprobe.d/macdots-wifi.conf ({drv})");
         return;
     }
 
@@ -63,7 +65,7 @@ pub fn configurar(ctx: &mut Ctx) {
         let _ = ctx.run("rm", &["-f", "/etc/modprobe.d/mt7925e.conf"], true);
         ctx.nota("quito el archivo viejo específico mt7925e.conf");
     }
-    ctx.ok(&format!("opciones de wifi para {drv}"));
+    ctx.ok(frase!("opciones de wifi para {drv}", drv));
 }
 
 #[cfg(test)]

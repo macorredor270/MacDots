@@ -10,6 +10,8 @@ use macdots_proto::message::{Event, Request};
 use serde_json::Value;
 
 use crate::context::{Ctx, command_ok, copiar_con_permisos};
+use crate::frase;
+use crate::language::{dice_si, tr};
 
 struct Modo {
     w: u64,
@@ -150,10 +152,11 @@ fn preguntar(texto: &str) -> String {
 
 fn elegir(p: &Pantalla) -> Option<(String, String)> {
     println!();
-    println!("  Pantalla {}", p.name);
+    println!("{}", frase!("  Pantalla {nombre}", nombre = p.name));
     if let Some(a) = &p.actual {
         println!(
-            "  Actual: {}x{} @ {} Hz · escala {}",
+            "{} {}x{} @ {} Hz · {}×",
+            tr("  Actual:"),
             a.w,
             a.h,
             num(a.r),
@@ -161,7 +164,10 @@ fn elegir(p: &Pantalla) -> Option<(String, String)> {
         );
     }
     if p.modos.is_empty() {
-        println!("  No hay lista de modos: se usará el modo preferido.");
+        println!(
+            "{}",
+            tr("  No hay lista de modos: se usará el modo preferido.")
+        );
         return Some(("preferred".to_string(), num(p.scale)));
     }
 
@@ -191,7 +197,7 @@ fn elegir(p: &Pantalla) -> Option<(String, String)> {
     resoluciones.extend(otras);
 
     println!();
-    println!("  Elige resolución (las comunes primero):");
+    println!("{}", tr("  Elige resolución (las comunes primero):"));
     for (i, (w, h)) in resoluciones.iter().enumerate() {
         let marca = if p
             .actual
@@ -199,14 +205,14 @@ fn elegir(p: &Pantalla) -> Option<(String, String)> {
             .map(|a| a.w == *w && a.h == *h)
             .unwrap_or(false)
         {
-            "  ← actual"
+            "  ←"
         } else {
             ""
         };
         println!("   {}) {w}x{h}{marca}", i + 1);
     }
     let custom = resoluciones.len() + 1;
-    println!("   {custom}) escribir otra (ejemplo: 1680x1050)");
+    println!("   {custom}) {} (1680x1050)", tr("escribir otra"));
 
     let defecto = p
         .actual
@@ -218,7 +224,7 @@ fn elegir(p: &Pantalla) -> Option<(String, String)> {
                 .map(|i| i + 1)
         })
         .unwrap_or(1);
-    let resp = preguntar(&format!("\n  Número [Enter = {defecto}]: "));
+    let resp = preguntar(&frase!("\n  Número [Enter = {defecto}]: ", defecto).vista);
     let idx = if resp.is_empty() {
         defecto
     } else {
@@ -228,16 +234,16 @@ fn elegir(p: &Pantalla) -> Option<(String, String)> {
     let (w, h) = if idx >= 1 && idx <= resoluciones.len() {
         resoluciones[idx - 1]
     } else if idx == custom {
-        let r = preguntar("  Resolución (ej. 1680x1050): ");
+        let r = preguntar("  1680x1050: ");
         let Some((w, h)) = r.split_once('x') else {
-            println!("  No entiendo «{r}»: uso la mejor.");
+            println!("{}", tr("  Resolución no válida: uso la mejor."));
             let b = mejor(p)?;
             return Some((b.raw.clone(), num(p.scale)));
         };
         match (w.trim().parse::<u64>(), h.trim().parse::<u64>()) {
             (Ok(w), Ok(h)) if w > 0 && h > 0 => (w, h),
             _ => {
-                println!("  Resolución no válida: uso la mejor.");
+                println!("{}", tr("  Resolución no válida: uso la mejor."));
                 let b = mejor(p)?;
                 return Some((b.raw.clone(), num(p.scale)));
             }
@@ -258,18 +264,18 @@ fn elegir(p: &Pantalla) -> Option<(String, String)> {
         .unwrap_or(60.0);
 
     println!();
-    println!("  Resolución {w}x{h} · elige frecuencia:");
+    println!("  {w}x{h} · {}", tr("elige frecuencia:"));
     for (i, m) in ratas.iter().enumerate() {
         let marca = if (m.r - def_r).abs() < 0.01 {
-            "  ← actual/recomendado"
+            "  ←"
         } else {
             ""
         };
         println!("   {}) {} Hz{marca}", i + 1, num(m.r));
     }
     let custom_r = ratas.len() + 1;
-    println!("   {custom_r}) escribir otra (ejemplo: 120)");
-    let resp = preguntar(&format!("\n  Número [Enter = {}]: ", num(def_r)));
+    println!("   {custom_r}) {} (120)", tr("escribir otra"));
+    let resp = preguntar(&frase!("\n  Número [Enter = {defecto}]: ", defecto = num(def_r)).vista);
     let idx = if resp.is_empty() {
         0
     } else {
@@ -279,11 +285,17 @@ fn elegir(p: &Pantalla) -> Option<(String, String)> {
     let mut modo = if idx >= 1 && idx <= ratas.len() {
         format!("{w}x{h}@{}", num(ratas[idx - 1].r))
     } else if idx == custom_r {
-        let r = preguntar("  Hz (ej. 120): ");
+        let r = preguntar("  Hz: ");
         match r.parse::<f64>() {
             Ok(r) if r > 0.0 => {
                 if !ratas.iter().any(|m| (m.r - r).abs() < 0.01) {
-                    println!("  Aviso: {r} Hz no está en la lista de la pantalla; puede fallar.");
+                    println!(
+                        "{}",
+                        frase!(
+                            "  {r} Hz no está en la lista de la pantalla; puede fallar.",
+                            r
+                        )
+                    );
                 }
                 format!("{w}x{h}@{}", num(r))
             }
@@ -300,10 +312,13 @@ fn elegir(p: &Pantalla) -> Option<(String, String)> {
     }
 
     println!();
-    let escala = preguntar(&format!(
-        "  Escala [1 normal · 1.25 · 1.5 · 2] (Enter = {}): ",
-        num(p.scale)
-    ));
+    let escala = preguntar(
+        &frase!(
+            "  Escala [1 · 1.25 · 1.5 · 2] (Enter = {escala}): ",
+            escala = num(p.scale)
+        )
+        .vista,
+    );
     let escala = match escala.parse::<f64>() {
         Ok(e) if (0.5..=4.0).contains(&e) => num(e),
         _ => num(p.scale),
@@ -353,7 +368,7 @@ fn escribir_equipo(ctx: &mut Ctx, elecciones: &[Eleccion]) {
         );
     }
     if ctx.opts.simular {
-        println!("  [sim] escribiría {} y {}", lua.display(), conf.display());
+        println!("  [sim] {} {}", lua.display(), conf.display());
         return;
     }
     let mut escrito = true;
@@ -377,14 +392,14 @@ pub fn fase_perfil(ctx: &mut Ctx) {
         return;
     }
     if ctx.perfil_guardado && !ctx.opts.pantallas {
-        ctx.nota(&format!(
-            "equipo: {} (se guarda en {})",
-            if ctx.es_portatil {
+        ctx.nota(frase!(
+            "equipo: {tipo} (se guarda en {perfil})",
+            tipo = tr(if ctx.es_portatil {
                 "portátil"
             } else {
                 "sobremesa"
-            },
-            ctx.perfil.display()
+            }),
+            perfil = ctx.perfil.display()
         ));
         return;
     }
@@ -392,23 +407,21 @@ pub fn fase_perfil(ctx: &mut Ctx) {
     let auto = crate::context::tiene_bateria();
     if io::stdin().is_terminal() && !ctx.opts.simular && !ctx.opts.si {
         ctx.fase("Tipo de equipo");
-        let recomendado = if auto { "s" } else { "n" };
-        println!("  Esto ajusta el perfil energético (portátil o escritorio).");
-        let resp = preguntar(&format!(
-            "  ¿Es un portátil? [s/N] (Enter = {recomendado}): "
-        ));
-        ctx.es_portatil = match resp.to_lowercase().as_str() {
-            "" => auto,
-            "s" | "si" | "sí" => true,
-            "n" | "no" => false,
-            _ => auto,
-        };
+        println!("{}", tr("  Esto ajusta el ahorro de energía."));
+        let resp = preguntar(
+            &frase!(
+                "  ¿Es un portátil? (Enter = {recomendado}): ",
+                recomendado = tr(if auto { "sí" } else { "no" })
+            )
+            .vista,
+        );
+        ctx.es_portatil = dice_si(&resp).unwrap_or(auto);
     } else {
         ctx.es_portatil = auto;
         if ctx.opts.simular {
             println!(
-                "  [sim] perfil: {}",
-                if auto { "portátil" } else { "sobremesa" }
+                "  [sim] {}",
+                tr(if auto { "portátil" } else { "sobremesa" })
             );
         }
     }
@@ -426,13 +439,13 @@ pub fn fase_perfil(ctx: &mut Ctx) {
     };
     if fs::write(&ctx.perfil, texto).is_ok() {
         ctx.perfil_guardado = true;
-        ctx.ok(&format!(
-            "equipo guardado como {}",
-            if ctx.es_portatil {
-                "portátil (batería visible)"
+        ctx.ok(frase!(
+            "equipo guardado como {tipo}",
+            tipo = tr(if ctx.es_portatil {
+                "portátil"
             } else {
-                "sobremesa (sin batería)"
-            }
+                "sobremesa"
+            })
         ));
     } else {
         ctx.aviso("no pude guardar el tipo de equipo");
@@ -462,7 +475,7 @@ fn fondo_inicial(ctx: &mut Ctx) {
         .and_then(|()| fs::write(cache.join("fondo_current"), &ruta));
     match escrito {
         Ok(()) => ctx.ok("fondo de pantalla inicial: el logo de cristal"),
-        Err(e) => ctx.aviso(&format!("no pude poner el fondo inicial: {e}")),
+        Err(e) => ctx.aviso(frase!("no pude poner el fondo inicial: {e}", e)),
     }
 }
 
@@ -519,7 +532,7 @@ pub fn fase_equipo(ctx: &mut Ctx) {
                         };
                         (b, esc)
                     };
-                    println!("  {} → {} · escala {}", p.name, modo, escala);
+                    println!("  {} → {} · {}×", p.name, modo, escala);
                     elecciones.push(Eleccion {
                         name: p.name.clone(),
                         modo,
@@ -582,12 +595,9 @@ pub fn fase_equipo(ctx: &mut Ctx) {
         if nuevas > 0 {
             let dir_s = dst_dir.to_string_lossy().to_string();
             ctx.run("fc-cache", &["-f", &dir_s], false);
-            ctx.ok(&format!(
-                "fuentes propias instaladas en {}",
-                dst_dir.display()
-            ));
+            ctx.ok("fuentes instaladas");
         } else {
-            ctx.ok("fuentes propias ya instaladas");
+            ctx.ok("fuentes instaladas");
         }
     }
 
@@ -626,12 +636,12 @@ fn activar_eq(ctx: &mut Ctx) {
         return;
     }
     if ctx.opts.simular {
-        ctx.nota("[sim] activaría el ecualizador MAC EQ");
+        println!("  [sim] MAC EQ");
         return;
     }
     match pedir_eq(&ctx.home.join(".local/bin/macd")) {
         Ok(()) => ctx.ok("ecualizador MAC EQ activo"),
-        Err(e) => ctx.aviso(&format!("no pude activar el ecualizador: {e}")),
+        Err(e) => ctx.aviso(frase!("no pude activar el ecualizador: {e}", e)),
     }
 }
 
@@ -655,6 +665,6 @@ fn pedir_eq(macd: &Path) -> Result<(), String> {
     match serde_json::from_str(respuesta.lines().next().unwrap_or_default()) {
         Ok(Event::Equalizer { on: true, .. }) => Ok(()),
         Ok(Event::Error { message }) => Err(message),
-        _ => Err("macd no contestó".into()),
+        _ => Err(tr("macd no contestó")),
     }
 }

@@ -302,6 +302,7 @@
   "osd.muted": "Wyciszono",
   "password.accept": "Autoryzuj",
   "password.label": "Hasło",
+  "password.locked": "Za dużo prób: poczekaj {0} min",
   "password.show": "Pokaż lub ukryj hasło",
   "password.title": "Wymagane jest Twoje hasło",
   "password.wrong": "Błędne hasło",

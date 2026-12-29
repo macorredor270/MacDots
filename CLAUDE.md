@@ -47,6 +47,8 @@ Package names: `macd`, `mac`, `macdots-install`, `macdots-server`, `macdots-prot
   `mac app NAME [page]` opens it or changes its page. The folders next to it are symlinks.
   The chat is the exception: a window of the bar's process, which receives the messages.
 - The lock screen (`quickshell/lock.qml`) is a separate process, so it survives the bar closing.
+- Text of the installer: `frase!("…{gap}…", gap = value)` or `tr("…")` in Rust, `t "…{0}…"` in the shell
+  scripts, by its Spanish text. Every phrase is a line of `i18n/install.jsonl`, in the 12 languages.
 - UI text goes through `I18n.tr("key")`. A new key goes in all 12 `i18n/*.json` with the same
   `{gaps}`; `es.json` is the reference.
 - The server keeps the HTTP API and the SQLite database of 1.x; `crates/server/tests/contract.rs`

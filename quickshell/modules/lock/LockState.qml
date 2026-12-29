@@ -14,6 +14,8 @@ Scope {
     property string password
     property bool revealed
     property bool wrong
+    // Minutes until PAM takes a password again, after too many wrong ones.
+    property int locked
     readonly property bool checking: pam.active
     property bool capsLock
     // The password was right and the screen is about to go.
@@ -39,8 +41,10 @@ Scope {
     function submit(): void {
         if (preview)
             unlocked();
-        else if (!checking)
+        else if (!checking) {
+            locked = 0;
             wrong = !pam.start();
+        }
     }
 
     function clear(): void {
@@ -91,6 +95,8 @@ Scope {
         onPamMessage: {
             if (responseRequired)
                 respond(root.password);
+            else
+                root.locked = Units.minutesLocked(message) || root.locked;
         }
         onCompleted: result => {
             root.password = "";
@@ -98,6 +104,19 @@ Scope {
                 root.unlocked();
             else
                 root.wrong = true;
+        }
+    }
+
+    // Counts down, and takes the notice away when it is time to try again.
+    Timer {
+        interval: 60000
+        repeat: true
+        running: root.locked > 0
+
+        onTriggered: {
+            root.locked--;
+            if (!root.locked)
+                root.wrong = false;
         }
     }
 

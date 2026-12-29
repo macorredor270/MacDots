@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::context::Ctx;
+use crate::frase;
 use crate::phases::packages::{escribir_root, instalar_pacman};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -156,7 +157,7 @@ pub fn fase_plataforma(ctx: &mut Ctx) {
     }
     ctx.fase("Equipo y conexiones");
     if let Some(nombre) = ctx.consola {
-        ctx.ok(&format!("consola detectada: {nombre}"));
+        ctx.ok(frase!("consola detectada: {nombre}", nombre));
         ctx.nota("no toco arranque, initramfs ni kernel: los pone el cargador de la consola");
     }
     match ctx.usb {

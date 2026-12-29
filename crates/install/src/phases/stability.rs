@@ -6,6 +6,7 @@ use std::path::Path;
 use std::process::Command;
 
 use crate::context::{Ctx, command_ok, which};
+use crate::frase;
 use crate::phases::packages::{escribir_root, instalar_pacman};
 
 const GRUB_DEFAULT: &str = "/etc/default/grub";
@@ -113,7 +114,7 @@ fn instantaneas(ctx: &mut Ctx, grub: bool) -> bool {
             continue;
         }
         if ctx.run("systemctl", &["enable", "--now", unidad], true) {
-            ctx.ok(&format!("{unidad} activo"));
+            ctx.ok(frase!("{unidad} activo", unidad));
         }
     }
     grub && !vigilaba
@@ -138,7 +139,11 @@ fn apartar_restos(ctx: &mut Ctx) {
     }
     for nombre in restos {
         if ctx.run("mv", &["-n", &format!("/boot/{nombre}"), RESCATADOS], true) {
-            ctx.ok(&format!("/boot/{nombre} apartado en {RESCATADOS}"));
+            ctx.ok(frase!(
+                "/boot/{nombre} apartado en {RESCATADOS}",
+                nombre,
+                RESCATADOS
+            ));
         }
     }
 }
@@ -210,7 +215,10 @@ pub fn fase_estabilidad(ctx: &mut Ctx) {
         if ctx.run("grub-mkconfig", &["-o", "/boot/grub/grub.cfg"], true) {
             ctx.ok("menú de arranque actualizado (con las instantáneas)");
         } else {
-            ctx.fallo("no pude regenerar el menú de GRUB: ejecuta sudo grub-mkconfig -o /boot/grub/grub.cfg");
+            ctx.fallo(frase!(
+                "no pude regenerar el menú de GRUB: ejecuta {orden}",
+                orden = "sudo grub-mkconfig -o /boot/grub/grub.cfg"
+            ));
         }
     } else {
         ctx.nota("sin GRUB: las instantáneas se restauran con «snapper rollback» o desde una USB");

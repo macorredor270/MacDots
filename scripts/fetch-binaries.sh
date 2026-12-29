@@ -8,6 +8,10 @@ set -eu
 REPO_DIR=${1:?falta la carpeta del proyecto}
 DEST="$REPO_DIR/target/release"
 MARCA="$DEST/.prebuilt"
+MACDOTS_FRASES_DIR=$REPO_DIR
+# shellcheck source=scripts/language.sh
+. "$REPO_DIR/scripts/language.sh"
+leer_idioma
 URL_BASE=${MACDOTS_BINARIOS_URL:-"https://github.com/macorredor270/MacDots/releases/download"}
 
 [ "${MACDOTS_COMPILAR:-}" = 1 ] && exit 1
@@ -32,7 +36,7 @@ curl -fsSL --retry 2 --connect-timeout 8 --max-time 120 -o "$tmp/macdots-x86_64.
 curl -fsSL --retry 2 --connect-timeout 8 --max-time 30 -o "$tmp/SHA256SUMS" \
   "$URL_BASE/$tag/SHA256SUMS" 2>/dev/null || exit 1
 (cd "$tmp" && sha256sum -c --status SHA256SUMS) || {
-  echo "> Los binarios de $tag no coinciden con su suma SHA-256: compilo." >&2
+  echo "> $(t "Los binarios de {0} no coinciden con su suma SHA-256: compilo." "$tag")" >&2
   exit 1
 }
 mkdir -p "$tmp/x"
@@ -46,4 +50,4 @@ for b in macdots-install mac macd; do
   install -m 755 "$tmp/x/$b" "$DEST/$b.new" && mv -f "$DEST/$b.new" "$DEST/$b"
 done
 printf '%s\n' "$head" >"$MARCA"
-echo "> Binarios de $tag descargados y verificados (SHA-256): sin compilar."
+echo "> $(t "Binarios de {0} descargados y verificados (SHA-256): sin compilar." "$tag")"

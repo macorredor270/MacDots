@@ -5,8 +5,10 @@
 use std::path::Path;
 
 use macdots_proto::system;
+use serde_json::{Map, Value};
 
 use crate::context::{Ctx, copiar_con_permisos};
+use crate::frase;
 
 /// Nombre en 1.x y nombre de ahora, dentro de tu carpeta.
 const RENOMBRADOS: [(&str, &str); 12] = [
@@ -48,17 +50,29 @@ const RENOMBRADOS: [(&str, &str); 12] = [
 /// Entrada de menú de 1.x que ahora tiene otro nombre: saldría repetida.
 const LANZADOR_VIEJO: &str = ".local/share/applications/macdots-fondos.desktop";
 
+/// Cómo venían en 2.1. Cada grupo se cambia entero o no se toca.
+const ASPECTO_VIEJO: [&[(&str, f64)]; 2] = [
+    &[("lockClockSize", 160.0), ("lockClockWeight", 300.0)],
+    &[("terminalOpacity", 0.8)],
+];
+const MARCA_ASPECTO: &str = ".local/state/macdots/look-2.2";
+
 pub fn fase_migrar(ctx: &mut Ctx) {
     if !ctx.opts.simular {
         match quitar_lanzador_viejo(&ctx.home) {
             Ok(true) => ctx.ok("quitada la entrada repetida de «Fondos de pantalla»"),
             Ok(false) => {}
-            Err(e) => ctx.fallo(&format!("no pude quitar la entrada repetida: {e}")),
+            Err(e) => ctx.fallo(frase!("no pude quitar la entrada repetida: {e}", e)),
         }
         match copiar_ajustes(&ctx.home) {
             Ok(true) => ctx.ok("ajustes de la versión anterior copiados"),
             Ok(false) => {}
-            Err(e) => ctx.fallo(&format!("no pude copiar los ajustes anteriores: {e}")),
+            Err(e) => ctx.fallo(frase!("no pude copiar los ajustes anteriores: {e}", e)),
+        }
+        match soltar_valores_viejos(&ctx.home) {
+            Ok(true) => ctx.ok("el bloqueo y la terminal pasan al aspecto nuevo"),
+            Ok(false) => {}
+            Err(e) => ctx.fallo(frase!("no pude poner al día el aspecto: {e}", e)),
         }
     }
     if ctx.do_sistema {
@@ -77,6 +91,49 @@ fn copiar_ajustes(home: &Path) -> Result<bool, String> {
         copiado = true;
     }
     Ok(copiado)
+}
+
+/// Cambiar un ajuste guarda todos, también los que nadie eligió. Los que siguen como venían en 2.1
+/// se quitan una sola vez, para que valga lo que trae esta versión; lo elegido a mano se queda.
+fn soltar_valores_viejos(home: &Path) -> Result<bool, String> {
+    let marca = home.join(MARCA_ASPECTO);
+    if marca.exists() {
+        return Ok(false);
+    }
+    let error = |ruta: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", ruta.display());
+    let ruta = home.join(".config/macdots/settings.json");
+    let mut cambiado = false;
+    match std::fs::read_to_string(&ruta) {
+        Ok(texto) => {
+            let mut ajustes: Map<String, Value> =
+                serde_json::from_str(&texto).map_err(|e| error(&ruta, &e))?;
+            for grupo in ASPECTO_VIEJO {
+                let intacto = grupo.iter().all(|(clave, valor)| {
+                    ajustes.get(*clave).and_then(Value::as_f64) == Some(*valor)
+                });
+                if intacto {
+                    for (clave, _) in grupo {
+                        ajustes.remove(*clave);
+                    }
+                    cambiado = true;
+                }
+            }
+            if cambiado {
+                let texto = serde_json::to_string_pretty(&ajustes).map_err(|e| error(&ruta, &e))?;
+                let nuevo = ruta.with_extension("json.new");
+                std::fs::write(&nuevo, texto + "\n")
+                    .and_then(|()| std::fs::rename(&nuevo, &ruta))
+                    .map_err(|e| error(&ruta, &e))?;
+            }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(error(&ruta, &e)),
+    }
+    if let Some(carpeta) = marca.parent() {
+        std::fs::create_dir_all(carpeta).map_err(|e| error(carpeta, &e))?;
+    }
+    std::fs::write(&marca, "").map_err(|e| error(&marca, &e))?;
+    Ok(cambiado)
 }
 
 /// Solo si sigue llamando al shell de 1.x: una que hayas cambiado tú se queda.
@@ -103,7 +160,7 @@ pub fn sistema(ctx: &mut Ctx) {
             ctx.run("mv", &["-n", &antes, &ahora], true)
         };
         if hecho {
-            ctx.ok(&format!("{antes} ahora es {ahora}"));
+            ctx.ok(frase!("{antes} ahora es {ahora}", antes, ahora));
         }
     }
 }
@@ -141,6 +198,26 @@ mod tests {
         assert_eq!(leer(".config/typetest/settings.json"), "1");
         assert_eq!(leer(".config/macdots/settings.json"), "2");
         assert_eq!(leer(".config/hypr/machine.lua"), "pantallas");
+        fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn suelta_una_vez_solo_lo_que_nadie_eligio() {
+        let home = std::env::temp_dir().join(format!("macdots-aspecto-{}", std::process::id()));
+        let ruta = home.join(".config/macdots/settings.json");
+        fs::create_dir_all(ruta.parent().unwrap()).unwrap();
+        let viejo =
+            r#"{"lockClockSize":160.0,"lockClockWeight":600.0,"terminalOpacity":0.8,"nick":"ana"}"#;
+        fs::write(&ruta, viejo).unwrap();
+        assert_eq!(soltar_valores_viejos(&home), Ok(true));
+        let ajustes: Value = serde_json::from_str(&fs::read_to_string(&ruta).unwrap()).unwrap();
+        assert_eq!(
+            ajustes,
+            serde_json::json!({"lockClockSize": 160.0, "lockClockWeight": 600.0, "nick": "ana"})
+        );
+        // Elegido después a mano: no se vuelve a tocar.
+        fs::write(&ruta, viejo).unwrap();
+        assert_eq!(soltar_valores_viejos(&home), Ok(false));
         fs::remove_dir_all(home).unwrap();
     }
 }

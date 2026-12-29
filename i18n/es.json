@@ -302,6 +302,7 @@
   "osd.muted": "Silenciado",
   "password.accept": "Autorizar",
   "password.label": "Contraseña",
+  "password.locked": "Demasiados intentos: espera {0} min",
   "password.show": "Mostrar u ocultar la contraseña",
   "password.title": "Se necesita tu contraseña",
   "password.wrong": "Contraseña incorrecta",

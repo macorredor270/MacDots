@@ -4,6 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::context::Ctx;
+use crate::frase;
 use crate::phases::packages::escribir_root;
 
 const TEMA: &str = "/usr/share/sddm/themes/macdots";
@@ -12,13 +13,14 @@ const CONF: &str = "/etc/sddm.conf.d/zz-macdots.conf";
 const CONF_PROPIA: &str = "/etc/sddm.conf";
 
 /// Textos del tema y su clave en `i18n/<idioma>.json`.
-const TEXTOS: [(&str, &str); 13] = [
+const TEXTOS: [(&str, &str); 14] = [
     ("textDate", "date.long"),
     ("textPassword", "password.label"),
     ("textHint", "lock.hint"),
     ("textShow", "lock.show"),
     ("textHide", "lock.hide"),
     ("textWrong", "password.wrong"),
+    ("textLocked", "password.locked"),
     ("textCaps", "lock.caps"),
     ("textPower", "session.title"),
     ("textSuspend", "session.suspend"),
@@ -192,9 +194,10 @@ pub fn fase_login(ctx: &mut Ctx) {
     match gestor_habilitado().as_deref() {
         Some("sddm") => {}
         Some(otro) => {
-            let msg =
-                format!("usas {otro} para iniciar sesión: la pantalla de MacDots es para SDDM");
-            ctx.pendiente(&msg);
+            ctx.pendiente(frase!(
+                "usas {otro} para iniciar sesión: la pantalla de MacDots es para SDDM",
+                otro
+            ));
             return;
         }
         None if entra_sin_login() => {
@@ -207,7 +210,7 @@ pub fn fase_login(ctx: &mut Ctx) {
     let origen = match preparar(ctx) {
         Ok(o) => o,
         Err(e) => {
-            ctx.fallo(&format!("no pude preparar la pantalla de inicio: {e}"));
+            ctx.fallo(frase!("no pude preparar la pantalla de inicio: {e}", e));
             return;
         }
     };

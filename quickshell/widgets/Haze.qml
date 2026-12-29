@@ -7,6 +7,8 @@ Item {
     id: root
 
     property alias source: small.source
+    // It has no effects: there a tiny picture, stretched, is the closest there is.
+    readonly property bool plain: GraphicsInfo.api === GraphicsInfo.Software
     readonly property bool ready: small.status === Image.Ready
 
     Item {
@@ -22,8 +24,8 @@ Item {
             anchors.fill: parent
             asynchronous: true
             fillMode: Image.PreserveAspectCrop
-            sourceSize: Qt.size(480, 270)
-            visible: false
+            sourceSize: root.plain ? Qt.size(48, 27) : Qt.size(480, 270)
+            visible: root.plain
         }
 
         MultiEffect {
@@ -33,6 +35,7 @@ Item {
             blurEnabled: true
             blurMax: 16
             source: small
+            visible: !root.plain
         }
     }
 }

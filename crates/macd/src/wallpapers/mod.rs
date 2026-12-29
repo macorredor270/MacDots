@@ -217,7 +217,13 @@ fn folders() -> Result<Vec<String>, String> {
     let pictures = paths::home()
         .ok_or("HOME is not set")?
         .join("Pictures/wallpapers");
-    Ok(vec![pictures.display().to_string()])
+    // The ones that come with the desktop: without them, a new one has nothing to choose.
+    let samples = pictures.join("samples");
+    let samples = samples.is_dir().then_some(samples);
+    Ok(std::iter::once(pictures)
+        .chain(samples)
+        .map(|folder| folder.display().to_string())
+        .collect())
 }
 
 /// Without a name, on every screen.

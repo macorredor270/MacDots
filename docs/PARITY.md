@@ -106,6 +106,8 @@ Hyprland dentro de otro, con el ratón y el teclado movidos por un programa y si
 | Bloqueo: contraseña, notas, música y apagado | Hecho, en otro proceso; hora y fecha arriba, contraseña sin recuadro (una barra y sus puntos) que al escribir se junta todo en el centro; al entrar se funde sobre las ventanas; si se cae, `mac` abre hyprlock | Con un PAM de prueba, sí; tu contraseña, varios monitores y suspender, a mano |
 | Bloqueo: reproductor que se despliega al pulsar el título | Nuevo en 2.0 | Vista previa |
 | Inicio de sesión (SDDM) igual que la pantalla de bloqueo, con sus animaciones | Hecho; sin batería, música ni notificaciones, que ahí no existen | Comparado con el bloqueo imagen a imagen, con `sddm-greeter-qt6 --test-mode`; entrar de verdad, a mano |
+| Demasiadas contraseñas equivocadas: 5 intentos y 2 minutos, y la pantalla dice cuánto falta | Nuevo en 2.0; de fábrica son 3 y 10 minutos, y solo decía «contraseña incorrecta» | Bloqueo, inicio de sesión y ventana de contraseña, en una máquina virtual |
+| Instalador en 12 idiomas, que se eligen al empezar | Nuevo en 2.0; en la consola sin gráficos, ruso, chino, japonés y coreano van en inglés | Instalación entera en una máquina virtual |
 | Foto de perfil: elegir, recortar y guardar | Hecho | Sí, en un escritorio aparte, con el recorte arrastrado |
 | Administrador de tareas: lista, filtro y señales | Hecho, agrupado por aplicación; es una aplicación con su proceso | Sí, con procesos de prueba: pausar, reanudar, forzar y finalizar |
 | Administrador: rendimiento en vivo (CPU, memoria, disco, red, GPU) | Nuevo en 2.0 | Con NVIDIA; AMD sin probar |

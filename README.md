@@ -13,12 +13,12 @@ git clone https://github.com/macorredor270/MacDots.git ~/MacDots
 cd ~/MacDots && ./install.sh
 ```
 
-Instala los paquetes, enlaza la configuración y prepara el arranque. Guarda antes una copia de lo que había, y repetirlo es seguro.
+Lo primero es elegir el idioma, entre 12. Instala los paquetes, enlaza la configuración y prepara el arranque. Guarda antes una copia de lo que había, y repetirlo es seguro.
 
 | Opción | Efecto |
 |---|---|
 | `--simular` | Enseña lo que haría, sin tocar nada |
-| `--idioma=XX` | `es en pt fr de it ru pl tr zh ja ko`; por defecto, el del sistema |
+| `--idioma=XX` | `es en pt fr de it ru pl tr zh ja ko`; sin preguntar. Vale también para el escritorio |
 | `--mantener-kde` | Conserva los paquetes de KDE Plasma |
 
 Puedes clonarlo en cualquier carpeta. Si la mueves, ejecuta `./install.sh` desde el sitio nuevo.

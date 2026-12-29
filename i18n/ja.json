@@ -302,6 +302,7 @@
   "osd.muted": "ミュート",
   "password.accept": "許可",
   "password.label": "パスワード",
+  "password.locked": "試行回数が多すぎます: {0} 分お待ちください",
   "password.show": "パスワードの表示/非表示",
   "password.title": "パスワードが必要です",
   "password.wrong": "パスワードが違います",
