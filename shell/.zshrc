@@ -282,7 +282,7 @@ fi
 # ── Claude Code: pantalla limpia en Kitty con tmux -L claude ──
 _claude_look() {
   local kitty=$KITTY_WINDOW_ID
-  printf '\e]11;#0a0a0a\a'
+  printf '\e]11;#0e0e0f\a'
   if [[ -n $kitty ]]; then
     kitten @ set-background-opacity --match=id:$kitty 1 2>/dev/null
     kitten @ set-spacing --match=id:$kitty padding=0 2>/dev/null
@@ -302,8 +302,12 @@ claude() {
   esac
   if [[ ! -t 0 || ! -t 1 ]]; then command claude "$@"; return; fi
   [[ $1 == new ]] && shift
-  local -a run tm=(tmux -L claude -f "$HOME/.claude/tmux.conf")
-  if (( $# )); then run=("$HOME/.local/bin/mac" claude-chat "$*"); else run=("$HOME/.claude/scripts/claude-tab"); fi
+  if (( $# )); then _claude_tab "$HOME/.local/bin/mac" claude-chat "$*"; else _claude_tab "$HOME/.claude/scripts/claude-tab"; fi
+}
+# Todos los agentes: `agents` o `agents codex-acp`
+agents() { _claude_tab "$HOME/.local/bin/mac" agents "$@"; }
+_claude_tab() {
+  local -a run=("$@") tm=(tmux -L claude -f "$HOME/.claude/tmux.conf")
   if [[ -n $TMUX ]]; then "${run[@]}"; return; fi
   if [[ $($tm display -p -t '=mac:' '#{session_attached}' 2>/dev/null) == 0 ]]; then
     $tm new-window -t '=mac:' -c "$PWD" "${(j: :)${(@q)run}}"

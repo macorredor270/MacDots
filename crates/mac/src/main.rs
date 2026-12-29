@@ -31,9 +31,10 @@ const HELP: &str = "mac — herramientas del escritorio MacDots
   mac limpiar [--aplicar]               libera espacio (pregunta antes de borrar)
   mac restaurar [original] [--sistema]  vuelve a tu escritorio de antes de MacDots
   mac fallos enviar|estado              informes anónimos de fallos de la interfaz
-  mac claude-sessions [--here|--pick]   sesiones de Claude Code
-  mac claude-home                       pantalla de inicio de Claude Code
-  mac claude-chat [--resume ID] [--plan] [texto]
+  mac agents [ID]                       elegir agente (Claude, Codex, Grok…), cuenta y sesión
+  mac claude-sessions [--here|--pick]   sesiones (--pick: las de todos los agentes)
+  mac claude-home                       lo mismo que `agents`, empezando por Claude Code
+  mac claude-chat [--agent ID] [--resume ID] [--login] [--plan] [texto]
   mac claude-statusline                 barra de estado de Claude Code (JSON por stdin)";
 
 fn main() -> ExitCode {
@@ -76,7 +77,8 @@ fn run() -> Result<(), String> {
         "color" => record::color(),
         "anotar" => record::anotar(),
         "claude-sessions" => claude::sessions::run(&args),
-        "claude-home" => claude::home::run(),
+        "agents" => claude::home::run(args.first().map(String::as_str)),
+        "claude-home" => claude::home::run(Some("claude")),
         "claude-chat" => claude::chat::run(&args),
         "claude-statusline" => claude::status::run(),
         "" | "ayuda" | "help" | "-h" | "--help" => {

@@ -1,7 +1,7 @@
 //! Finds the sessions of every agent: Claude's transcripts, Freebuff's folders and, for the
 //! rest, what the agent itself answers over ACP. Slow answers are kept for the next start.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -10,14 +10,14 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
-use super::agents::{Agente, FREEBUFF, Origen};
+use super::agents::{Agente, FREEBUFF};
 use super::charts::epoch;
 use super::sessions::{self, Sesion, limpiar};
 use super::text::limpio;
 use crate::util;
 
 /// How long an answer counts as fresh.
-const FRESCO: u64 = 120;
+const FRESCO: u64 = 300;
 const LIMITE: Duration = Duration::from_secs(20);
 
 pub struct Hallazgo {
@@ -98,6 +98,15 @@ pub fn todas() -> Vec<Sesion> {
     out
 }
 
+/// The agent a session belongs to; the ones nobody claims are Claude's.
+pub fn agente_de(id: &str) -> String {
+    freebuff()
+        .into_iter()
+        .chain(guardado().into_iter().flat_map(|h| h.sesiones))
+        .find(|s| s.id == id)
+        .map_or_else(|| super::agents::CLAUDE.into(), |s| s.agente)
+}
+
 pub fn ordenar(s: &mut [Sesion]) {
     s.sort_by_key(|a| std::cmp::Reverse(a.mtime));
 }
@@ -175,6 +184,23 @@ pub fn preguntar(agentes: &[Agente], tx: &mpsc::Sender<Option<(String, Value)>>)
 
 /// Keeps an answer for the next start and returns it ready to show.
 pub fn recordar(id: &str, v: &Value) -> Hallazgo {
+    let mut v = v.clone();
+    if v["vinculado"].is_null() {
+        // it does not say; the last chat may have found out
+        v["vinculado"] = leer_copia()[id]["vinculado"].clone();
+    }
+    guardar(id, &v);
+    hallazgo(id, &v)
+}
+
+/// Notes whether an agent has an account, as seen when opening a chat.
+pub fn vincular(id: &str, si: bool) {
+    let mut v = leer_copia()[id].clone();
+    v["vinculado"] = json!(si);
+    guardar(id, &v);
+}
+
+fn guardar(id: &str, v: &Value) {
     let mut todo = leer_copia();
     todo[id] = v.clone();
     if let Some(c) = copia() {
@@ -186,7 +212,6 @@ pub fn recordar(id: &str, v: &Value) -> Hallazgo {
             .and_then(|_| std::fs::write(&tmp, todo.to_string()))
             .and_then(|_| std::fs::rename(&tmp, &c));
     }
-    hallazgo(id, v)
 }
 
 /// Starts the agent just to ask whether it is signed in and which sessions it has.
@@ -228,8 +253,8 @@ fn consultar(a: &Agente) -> Option<Value> {
         }
     };
     let r = (|| {
-        let cap = pedir("initialize", super::acp::presentacion())?["result"]["agentCapabilities"]
-            .clone();
+        let cap =
+            pedir("initialize", super::acp::presentacion())?["result"]["agentCapabilities"].clone();
         let mut vinculado = Value::Null;
         if cap["auth"]["status"].is_object() {
             let e = pedir("auth/status", json!({}))?;
@@ -328,16 +353,9 @@ pub fn vivas(sesiones: &[Sesion]) -> HashSet<String> {
         .collect()
 }
 
-/// Whether each agent is signed in, for the ones that say.
-pub fn vinculados(h: &[Hallazgo]) -> HashMap<String, bool> {
-    h.iter()
-        .filter_map(|h| Some((h.agente.clone(), h.vinculado?)))
-        .collect()
-}
-
 /// Agents worth a place on the main row even if they are not famous.
 pub fn a_mano(a: &Agente) -> bool {
-    a.origen == Origen::Listo || a.listo()
+    a.listo()
 }
 
 #[cfg(test)]

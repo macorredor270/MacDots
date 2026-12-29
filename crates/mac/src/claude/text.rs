@@ -2,9 +2,9 @@
 
 use serde_json::Value;
 
-use super::ui::{AMBER, CORAL, DIM, GREY, ROJO, VERDE, WHITE, cortar};
+use super::ui::{ACENTO, DIM, GREY, ROJO, VERDE, WHITE, cortar};
 
-const CODIGO: &str = "\x1b[38;2;126;198;200m";
+const CODIGO: &str = "\x1b[38;2;200;200;206m";
 
 /// Model and tool output is untrusted: no escape sequences or bidi overrides reach the terminal.
 pub fn limpio(s: &str) -> String {
@@ -171,11 +171,11 @@ fn pintar(v: &[Letra], base: &str) -> String {
             out += if e & LITERAL != 0 {
                 CODIGO
             } else if e & PALABRA != 0 {
-                CORAL
+                ACENTO
             } else if e & CADENA != 0 {
                 VERDE
             } else if e & NUMERO != 0 {
-                AMBER
+                WHITE
             } else if e & APAGADO != 0 {
                 DIM
             } else {
@@ -418,7 +418,7 @@ pub fn markdown(texto: &str, n: usize) -> Vec<String> {
             let nivel = t.chars().take_while(|&c| c == '#').count();
             let subrayado = if nivel == 1 { ENLACE } else { 0 };
             let v = letras(t[nivel..].trim(), NEGRITA | subrayado);
-            out.extend(partir(&v, n).into_iter().map(|x| pintar(x, CORAL)));
+            out.extend(partir(&v, n).into_iter().map(|x| pintar(x, ACENTO)));
         } else if t.len() >= 3
             && ['-', '*', '_']
                 .iter()
@@ -444,7 +444,7 @@ pub fn markdown(texto: &str, n: usize) -> Vec<String> {
             for (k, x) in partir(&v, n.saturating_sub(margen)).into_iter().enumerate() {
                 // wrapped lines of an item line up with its text
                 let inicio = if k == 0 {
-                    format!("{}{CORAL}{marca}", " ".repeat(sangria))
+                    format!("{}{ACENTO}{marca}", " ".repeat(sangria))
                 } else {
                     " ".repeat(margen)
                 };
@@ -471,6 +471,7 @@ pub fn detalle(herramienta: &str, entrada: &Value) -> String {
         "Write" => campo("file_path")
             .zip(campo("content"))
             .map(|(f, c)| format!("{f}\n{}", marcar('+', c))),
+        "Edit" if campo("patch").is_some() => campo("patch").map(String::from),
         "Edit" => campo("file_path")
             .zip(campo("old_string"))
             .zip(campo("new_string"))
@@ -587,7 +588,7 @@ mod tests {
             60,
         );
         for pieza in [
-            format!("{CORAL}let"),
+            format!("{ACENTO}let"),
             format!("{VERDE}\"x\""),
             format!("{DIM}// 1"),
         ] {

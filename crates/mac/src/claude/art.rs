@@ -8,7 +8,7 @@ use super::ui::BASE;
 type Rgb = (u8, u8, u8);
 
 const PASO: u128 = 100;
-const FONDO: Rgb = (20, 18, 17);
+const FONDO: Rgb = (14, 14, 15);
 
 /// The sitting leopard with its eyes open, one character per pixel (see `color`).
 const DIBUJO: [&str; 48] = [
@@ -70,21 +70,21 @@ const ALTO: usize = DIBUJO.len();
 
 fn color(c: u8) -> Option<Rgb> {
     Some(match c {
-        b'k' => (46, 38, 36),    // outline and markings
-        b'c' => (204, 197, 189), // fur
-        b'm' => (166, 157, 150), // fur in shade
-        b'w' => (240, 235, 227), // chest and paws
-        b'g' => (192, 184, 176),
-        b'o' => (240, 174, 70),  // iris
-        b'n' => (190, 116, 110), // nose
-        b'p' => (128, 94, 90),   // inner ear
-        b'a' => (228, 122, 74),  // the name
-        b'e' => (248, 164, 112), // its lit edge
-        b'b' => (132, 62, 40),   // its depth
-        b'h' => (136, 120, 109), // edge of the block
-        b'L' => (104, 91, 83),   // top of the block
-        b'R' => (72, 63, 58),
-        b'D' => (48, 41, 38),
+        b'k' => (40, 40, 43),    // outline and markings
+        b'c' => (200, 200, 204), // fur
+        b'm' => (160, 160, 165), // fur in shade
+        b'w' => (237, 237, 237), // chest and paws
+        b'g' => (184, 184, 189),
+        b'o' => (161, 161, 166), // iris
+        b'n' => (125, 125, 130), // nose
+        b'p' => (105, 105, 110), // inner ear
+        b'a' => (237, 237, 237), // the name
+        b'e' => (255, 255, 255), // its lit edge
+        b'b' => (92, 92, 96),    // its depth
+        b'h' => (120, 120, 125), // edge of the block
+        b'L' => (84, 84, 88),    // top of the block
+        b'R' => (52, 52, 56),
+        b'D' => (36, 36, 39),
         _ => return None,
     })
 }
@@ -191,7 +191,7 @@ fn fosilizar(px: &mut [Vec<Option<Rgb>>], p: f32) {
                 let gris = ((u16::from(r) + u16::from(g) + u16::from(b)) / 3) as u8;
                 let grieta = (x * 7 + y * 3) % 29 == 0 || (x * 2 + y * 11) % 31 == 0;
                 let v = if grieta { 40 } else { gris / 2 + 36 };
-                *c = Some((v + 8, v + 3, v));
+                *c = Some((v, v, v + 4));
             }
         }
     }

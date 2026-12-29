@@ -14,19 +14,22 @@ use crossterm::terminal::{self, EnterAlternateScreen, LeaveAlternateScreen};
 
 use super::sessions::{self, Linea, Sesion};
 
-// Warm dark surfaces with the Claude Code coral as the only accent.
-pub const GREY: &str = "\x1b[38;2;145;136;129m";
-pub const DIM: &str = "\x1b[38;2;102;93;87m";
-pub const WHITE: &str = "\x1b[38;2;240;236;230m";
-pub const CORAL: &str = "\x1b[38;2;217;119;87m";
-pub const AMBER: &str = "\x1b[38;2;229;192;123m";
-pub const VERDE: &str = "\x1b[38;2;126;198;153m";
-pub const ROJO: &str = "\x1b[38;2;224;108;117m";
-pub const BASE: &str = "\x1b[48;2;20;18;17m";
-pub const CARD: &str = "\x1b[48;2;38;32;29m";
+// The palette of the shell (`quickshell/theme/Colors.qml`): greys, and a colour only to warn.
+pub const GREY: &str = "\x1b[38;2;161;161;166m";
+pub const DIM: &str = "\x1b[38;2;125;125;130m";
+pub const WHITE: &str = "\x1b[38;2;237;237;237m";
+/// One unit away from WHITE, so a theme can repaint one without the other.
+pub const ACENTO: &str = "\x1b[38;2;237;237;236m";
+pub const AMBER: &str = "\x1b[38;2;245;166;35m";
+pub const VERDE: &str = "\x1b[38;2;70;167;88m";
+pub const ROJO: &str = "\x1b[38;2;255;97;102m";
+pub const BASE: &str = "\x1b[48;2;14;14;15m";
+pub const CARD: &str = "\x1b[48;2;33;33;34m";
 pub const OFF: &str = "\x1b[0m";
 
-pub const TENUE: &str = "\x1b[38;2;74;63;57m";
+pub const TENUE: &str = "\x1b[38;2;52;52;56m";
+/// Border of what has the focus; TENUE is the one of the rest.
+pub const LINEA: &str = "\x1b[38;2;92;92;96m";
 
 fn ahora() -> i64 {
     SystemTime::now()
@@ -35,7 +38,7 @@ fn ahora() -> i64 {
 }
 
 /// Plan windows from the usage cache: (label, percent used, reset timestamp).
-pub fn uso() -> Vec<(&'static str, i64, i64)> {
+pub fn uso() -> Vec<(String, i64, i64)> {
     let cache: serde_json::Value =
         std::fs::read_to_string(sessions::base().join("state/usage-cache.json"))
             .ok()
@@ -51,13 +54,13 @@ pub fn uso() -> Vec<(&'static str, i64, i64)> {
             } else {
                 0
             };
-            Some((label, p, reset))
+            Some((label.to_string(), p, reset))
         })
         .collect()
 }
 
 /// When the plan limit comes back, if a window is used up or a request was just rejected.
-pub fn agotado(uso: &[(&str, i64, i64)], rechazado: i64) -> Option<i64> {
+pub fn agotado(uso: &[(String, i64, i64)], rechazado: i64) -> Option<i64> {
     uso.iter()
         .filter(|u| u.1 >= 100)
         .map(|u| u.2)
@@ -80,9 +83,10 @@ pub fn falta(ts: i64) -> String {
 }
 
 pub fn nivel(p: i64) -> &'static str {
-    if p < 50 {
-        VERDE
-    } else if p < 80 {
+    // the limits the bar has for the processor
+    if p < 80 {
+        GREY
+    } else if p < 95 {
         AMBER
     } else {
         ROJO
@@ -191,6 +195,35 @@ pub fn caja(
     at(out, row + h - 1, col, &borde('╰', '╯', pie, GREY));
 }
 
+/// The two ends of a box like the one of the shell prompt (`config/starship.toml`), or blanks.
+pub fn extremos(marcada: bool) -> (String, String) {
+    if !marcada {
+        return (" ".into(), " ".into());
+    }
+    let punta = |g: char| format!("{BASE}\x1b[38;2;33;33;34m{g}{BASE}");
+    (punta('\u{f8f0}'), punta('\u{f8f1}'))
+}
+
+/// A row of those boxes from (text, its width): the ones that fit on the left, the last at the end.
+pub fn pastillas(out: &mut String, fila: usize, x: usize, w: usize, textos: &[(String, usize)]) {
+    let Some(((ultima, n), otras)) = textos.split_last() else {
+        return;
+    };
+    let (izq, der) = extremos(true);
+    let mut col = x;
+    for (t, n) in otras.iter().filter(|t| t.1 > 0) {
+        if col + n + 2 > x + w {
+            return;
+        }
+        at(out, fila, col, &format!("{izq}{CARD}{t}{der}"));
+        col += n + 3;
+    }
+    if col + n + 2 <= x + w {
+        let col = x + w - n - 2;
+        at(out, fila, col, &format!("{izq}{CARD}{ultima}{der}"));
+    }
+}
+
 pub fn cortar(s: &str, n: usize) -> String {
     s.chars().take(n).collect()
 }
@@ -200,6 +233,7 @@ pub fn tam() -> (usize, usize) {
 }
 
 struct Item {
+    agente: String,
     id: String,
     cwd: String,
     titulo: String,
@@ -228,21 +262,21 @@ fn envolver(t: &str, n: usize) -> Vec<String> {
 fn lineas_preview(it: &Item, sesiones: &[Sesion], n: usize) -> Vec<String> {
     let Some(s) = it.sesion else {
         return vec![
-            format!("\x1b[1m{CORAL}✦ Nueva sesión"),
+            format!("\x1b[1m{ACENTO}✦ Nueva sesión"),
             format!("{GREY}Empieza en la carpeta actual."),
         ];
     };
     let mut out = vec![];
     for l in sessions::preview(&sesiones[s]) {
         match l {
-            Linea::Titulo(t) => out.push(format!("\x1b[1m{CORAL}{}", cortar(&t, n))),
+            Linea::Titulo(t) => out.push(format!("\x1b[1m{ACENTO}{}", cortar(&t, n))),
             Linea::Meta(t) => out.push(format!("{GREY}{}", cortar(&t, n))),
             Linea::Quien(u) => {
                 out.push(String::new());
                 out.push(if u {
-                    "\x1b[1;38;2;126;198;153mTú".into()
+                    format!("\x1b[1m{WHITE}Tú")
                 } else {
-                    format!("\x1b[1m{CORAL}Claude")
+                    format!("\x1b[1m{ACENTO}Claude")
                 });
             }
             Linea::Texto(t) => {
@@ -253,10 +287,12 @@ fn lineas_preview(it: &Item, sesiones: &[Sesion], n: usize) -> Vec<String> {
     out
 }
 
-/// Session picker inside an already open `Pantalla`: `(id, cwd)`, id is `NEW` for a new session.
-pub fn elegir(sesiones: &[Sesion], cwd: &str) -> Option<(String, String)> {
+/// Session picker inside an already open `Pantalla`: `(agent, id, cwd)`, id is `NEW` for a new
+/// session.
+pub fn elegir(sesiones: &[Sesion], cwd: &str) -> Option<(String, String, String)> {
     let _raton = Raton::activar();
     let mut items = vec![Item {
+        agente: String::new(),
         id: "NEW".into(),
         cwd: cwd.into(),
         titulo: "+ Nueva sesión".into(),
@@ -266,8 +302,10 @@ pub fn elegir(sesiones: &[Sesion], cwd: &str) -> Option<(String, String)> {
         sesion: None,
     }];
     for (i, s) in sesiones.iter().take(300).enumerate() {
-        let donde = sessions::casa(&s.cwd);
+        let nombre = super::agents::nombre(&s.agente);
+        let donde = format!("{nombre:<12} {}", sessions::casa(&s.cwd));
         items.push(Item {
+            agente: s.agente.clone(),
             id: s.id.clone(),
             cwd: s.cwd.clone(),
             titulo: s.title.clone(),
@@ -311,7 +349,7 @@ pub fn elegir(sesiones: &[Sesion], cwd: &str) -> Option<(String, String)> {
                 items.len()
             ),
         );
-        at(&mut out, 4, mx + 1, &format!("{CORAL}❯ {WHITE}{filtro}"));
+        at(&mut out, 4, mx + 1, &format!("{ACENTO}❯ {WHITE}{filtro}"));
         let tw = 46.min(w.saturating_sub(4));
         for k in 0..list_h {
             let Some(&i) = vis.get(top + k) else { break };
@@ -329,7 +367,7 @@ pub fn elegir(sesiones: &[Sesion], cwd: &str) -> Option<(String, String)> {
                 t.push('…');
             }
             let tc = if it.sesion.is_none() {
-                CORAL
+                ACENTO
             } else if marcada {
                 WHITE
             } else {
@@ -339,7 +377,7 @@ pub fn elegir(sesiones: &[Sesion], cwd: &str) -> Option<(String, String)> {
             let meta = cortar(&meta, resto);
             let usado = 2 + tw + 2 + meta.chars().count();
             let barra = if marcada {
-                format!("{CORAL}▌")
+                format!("{ACENTO}▌")
             } else {
                 " ".into()
             };
@@ -388,7 +426,8 @@ pub fn elegir(sesiones: &[Sesion], cwd: &str) -> Option<(String, String)> {
 
         let abrir = |sel: usize| {
             vis.get(sel)
-                .map(|&i| (items[i].id.clone(), items[i].cwd.clone()))
+                .map(|&i| &items[i])
+                .map(|it| (it.agente.clone(), it.id.clone(), it.cwd.clone()))
         };
         match crossterm::event::read().ok()? {
             Event::Key(k) if k.kind == KeyEventKind::Press => {
@@ -444,14 +483,36 @@ pub fn elegir(sesiones: &[Sesion], cwd: &str) -> Option<(String, String)> {
 }
 
 /// `claude-sessions --pick`: full-screen picker.
-pub fn pick(sesiones: &[Sesion], cwd: &str) -> Result<Option<(String, String)>, String> {
+#[allow(clippy::type_complexity)]
+pub fn pick(sesiones: &[Sesion], cwd: &str) -> Result<Option<(String, String, String)>, String> {
     let _p = Pantalla::abrir("sesiones")?;
     Ok(elegir(sesiones, cwd))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::envolver;
+    use super::{envolver, pastillas};
+
+    #[test]
+    fn boxes_that_do_not_fit_are_left_out() {
+        let t = |s: &str| (s.to_string(), s.len());
+        let textos = [t("agente"), t(""), t("modelo"), t("carpeta")];
+        for (w, ve) in [
+            (40, "agente modelo carpeta"),
+            (17, "agente modelo"),
+            (9, "agente"),
+            (5, ""),
+        ] {
+            let mut out = String::new();
+            pastillas(&mut out, 1, 1, w, &textos);
+            let vistos: Vec<&str> = textos
+                .iter()
+                .map(|t| t.0.as_str())
+                .filter(|t| !t.is_empty() && out.contains(t))
+                .collect();
+            assert_eq!(vistos.join(" "), ve, "{w}");
+        }
+    }
 
     #[test]
     fn wraps_on_word_boundaries() {

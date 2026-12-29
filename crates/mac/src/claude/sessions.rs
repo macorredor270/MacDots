@@ -17,6 +17,8 @@ pub(crate) struct Sesion {
     pub cwd: String,
     pub title: String,
     pub path: PathBuf,
+    /// which agent it belongs to
+    pub agente: String,
 }
 
 pub(crate) fn base() -> PathBuf {
@@ -34,7 +36,12 @@ pub(crate) fn todas() -> Vec<Sesion> {
 }
 
 pub fn run(args: &[String]) -> Result<(), String> {
-    let mut sesiones = todas();
+    let elegir = args.iter().any(|a| a == "--pick");
+    let mut sesiones = if elegir {
+        super::detect::todas()
+    } else {
+        todas()
+    };
     let cwd = std::env::current_dir().unwrap_or_default();
 
     if args.iter().any(|a| a == "--here") {
@@ -42,9 +49,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
         sesiones.retain(|s| s.cwd == cwd_s);
     }
 
-    if args.iter().any(|a| a == "--pick") {
+    if elegir {
         return match super::ui::pick(&sesiones, &cwd.to_string_lossy())? {
-            Some((id, dir)) => {
+            Some((_, id, dir)) => {
                 println!("{id}\t{dir}");
                 Ok(())
             }
@@ -97,6 +104,7 @@ fn abrir(mtime: SystemTime, path: PathBuf) -> Option<Sesion> {
         cwd,
         title,
         path,
+        agente: super::agents::CLAUDE.into(),
     })
 }
 
@@ -104,16 +112,6 @@ fn leer(base: &Path) -> Vec<Sesion> {
     archivos(base)
         .into_iter()
         .filter_map(|(m, p)| abrir(m, p))
-        .collect()
-}
-
-/// The newest `n` sessions; opens only as many files as it needs.
-pub(crate) fn recientes(n: usize) -> Vec<Sesion> {
-    let mut f = archivos(&base());
-    f.sort_by_key(|a| std::cmp::Reverse(a.0));
-    f.into_iter()
-        .filter_map(|(m, p)| abrir(m, p))
-        .take(n)
         .collect()
 }
 
@@ -129,10 +127,6 @@ fn leer_archivo(path: &Path) -> Option<(String, String, String)> {
             Ok(v) => v,
             Err(_) => continue,
         };
-        // Headless runs (`claude -p`) are scripts and tests, not chats to resume.
-        if v.get("entrypoint").and_then(Value::as_str) == Some("sdk-cli") {
-            return None;
-        }
         if cwd.is_none()
             && let Some(c) = v.get("cwd").and_then(Value::as_str)
         {
@@ -190,7 +184,7 @@ fn texto(v: &Value) -> Option<String> {
     None
 }
 
-fn limpiar(t: &str) -> String {
+pub(crate) fn limpiar(t: &str) -> String {
     let mut s = t.replace(['\n', '\r', '\t'], " ");
     for mark in ["**", "__", "`"] {
         s = s.replace(mark, "");

@@ -1,11 +1,12 @@
-//! Native chat. The installed `claude` is the engine (stream-json over stdio);
-//! everything on screen is drawn here. Permissions are asked, never assumed.
+//! Native chat. An installed agent is the engine: `claude` with its stream-json, any other one
+//! over ACP through `Puente`. Everything on screen is drawn here. Permissions are asked, never
+//! assumed.
 
 use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::mpsc;
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use crossterm::event::{
@@ -13,12 +14,16 @@ use crossterm::event::{
 };
 use serde_json::{Value, json};
 
+use super::acp::Puente;
+use super::agents::{self, Agente};
 use super::art::{arte, cuadro};
 use super::attachments::{contenido, rutas};
 use super::charts::{epoch, tarjeta};
+use super::detect;
 use super::edit::{Editor, filas, posiciones};
 use super::form::Formulario;
 use super::list::{Lista, Paso};
+use super::logos::Logos;
 use super::panels::{Pregunta, sugerencias};
 use super::prefs;
 use super::preview::Vista;
@@ -28,19 +33,62 @@ use super::text::{
     colorear, detalle, envolver, limpio, markdown, resumen, salida as lineas_salida,
 };
 use super::ui::{
-    AMBER, BASE, CORAL, DIM, GREY, Pantalla, ROJO, Raton, VERDE, WHITE, agotado, at, barra, caja,
-    cortar, emitir, falta, nivel, tam, uso,
+    ACENTO, BASE, CARD, DIM, GREY, LINEA, Pantalla, ROJO, Raton, TENUE, WHITE, agotado, at, barra,
+    caja, cortar, emitir, falta, nivel, pastillas, tam, uso,
 };
 use crate::util;
 
 #[path = "functions.rs"]
 mod functions;
-use functions::{Accion, Espera, leer_historial, mencion, tarea, uuid};
+use functions::{Accion, ESFUERZOS, Espera, leer_historial, mencion, tarea, uuid};
 
 /// Why the chat loop ends.
 enum Salida {
     Cerrar,
-    Reanudar(String, String),
+    /// run `mac` again with these arguments, in that folder if there is one
+    Otra(Vec<String>, Option<String>),
+    /// sign in with this program first, then the same
+    Entrar {
+        orden: Vec<String>,
+        entorno: Vec<(String, String)>,
+        luego: Vec<String>,
+    },
+}
+
+/// Where messages go.
+enum Motor {
+    Claude(ChildStdin),
+    Acp(Arc<Mutex<Conexion>>),
+}
+
+struct Conexion {
+    puente: Puente,
+    /// lines for the agent; None once the chat closes, which closes its input
+    entrada: Option<mpsc::Sender<Value>>,
+    tx: mpsc::Sender<Msg>,
+}
+
+impl Conexion {
+    /// Sends out what the translation left ready. false when the chat is gone.
+    fn repartir(&mut self) -> bool {
+        let (chat, agente) = self.puente.vaciar();
+        if let Some(e) = &self.entrada {
+            // a closed agent is reported by the end of its output
+            agente.into_iter().for_each(|v| drop(e.send(v)));
+        }
+        chat.into_iter()
+            .all(|v| self.tx.send(Msg::Claude(v)).is_ok())
+    }
+}
+
+/// An answer of the permission box.
+struct Respuesta {
+    nombre: String,
+    permitir: bool,
+    /// it also covers what comes later
+    sesion: bool,
+    /// the agent's own id for it
+    id: Option<String>,
 }
 
 /// The five permission modes; anything else in settings means asking.
@@ -69,11 +117,11 @@ pub fn modo_inicial() -> String {
 /// (name, colour) of a mode as shown on screen.
 pub fn nombre_modo(modo: &str) -> (&str, &'static str) {
     match modo {
-        "default" => ("manual", CORAL),
-        "plan" => ("plan", AMBER),
+        "default" => ("manual", ACENTO),
+        "plan" => ("plan", ACENTO),
         "bypassPermissions" => ("bypass", ROJO),
-        "auto" => ("auto", VERDE),
-        otro => (otro, CORAL),
+        "auto" => ("auto", ACENTO),
+        otro => (otro, ACENTO),
     }
 }
 
@@ -130,7 +178,7 @@ impl Bloque {
                     let (marca, color) = if self.pendiente {
                         (DIM, GREY)
                     } else {
-                        (CORAL, WHITE)
+                        (ACENTO, WHITE)
                     };
                     out.push(format!(
                         "{marca}{}{color}{l}",
@@ -155,7 +203,7 @@ impl Bloque {
             Tipo::Aviso => out.extend(
                 envolver(&self.texto, n - 2)
                     .into_iter()
-                    .map(|x| format!("  {AMBER}{x}")),
+                    .map(|x| format!("  {GREY}{x}")),
             ),
             Tipo::Comando(m) => out.extend(
                 tarjeta(m, &self.texto, n - 2)
@@ -164,8 +212,8 @@ impl Bloque {
             ),
             Tipo::Herramienta { salida, diff, .. } => {
                 let (marca, color) = match salida {
-                    None => ("○", AMBER),
-                    Some((true, _)) => ("●", VERDE),
+                    None => ("○", GREY),
+                    Some((true, _)) => ("●", ACENTO),
                     Some((false, _)) => ("✗", ROJO),
                 };
                 out.push(format!(
@@ -201,6 +249,7 @@ struct Permiso {
     herramienta: String,
     entrada: Value,
     sugerencias: Value,
+    respuestas: Vec<Respuesta>,
     desde: Instant,
     /// set when it is an MCP server asking, not a tool
     formulario: Option<Formulario>,
@@ -208,7 +257,16 @@ struct Permiso {
 
 struct Chat {
     hijo: Child,
-    entrada: ChildStdin,
+    motor: Motor,
+    agente: Agente,
+    /// the session is open
+    listo: bool,
+    /// (id, name) of the modes, for agents other than Claude
+    modos: Vec<(String, String)>,
+    /// (id, name) of the effort levels
+    esfuerzos: Vec<(String, String)>,
+    /// (text, setting, value) of what else the agent lets choose
+    otras: Vec<(String, String, Value)>,
     bloques: Vec<Bloque>,
     permisos: VecDeque<Permiso>,
     ed: Editor,
@@ -224,7 +282,7 @@ struct Chat {
     modo: String,
     sesion: String,
     tokens: u64,
-    uso: Vec<(&'static str, i64, i64)>,
+    uso: Vec<(String, i64, i64)>,
     ventana: u64,
     carpeta: String,
     rama: String,
@@ -269,6 +327,7 @@ struct Chat {
     nivel: usize,
     sin_pensar: bool,
     vista: Option<Vista>,
+    logos: Logos,
     /// second engine, with no conversation, that answers commands while the first one works
     aparte: Option<(Child, ChildStdin)>,
     claude: PathBuf,
@@ -281,12 +340,26 @@ struct Chat {
 
 impl Chat {
     fn enviar(&mut self, v: Value) {
-        if writeln!(self.entrada, "{v}")
-            .and_then(|_| self.entrada.flush())
-            .is_err()
-        {
-            self.vivo = false;
+        self.vivo &= match &mut self.motor {
+            Motor::Claude(e) => writeln!(e, "{v}").and_then(|_| e.flush()).is_ok(),
+            Motor::Acp(c) => c.lock().is_ok_and(|mut c| {
+                c.puente.del_chat(&v);
+                c.repartir()
+            }),
+        };
+    }
+
+    /// Arguments to open this chat again.
+    fn mismo(&self) -> Vec<String> {
+        let mut a = vec![
+            "claude-chat".into(),
+            "--agent".into(),
+            self.agente.id.clone(),
+        ];
+        if !self.sesion.is_empty() {
+            a.extend(["--resume".into(), self.sesion.clone()]);
         }
+        a
     }
 
     fn control(&mut self, request: Value) {
@@ -341,8 +414,44 @@ impl Chat {
             .push(Bloque::nuevo(Tipo::Aviso, limpio(&t.into())));
     }
 
-    /// Answers the oldest request. `sesion` also applies Claude Code's suggested rules, never to disk.
+    /// A new question is on screen: highlights the answer that can be confirmed.
+    fn preparar_permiso(&mut self) {
+        // one that lasts beyond this request is never the one highlighted
+        let dura = |p: &Permiso| p.respuestas.first().is_some_and(|r| r.sesion);
+        self.opcion = if self.permisos.front().is_some_and(dura) {
+            usize::MAX
+        } else {
+            opcion_inicial(&self.ed)
+        };
+    }
+
+    /// Gives the first answer of this kind the agent offers.
+    fn elegir_respuesta(&mut self, permitir: bool, sesion: bool) {
+        let es = |r: &Respuesta| r.permitir == permitir && r.sesion == sesion;
+        let hay = self.permisos.front().map(|p| &p.respuestas);
+        if let Some(i) = hay.and_then(|r| r.iter().position(es)) {
+            self.responder_con(i);
+        }
+    }
+
+    fn responder_con(&mut self, i: usize) {
+        let r = &self.permisos[0].respuestas[i];
+        let (permitir, sesion, id) = (r.permitir, r.sesion, r.id.clone());
+        self.contestar(permitir, sesion, None, id);
+    }
+
     fn responder(&mut self, permitir: bool, sesion: bool, entrada: Option<Value>) {
+        self.contestar(permitir, sesion, entrada, None);
+    }
+
+    /// Answers the oldest request. `sesion` also applies Claude Code's suggested rules, never to disk.
+    fn contestar(
+        &mut self,
+        permitir: bool,
+        sesion: bool,
+        entrada: Option<Value>,
+        opcion: Option<String>,
+    ) {
         let Some(p) = self.permisos.pop_front() else {
             return;
         };
@@ -359,10 +468,13 @@ impl Chat {
         if permitir && sesion {
             r["updatedPermissions"] = Value::Array(reglas_de_sesion(&p.sugerencias));
         }
+        if let Some(o) = opcion {
+            r["option"] = json!(o);
+        }
         self.enviar(json!({"type": "control_response",
             "response": {"subtype": "success", "request_id": p.id, "response": r}}));
         self.bajar_permiso = 0;
-        self.opcion = opcion_inicial(&self.ed);
+        self.preparar_permiso();
         self.pregunta = Pregunta::default();
         if let Some(sig) = self.permisos.front_mut() {
             sig.desde = Instant::now();
@@ -398,6 +510,7 @@ impl Chat {
                 self.modelo = m["model"].as_str().unwrap_or("").replace("claude-", "");
                 self.modo = m["permissionMode"].as_str().unwrap_or("").into();
                 self.sesion = m["session_id"].as_str().unwrap_or("").into();
+                detect::marcar(&self.sesion);
             }
             "system"
                 if m["subtype"]
@@ -512,6 +625,10 @@ impl Chat {
                     b.cache.clear();
                     self.bloques.push(b);
                 }
+                if !self.agente.es_claude() {
+                    // it may have waited for the sign-in
+                    (self.ocupado, self.inicio_turno) = (true, Instant::now());
+                }
             }
             "user" => {
                 let antes = self.bloques.len();
@@ -564,23 +681,26 @@ impl Chat {
                 let id = m["request_id"].as_str().unwrap_or("").to_string();
                 let r = &m["request"];
                 if r["subtype"] == "can_use_tool" {
-                    if self.permisos.is_empty() {
-                        self.opcion = opcion_inicial(&self.ed);
-                    }
+                    let primero = self.permisos.is_empty();
                     self.permisos.push_back(Permiso {
                         id,
+                        respuestas: respuestas(r),
                         herramienta: limpio(r["tool_name"].as_str().unwrap_or("?")),
                         entrada: r["input"].clone(),
                         sugerencias: r["permission_suggestions"].clone(),
                         desde: Instant::now(),
                         formulario: None,
                     });
+                    if primero {
+                        self.preparar_permiso();
+                    }
                 } else if r["subtype"] == "elicitation" {
                     self.permisos.push_back(Permiso {
                         id,
                         herramienta: String::new(),
                         entrada: Value::Null,
                         sugerencias: Value::Null,
+                        respuestas: vec![],
                         desde: Instant::now(),
                         formulario: Some(Formulario::nuevo(r)),
                     });
@@ -613,6 +733,7 @@ impl Chat {
                 self.guardar_uso(&info["unifiedWindows"]);
             }
             "result" => {
+                self.listo = true;
                 // queued messages start the next turn by themselves
                 self.ocupado = self.bloques.iter().any(|b| b.pendiente);
                 self.mirar_git();
@@ -640,6 +761,7 @@ impl Chat {
                     }
                 }
             }
+            otro if otro.starts_with("acp_") => self.recibir_acp(&m),
             _ => {}
         }
     }
@@ -654,43 +776,45 @@ impl Chat {
         (self.rama, self.sucios) = (limpio(&rama), sucios);
     }
 
-    /// Two lines under the input: model and project, then context and plan usage.
-    fn pie(&self, out: &mut String, fila: usize, x: usize, w: usize) {
-        let (nombre, color) = nombre_modo(&self.modo);
-        let modelo = if self.modelo.is_empty() {
-            "claude"
-        } else {
-            &self.modelo
-        };
-        at(
-            out,
-            fila,
-            x + 2,
-            &format!("{GREY}{modelo}  {color}{nombre}"),
-        );
+    /// Agent, model, mode and project, in boxes like the one of the shell prompt.
+    fn etiquetas(&mut self, out: &mut String, fila: usize, x: usize, w: usize) {
+        let id = &self.agente.id;
+        let logo = self.logos.lineas(id, agents::tinte(id), 1);
+        let logo = logo.map_or_else(String::new, |l| l.concat() + CARD + " ");
+        let (nombre, color) = self.modo_visible();
+        let nombre = cortar(nombre, 24);
+        let modelo = cortar(&self.modelo, w / 3);
+        let agente = &self.agente.nombre;
+        let n = agente.chars().count() + if logo.is_empty() { 0 } else { 3 };
         let sucios = if self.sucios > 0 {
             format!(" ●{}", self.sucios)
         } else {
             String::new()
         };
-        let proyecto = format!("{}  {}", self.carpeta, self.rama);
-        let n = proyecto.trim_end().chars().count() + sucios.chars().count();
-        if w > n + modelo.chars().count() + 14 {
-            at(
-                out,
-                fila,
-                x + w - n - 2,
-                &format!("{GREY}{}{AMBER}{sucios}", proyecto.trim_end()),
-            );
-        }
+        let rama = format!("  {}", self.rama);
+        let rama = format!("{}{sucios}", rama.trim_end());
+        let carpeta = &self.carpeta;
+        let textos = [
+            (format!("{logo}{CARD}{WHITE}{agente}"), n),
+            (format!("{GREY}{modelo}"), modelo.chars().count()),
+            (format!("{color}{nombre}"), nombre.chars().count()),
+            (
+                format!("\x1b[1m{WHITE}{carpeta}\x1b[22m{GREY}{rama}"),
+                carpeta.chars().count() + rama.chars().count(),
+            ),
+        ];
+        pastillas(out, fila, x, w, &textos);
+    }
 
+    /// Context and plan usage.
+    fn consumo(&self, out: &mut String, fila: usize, x: usize, w: usize) {
         let ventana = if self.ventana > 0 {
             format!("/{}", tok(self.ventana))
         } else {
             String::new()
         };
         let contexto = format!("contexto {}{ventana}", tok(self.tokens));
-        at(out, fila + 1, x + 2, &format!("{DIM}{contexto}"));
+        at(out, fila, x + 2, &format!("{DIM}{contexto}"));
         let mut ancho = 0;
         let mut planes = String::new();
         for (label, p, reset) in &self.uso {
@@ -707,7 +831,7 @@ impl Chat {
                 nivel(*p)
             ));
         }
-        at(out, fila + 1, x + w - ancho - 2, &planes);
+        at(out, fila, x + w - ancho - 2, &planes);
     }
 
     /// Shows an earlier session by replaying its transcript.
@@ -781,7 +905,8 @@ impl Chat {
         let (lineas, fila_cursor, col_cursor) = filas(&self.ed.t, self.ed.cur, tw);
         let primera = fila_cursor.saturating_sub(5);
         let visibles = &lineas[primera..(primera + 6).min(lineas.len())];
-        let alto_entrada = visibles.len() + 2;
+        // a blank line and the boxes go below the text
+        let alto_entrada = visibles.len() + 4;
 
         // (title, lines, footer, line to keep visible, answers)
         let permiso = self.permisos.front().map(|p| {
@@ -810,7 +935,7 @@ impl Chat {
                     colorear(&p.herramienta, &texto, w - 4),
                     "↑↓ elegir · ↵ confirmar · esc denegar",
                     None,
-                    opciones(&p.sugerencias),
+                    p.respuestas.iter().map(|r| r.nombre.clone()).collect(),
                 )
             }
         });
@@ -840,7 +965,9 @@ impl Chat {
         };
         let margen = usize::from(rows > 20);
         // one blank line keeps the conversation off the input box
-        let alto = rows.saturating_sub(abajo + 2 + margen + 1);
+        // the boxes stay in sight when something takes the place of the input
+        let fuera = usize::from(alto_permiso > 0 || lista.is_some());
+        let alto = rows.saturating_sub(abajo + 1 + fuera + margen + 1);
 
         for b in &mut self.bloques {
             if b.cache.is_empty() {
@@ -918,7 +1045,10 @@ impl Chat {
                 );
             }
         }
-        self.pie(&mut out, arriba + abajo, x, w);
+        if fuera > 0 {
+            self.etiquetas(&mut out, arriba + abajo, x + 1, w - 2);
+        }
+        self.consumo(&mut out, arriba + abajo + fuera, x, w);
         if let Some((titulo, texto, ayuda, foco, respuestas)) = permiso {
             let hueco = alto_permiso.saturating_sub(2 + fijas).max(1);
             if let Some(f) = foco {
@@ -939,7 +1069,7 @@ impl Chat {
                 alto_permiso,
                 &titulo,
                 &format!("{ayuda}{mas}"),
-                CORAL,
+                LINEA,
             );
             for (i, l) in texto
                 .iter()
@@ -950,9 +1080,9 @@ impl Chat {
                 at(&mut out, arriba + 1 + i, x + 2, l);
             }
             let elegida = self.opcion.min(respuestas.len().saturating_sub(1));
-            for (i, (nombre, ..)) in respuestas.iter().enumerate() {
+            for (i, nombre) in respuestas.iter().enumerate() {
                 let marca = if i == elegida {
-                    format!("{CORAL}❯ {WHITE}")
+                    format!("{ACENTO}❯ {WHITE}")
                 } else {
                     format!("  {GREY}")
                 };
@@ -960,7 +1090,7 @@ impl Chat {
                     &mut out,
                     arriba + 2 + hueco + i,
                     x + 2,
-                    &format!("{marca}{nombre}"),
+                    &format!("{marca}{}", cortar(nombre, w - 6)),
                 );
             }
         } else if let Some((titulo, lineas)) = lista {
@@ -972,7 +1102,7 @@ impl Chat {
                 abajo,
                 &titulo,
                 "↑↓ elegir · ↵ confirmar · esc cerrar",
-                CORAL,
+                LINEA,
             );
             for (i, l) in lineas.iter().enumerate() {
                 at(&mut out, arriba + 1 + i, x + 2, l);
@@ -984,7 +1114,7 @@ impl Chat {
             let arriba = arriba + panel.len();
             self.zona_entrada = (arriba, arriba + alto_entrada);
             let pie = if !self.vivo {
-                "claude se cerró · ctrl+c salir".to_string()
+                format!("{} se cerró · ctrl+c salir", self.agente.nombre)
             } else if self.ocupado {
                 let t = self.inicio_turno.elapsed();
                 let giro = ["·", "✢", "✳", "✶", "✻", "✽", "✻", "✶", "✳", "✢"]
@@ -995,25 +1125,28 @@ impl Chat {
                     &self.estado
                 };
                 format!("{giro} {que} {}s · esc interrumpir", t.as_secs())
+            } else if !self.listo {
+                format!("conectando con {}…", self.agente.nombre)
             } else if self.subir > 0 {
                 format!("↓ {} líneas más · pgdn", self.subir)
             } else {
                 String::new()
             };
-            let borde = if self.ocupado { AMBER } else { CORAL };
+            let borde = if self.ocupado { TENUE } else { LINEA };
             let pie = match (self.ed.vim && self.ed.normal, pie.is_empty()) {
                 (false, _) => pie,
                 (true, true) => "-- NORMAL --".to_string(),
                 (true, false) => format!("-- NORMAL --  {pie}"),
             };
             caja(&mut out, arriba, x, w, alto_entrada, "", &pie, borde);
+            self.etiquetas(&mut out, arriba + alto_entrada - 2, x + 2, w - 4);
             for (i, l) in visibles.iter().enumerate() {
                 let marca = if i + primera == 0 { "❯ " } else { "  " };
                 at(
                     &mut out,
                     arriba + 1 + i,
                     x + 2,
-                    &format!("{borde}{marca}{WHITE}{l}"),
+                    &format!("{ACENTO}{marca}{WHITE}{l}"),
                 );
             }
             let menu = self.menu_abierto();
@@ -1038,7 +1171,7 @@ impl Chat {
                     );
                     for (i, (nombre, desc)) in menu.iter().skip(desde).take(n).enumerate() {
                         let (color, flecha) = if desde + i == self.menu {
-                            (CORAL, "❯ ")
+                            (ACENTO, "❯ ")
                         } else {
                             (GREY, "  ")
                         };
@@ -1063,7 +1196,8 @@ impl Chat {
                 x + 4 + col_cursor
             ));
         }
-        emitir(&out);
+        // the pictures first: the cells of this frame already show them
+        emitir(&(self.logos.enviar() + &out));
     }
 
     /// Shows the picture named under the pointer. true when the screen changes.
@@ -1137,7 +1271,7 @@ impl Chat {
                     p.formulario.is_none() && p.herramienta != "AskUserQuestion"
                 }) =>
             {
-                self.cambiar_modo(siguiente_modo(&self.modo));
+                self.rotar_modo();
             }
             _ if self
                 .permisos
@@ -1167,15 +1301,13 @@ impl Chat {
                     }
                     return;
                 }
-                let respuestas = opciones(&p.sugerencias);
-                let elegida = self.opcion.min(respuestas.len() - 1);
+                let elegida = self.opcion.min(p.respuestas.len() - 1);
                 match k.code {
-                    KeyCode::Enter if listo => {
-                        let (_, permitir, sesion) = respuestas[elegida];
-                        self.responder(permitir, sesion, None);
+                    KeyCode::Enter if listo => self.responder_con(elegida),
+                    KeyCode::Char('s' | 'S') if listo && !ctrl => {
+                        self.elegir_respuesta(true, false)
                     }
-                    KeyCode::Char('s' | 'S') if listo && !ctrl => self.responder(true, false, None),
-                    KeyCode::Char('t' | 'T') if listo && !ctrl => self.responder(true, true, None),
+                    KeyCode::Char('t' | 'T') if listo && !ctrl => self.elegir_respuesta(true, true),
                     KeyCode::Char('n' | 'N') | KeyCode::Esc => self.responder(false, false, None),
                     KeyCode::Up => self.opcion = elegida.saturating_sub(1),
                     KeyCode::Down => self.opcion = elegida + 1,
@@ -1241,9 +1373,7 @@ impl Chat {
                     self.ed.pegar(t.trim_end());
                 }
             }
-            KeyCode::Tab | KeyCode::BackTab => {
-                self.cambiar_modo(siguiente_modo(&self.modo));
-            }
+            KeyCode::Tab | KeyCode::BackTab => self.rotar_modo(),
             KeyCode::Enter
                 if !k
                     .modifiers
@@ -1280,7 +1410,7 @@ impl Chat {
                 }
                 self.buscar_archivos();
                 // ready before Enter, so the first command is instant too
-                if self.ed.t.first() == Some(&'/') {
+                if self.ed.t.first() == Some(&'/') && self.agente.es_claude() {
                     self.lanzar_aparte();
                 }
             }
@@ -1301,7 +1431,12 @@ impl Chat {
             return self.archivos.clone();
         }
         let texto: String = self.ed.t.iter().collect();
-        sugerencias(&texto, &self.comandos, &self.modelos)
+        sugerencias(
+            &texto,
+            &self.comandos,
+            &self.modelos,
+            self.agente.es_claude(),
+        )
     }
 
     fn completar(&mut self) {
@@ -1395,13 +1530,38 @@ fn reglas_de_sesion(sugerencias: &Value) -> Vec<Value> {
         .collect()
 }
 
-/// Answers to a permission request: (label, allow, for the whole session).
-fn opciones(sugerencias: &Value) -> Vec<(&'static str, bool, bool)> {
-    let mut o = vec![("Permitir", true, false)];
-    if !reglas_de_sesion(sugerencias).is_empty() {
-        o.push(("Permitir toda la sesión", true, true));
+/// Answers to a permission request: the agent's own ones if it names them. The last one is
+/// always a refusal.
+fn respuestas(r: &Value) -> Vec<Respuesta> {
+    let nuestra = |nombre: &str, permitir, sesion| Respuesta {
+        nombre: nombre.into(),
+        permitir,
+        sesion,
+        id: None,
+    };
+    let mut o: Vec<Respuesta> = r["options"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|o| {
+            let tipo = o["kind"].as_str().unwrap_or("");
+            Respuesta {
+                nombre: limpio(o["name"].as_str().unwrap_or("?")).replace('\n', " "),
+                permitir: tipo.starts_with("allow"),
+                sesion: tipo.ends_with("always"),
+                id: o["id"].as_str().map(String::from),
+            }
+        })
+        .collect();
+    if o.is_empty() {
+        o.push(nuestra("Permitir", true, false));
+        if !reglas_de_sesion(&r["permission_suggestions"]).is_empty() {
+            o.push(nuestra("Permitir toda la sesión", true, true));
+        }
     }
-    o.push(("Denegar", false, false));
+    if o.last().is_none_or(|r| r.permitir) {
+        o.push(nuestra("Denegar", false, false));
+    }
     o
 }
 
@@ -1422,12 +1582,28 @@ fn sin_confianza(cwd: &Path, home: &Path, conocidos: &Value) -> bool {
 }
 
 pub struct Inicio {
+    pub agente: String,
+    /// choose the account first
+    pub entrar: bool,
     pub texto: String,
     pub modo: String,
     pub resumir: Option<String>,
 }
 
 pub fn abrir(inicio: Inicio) -> Result<(), String> {
+    let agente = agents::uno(&inicio.agente)?;
+    if let Err(e) = prefs::usar(&agente.id) {
+        eprintln!("mac: no se pudo recordar el agente: {e}");
+    }
+    if agente.id == agents::FREEBUFF {
+        return agents::freebuff(&agente, inicio.resumir.as_deref(), inicio.entrar);
+    }
+    if !agente.es_claude() {
+        return abrir_acp(inicio, agente);
+    }
+    if inicio.entrar {
+        agents::entrar(&claude_auth(&agente)?, &[])?;
+    }
     let claude = util::home()?.join(".local/bin/claude");
     let mut cmd = Command::new(&claude);
     cmd.args(["-p", "--verbose", "--include-partial-messages"])
@@ -1472,6 +1648,7 @@ pub fn abrir(inicio: Inicio) -> Result<(), String> {
 
     let (tx, rx) = mpsc::channel();
     let tx_claude = tx.clone();
+    let motor = Motor::Claude(entrada);
     std::thread::spawn(move || {
         let err = std::thread::spawn(move || {
             let mut s = String::new();
@@ -1489,9 +1666,124 @@ pub fn abrir(inicio: Inicio) -> Result<(), String> {
         let _ = tx_claude.send(Msg::Fin(err.join().unwrap_or_default()));
     });
 
-    let mut chat = Chat {
+    let mut chat = nuevo(hijo, motor, agente, &inicio, tx.clone());
+    chat.claude = claude;
+    chat.restringido = restringido;
+    chat.listo = true;
+    chat.control(json!({"subtype": "initialize"}));
+    chat.mirar_git();
+    if let Some(id) = &inicio.resumir {
+        chat.releer(id);
+    }
+    if restringido {
+        chat.aviso("Carpeta sin confiar: ignoro su configuración (hooks, permisos, MCP). Para confiar en ella, ejecuta claude una vez en una terminal.");
+    }
+    conversar(chat, inicio, tx, rx)
+}
+
+fn claude_auth(a: &Agente) -> Result<Vec<String>, String> {
+    let programa = a.programa.first().ok_or("claude no está instalado")?;
+    Ok(vec![programa.clone(), "auth".into(), "login".into()])
+}
+
+/// Opens the chat with an agent that speaks ACP.
+fn abrir_acp(inicio: Inicio, agente: Agente) -> Result<(), String> {
+    if let agents::Origen::Falta(e) = &agente.origen {
+        return Err(format!("{}: {e}", agente.nombre));
+    }
+    if !agente.listo() {
+        return Err(format!(
+            "{} no está instalado; ábrelo una vez desde `mac agents`",
+            agente.nombre
+        ));
+    }
+    let orden = agente.orden();
+    let mut hijo = Command::new(&orden[0])
+        .args(&orden[1..])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("{}: {e}", orden[0]))?;
+    let (Some(mut entrada), Some(salida), Some(mut errores)) =
+        (hijo.stdin.take(), hijo.stdout.take(), hijo.stderr.take())
+    else {
+        return Err(format!("{}: sin tuberías", orden[0]));
+    };
+    let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
+    let (tx, rx) = mpsc::channel();
+    let (al_agente, por_enviar) = mpsc::channel::<Value>();
+    // writes on its own, so a busy agent never stops the screen
+    std::thread::spawn(move || {
+        for v in por_enviar {
+            if writeln!(entrada, "{v}")
+                .and_then(|_| entrada.flush())
+                .is_err()
+            {
+                return;
+            }
+        }
+    });
+    let mut conexion = Conexion {
+        puente: Puente::nuevo(
+            &agente.nombre,
+            &cwd.to_string_lossy(),
+            inicio.resumir.as_deref().unwrap_or(""),
+            inicio.entrar,
+        ),
+        entrada: Some(al_agente),
+        tx: tx.clone(),
+    };
+    conexion.repartir();
+    let conexion = Arc::new(Mutex::new(conexion));
+    let lector = conexion.clone();
+    let tx_fin = tx.clone();
+    std::thread::spawn(move || {
+        let err = std::thread::spawn(move || {
+            let mut s = vec![];
+            let _ = errores.read_to_end(&mut s);
+            String::from_utf8_lossy(&s).into_owned()
+        });
+        for linea in BufReader::new(salida).lines().map_while(Result::ok) {
+            // some agents also print notices there
+            let Ok(v) = serde_json::from_str(&linea) else {
+                continue;
+            };
+            let sigue = lector.lock().is_ok_and(|mut c| {
+                c.puente.del_agente(&v);
+                c.repartir()
+            });
+            if !sigue {
+                return;
+            }
+        }
+        // the chat may already be closed
+        let _ = tx_fin.send(Msg::Fin(err.join().unwrap_or_default()));
+    });
+    let mut chat = nuevo(hijo, Motor::Acp(conexion), agente, &inicio, tx.clone());
+    chat.mirar_git();
+    conversar(chat, inicio, tx, rx)
+}
+
+fn nuevo(
+    hijo: Child,
+    motor: Motor,
+    agente: Agente,
+    inicio: &Inicio,
+    tx: mpsc::Sender<Msg>,
+) -> Chat {
+    let propio = agente.es_claude();
+    Chat {
         hijo,
-        entrada,
+        motor,
+        listo: false,
+        modos: vec![],
+        esfuerzos: if propio {
+            ESFUERZOS.map(|e| (e.to_string(), e.to_string())).into()
+        } else {
+            vec![]
+        },
+        otras: vec![],
         bloques: vec![],
         permisos: VecDeque::new(),
         ed: Editor::con_vim(prefs::cargar()),
@@ -1502,10 +1794,14 @@ pub fn abrir(inicio: Inicio) -> Result<(), String> {
         releyendo: false,
         vivo: true,
         modelo: String::new(),
-        modo: inicio.modo.clone(),
+        modo: if propio {
+            inicio.modo.clone()
+        } else {
+            String::new()
+        },
         sesion: inicio.resumir.clone().unwrap_or_default(),
         tokens: 0,
-        uso: uso(),
+        uso: if propio { uso() } else { vec![] },
         ventana: 0,
         carpeta: String::new(),
         rama: String::new(),
@@ -1520,7 +1816,7 @@ pub fn abrir(inicio: Inicio) -> Result<(), String> {
         menu: 0,
         menu_cerrado: false,
         pregunta: Pregunta::default(),
-        historia: leer_historial(),
+        historia: leer_historial(propio),
         en_historia: None,
         inicio_turno: Instant::now(),
         animando: false,
@@ -1528,7 +1824,7 @@ pub fn abrir(inicio: Inicio) -> Result<(), String> {
         rechazado: 0,
         fosil: None,
         esc: None,
-        tx: tx.clone(),
+        tx,
         salida: None,
         esperas: HashMap::new(),
         lista: None,
@@ -1540,30 +1836,32 @@ pub fn abrir(inicio: Inicio) -> Result<(), String> {
         consulta: None,
         nivel: 1,
         aparte: None,
-        claude: claude.clone(),
-        restringido,
+        claude: PathBuf::new(),
+        restringido: false,
+        agente,
         sin_pensar: false,
         vista: None,
+        logos: Logos::nuevos(),
         zonas: vec![],
         zona_entrada: (0, 0),
-    };
-    chat.control(json!({"subtype": "initialize"}));
-    chat.mirar_git();
-    if let Some(id) = &inicio.resumir {
-        chat.releer(id);
     }
-    if restringido {
-        chat.aviso("Carpeta sin confiar: ignoro su configuración (hooks, permisos, MCP). Para confiar en ella, ejecuta claude una vez en una terminal.");
-    }
+}
+
+/// Draws the chat and moves messages until it is closed.
+fn conversar(
+    mut chat: Chat,
+    inicio: Inicio,
+    tx: mpsc::Sender<Msg>,
+    rx: mpsc::Receiver<Msg>,
+) -> Result<(), String> {
     if !inicio.texto.is_empty() {
         chat.decir(&inicio.texto);
     }
-
-    {
+    let teclado = {
         let _p = Pantalla::abrir("chat")?;
         let raton = Raton::activar();
         raton.seguir();
-        std::thread::spawn(move || {
+        let teclado = std::thread::spawn(move || {
             // poll so the thread stops reading the terminal once the chat is gone
             loop {
                 // an idle tick is how the thread notices the chat is gone
@@ -1597,7 +1895,10 @@ pub fn abrir(inicio: Inicio) -> Result<(), String> {
                         chat.vivo = false;
                         chat.ocupado = false;
                         chat.permisos.clear();
-                        chat.aviso(format!("claude terminó. {}", err.trim()));
+                        // what an agent prints last is what stopped it
+                        let lineas: Vec<&str> = err.trim().lines().collect();
+                        let ultimas = lineas[lineas.len().saturating_sub(6)..].join("\n");
+                        chat.aviso(format!("{} terminó. {ultimas}", chat.agente.nombre));
                     }
                     // idle tick: keeps the spinner and the elapsed time moving
                     Msg::Tty(Event::FocusLost)
@@ -1637,42 +1938,71 @@ pub fn abrir(inicio: Inicio) -> Result<(), String> {
                         MouseEventKind::ScrollDown => chat.subir = chat.subir.saturating_sub(3),
                         _ => continue,
                     },
+                    Msg::Tty(Event::Resize(..)) => chat.logos = Logos::nuevos(),
                     Msg::Tty(_) => {}
                 }
                 redibujar = true;
             }
         }
+        teclado
+    };
+    // the keyboard thread leaves once nobody listens; what runs next needs the terminal
+    drop(rx);
+    let _ = teclado.join();
+    detect::desmarcar();
+    // closing stdin ends the agent; anything still unanswered stays denied
+    let propio = chat.agente.es_claude();
+    match chat.motor {
+        Motor::Claude(e) => drop(e),
+        Motor::Acp(c) => {
+            if let Ok(mut c) = c.lock() {
+                c.entrada = None;
+            }
+        }
     }
-    // closing stdin ends claude; anything still unanswered stays denied
-    drop(chat.entrada);
     if let Some((mut h, _)) = chat.aparte.take() {
         // it holds nothing, so it can be stopped at once
         let _ = h.kill();
         let _ = h.wait();
     }
-    use std::os::unix::process::CommandExt;
-    match chat.salida {
-        Some(Salida::Reanudar(id, cwd)) => {
-            let _ = chat.hijo.kill();
-            let _ = chat.hijo.wait();
-            std::env::set_current_dir(&cwd).map_err(|e| format!("{cwd}: {e}"))?;
-            let yo = std::env::current_exe().map_err(|e| e.to_string())?;
-            let e = Command::new(&yo)
-                .args(["claude-chat", "--resume", &id])
-                .exec();
-            Err(format!("{}: {e}", yo.display()))
-        }
-        _ => {
-            let _ = chat.hijo.kill();
-            let _ = chat.hijo.wait();
-            Ok(())
-        }
+    if propio {
+        let _ = chat.hijo.kill();
+        let _ = chat.hijo.wait();
+    } else {
+        // it may still be saving the session
+        detect::cerrar(&mut chat.hijo);
     }
+    let args = match chat.salida {
+        Some(Salida::Otra(args, cwd)) => {
+            if let Some(cwd) = cwd {
+                std::env::set_current_dir(&cwd).map_err(|e| format!("{cwd}: {e}"))?;
+            }
+            args
+        }
+        Some(Salida::Entrar {
+            orden,
+            entorno,
+            luego,
+        }) => {
+            // the chat asks again if it did not work
+            if let Err(e) = agents::entrar(&orden, &entorno) {
+                eprintln!("mac: {e}");
+            }
+            luego
+        }
+        _ => return Ok(()),
+    };
+    use std::os::unix::process::CommandExt;
+    let yo = std::env::current_exe().map_err(|e| e.to_string())?;
+    let e = Command::new(&yo).args(&args).exec();
+    Err(format!("{}: {e}", yo.display()))
 }
 
-/// `mac claude-chat [--resume ID] [--plan] [texto]`
+/// `mac claude-chat [--agent ID] [--resume ID] [--login] [--plan] [--] [texto]`
 pub fn run(args: &[String]) -> Result<(), String> {
     let mut inicio = Inicio {
+        agente: String::new(),
+        entrar: false,
         texto: String::new(),
         modo: modo_inicial(),
         resumir: None,
@@ -1682,8 +2012,16 @@ pub fn run(args: &[String]) -> Result<(), String> {
         match a.as_str() {
             "--plan" => inicio.modo = "plan".into(),
             "--resume" => inicio.resumir = it.next().cloned(),
+            "--agent" => inicio.agente = it.next().cloned().unwrap_or_default(),
+            "--login" => inicio.entrar = true,
+            "--" => inicio.texto = it.next().cloned().unwrap_or_default(),
             t => inicio.texto = t.to_string(),
         }
+    }
+    if inicio.agente.is_empty() {
+        // the session picker of the tabs only hands over the id
+        let id = inicio.resumir.as_deref();
+        inicio.agente = id.map_or_else(|| agents::CLAUDE.into(), detect::agente_de);
     }
     abrir(inicio)
 }
@@ -1691,7 +2029,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        Editor, opcion_inicial, opciones, reglas_de_sesion, siguiente_modo, sin_confianza,
+        Editor, opcion_inicial, reglas_de_sesion, respuestas, siguiente_modo, sin_confianza,
     };
 
     #[test]
@@ -1724,8 +2062,12 @@ mod tests {
         let mut ed = Editor::default();
         assert_eq!(opcion_inicial(&ed), 0);
         ed.pegar("hola");
-        let o = opciones(&serde_json::json!([]));
-        assert!(!o[opcion_inicial(&ed).min(o.len() - 1)].1);
+        let o = respuestas(&serde_json::json!({}));
+        assert!(!o[opcion_inicial(&ed).min(o.len() - 1)].permitir);
+        // an agent that only offers ways to accept still gets a refusal
+        let o = respuestas(&serde_json::json!({"options": [
+            {"id": "a", "kind": "allow_always", "name": "Always"}]}));
+        assert!(o[0].sesion && !o[1].permitir);
     }
 
     #[test]

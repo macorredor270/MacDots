@@ -9,13 +9,13 @@ use serde_json::{Map, Value, json};
 
 use super::sessions::base;
 
-const CORAL: &str = "217;119;87";
-const TEXTO: &str = "240;236;230";
-const GRIS: &str = "145;136;129";
-const TENUE: &str = "74;63;57";
-const VERDE: &str = "126;198;153";
-const AMBAR: &str = "229;192;123";
-const ROJO: &str = "224;108;117";
+const ACENTO: &str = "237;237;237";
+const TEXTO: &str = "237;237;237";
+const GRIS: &str = "161;161;166";
+const TENUE: &str = "52;52;56";
+const VERDE: &str = "70;167;88";
+const AMBAR: &str = "245;166;35";
+const ROJO: &str = "255;97;102";
 
 fn c(color: &str, t: &str) -> String {
     format!("\x1b[38;2;{color}m{t}\x1b[0m")
@@ -175,7 +175,7 @@ pub fn run() -> Result<(), String> {
     let context = format!(
         "{}{} {}{}",
         c(
-            if used >= 50 { level(used) } else { CORAL },
+            if used >= 50 { level(used) } else { ACENTO },
             &"▰".repeat(filled)
         ),
         c(TENUE, &"▱".repeat(10 - filled)),
@@ -201,7 +201,7 @@ pub fn run() -> Result<(), String> {
         .unwrap_or_default();
     let mut right = vec![
         context,
-        c(CORAL, s("/model/display_name").unwrap_or("Claude")) + &effort,
+        c(ACENTO, s("/model/display_name").unwrap_or("Claude")) + &effort,
     ];
     for (label, key) in [("5h", "five_hour"), ("7d", "seven_day")] {
         if let Some(w) = limits

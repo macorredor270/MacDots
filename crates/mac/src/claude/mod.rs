@@ -1,13 +1,17 @@
-//! Claude Code in the terminal: home screen, chat, sessions and status line.
+//! Coding agents in the terminal: start screen, chat, sessions, and Claude Code's status line.
 
+mod acp;
+mod agents;
 mod art;
 mod attachments;
 mod charts;
 pub mod chat;
+mod detect;
 mod edit;
 mod form;
 pub mod home;
 mod list;
+mod logos;
 mod panels;
 mod prefs;
 mod preview;

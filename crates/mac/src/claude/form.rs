@@ -4,7 +4,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::{Map, Value, json};
 
 use super::text::{envolver, limpio};
-use super::ui::{CORAL, GREY, ROJO, WHITE, cortar};
+use super::ui::{ACENTO, GREY, ROJO, WHITE, cortar};
 
 struct Campo {
     clave: String,
@@ -96,7 +96,7 @@ impl Formulario {
             envolver(&self.url, n)
                 .into_iter()
                 .filter(|l| !l.is_empty())
-                .map(|l| format!("{CORAL}{l}")),
+                .map(|l| format!("{ACENTO}{l}")),
         );
         let mut foco = 0;
         if let Some(c) = self.campos.get(self.indice) {
@@ -110,13 +110,13 @@ impl Formulario {
             ));
             foco = out.len();
             if c.opciones.is_empty() {
-                out.push(format!("{CORAL}❯ {WHITE}{}▏", self.escrito));
+                out.push(format!("{ACENTO}❯ {WHITE}{}▏", self.escrito));
             }
             for (i, o) in c.opciones.iter().enumerate() {
                 let t = o.as_str().map_or_else(|| o.to_string(), limpio);
                 let (marca, color) = if i == self.fila {
                     foco = out.len();
-                    ("❯ ", CORAL)
+                    ("❯ ", ACENTO)
                 } else {
                     ("  ", WHITE)
                 };

@@ -5,9 +5,7 @@ use serde_json::Value;
 
 use super::status::tok;
 use super::text::{limpio, markdown};
-use super::ui::{
-    AMBER, BASE, CARD, CORAL, DIM, GREY, TENUE, VERDE, WHITE, barra, cortar, falta, nivel,
-};
+use super::ui::{ACENTO, BASE, CARD, DIM, GREY, TENUE, WHITE, barra, cortar, falta, nivel};
 
 /// `m` is the assistant message carrying `local_command_run`; `texto` its plain answer.
 pub fn tarjeta(m: &Value, texto: &str, n: usize) -> Vec<String> {
@@ -20,9 +18,9 @@ pub fn tarjeta(m: &Value, texto: &str, n: usize) -> Vec<String> {
     } else {
         vista(texto, dentro)
     };
-    let mut out = vec![format!("{CORAL}╭─ \x1b[1m/{nombre}\x1b[22m")];
-    out.extend(cuerpo.into_iter().map(|l| format!("{CORAL}│ {WHITE}{l}")));
-    out.push(format!("{CORAL}╰─"));
+    let mut out = vec![format!("{ACENTO}╭─ \x1b[1m/{nombre}\x1b[22m")];
+    out.extend(cuerpo.into_iter().map(|l| format!("{ACENTO}│ {WHITE}{l}")));
+    out.push(format!("{ACENTO}╰─"));
     out
 }
 
@@ -124,12 +122,12 @@ fn uso(datos: &Value, texto: &str, n: usize) -> Vec<String> {
 }
 
 const TONOS: [&str; 6] = [
-    CORAL,
-    VERDE,
-    "\x1b[38;2;229;192;123m",
-    "\x1b[38;2;130;170;220m",
-    "\x1b[38;2;190;150;220m",
-    "\x1b[38;2;224;108;117m",
+    ACENTO,
+    "\x1b[38;2;196;196;200m",
+    GREY,
+    DIM,
+    "\x1b[38;2;92;92;96m",
+    "\x1b[38;2;66;66;70m",
 ];
 
 fn contexto(datos: &Value, n: usize) -> Vec<String> {
@@ -211,7 +209,7 @@ fn contexto(datos: &Value, n: usize) -> Vec<String> {
         for (nombre, t) in lista.iter().take(5) {
             let largo = ((*t * 16).div_ceil(mayor) as usize).min(16);
             out.push(format!(
-                "{GREY}{:<30} {CORAL}{:<16} {DIM}{:>5}",
+                "{GREY}{:<30} {ACENTO}{:<16} {DIM}{:>5}",
                 cortar(nombre, 30),
                 "▪".repeat(largo),
                 tok(*t)
@@ -250,7 +248,7 @@ fn forma(l: &str, n: usize) -> Option<Vec<String>> {
         let tokens: u64 = contexto.trim_start_matches('~').parse().unwrap_or(0);
         let largo = (tokens.div_ceil(20) as usize).min(14);
         return Some(vec![format!(
-            "{GREY}{:<32} {CORAL}{:<14} {DIM}{contexto:>5} {WHITE}{usos:>4}  {DIM}{}",
+            "{GREY}{:<32} {ACENTO}{:<14} {DIM}{contexto:>5} {WHITE}{usos:>4}  {DIM}{}",
             cortar(nombre, 32),
             "▪".repeat(largo),
             ultimo.join(" ")
@@ -277,7 +275,7 @@ fn forma(l: &str, n: usize) -> Option<Vec<String>> {
     if let Some(punto) = t.strip_prefix("- ") {
         let (nombre, detalle) = punto.split_once(": ").unwrap_or((punto, ""));
         let (marca, nombre) = match nombre.strip_suffix(" (current)") {
-            Some(x) => (format!("{VERDE}●"), x),
+            Some(x) => (format!("{ACENTO}●"), x),
             None => (format!("{DIM}○"), nombre),
         };
         let resto = n.saturating_sub(17);
@@ -287,7 +285,7 @@ fn forma(l: &str, n: usize) -> Option<Vec<String>> {
             cortar(detalle, resto)
         )]);
     }
-    for (estado, color) in [("[busy]", AMBER), ("[idle]", VERDE)] {
+    for (estado, color) in [("[busy]", ACENTO), ("[idle]", GREY)] {
         if let Some(resto) = t.strip_prefix(estado) {
             let mut partes = resto.split('·').map(str::trim).filter(|p| !p.is_empty());
             let nombre = partes.next().unwrap_or("");
@@ -313,7 +311,7 @@ fn forma(l: &str, n: usize) -> Option<Vec<String>> {
                 .map(|(k, v)| {
                     let largo = (*k * 20 / mayor).max(1) as usize;
                     format!(
-                        "{GREY}{:<20} {CORAL}{:<20} {WHITE}{k:>3}",
+                        "{GREY}{:<20} {ACENTO}{:<20} {WHITE}{k:>3}",
                         cortar(v, 20),
                         "▪".repeat(largo)
                     )
@@ -326,7 +324,9 @@ fn forma(l: &str, n: usize) -> Option<Vec<String>> {
     if clave.len() > 30 || valor.len() > 24 {
         return None;
     }
-    Some(vec![format!("{GREY}{clave}  {CARD}{CORAL} {valor} {BASE}")])
+    Some(vec![format!(
+        "{GREY}{clave}  {CARD}{ACENTO} {valor} {BASE}"
+    )])
 }
 
 fn vista(texto: &str, n: usize) -> Vec<String> {

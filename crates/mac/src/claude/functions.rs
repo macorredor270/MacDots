@@ -23,7 +23,12 @@ pub enum Espera {
 /// What a choice in a pick list does.
 #[derive(Clone)]
 pub enum Accion {
-    Reanudar(String, String),
+    /// (agent, session, folder)
+    Reanudar(String, String, String),
+    /// sign in with this method of the agent
+    Entrar(Value),
+    /// set another option of the agent: (id, value)
+    Opcion(String, Value),
     Punto(String),
     Volver {
         uuid: String,
@@ -43,7 +48,28 @@ ctrl+r buscar historial · @ archivo · ! comando · ↑ historial o quitar de l
 ctrl+u/k/w cortar · ctrl+y pegar · ctrl+_ deshacer · ctrl+s apartar · ctrl+g editor
 alt+p modelo · alt+t pensamiento · shift+↑/↓ esfuerzo
 /usage /context /config /effort /mcp /output-style /skill-doctor /list-agents
-/resume /rewind /rename /copy /export /btw /tasks /stop /theme /vim";
+/resume /rewind /rename /copy /export /btw /tasks /stop /theme /vim /agent /login";
+
+pub const AYUDA_AGENTE: &str = "\
+↵ enviar · shift+↵ salto de línea · esc interrumpir · esc esc vaciar
+tab modo · alt+p modelo · shift+↑/↓ esfuerzo · ctrl+o ver todo · ctrl+t tareas
+ctrl+r buscar historial · @ archivo · ! comando · ↑ historial o quitar de la cola
+/agent cambiar de agente · /login cuenta · /config otras opciones · /new empezar de cero
+/model /effort /resume /context /copy /export /theme /vim";
+
+/// Commands only Claude's engine knows; with another agent they are sent to it as they are.
+const SOLO_CLAUDE: [&str; 10] = [
+    "/plan",
+    "/manual",
+    "/acceptEdits",
+    "/auto",
+    "/bypassPermissions",
+    "/rewind",
+    "/rename",
+    "/btw",
+    "/tasks",
+    "/stop",
+];
 
 /// Commands a second engine can answer: without arguments they only report.
 const APARTE: [&str; 11] = [
@@ -60,7 +86,7 @@ const APARTE: [&str; 11] = [
     "/reload-plugins",
 ];
 
-const ESFUERZOS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
+pub const ESFUERZOS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 
 pub fn uuid() -> String {
     std::fs::read_to_string("/proc/sys/kernel/random/uuid")
@@ -88,8 +114,18 @@ pub fn historial(texto: &str, carpeta: &str) -> Vec<String> {
     out.split_off(out.len().saturating_sub(200))
 }
 
-pub fn leer_historial() -> Vec<String> {
-    let texto = std::fs::read_to_string(sessions::base().join("history.jsonl")).unwrap_or_default();
+/// Claude Code's own file, or ours for the other agents.
+fn ruta_historial(claude: bool) -> PathBuf {
+    if claude {
+        return sessions::base().join("history.jsonl");
+    }
+    util::home()
+        .unwrap_or_default()
+        .join(".local/state/mac/agent-history.jsonl")
+}
+
+pub fn leer_historial(claude: bool) -> Vec<String> {
+    let texto = std::fs::read_to_string(ruta_historial(claude)).unwrap_or_default();
     historial(&texto, &carpeta_actual())
 }
 
@@ -249,12 +285,12 @@ impl Chat {
     }
 
     fn recibir_uso(&mut self, datos: &Value) {
-        let mut planes = vec![];
+        let mut planes: Vec<(String, i64, i64)> = vec![];
         for (etiqueta, clave) in [("5h", "five_hour"), ("7d", "seven_day")] {
             let w = &datos["rate_limits"][clave];
             if let Some(p) = w["utilization"].as_f64() {
                 let fin = w["resets_at"].as_str().and_then(epoch).unwrap_or(0);
-                planes.push((etiqueta, p.round() as i64, fin));
+                planes.push((etiqueta.into(), p.round() as i64, fin));
             }
         }
         if !planes.is_empty() {
@@ -262,11 +298,276 @@ impl Chat {
         }
     }
 
+    /// Messages of our own translation, for agents other than Claude.
+    pub(super) fn recibir_acp(&mut self, m: &Value) {
+        let texto = |v: &Value| limpio(v.as_str().unwrap_or(""));
+        let pares = |v: &Value| -> Vec<(String, String)> {
+            v.as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|p| Some((p[0].as_str()?.to_string(), texto(&p[1]))))
+                .collect()
+        };
+        match m["type"].as_str().unwrap_or("") {
+            "acp_ready" => {
+                self.listo = true;
+                self.sesion = texto(&m["session_id"]);
+                self.estado.clear();
+                detect::marcar(&self.sesion);
+                detect::vincular(&self.agente.id, true);
+            }
+            "acp_replay" => self.releyendo = m["on"] == true,
+            "acp_notice" => self.aviso(texto(&m["text"])),
+            "acp_usage" => {
+                self.tokens = m["used"].as_u64().unwrap_or(0);
+                self.ventana = m["size"].as_u64().unwrap_or(0);
+            }
+            "acp_quota" => {
+                self.uso = m["plans"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|p| Some((texto(&p[0]), p[1].as_i64()?, p[2].as_i64()?)))
+                    .collect();
+            }
+            "acp_plan" => tarea(
+                &mut self.tareas,
+                "TodoWrite",
+                &json!({"todos": m["entries"]}),
+            ),
+            "acp_options" => {
+                self.modos = pares(&m["modes"]);
+                self.modo = texto(&m["mode"]);
+                self.modelos = pares(&m["models"]);
+                let modelo = texto(&m["model"]);
+                let hay = self.modelos.iter().find(|x| x.0 == modelo);
+                self.modelo = hay.map_or(modelo.clone(), |x| x.1.clone());
+                self.esfuerzos = pares(&m["efforts"]);
+                let e = self
+                    .esfuerzos
+                    .iter()
+                    .position(|e| m["effort"] == e.0.as_str());
+                self.nivel = e.unwrap_or(0);
+                self.otras = m["others"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|o| {
+                        let marca = if o[4] == true { "  ●" } else { "" };
+                        let t = format!("{}: {}{marca}", texto(&o[2]), texto(&o[3]));
+                        (t, texto(&o[0]), o[1].clone())
+                    })
+                    .collect();
+            }
+            "acp_dropped" => {
+                let es = |b: &Bloque| m["uuid"] == b.uuid.as_str();
+                if let Some(i) = self.bloques.iter().position(es) {
+                    let b = self.bloques.remove(i);
+                    if self.ed.t.is_empty() {
+                        self.ed.pegar(&b.texto);
+                    }
+                }
+            }
+            "acp_tool" => self.recibir_llamada(m),
+            "acp_login" => {
+                (self.ocupado, self.listo) = (false, true);
+                // asked for with /login, the account in use still works
+                if self.sesion.is_empty() {
+                    detect::vincular(&self.agente.id, false);
+                }
+                self.estado.clear();
+                let items: Vec<(String, Accion)> = m["methods"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|x| {
+                        let que = texto(&x["description"]);
+                        let t = format!("{}  —  {que}", texto(&x["name"]));
+                        (t.replace('\n', " "), Accion::Entrar(x.clone()))
+                    })
+                    .collect();
+                if items.is_empty() {
+                    let n = &self.agente.nombre;
+                    self.aviso(format!(
+                        "{n} no deja iniciar sesión desde aquí; hazlo en su programa"
+                    ));
+                } else {
+                    let titulo = format!("Vincular tu cuenta de {}", self.agente.nombre);
+                    self.lista = Some(Lista::nueva(&titulo, items));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// A tool call as it stands now: the first time it is added, later it is updated.
+    fn recibir_llamada(&mut self, m: &Value) {
+        let campo = |k: &str| limpio(m[k].as_str().unwrap_or(""));
+        let cambios: Vec<&Value> = m["changes"].as_array().into_iter().flatten().collect();
+        let diff = (!cambios.is_empty()).then(|| {
+            let t: Vec<String> = cambios
+                .iter()
+                .map(|c| {
+                    let nombre = if c["content"].is_string() {
+                        "Write"
+                    } else {
+                        "Edit"
+                    };
+                    detalle(nombre, c)
+                })
+                .collect();
+            ("Edit".to_string(), t.join("\n"))
+        });
+        let texto = campo("output");
+        let (salida, parcial) = match m["status"].as_str() {
+            Some("completed") => (Some((true, texto)), String::new()),
+            Some("failed") => (Some((false, texto)), String::new()),
+            _ => (None, texto),
+        };
+        let llamada = campo("id");
+        let tipo = Tipo::Herramienta {
+            id: llamada.clone(),
+            salida,
+            diff,
+        };
+        let es =
+            |b: &&mut Bloque| matches!(&b.tipo, Tipo::Herramienta { id, .. } if *id == llamada);
+        if let Some(b) = self.bloques.iter_mut().rev().find(es) {
+            (b.tipo, b.texto, b.parcial) = (tipo, campo("title"), parcial);
+            b.cache.clear();
+        } else {
+            let mut b = Bloque::nuevo(tipo, campo("title"));
+            b.parcial = parcial;
+            self.bloques.push(b);
+        }
+    }
+
+    /// Mode on screen: (name, colour). Red for the ones that stop asking.
+    pub(super) fn modo_visible(&self) -> (&str, &'static str) {
+        if self.agente.es_claude() {
+            return nombre_modo(&self.modo);
+        }
+        let nombre = self.modos.iter().find(|m| m.0 == self.modo);
+        let nombre = nombre.map_or(self.modo.as_str(), |m| m.1.as_str());
+        let todo = format!("{} {nombre}", self.modo).to_lowercase();
+        let peligro = ["yolo", "bypass", "full"].iter().any(|p| todo.contains(p));
+        (nombre, if peligro { ROJO } else { ACENTO })
+    }
+
+    pub(super) fn rotar_modo(&mut self) {
+        if self.agente.es_claude() {
+            return self.cambiar_modo(siguiente_modo(&self.modo));
+        }
+        let i = self.modos.iter().position(|m| m.0 == self.modo);
+        let i = i.map_or(0, |i| (i + 1) % self.modos.len());
+        match self.modos.get(i).map(|m| m.0.clone()) {
+            Some(m) => self.cambiar_modo(&m),
+            None => self.aviso(format!("{} no tiene modos", self.agente.nombre)),
+        }
+    }
+
+    /// Asks which account to use.
+    fn entrar(&mut self) {
+        if !self.agente.es_claude() {
+            return self.control(json!({"subtype": "acp_login"}));
+        }
+        match claude_auth(&self.agente) {
+            Ok(orden) => self.salir_a_entrar(orden, vec![]),
+            Err(e) => self.aviso(e),
+        }
+    }
+
+    fn entrar_con(&mut self, metodo: &Value) {
+        let lista = |v: &Value| -> Vec<String> {
+            let v = v.as_array().into_iter().flatten();
+            v.filter_map(|a| a.as_str().map(String::from)).collect()
+        };
+        let variables: Vec<&str> = metodo["vars"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|v| v["name"].as_str())
+            .collect();
+        if !variables.is_empty() {
+            // keys are for the agent, so the chat never asks for them
+            let v = limpio(&variables.join(", "));
+            return self.aviso(format!(
+                "define {v} en tu terminal y vuelve a abrir el chat"
+            ));
+        }
+        let t = &metodo["terminal"];
+        if t.is_null() {
+            self.control(json!({"subtype": "acp_authenticate", "method": metodo["id"]}));
+            self.ocupado = true;
+            self.inicio_turno = Instant::now();
+            self.estado = "esperando a que inicies sesión".into();
+            return;
+        }
+        let mut orden = if t["acp"] == true {
+            self.agente.orden()
+        } else {
+            self.agente.programa.clone()
+        };
+        orden.extend(lista(&t["args"]));
+        let entorno = t["env"].as_object().into_iter().flatten();
+        let entorno = entorno.filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string())));
+        self.salir_a_entrar(orden, entorno.collect());
+    }
+
+    /// Leaves the screen to the agent's own sign-in; the chat opens again with what was not sent.
+    fn salir_a_entrar(&mut self, orden: Vec<String>, entorno: Vec<(String, String)>) {
+        let mut luego = self.mismo();
+        let sin_enviar: Vec<&str> = self
+            .bloques
+            .iter()
+            .filter(|_| self.sesion.is_empty())
+            .filter(|b| matches!(b.tipo, Tipo::Usuario))
+            .map(|b| b.texto.as_str())
+            .collect();
+        if !sin_enviar.is_empty() {
+            luego.extend(["--".into(), sin_enviar.join("\n\n")]);
+        }
+        self.salida = Some(Salida::Entrar {
+            orden,
+            entorno,
+            luego,
+        });
+    }
+
+    fn elegir_opcion(&mut self) {
+        let otras = self.otras.iter().cloned();
+        let items: Vec<(String, Accion)> = otras
+            .map(|(t, id, valor)| (t, Accion::Opcion(id, valor)))
+            .collect();
+        if items.is_empty() {
+            return self.aviso(format!("{} no tiene más opciones", self.agente.nombre));
+        }
+        self.lista = Some(Lista::nueva("Opciones", items));
+    }
+
     /// Commands the chat answers itself. false when `texto` is not one of them.
     pub(super) fn orden(&mut self, texto: &str) -> bool {
         let (orden, resto) = texto.split_once(' ').unwrap_or((texto, ""));
         let resto = resto.trim();
+        let claude = self.agente.es_claude();
+        if !claude && SOLO_CLAUDE.contains(&orden) {
+            return false;
+        }
         match orden {
+            "/agent" => {
+                let args = vec!["agents".into(), self.agente.id.clone()];
+                self.salida = Some(Salida::Otra(args, None));
+            }
+            "/login" => self.entrar(),
+            "/new" | "/clear" if !claude => {
+                let args = vec![
+                    "claude-chat".into(),
+                    "--agent".into(),
+                    self.agente.id.clone(),
+                ];
+                self.salida = Some(Salida::Otra(args, None));
+            }
+            "/config" if !claude => self.elegir_opcion(),
             "/salir" | "/exit" => self.salida = Some(Salida::Cerrar),
             "/plan" => {
                 self.cambiar_modo("plan");
@@ -282,10 +583,12 @@ impl Chat {
             "/model" => self.poner_modelo(resto),
             "/context" => self.pedir(json!({"subtype": "get_context_usage"}), Espera::Contexto),
             "/effort" if resto.is_empty() => self.elegir_esfuerzo(),
-            "/effort" if resto == "auto" || ESFUERZOS.contains(&resto) => {
+            "/effort"
+                if (claude && resto == "auto") || self.esfuerzos.iter().any(|e| e.0 == resto) =>
+            {
                 self.poner_esfuerzo(resto)
             }
-            o if resto.is_empty() && APARTE.contains(&o) => {
+            o if claude && resto.is_empty() && APARTE.contains(&o) => {
                 // the reload has to happen in this session too; the other engine draws it
                 match o {
                     "/reload-skills" => self.control(json!({"subtype": "reload_skills"})),
@@ -346,6 +649,9 @@ impl Chat {
     }
 
     pub(super) fn elegir_modelo(&mut self) {
+        if self.modelos.is_empty() {
+            return self.aviso(format!("{} no ofrece más modelos", self.agente.nombre));
+        }
         let items = self
             .modelos
             .iter()
@@ -358,12 +664,15 @@ impl Chat {
         let i = self
             .nivel
             .saturating_add_signed(paso)
-            .min(ESFUERZOS.len() - 1);
-        self.poner_esfuerzo(ESFUERZOS[i]);
+            .min(self.esfuerzos.len().saturating_sub(1));
+        match self.esfuerzos.get(i).map(|e| e.0.clone()) {
+            Some(e) => self.poner_esfuerzo(&e),
+            None => self.aviso("este modelo no deja elegir el esfuerzo"),
+        }
     }
 
     fn poner_esfuerzo(&mut self, nivel: &str) {
-        let valor = match ESFUERZOS.iter().position(|e| *e == nivel) {
+        let valor = match self.esfuerzos.iter().position(|e| e.0 == nivel) {
             Some(i) => {
                 self.nivel = i;
                 json!(nivel)
@@ -376,10 +685,14 @@ impl Chat {
     }
 
     fn elegir_esfuerzo(&mut self) {
-        let items = ESFUERZOS
+        if self.esfuerzos.is_empty() {
+            return self.esfuerzo(0);
+        }
+        let items = self
+            .esfuerzos
             .iter()
             .enumerate()
-            .map(|(i, e)| {
+            .map(|(i, (_, e))| {
                 let largo = "▮".repeat(i + 1);
                 let actual = if i == self.nivel { "  ●" } else { "" };
                 (format!("{e:<7} {largo}{actual}"), Accion::Esfuerzo(i))
@@ -439,7 +752,12 @@ impl Chat {
     }
 
     pub(super) fn ayuda(&mut self) {
-        self.tarjeta_propia("ayuda", json!({}), AYUDA);
+        let texto = if self.agente.es_claude() {
+            AYUDA
+        } else {
+            AYUDA_AGENTE
+        };
+        self.tarjeta_propia("ayuda", json!({}), texto);
     }
 
     /// Starts the command engine unless it is already running.
@@ -504,6 +822,9 @@ impl Chat {
     }
 
     pub(super) fn pensamiento(&mut self) {
+        if !self.agente.es_claude() {
+            return self.esfuerzo(0);
+        }
         self.sin_pensar = !self.sin_pensar;
         let tokens = if self.sin_pensar {
             json!(0)
@@ -519,14 +840,18 @@ impl Chat {
     }
 
     fn elegir_sesion(&mut self) {
-        let items = sessions::todas()
+        let items = detect::todas()
             .into_iter()
             .take(200)
             .map(|s| {
                 let carpeta = s.cwd.rsplit('/').next().unwrap_or("");
                 (
-                    limpio(&format!("{}  ·  {carpeta}", s.title)),
-                    Accion::Reanudar(s.id, s.cwd),
+                    limpio(&format!(
+                        "{:<11} {}  ·  {carpeta}",
+                        agents::nombre(&s.agente),
+                        s.title
+                    )),
+                    Accion::Reanudar(s.agente, s.id, s.cwd),
                 )
             })
             .collect();
@@ -564,13 +889,23 @@ impl Chat {
 
     pub(super) fn hacer(&mut self, a: Accion) {
         match a {
-            Accion::Reanudar(id, cwd) => self.salida = Some(Salida::Reanudar(id, cwd)),
+            Accion::Reanudar(agente, id, cwd) => {
+                let args = ["claude-chat", "--agent", &agente, "--resume", &id];
+                self.salida = Some(Salida::Otra(args.map(String::from).into(), Some(cwd)));
+            }
+            Accion::Entrar(metodo) => self.entrar_con(&metodo),
+            Accion::Opcion(id, valor) => {
+                self.control(json!({"subtype": "acp_option", "id": id, "value": valor}));
+            }
             Accion::Escribir(t) => {
                 self.ed.limpiar();
                 self.ed.pegar(&t);
             }
             Accion::Modelo(m) => self.poner_modelo(&m),
-            Accion::Esfuerzo(i) => self.poner_esfuerzo(ESFUERZOS[i]),
+            Accion::Esfuerzo(i) => {
+                let e = self.esfuerzos[i].0.clone();
+                self.poner_esfuerzo(&e);
+            }
             Accion::Tema(i) => self.poner_tema(i),
             Accion::Punto(uuid) => {
                 let opcion = |t: &str, chat, codigo| {
@@ -660,7 +995,8 @@ impl Chat {
     fn exportar(&mut self, nombre: &str) {
         let nombre = if nombre.is_empty() {
             format!(
-                "claude-{}.md",
+                "{}-{}.md",
+                self.agente.id,
                 self.sesion.chars().take(8).collect::<String>()
             )
         } else {
@@ -746,8 +1082,8 @@ impl Chat {
                 .min(self.tareas.len().saturating_sub(5));
             for (_, texto, estado) in self.tareas.iter().skip(primera).take(5) {
                 let (marca, color) = match estado.as_str() {
-                    "completed" => ("✔", VERDE),
-                    "in_progress" => ("◼", CORAL),
+                    "completed" => ("✔", GREY),
+                    "in_progress" => ("◼", ACENTO),
                     _ => ("◻", GREY),
                 };
                 out.push(format!("{color}{marca} {}", cortar(texto, n - 2)));
@@ -811,9 +1147,19 @@ impl Chat {
         let linea = json!({"display": texto, "pastedContents": {}, "timestamp": ms,
             "project": carpeta_actual(), "sessionId": self.sesion});
         // losing one history entry is harmless, so a failed write is not reported
-        let _ = std::fs::File::options()
-            .append(true)
-            .open(sessions::base().join("history.jsonl"))
+        use std::os::unix::fs::OpenOptionsExt;
+        let claude = self.agente.es_claude();
+        let ruta = ruta_historial(claude);
+        let _ = ruta
+            .parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .and_then(|_| {
+                std::fs::File::options()
+                    .append(true)
+                    .create(!claude)
+                    .mode(0o600)
+                    .open(ruta)
+            })
             .and_then(|mut f| writeln!(f, "{linea}"));
     }
 
@@ -863,7 +1209,7 @@ impl Chat {
         let lineas = self.lineas_visor();
         let tope = lineas.len().saturating_sub(alto);
         pos = pos.min(tope);
-        let marca = format!("{CORAL}❯ ");
+        let marca = format!("{ACENTO}❯ ");
         match k.code {
             KeyCode::Esc | KeyCode::Char('q') => return self.cerrar_visor(),
             KeyCode::Char('o' | 'c') if k.modifiers.contains(KeyModifiers::CONTROL) => {

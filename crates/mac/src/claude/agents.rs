@@ -15,12 +15,11 @@ pub const FREEBUFF: &str = "freebuff";
 
 const REGISTRO: &str = "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json";
 
-/// (id, short name, accent, programs that may already be installed), in the order shown.
+/// (id, short name, `r;g;b` of its logo, programs that may already be installed), in the order shown.
 const CONOCIDOS: [(&str, &str, &str, &[&str]); 18] = [
-    // one unit away from the accent the themes replace, so it is never repainted
-    (CLAUDE, "Claude", "217;119;88", &["claude"]),
+    (CLAUDE, "Claude", "217;119;87", &["claude"]),
     ("codex-acp", "Codex", "94;200;168", &["codex-acp"]),
-    ("grok-build", "Grok", "214;214;220", &["grok"]),
+    ("grok-build", "Grok", "237;237;237", &["grok"]),
     ("opencode", "OpenCode", "250;178;131", &["opencode"]),
     ("github-copilot-cli", "Copilot", "178;138;250", &["copilot"]),
     (
@@ -32,7 +31,7 @@ const CONOCIDOS: [(&str, &str, &str, &[&str]); 18] = [
     (FREEBUFF, "Freebuff", "150;210;90", &["freebuff"]),
     ("kilo", "Kilo", "240;214;90", &["kilo"]),
     ("gemini", "Gemini", "138;180;248", &["gemini"]),
-    ("cursor", "Cursor", "190;190;196", &["cursor-agent"]),
+    ("cursor", "Cursor", "237;237;237", &["cursor-agent"]),
     ("kimi-code", "Kimi", "120;150;255", &[]),
     ("qwen-code", "Qwen", "150;120;250", &["qwen"]),
     ("mistral-vibe", "Mistral", "250;140;60", &["vibe-acp"]),
@@ -108,13 +107,9 @@ pub fn nombre(id: &str) -> &str {
     CONOCIDOS.iter().find(|c| c.0 == id).map_or(id, |c| c.1)
 }
 
-/// Its accent as a colour sequence.
-pub fn acento(id: &str) -> String {
-    let c = CONOCIDOS
-        .iter()
-        .find(|c| c.0 == id)
-        .map_or("150;160;190", |c| c.2);
-    format!("\x1b[38;2;{c}m")
+pub fn tinte(id: &str) -> &'static str {
+    let c = CONOCIDOS.iter().find(|c| c.0 == id);
+    c.map_or("200;200;206", |c| c.2)
 }
 
 pub fn destacado(id: &str) -> Option<usize> {
@@ -169,12 +164,27 @@ pub fn hay_registro() -> bool {
     copia().is_some_and(|c| c.is_file())
 }
 
-/// Claude and Freebuff plus the last downloaded registry.
-pub fn todos() -> Vec<Agente> {
-    let registro: Value = copia()
+fn registro() -> Value {
+    copia()
         .and_then(|c| std::fs::read_to_string(c).ok())
         .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_default();
+        .unwrap_or_default()
+}
+
+/// (id, address of its logo) for every agent of the registry.
+pub fn iconos() -> Vec<(String, String)> {
+    registro()["agents"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|a| Some((a["id"].as_str()?.into(), a["icon"].as_str()?.into())))
+        .filter(|(id, _): &(String, String)| simple(id))
+        .collect()
+}
+
+/// Claude and Freebuff plus the last downloaded registry.
+pub fn todos() -> Vec<Agente> {
+    let registro = registro();
     let mut out = vec![Agente::propio(CLAUDE), Agente::propio(FREEBUFF)];
     out.extend(
         registro["agents"]
@@ -192,10 +202,13 @@ pub fn todos() -> Vec<Agente> {
 }
 
 pub fn uno(id: &str) -> Result<Agente, String> {
-    todos()
-        .into_iter()
-        .find(|a| a.id == id)
-        .ok_or_else(|| format!("agente desconocido: {id}"))
+    let buscar = || todos().into_iter().find(|a| a.id == id);
+    if let Some(a) = buscar() {
+        return Ok(a);
+    }
+    // a new machine, or an agent newer than the copy
+    refrescar()?;
+    buscar().ok_or_else(|| format!("agente desconocido: {id}"))
 }
 
 /// Safe as one folder name.
@@ -251,7 +264,10 @@ fn leer(v: &Value) -> Option<Agente> {
         version: version.into(),
     };
 
-    let conocidos = CONOCIDOS.iter().find(|c| c.0 == id).map_or(&[][..], |c| c.3);
+    let conocidos = CONOCIDOS
+        .iter()
+        .find(|c| c.0 == id)
+        .map_or(&[][..], |c| c.3);
     let archivo = interior.and_then(|c| c.rsplit('/').next());
     let instalado = conocidos
         .iter()
@@ -403,8 +419,10 @@ mod tests {
     fn registry_paths_stay_in_their_folder() {
         let plataforma = format!("linux-{}", std::env::consts::ARCH);
         let con = |id: &str, cmd: &str| {
-            leer(&json!({"id": id, "name": "X", "version": "1.0", "distribution":
-                {"binary": {plataforma.clone(): {"archive": "https://x/y.tar.gz", "cmd": cmd}}}}))
+            leer(
+                &json!({"id": id, "name": "X", "version": "1.0", "distribution":
+                {"binary": {plataforma.clone(): {"archive": "https://x/y.tar.gz", "cmd": cmd}}}}),
+            )
         };
         assert!(con("../x", "./no-such-agent").is_none());
         let fuera = con("x", "../../no-such-agent").unwrap();

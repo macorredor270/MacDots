@@ -2,7 +2,7 @@
 
 use crossterm::event::{KeyCode, KeyEvent};
 
-use super::ui::{CORAL, DIM, GREY, cortar};
+use super::ui::{ACENTO, DIM, GREY, cortar};
 
 pub struct Lista<A> {
     pub titulo: String,
@@ -60,15 +60,25 @@ impl<A: Clone> Lista<A> {
         Paso::Sigue
     }
 
+    fn desde(&self, alto: usize) -> usize {
+        (self.sel + 1).saturating_sub(alto.max(1))
+    }
+
+    /// What each of the rows below the filter line does.
+    pub fn acciones(&self, alto: usize) -> Vec<A> {
+        let v = self.visibles().into_iter().skip(self.desde(alto));
+        v.take(alto.max(1)).map(|i| i.1.clone()).collect()
+    }
+
     /// The filter line and at most `alto` rows around the selection.
     pub fn lineas(&self, alto: usize, ancho: usize) -> Vec<String> {
         let v = self.visibles();
+        let desde = self.desde(alto);
         let alto = alto.max(1);
-        let desde = (self.sel + 1).saturating_sub(alto);
         let mut out = vec![format!("{DIM}filtrar: {GREY}{}", self.filtro)];
         out.extend(v.iter().enumerate().skip(desde).take(alto).map(|(i, it)| {
             let (color, marca) = if i == self.sel {
-                (CORAL, "❯ ")
+                (ACENTO, "❯ ")
             } else {
                 (GREY, "  ")
             };

@@ -1,435 +1,815 @@
-//! Start screen: prompt, plan usage, project state and recent sessions in rounded panels.
+//! Start screen: choose an agent, write to it, or go back to a session of any of them.
 
-use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::collections::{HashMap, HashSet};
+use std::path::Path;
+use std::sync::mpsc;
+use std::time::Duration;
 
-use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
+use crossterm::event::{
+    self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
+};
 use serde_json::Value;
 
-use super::art::{arte, cuadro};
+use super::agents::{self, Agente, Origen};
 use super::chat::{self, Inicio, modo_inicial, nombre_modo, siguiente_modo};
+use super::detect;
 use super::edit::{Editor, filas, posiciones};
+use super::list::{Lista, Paso};
+use super::logos::{self, APAGADO, Logos};
 use super::prefs;
-use super::sessions;
+use super::sessions::{self, Sesion};
 use super::status::git;
+use super::text::{envolver, limpio};
 use super::ui::{
-    AMBER, BASE, CARD, CORAL, DIM, GREY, Pantalla, VERDE, WHITE, agotado, at, barra, caja, cortar,
-    elegir, emitir, falta, nivel, tam, uso,
+    ACENTO, BASE, CARD, DIM, GREY, LINEA, Pantalla, ROJO, Raton, TENUE, WHITE, at, barra, caja,
+    cortar, elegir, emitir, extremos, falta, nivel, pastillas, tam, uso,
 };
-use crate::util;
 
-const VIOL: &str = "\x1b[38;2;199;146;234m";
-const CAP: usize = 4; // visible prompt lines
-const RECIENTES: usize = 5;
+const CAP: usize = 6; // visible prompt lines
+const SESIONES: usize = 12;
+const LOGO: usize = 6; // rows of the big one
 
-enum Salida {
-    Prompt(String, String),
-    Sesion(String, String),
+#[derive(Clone, Copy, PartialEq)]
+enum Filtro {
+    Todas,
+    Agente,
+    Carpeta,
+    Vivas,
 }
 
-struct Reciente {
-    id: String,
-    cwd: String,
-    titulo: String,
-    cuando: String,
+const FILTROS: [Filtro; 4] = [
+    Filtro::Todas,
+    Filtro::Agente,
+    Filtro::Carpeta,
+    Filtro::Vivas,
+];
+
+#[derive(Clone)]
+enum Accion {
+    Agente(usize),
+    /// the user agreed to install the chosen one
+    Instalar,
 }
 
-struct Info {
-    modelo: String,
-    esfuerzo: String,
+/// What a click does.
+#[derive(Clone, Copy)]
+enum Zona {
+    Agente(usize),
+    Mas,
+    Filtro(Filtro),
+    Sesion(usize),
+}
+
+struct Hogar {
+    agentes: Vec<Agente>,
+    sel: usize,
+    ed: Editor,
+    modo: String,
+    sesiones: Vec<Sesion>,
+    vivas: HashSet<String>,
+    vinculos: HashMap<String, bool>,
+    filtro: Filtro,
+    /// 0 is the prompt; from 1 on, the sessions
+    foco: usize,
+    lista: Option<Lista<Accion>>,
+    /// sources still being read
+    buscando: usize,
+    aviso: String,
     cwd: String,
-    carpeta: String,
-    rama: String,
+    /// folder and branch
+    proyecto: (String, String),
     sucios: usize,
-    /// (label, percent used, reset timestamp)
-    uso: Vec<(&'static str, i64, i64)>,
-    recientes: Vec<Reciente>,
+    /// (label, percent used, reset timestamp) of Claude's plan
+    uso: Vec<(String, i64, i64)>,
+    /// Claude's model and effort
+    modelo: String,
+    logos: Logos,
+    /// (row, first column, end column, action) as last drawn
+    zonas: Vec<(usize, usize, usize, Zona)>,
 }
 
-impl Info {
-    fn leer() -> Self {
-        let home = util::home().unwrap_or_default();
-        let base = sessions::base();
-        let json = |p: PathBuf| -> Value {
-            std::fs::read_to_string(p)
-                .ok()
-                .and_then(|t| serde_json::from_str(&t).ok())
-                .unwrap_or_default()
-        };
-        let s = json(base.join("settings.json"));
-        let modelo = match s["model"].as_str().unwrap_or("default") {
-            "opusplan" => "Opus Plan",
-            "opus" => "Opus",
-            "sonnet" => "Sonnet",
-            "haiku" => "Haiku",
-            otro => otro,
-        }
-        .to_string();
-        let esfuerzo = s["modelSettings"]["claude-sonnet-5-6"]["effortLevel"]
-            .as_str()
-            .or(s["effortLevel"].as_str())
-            .unwrap_or("")
-            .to_string();
+/// Claude's default model and effort, from its settings.
+fn modelo_claude() -> String {
+    let s: Value = std::fs::read_to_string(sessions::base().join("settings.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    let esfuerzo = s["effortLevel"].as_str().unwrap_or("");
+    let modelo = s["model"].as_str().unwrap_or("");
+    limpio(&format!("{modelo} {esfuerzo}")).trim().to_string()
+}
+
+fn medidas() -> (usize, usize) {
+    let w = tam().0.saturating_sub(4).clamp(20, 100);
+    (w, tam().0.saturating_sub(w) / 2 + 1)
+}
+
+impl Hogar {
+    fn nuevo(agente: &str) -> Self {
         let cwd = std::env::current_dir()
             .unwrap_or_default()
             .to_string_lossy()
             .into_owned();
-        let carpeta = if cwd == home.to_string_lossy() {
-            "~".to_string()
-        } else {
-            cwd.rsplit('/').next().unwrap_or("").to_string()
-        };
         let (rama, sucios) = git(&cwd);
+        let mut h = Hogar {
+            agentes: agents::todos(),
+            sel: 0,
+            ed: Editor::con_vim(prefs::cargar()),
+            modo: modo_inicial(),
+            sesiones: vec![],
+            vivas: HashSet::new(),
+            vinculos: HashMap::new(),
+            filtro: Filtro::Todas,
+            foco: 0,
+            lista: None,
+            buscando: 0,
+            aviso: String::new(),
+            proyecto: (limpio(&sessions::casa(&cwd)), limpio(&rama)),
+            cwd,
+            sucios,
+            uso: uso(),
+            modelo: modelo_claude(),
+            logos: Logos::nuevos(),
+            zonas: vec![],
+        };
+        for hallazgo in detect::guardado() {
+            h.anotar(hallazgo);
+        }
+        h.usar(agente);
+        h
+    }
 
-        let uso = uso();
+    fn agente(&self) -> &Agente {
+        &self.agentes[self.sel]
+    }
 
-        let recientes = sessions::recientes(RECIENTES)
-            .into_iter()
-            .map(|s| Reciente {
-                cuando: sessions::hace(s.mtime),
-                id: s.id,
-                cwd: s.cwd,
-                titulo: s.title,
+    fn usar(&mut self, id: &str) {
+        self.elegir_agente(self.agentes.iter().position(|a| a.id == id).unwrap_or(0));
+    }
+
+    fn elegir_agente(&mut self, i: usize) {
+        self.sel = i;
+        self.aviso.clear();
+        self.foco = 0;
+    }
+
+    /// Replaces what was known of an agent's sessions.
+    fn anotar(&mut self, h: detect::Hallazgo) {
+        if let Some(v) = h.vinculado {
+            self.vinculos.insert(h.agente.clone(), v);
+        }
+        self.sesiones.retain(|s| s.agente != h.agente);
+        self.juntar(h.sesiones);
+    }
+
+    fn juntar(&mut self, nuevas: Vec<Sesion>) {
+        self.sesiones.extend(nuevas);
+        detect::ordenar(&mut self.sesiones);
+        self.vivas = detect::vivas(&self.sesiones);
+    }
+
+    fn visibles(&self) -> Vec<&Sesion> {
+        self.filtradas(self.filtro)
+    }
+
+    fn filtradas(&self, f: Filtro) -> Vec<&Sesion> {
+        let entra = |s: &&Sesion| match f {
+            Filtro::Todas => true,
+            Filtro::Agente => s.agente == self.agente().id,
+            Filtro::Carpeta => s.cwd == self.cwd,
+            Filtro::Vivas => self.vivas.contains(&s.id),
+        };
+        self.sesiones.iter().filter(entra).collect()
+    }
+
+    /// Agents on the main row: installed or well known, and the chosen one.
+    fn pestanas(&self) -> Vec<usize> {
+        let cabe = |i: &usize| {
+            let a = &self.agentes[*i];
+            *i == self.sel || detect::a_mano(a) || agents::destacado(&a.id).is_some_and(|d| d < 7)
+        };
+        (0..self.agentes.len()).filter(cabe).collect()
+    }
+
+    fn mover_agente(&mut self, paso: isize) {
+        let p = self.pestanas();
+        let i = p.iter().position(|i| *i == self.sel).unwrap_or(0) as isize;
+        self.elegir_agente(p[(i + paso).rem_euclid(p.len() as isize) as usize]);
+    }
+
+    /// (text, colour) that says how an agent stands.
+    fn estado(&self, a: &Agente) -> (String, &'static str) {
+        match (&a.origen, self.vinculos.get(&a.id)) {
+            (Origen::Falta(e), _) => (e.clone(), ROJO),
+            (Origen::Archivo(..), _) => ("sin instalar · ↵ lo descarga".into(), DIM),
+            (Origen::Paquete(_), _) if !a.listo() => ("sin instalar · ↵ lo prepara".into(), DIM),
+            (_, Some(false)) => ("sin vincular · ↵ para elegir cuenta".into(), GREY),
+            (_, Some(true)) => ("cuenta vinculada".into(), GREY),
+            _ => ("instalado".into(), GREY),
+        }
+    }
+
+    fn todos_los_agentes(&mut self) {
+        let items = self
+            .agentes
+            .iter()
+            .enumerate()
+            .map(|(i, a)| {
+                let estado = self.estado(a).0;
+                (format!("   {:<22} {estado}", a.nombre), Accion::Agente(i))
             })
             .collect();
-        Info {
-            modelo,
-            esfuerzo,
-            cwd,
-            carpeta,
-            rama,
-            sucios,
-            uso,
-            recientes,
-        }
+        self.lista = Some(Lista::nueva("Todos los agentes", items));
     }
-}
 
-/// (total width, left x, left panel width, right panel width); the right column needs a wide terminal.
-fn medidas() -> (usize, usize, usize, usize) {
-    let (cols, _) = tam();
-    // even width, so both columns match and everything centres on the same axis
-    let w = cols.saturating_sub(2).clamp(20, 104) & !1;
-    let x = cols.saturating_sub(w) / 2 + 1;
-    let lw = if w >= 84 { (w - 2) / 2 } else { w };
-    (w, x, lw, w.saturating_sub(lw + 2))
-}
-
-/// The frame plus how many recent sessions fit on screen.
-fn dibujar(
-    t: &[char],
-    cursor: usize,
-    modo: &str,
-    foco: usize,
-    info: &Info,
-    piedra: f32,
-) -> (String, usize) {
-    let (cols, rows) = tam();
-    let (w, x, lw, rw) = medidas();
-    let ancho = rw > 0;
-    let tw = lw - 6;
-    let (lineas, fila_cursor, col_cursor) = filas(t, cursor, tw);
-    let first = fila_cursor
-        .saturating_sub(CAP - 1)
-        .min(lineas.len().saturating_sub(CAP));
-    let shown = &lineas[first..(first + CAP).min(lineas.len())];
-    let n = if t.is_empty() { 2 } else { shown.len().max(2) };
-    let ph = n + 2;
-    let (modo, acento) = nombre_modo(modo);
-    // vertical budget: art, prompt, recents, footer
-    let fin = agotado(&info.uso, 0);
-    let piedra = if fin.is_some() { piedra } else { 0.0 };
-    let dibujo = arte(rows.saturating_sub(ph + 12), cols, 1.0, piedra);
-    let cab = if !dibujo.is_empty() {
-        dibujo.len() + 1
-    } else if rows >= ph + 8 {
-        2
-    } else {
-        0
-    };
-    let hueco = rows.saturating_sub(cab + ph + 1 + 2 + 1 + 1);
-    let con_rec = hueco >= 1 && lw >= 24;
-    let items = if info.recientes.is_empty() {
-        1
-    } else {
-        info.recientes.len().min(hueco).max(1)
-    };
-    let rh = items + 2;
-    let alto = cab + ph + 1 + if con_rec { rh + 1 } else { 0 };
-    let r0 = (rows.saturating_sub(alto) / 2).max(1);
-    let mut out = format!("\x1b[?25l{BASE}\x1b[2J");
-
-    if !dibujo.is_empty() {
-        for (i, (ancho, linea)) in dibujo.iter().enumerate() {
-            at(&mut out, r0 + i, cols.saturating_sub(*ancho) / 2 + 1, linea);
-        }
-    } else if cab == 2 {
-        let col = x + w.saturating_sub(3) / 2;
-        at(&mut out, r0, col, &format!("\x1b[1m{CORAL}MAC\x1b[22m"));
+    /// Opens the chosen agent, or asks before bringing it to this machine.
+    fn abrir(&mut self, entrar: bool) -> Option<Inicio> {
+        let a = self.agente();
+        let de = match &a.origen {
+            Origen::Falta(e) => {
+                self.aviso = format!("{}: {e}", a.nombre);
+                return None;
+            }
+            _ if a.listo() => {
+                return Some(Inicio {
+                    agente: a.id.clone(),
+                    entrar,
+                    texto: self.ed.texto(),
+                    modo: self.modo.clone(),
+                    resumir: None,
+                });
+            }
+            Origen::Paquete(p) => format!("Sí, ejecutar {p} (se descarga solo)"),
+            Origen::Archivo(url, suma) => {
+                let aviso = if suma.is_none() {
+                    " (sin suma de comprobación)"
+                } else {
+                    ""
+                };
+                format!("Sí, descargar {url}{aviso}")
+            }
+            Origen::Listo => return None,
+        };
+        let titulo = format!("¿Instalar {}?", a.nombre);
+        self.lista = Some(Lista::nueva(&titulo, vec![(de, Accion::Instalar)]));
+        None
     }
-    let arriba = r0 + cab;
 
-    // prompt panel
-    let pie = format!("{modo} · {} {}", info.modelo, info.esfuerzo);
-    let pie = pie.trim_end();
-    let borde = if foco == 0 { acento } else { DIM };
-    caja(
-        &mut out,
-        arriba,
-        x,
-        lw,
-        ph,
-        "nueva sesión",
-        &cortar(pie, lw - 6),
-        borde,
-    );
-    if t.is_empty() {
-        at(
-            &mut out,
-            arriba + 1,
-            x + 2,
-            &format!("{acento}❯ {GREY}{}", cortar("Pregunta lo que quieras…", tw)),
-        );
-        if !info.recientes.is_empty() {
-            let pista = cortar("↓ para retomar una sesión reciente", tw);
-            at(&mut out, arriba + 2, x + 2, &format!("  {DIM}{pista}"));
+    fn retomar(&mut self, agente: &str, id: &str, cwd: &str) -> Option<Inicio> {
+        if !Path::new(cwd).is_dir() {
+            self.aviso = format!("esa carpeta ya no existe: {cwd}");
+            return None;
         }
-    } else {
-        for (i, l) in shown.iter().enumerate() {
-            let marca = if i == 0 {
-                format!("{acento}❯ ")
-            } else {
-                "  ".into()
-            };
+        if let Err(e) = std::env::set_current_dir(cwd) {
+            self.aviso = format!("{cwd}: {e}");
+            return None;
+        }
+        if id == "NEW" {
+            return self.abrir(false);
+        }
+        Some(Inicio {
+            agente: agente.into(),
+            entrar: false,
+            texto: String::new(),
+            modo: self.modo.clone(),
+            resumir: Some(id.into()),
+        })
+    }
+
+    fn retomar_foco(&mut self) -> Option<Inicio> {
+        let s = *self.visibles().get(self.foco.checked_sub(1)?)?;
+        let (agente, id, cwd) = (s.agente.clone(), s.id.clone(), s.cwd.clone());
+        self.retomar(&agente, &id, &cwd)
+    }
+
+    // ---- drawing
+
+    fn dibujar(&mut self) -> String {
+        let (cols, rows) = tam();
+        let (w, x) = medidas();
+        self.zonas.clear();
+        let mut out = format!("\x1b[?25l{BASE}\x1b[2J");
+        let (lineas, fila_cursor, col_cursor) = filas(&self.ed.t, self.ed.cur, w - 6);
+        let primera = fila_cursor.saturating_sub(CAP - 1);
+        let visibles = &lineas[primera..(primera + CAP).min(lineas.len())];
+        // the text, a blank line and the boxes
+        let ph = visibles.len() + 4;
+        let n_sesiones = self.visibles().len();
+        // agents, blank, prompt, state, blank, sessions with their frame, help
+        let hueco = rows.saturating_sub(ph + 9);
+        let filas_sesion = hueco.clamp(1, SESIONES);
+        let alto = ph + 7 + filas_sesion;
+        let id = self.agente().id.clone();
+        let logo = (rows > alto + LOGO + 1)
+            .then(|| self.logos.lineas(&id, agents::tinte(&id), LOGO))
+            .flatten()
+            .unwrap_or_default();
+        let alto_logo = if logo.is_empty() { 0 } else { LOGO + 1 };
+        let r0 = (rows.saturating_sub(alto + alto_logo) / 2).max(1);
+        for (i, l) in logo.iter().enumerate() {
+            at(&mut out, r0 + i, cols.saturating_sub(LOGO * 2) / 2 + 1, l);
+        }
+        let r0 = r0 + alto_logo;
+
+        self.fila_agentes(&mut out, r0, x, w);
+
+        let arriba = r0 + 2;
+        let a = self.agente().clone();
+        let borde = if self.foco == 0 { LINEA } else { TENUE };
+        caja(&mut out, arriba, x, w, ph, "", "", borde);
+        self.etiquetas(&mut out, arriba + ph - 2, x + 2, w - 4, &a);
+        if self.ed.t.is_empty() {
+            let t = format!("Pregunta a {} lo que quieras…", a.nombre);
+            at(
+                &mut out,
+                arriba + 1,
+                x + 2,
+                &format!("{ACENTO}❯ {GREY}{}", cortar(&t, w - 6)),
+            );
+        }
+        for (i, l) in visibles
+            .iter()
+            .enumerate()
+            .filter(|_| !self.ed.t.is_empty())
+        {
+            let marca = if i + primera == 0 { "❯ " } else { "  " };
             at(
                 &mut out,
                 arriba + 1 + i,
                 x + 2,
-                &format!("{marca}{WHITE}{l}"),
+                &format!("{ACENTO}{marca}{WHITE}{l}"),
             );
         }
-    }
+        self.fila_estado(&mut out, arriba + ph, x, w, &a);
 
-    if ancho {
-        let ix = x + lw + 2;
-        let iw = rw - 4;
-        caja(&mut out, arriba, ix, rw, ph, "plan", "", DIM);
-        if info.uso.is_empty() {
-            at(
+        let abajo = arriba + ph + 2;
+        if let Some(l) = &self.lista {
+            let ayuda = "↑↓ elegir · ↵ confirmar · esc cerrar";
+            caja(
                 &mut out,
-                arriba + 1,
-                ix + 2,
-                &format!("{GREY}sin datos todavía"),
+                abajo,
+                x,
+                w,
+                filas_sesion + 3,
+                &l.titulo,
+                ayuda,
+                LINEA,
             );
-        }
-        let n_barra = iw
-            .saturating_sub(if iw >= 32 { 18 } else { 9 })
-            .clamp(3, 12);
-        for (i, (label, p, reset)) in info.uso.iter().take(ph - 2).enumerate() {
-            let resto = if iw >= 32 {
-                format!("  {DIM}{}", falta(*reset))
-            } else {
-                String::new()
-            };
-            let fila = format!(
-                "{GREY}{label} {} {}{p:>3}%{resto}",
-                barra(*p, n_barra),
-                nivel(*p)
-            );
-            at(&mut out, arriba + 1 + i, ix + 2, &fila);
-        }
-    }
-
-    // recents panel
-    let mut visibles = 0;
-    if con_rec {
-        let abajo = arriba + ph + 1;
-        let borde = if foco > 0 { acento } else { DIM };
-        let pie = if lw >= 44 {
-            "↓ elegir · alt+s todas"
+            for (i, l) in l.lineas(filas_sesion, w - 4).iter().enumerate() {
+                at(&mut out, abajo + 1 + i, x + 2, l);
+            }
+            for (i, accion) in l.acciones(filas_sesion).iter().enumerate() {
+                if let Accion::Agente(a) = accion {
+                    let id = &self.agentes[*a].id;
+                    let logo = marca(&mut self.logos, id, true);
+                    at(&mut out, abajo + 2 + i, x + 4, &logo);
+                }
+            }
         } else {
-            ""
-        };
-        caja(&mut out, abajo, x, lw, rh, "✻ recientes", pie, borde);
-        if info.recientes.is_empty() {
-            at(
-                &mut out,
-                abajo + 1,
-                x + 2,
-                &format!("{DIM}Aún no hay sesiones"),
-            );
+            self.caja_sesiones(&mut out, abajo, x, w, filas_sesion, n_sesiones);
         }
-        let tit = lw - 16;
-        for (i, r) in info.recientes.iter().take(items).enumerate() {
-            visibles += 1;
-            let mut titulo = cortar(&r.titulo, tit);
-            if r.titulo.chars().count() > tit {
+
+        let ayuda = if self.foco > 0 {
+            "↵ retomar · ↑↓ mover · ←→ filtrar · alt+s buscar · esc volver"
+        } else if a.es_claude() {
+            "↵ abrir · ←→ agente · ↓ sesiones · tab modo · alt+l cuenta · ctrl+c salir"
+        } else {
+            "↵ abrir · ←→ agente · ↓ sesiones · alt+a todos · alt+l cuenta · ctrl+c salir"
+        };
+        let ayuda = cortar(ayuda, w);
+        let col = x + w.saturating_sub(ayuda.chars().count()) / 2;
+        at(
+            &mut out,
+            (abajo + filas_sesion + 3).min(rows),
+            col,
+            &format!("{DIM}{ayuda}"),
+        );
+        if self.foco == 0 && self.lista.is_none() {
+            let col = (x + 4 + col_cursor).min(cols);
+            let fila = arriba + 1 + fila_cursor - primera;
+            out.push_str(&format!("\x1b[{fila};{col}H\x1b[?25h"));
+        }
+        // the pictures first: the cells of this frame already show them
+        self.logos.enviar() + &out
+    }
+
+    fn fila_agentes(&mut self, out: &mut String, fila: usize, x: usize, w: usize) {
+        let pestanas = self.pestanas();
+        let ancho = |i: &usize| self.agentes[*i].nombre.chars().count() + 5;
+        let hueco = w.saturating_sub(7);
+        // from the first one that lets the chosen one fit
+        let elegida = pestanas.iter().position(|i| *i == self.sel).unwrap_or(0);
+        let desde = (0..=elegida)
+            .find(|d| pestanas[*d..=elegida].iter().map(ancho).sum::<usize>() <= hueco)
+            .unwrap_or(elegida);
+        let mut col = x;
+        for i in &pestanas[desde..] {
+            let n = ancho(i);
+            if col + n > x + hueco {
+                break;
+            }
+            let a = &self.agentes[*i];
+            let vinculado = a.listo() && self.vinculos.get(&a.id) != Some(&false);
+            let logo = marca(&mut self.logos, &a.id, vinculado);
+            let (fondo, color) = if *i == self.sel {
+                (CARD, WHITE)
+            } else {
+                (BASE, GREY)
+            };
+            let nombre = &a.nombre;
+            let (izq, der) = extremos(*i == self.sel);
+            let t = format!("{izq}{fondo}{logo}{fondo} {color}{nombre}{der}");
+            at(out, fila, col, &t);
+            self.zonas.push((fila, col, col + n, Zona::Agente(*i)));
+            col += n;
+        }
+        at(out, fila, col + 1, &format!("{DIM}+ más"));
+        self.zonas.push((fila, col, col + 7, Zona::Mas));
+    }
+
+    /// Agent, model, mode and project, in boxes like the one of the shell prompt.
+    fn etiquetas(&mut self, out: &mut String, fila: usize, x: usize, w: usize, a: &Agente) {
+        let encendido = a.listo() && self.vinculos.get(&a.id) != Some(&false);
+        let logo = marca(&mut self.logos, &a.id, encendido);
+        let mut textos = vec![(
+            format!("{logo}{CARD} {WHITE}{}", a.nombre),
+            a.nombre.chars().count() + 3,
+        )];
+        if a.es_claude() {
+            let (modo, color) = nombre_modo(&self.modo);
+            let n = self.modelo.chars().count();
+            textos.push((format!("{GREY}{}", self.modelo), n));
+            textos.push((format!("{color}{modo}"), modo.chars().count()));
+        }
+        let (carpeta, rama) = &self.proyecto;
+        let rama = match (rama.is_empty(), self.sucios) {
+            (true, _) => String::new(),
+            (_, 0) => format!("  {rama}"),
+            (_, n) => format!("  {rama} ●{n}"),
+        };
+        textos.push((
+            format!("\x1b[1m{WHITE}{carpeta}\x1b[22m{GREY}{rama}"),
+            carpeta.chars().count() + rama.chars().count(),
+        ));
+        pastillas(out, fila, x, w, &textos);
+    }
+
+    /// Under the prompt: how the agent stands.
+    fn fila_estado(&self, out: &mut String, fila: usize, x: usize, w: usize, a: &Agente) {
+        if !self.aviso.is_empty() {
+            let t = envolver(&limpio(&self.aviso), w - 4).swap_remove(0);
+            return at(out, fila, x + 2, &format!("{WHITE}{t}"));
+        }
+        if a.es_claude() && !self.uso.is_empty() {
+            let mut planes = String::new();
+            for (label, p, reset) in &self.uso {
+                let resto = falta(*reset);
+                planes.push_str(&format!(
+                    "{DIM}{label} {} {}{p:>3}% {DIM}{resto}   ",
+                    barra(*p, 8),
+                    nivel(*p)
+                ));
+            }
+            at(out, fila, x + 2, &planes);
+        } else {
+            let (texto, color) = self.estado(a);
+            let texto = cortar(&texto, w - 4);
+            at(out, fila, x + 2, &format!("{color}{texto}"));
+        }
+    }
+
+    fn caja_sesiones(
+        &mut self,
+        out: &mut String,
+        fila: usize,
+        x: usize,
+        w: usize,
+        alto: usize,
+        total: usize,
+    ) {
+        let borde = if self.foco > 0 { LINEA } else { TENUE };
+        let pie = if self.buscando > 0 {
+            "buscando sesiones…".to_string()
+        } else {
+            String::new()
+        };
+        caja(out, fila, x, w, alto + 3, "", &pie, borde);
+        // the filters sit on the top border
+        let mut col = x + 2;
+        for f in FILTROS {
+            let nombre = match f {
+                Filtro::Todas => "todas",
+                Filtro::Agente => self.agente().nombre.as_str(),
+                Filtro::Carpeta => "esta carpeta",
+                Filtro::Vivas => "abiertas",
+            };
+            let t = format!("{nombre} {}", self.filtradas(f).len());
+            let n = t.chars().count() + 2;
+            if col + n + 2 > x + w {
+                break;
+            }
+            let color = if f == self.filtro {
+                format!("{CARD}{WHITE}")
+            } else {
+                GREY.to_string()
+            };
+            let (izq, der) = extremos(f == self.filtro);
+            at(out, fila, col, &format!("{izq}{color}{t}{der}"));
+            self.zonas.push((fila, col, col + n, Zona::Filtro(f)));
+            col += n + 1;
+        }
+        if total == 0 {
+            let t = if self.buscando > 0 {
+                "buscando…"
+            } else {
+                "ninguna sesión"
+            };
+            return at(out, fila + 2, x + 3, &format!("{DIM}{t}"));
+        }
+        let desde = self.foco.saturating_sub(alto);
+        let mut zonas = vec![];
+        let ancho_nombre = 11;
+        let ancho_carpeta = if w >= 80 { 20 } else { 0 };
+        let tit = w - 7 - 2 - ancho_nombre - 1 - ancho_carpeta - 13;
+        let de = |s: &&Sesion| s.agente.clone();
+        let duenos: Vec<String> = self
+            .visibles()
+            .iter()
+            .skip(desde)
+            .take(alto)
+            .map(de)
+            .collect();
+        let logos: Vec<String> = duenos
+            .iter()
+            .map(|id| marca(&mut self.logos, id, true))
+            .collect();
+        for (k, (s, logo)) in self.visibles().iter().skip(desde).zip(&logos).enumerate() {
+            let i = desde + k + 1;
+            let mut titulo = cortar(&s.title, tit);
+            if s.title.chars().count() > tit {
                 titulo.pop();
                 titulo.push('…');
             }
-            let fila = if foco == i + 1 {
-                format!(
-                    "{acento}▌{CARD}{WHITE} {titulo:<tit$}{DIM}{:>11} ",
-                    r.cuando
-                )
+            let elegida = self.foco == i;
+            let (fondo, color) = if elegida { (CARD, WHITE) } else { (BASE, GREY) };
+            let (izq, der) = extremos(elegida);
+            let viva = if self.vivas.contains(&s.id) {
+                format!("{ACENTO}●")
             } else {
-                format!(" {GREY} {titulo:<tit$}{DIM}{:>11} ", r.cuando)
+                " ".into()
             };
-            at(&mut out, abajo + 1 + i, x + 1, &fila);
+            let nombre = cortar(agents::nombre(&s.agente), ancho_nombre);
+            let carpeta = cortar(s.cwd.rsplit('/').next().unwrap_or(""), ancho_carpeta);
+            let cuando = sessions::hace(s.mtime);
+            at(
+                out,
+                fila + 1 + k,
+                x + 1,
+                &format!(
+                    "{izq}{fondo}{viva} {logo}{fondo} {color}{nombre:<ancho_nombre$} {color}{titulo:<tit$}{DIM}{carpeta:>ancho_carpeta$}{cuando:>12}{der}"
+                ),
+            );
+            zonas.push((fila + 1 + k, x + 1, x + w - 1, Zona::Sesion(i)));
         }
-        if ancho {
-            let ix = x + lw + 2;
-            let iw = rw - 4;
-            caja(&mut out, abajo, ix, rw, rh, "✻ proyecto", "", DIM);
-            let estado = if info.rama.is_empty() {
-                format!("{DIM}sin git")
-            } else if info.sucios > 0 {
-                let rama = cortar(&info.rama, iw.saturating_sub(8));
-                format!("{VIOL}⎇ {rama}  {AMBER}●{}", info.sucios)
-            } else {
-                let rama = cortar(&info.rama, iw.saturating_sub(6));
-                format!("{VIOL}⎇ {rama}  {VERDE}✓")
-            };
-            let home = util::home()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .into_owned();
-            let lineas = [
-                format!("\x1b[1m{WHITE}{}", cortar(&info.carpeta, iw)),
-                estado,
-                format!("{DIM}{}", cortar(&info.cwd.replacen(&home, "~", 1), iw)),
-            ];
-            for (i, l) in lineas.iter().take(rh - 2).enumerate() {
-                at(&mut out, abajo + 1 + i, ix + 2, l);
-            }
-        }
+        self.zonas.extend(zonas);
     }
 
-    let ayuda = match fin {
-        Some(t) => format!("fosilizado: sin límite de uso  ·  revive en {}", falta(t)),
-        None if foco == 0 => {
-            if cols >= 64 {
-                "↵ enviar  ·  tab modo  ·  shift+↵ salto de línea  ·  ctrl+c salir".into()
-            } else {
-                "↵ enviar  ·  tab modo  ·  ctrl+c salir".into()
+    // ---- keys
+
+    /// Some(None) quits, Some(Some(..)) opens a chat.
+    fn tecla(&mut self, k: KeyEvent) -> Option<Option<Inicio>> {
+        let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+        let alt = k.modifiers.contains(KeyModifiers::ALT);
+        if ctrl && k.code == KeyCode::Char('c') {
+            return Some(None);
+        }
+        if let Some(l) = &mut self.lista {
+            match l.tecla(k) {
+                Paso::Sigue => {}
+                Paso::Cierra => self.lista = None,
+                Paso::Elige(a) => {
+                    self.lista = None;
+                    match a {
+                        Accion::Agente(i) => self.elegir_agente(i),
+                        Accion::Instalar => return self.instalar().map(Some),
+                    }
+                }
+            }
+            return None;
+        }
+        self.aviso.clear();
+        let tw = medidas().0 - 6;
+        let vacio = self.ed.t.is_empty();
+        let escribe = matches!(
+            k.code,
+            KeyCode::Char(_) | KeyCode::Backspace | KeyCode::Delete
+        );
+        if self.foco > 0 && escribe && !ctrl && !alt {
+            self.foco = 0;
+        }
+        match k.code {
+            KeyCode::Enter if self.foco > 0 => return self.retomar_foco().map(Some),
+            KeyCode::Enter if !alt && !k.modifiers.contains(KeyModifiers::SHIFT) => {
+                return self.abrir(false).map(Some);
+            }
+            KeyCode::Tab | KeyCode::BackTab if self.agente().es_claude() => {
+                self.modo = siguiente_modo(&self.modo).into();
+            }
+            KeyCode::Tab | KeyCode::BackTab => {}
+            KeyCode::Char('a') if alt => self.todos_los_agentes(),
+            KeyCode::Char('l') if alt => return self.abrir(true).map(Some),
+            KeyCode::Char('s') if alt => {
+                let elegida = elegir(&self.sesiones, &self.cwd);
+                // the picker leaves the mouse off
+                std::mem::forget(Raton::activar());
+                if let Some((agente, id, cwd)) = elegida {
+                    return self.retomar(&agente, &id, &cwd).map(Some);
+                }
+            }
+            KeyCode::Char('d') if ctrl && vacio => return Some(None),
+            KeyCode::Left | KeyCode::Right if self.foco > 0 => {
+                let i = FILTROS.iter().position(|f| *f == self.filtro).unwrap_or(0);
+                let paso = if k.code == KeyCode::Right { 1 } else { 3 };
+                self.filtro = FILTROS[(i + paso) % FILTROS.len()];
+                self.foco = 1;
+            }
+            KeyCode::Left if vacio => self.mover_agente(-1),
+            KeyCode::Right if vacio => self.mover_agente(1),
+            KeyCode::Esc if self.foco > 0 => self.foco = 0,
+            // vim: esc leaves insert mode instead of clearing
+            KeyCode::Esc if self.ed.vim && !self.ed.normal => {
+                self.ed.tecla(k, tw);
+            }
+            KeyCode::Esc => self.ed.limpiar(),
+            KeyCode::Up if self.foco > 0 => self.foco -= 1,
+            KeyCode::Down if self.foco > 0 => {
+                self.foco = (self.foco + 1).min(self.visibles().len().max(1));
+            }
+            KeyCode::Down
+                if {
+                    let p = posiciones(&self.ed.t, tw);
+                    p[self.ed.cur].0 == p[self.ed.t.len()].0
+                } =>
+            {
+                self.foco = 1;
+            }
+            _ => {
+                self.ed.tecla(k, tw);
             }
         }
-        None => "↵ retomar  ·  ↑↓ mover  ·  esc volver al prompt".into(),
-    };
-    at(
-        &mut out,
-        (r0 + alto).min(rows),
-        x + w.saturating_sub(ayuda.chars().count()) / 2,
-        &format!("{DIM}{}", cortar(&ayuda, w)),
-    );
-
-    if foco == 0 {
-        let fila = fila_cursor.saturating_sub(first);
-        let col = (x + 4 + col_cursor).min(cols);
-        out.push_str(&format!(
-            "\x1b[{};{col}H\x1b[?25h",
-            arriba + 1 + fila.min(n - 1)
-        ));
+        None
     }
-    (out, visibles)
+
+    fn instalar(&mut self) -> Option<Inicio> {
+        let a = self.agente();
+        // a package is approved here; an archive is downloaded once the screen is free
+        if matches!(a.origen, Origen::Paquete(_))
+            && let Err(e) = prefs::aprobar(&a.id)
+        {
+            self.aviso = format!("no se pudo guardar el permiso: {e}");
+            return None;
+        }
+        Some(Inicio {
+            agente: a.id.clone(),
+            entrar: false,
+            texto: self.ed.texto(),
+            modo: self.modo.clone(),
+            resumir: None,
+        })
+    }
+
+    fn clic(&mut self, fila: usize, col: usize) -> Option<Inicio> {
+        let dentro = |z: &&(usize, usize, usize, Zona)| z.0 == fila && (z.1..z.2).contains(&col);
+        match self.zonas.iter().find(dentro)?.3 {
+            Zona::Agente(i) => self.elegir_agente(i),
+            Zona::Mas => self.todos_los_agentes(),
+            Zona::Filtro(f) => (self.filtro, self.foco) = (f, 0),
+            Zona::Sesion(i) if self.foco == i => return self.retomar_foco(),
+            Zona::Sesion(i) => self.foco = i,
+        }
+        None
+    }
 }
 
-/// None quits. Enter sends the prompt or resumes the focused recent session.
-fn bucle(info: &Info) -> Result<Option<Salida>, String> {
-    let mut ed = Editor::con_vim(prefs::cargar());
-    let (mut modo, mut foco) = (modo_inicial(), 0usize);
-    let inicio = Instant::now();
+/// An agent's logo in two cells, or a dot.
+fn marca(logos: &mut Logos, id: &str, encendido: bool) -> String {
+    let color = if encendido {
+        agents::tinte(id)
+    } else {
+        APAGADO
+    };
+    match logos.lineas(id, color, 1) {
+        Some(l) => l.concat(),
+        None if encendido => format!("{ACENTO}● "),
+        None => format!("{DIM}○ "),
+    }
+}
+
+/// None quits.
+fn bucle(h: &mut Hogar) -> Result<Option<Inicio>, String> {
+    let _raton = Raton::activar();
+    let (tx, rx) = mpsc::channel();
+    let (tx_registro, registro) = mpsc::channel();
+    let (tx_local, local) = mpsc::channel();
+    let (tx_logos, llegan) = mpsc::channel();
+    let faltaba = !agents::hay_registro();
+    std::thread::spawn(move || {
+        // the start screen may already be closed
+        let _ = tx_registro.send(agents::refrescar());
+        // without them there are dots, so a failed download is not reported
+        let _ = tx_logos.send(logos::bajar(agents::iconos()).unwrap_or(false));
+    });
+    std::thread::spawn(move || {
+        let mut s = sessions::todas();
+        s.extend(detect::freebuff());
+        let _ = tx_local.send(s);
+    });
+    h.buscando += 1;
+    if !faltaba {
+        h.buscando += detect::preguntar(&h.agentes, &tx);
+    }
+    let mut redibujar = true;
     loop {
-        let piedra = (inicio.elapsed().as_secs_f32() / 3.0).clamp(0.02, 1.0);
-        let (frame, visibles) = dibujar(&ed.t, ed.cur, &modo, foco, info, piedra);
-        emitir(&frame);
-        // wake up for the next animation frame
-        let dibujado = cuadro();
-        while !event::poll(Duration::from_millis(100)).map_err(|e| e.to_string())?
-            && cuadro() == dibujado
-        {}
-        if !event::poll(Duration::ZERO).map_err(|e| e.to_string())? {
+        if redibujar {
+            emitir(&h.dibujar());
+        }
+        redibujar = false;
+        if let Ok(r) = registro.try_recv() {
+            redibujar = true;
+            match r {
+                Ok(()) => {
+                    let id = h.agente().id.clone();
+                    h.agentes = agents::todos();
+                    h.sel = h.agentes.iter().position(|a| a.id == id).unwrap_or(0);
+                    if faltaba {
+                        h.buscando += detect::preguntar(&h.agentes, &tx);
+                    }
+                }
+                Err(e) if faltaba => h.aviso = e,
+                // yesterday's list still works
+                Err(_) => {}
+            }
+        }
+        if llegan.try_recv() == Ok(true) {
+            h.logos = Logos::nuevos();
+            redibujar = true;
+        }
+        if let Ok(s) = local.try_recv() {
+            h.buscando -= 1;
+            h.juntar(s);
+            redibujar = true;
+        }
+        for r in rx.try_iter() {
+            h.buscando -= 1;
+            if let Some((id, v)) = r {
+                h.anotar(detect::recordar(&id, &v));
+            }
+            redibujar = true;
+        }
+        if redibujar || !event::poll(Duration::from_millis(100)).map_err(|e| e.to_string())? {
             continue;
         }
+        redibujar = true;
         match event::read().map_err(|e| e.to_string())? {
-            Event::Paste(p) => {
-                foco = 0;
-                ed.pegar(&p);
+            Event::Paste(p) if h.lista.is_none() => {
+                h.foco = 0;
+                h.ed.pegar(&p);
             }
             Event::Key(k) if k.kind == KeyEventKind::Press => {
-                let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
-                let alt = k.modifiers.contains(KeyModifiers::ALT);
-                let tw = medidas().2 - 6;
-                let edita = matches!(
-                    k.code,
-                    KeyCode::Char(_) | KeyCode::Backspace | KeyCode::Delete
-                );
-                if foco > 0 && edita && !ctrl && !alt {
-                    foco = 0;
-                }
-                match k.code {
-                    KeyCode::Enter if foco > 0 => {
-                        let r = &info.recientes[foco - 1];
-                        return Ok(Some(Salida::Sesion(r.id.clone(), r.cwd.clone())));
-                    }
-                    KeyCode::Enter if !alt && !k.modifiers.contains(KeyModifiers::SHIFT) => {
-                        return Ok(Some(Salida::Prompt(ed.texto(), modo)));
-                    }
-                    KeyCode::Tab | KeyCode::BackTab => modo = siguiente_modo(&modo).into(),
-                    KeyCode::Esc if foco > 0 => foco = 0,
-                    // vim: esc leaves insert mode instead of clearing
-                    KeyCode::Esc if ed.vim && !ed.normal => {
-                        ed.tecla(k, tw);
-                    }
-                    KeyCode::Esc => ed.limpiar(),
-                    KeyCode::Char('c') if ctrl => return Ok(None),
-                    KeyCode::Char('d') if ctrl && ed.t.is_empty() => return Ok(None),
-                    KeyCode::Char('s') if alt => {
-                        if let Some((id, dir)) = elegir(&sessions::todas(), &info.cwd) {
-                            return Ok(Some(Salida::Sesion(id, dir)));
-                        }
-                    }
-                    KeyCode::Up if foco > 0 => foco -= 1,
-                    KeyCode::Down if foco > 0 => foco = (foco + 1).min(visibles),
-                    KeyCode::Down
-                        if visibles > 0 && {
-                            let p = posiciones(&ed.t, tw);
-                            p[ed.cur].0 == p[ed.t.len()].0
-                        } =>
-                    {
-                        foco = 1
-                    }
-                    _ => {
-                        ed.tecla(k, tw);
-                    }
+                if let Some(salida) = h.tecla(k) {
+                    return Ok(salida);
                 }
             }
+            Event::Mouse(m) => match m.kind {
+                MouseEventKind::Down(MouseButton::Left) if h.lista.is_none() => {
+                    if let Some(i) = h.clic(m.row as usize + 1, m.column as usize + 1) {
+                        return Ok(Some(i));
+                    }
+                }
+                MouseEventKind::ScrollDown => h.foco = (h.foco + 1).min(h.visibles().len()),
+                MouseEventKind::ScrollUp => h.foco = h.foco.saturating_sub(1),
+                _ => redibujar = false,
+            },
+            Event::Resize(..) => h.logos = Logos::nuevos(),
             _ => {}
         }
     }
 }
 
-pub fn run() -> Result<(), String> {
-    let info = Info::leer();
-    let salida = {
-        let _p = Pantalla::abrir("nueva sesión")?;
-        bucle(&info)?
-    };
-    let mut inicio = Inicio {
-        texto: String::new(),
-        modo: modo_inicial(),
-        resumir: None,
-    };
-    match salida {
-        None => return Ok(()),
-        Some(Salida::Prompt(texto, modo)) => {
-            inicio.texto = texto;
-            inicio.modo = modo;
-        }
-        Some(Salida::Sesion(id, dir)) => {
-            std::env::set_current_dir(&dir).map_err(|e| format!("{dir}: {e}"))?;
-            inicio.resumir = (id != "NEW").then_some(id);
-        }
+/// The start screen on this agent, or on the one used last.
+pub fn run(agente: Option<&str>) -> Result<(), String> {
+    if let Some(id) = agente {
+        agents::uno(id)?;
     }
+    let ultimo = agente.map(String::from).or_else(prefs::ultimo);
+    let mut hogar = Hogar::nuevo(ultimo.as_deref().unwrap_or(agents::CLAUDE));
+    let salida = {
+        let _p = Pantalla::abrir("agentes")?;
+        bucle(&mut hogar)?
+    };
+    let Some(inicio) = salida else {
+        return Ok(());
+    };
+    agents::instalar(&agents::uno(&inicio.agente)?)?;
     chat::abrir(inicio)
 }

@@ -55,6 +55,23 @@ fn celdas(w: u32, h: u32) -> (usize, usize) {
     }
 }
 
+/// Hands a PNG to the terminal as image number `id`, to fill `cols`×`filas` cells.
+pub fn envio(id: u8, png: &Path, cols: usize, filas: usize) -> String {
+    let nombre = b64(png.to_string_lossy().as_bytes());
+    let envio = format!("\x1b_Ga=T,U=1,i={id},f=100,t=f,c={cols},r={filas},q=2;{nombre}\x1b\\");
+    // not $TMUX: a terminal opened from inside tmux inherits it
+    if !env::var("TERM").is_ok_and(|t| t.starts_with("tmux") || t.starts_with("screen")) {
+        return envio;
+    }
+    format!("\x1bPtmux;{}\x1b\\", envio.replace('\x1b', "\x1b\x1b"))
+}
+
+/// The cells that show row `f` of that image.
+pub fn tira(id: u8, f: usize, cols: usize) -> String {
+    let resto = "\u{10EEEE}".repeat(cols - 1);
+    format!("\x1b[38;5;{id}m\u{10EEEE}{}\u{305}{resto}{BASE}", MARCAS[f])
+}
+
 pub struct Vista {
     pub ruta: std::path::PathBuf,
     /// what the terminal needs once to hold the picture
@@ -82,15 +99,9 @@ impl Vista {
         }
         let (w, h) = medidas(&png)?;
         let (cols, filas) = celdas(w, h);
-        let nombre = b64(png.to_string_lossy().as_bytes());
-        let mut envio =
-            format!("\x1b_Ga=T,U=1,i={ID},f=100,t=f,c={cols},r={filas},q=2;{nombre}\x1b\\");
-        if env::var_os("TMUX").is_some() {
-            envio = format!("\x1bPtmux;{}\x1b\\", envio.replace('\x1b', "\x1b\x1b"));
-        }
         Some(Vista {
             ruta: ruta.to_path_buf(),
-            envio,
+            envio: envio(ID, &png, cols, filas),
             cols,
             filas,
         })
@@ -116,14 +127,8 @@ impl Vista {
             &cortar(&nombre, w - 6),
             DIM,
         );
-        for (f, &marca) in MARCAS.iter().take(self.filas).enumerate() {
-            let resto = "\u{10EEEE}".repeat(self.cols - 1);
-            at(
-                out,
-                2 + f,
-                x + 2,
-                &format!("\x1b[38;5;{ID}m\u{10EEEE}{marca}\u{305}{resto}{BASE}"),
-            );
+        for f in 0..self.filas {
+            at(out, 2 + f, x + 2, &tira(ID, f, self.cols));
         }
     }
 }

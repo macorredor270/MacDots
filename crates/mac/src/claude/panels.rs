@@ -5,10 +5,12 @@ use serde_json::{Map, Value, json};
 
 use super::edit::Editor;
 use super::text::{envolver, limpio};
-use super::ui::{CORAL, DIM, GREY, WHITE, cortar};
+use super::ui::{ACENTO, DIM, GREY, WHITE, cortar};
 
 /// Commands handled here rather than by the engine.
-pub const PROPIOS: [(&str, &str); 18] = [
+pub const PROPIOS: [(&str, &str); 20] = [
+    ("agent", "cambiar de agente"),
+    ("login", "vincular una cuenta"),
     ("model", "cambiar de modelo"),
     ("plan", "modo plan (admite texto detrás)"),
     ("manual", "preguntar antes de cada permiso"),
@@ -29,11 +31,29 @@ pub const PROPIOS: [(&str, &str); 18] = [
     ("salir", "cerrar el chat"),
 ];
 
+/// The same, for agents other than Claude.
+const DE_OTROS: [(&str, &str); 13] = [
+    ("agent", "cambiar de agente"),
+    ("login", "vincular una cuenta"),
+    ("model", "cambiar de modelo"),
+    ("effort", "cambiar el esfuerzo"),
+    ("config", "otras opciones del agente"),
+    ("new", "empezar una sesión nueva"),
+    ("resume", "retomar otra sesión"),
+    ("copy", "copiar la última respuesta"),
+    ("export", "guardar la conversación en un archivo"),
+    ("theme", "cambiar de tema de color"),
+    ("vim", "activar o quitar las teclas de vim"),
+    ("help", "atajos y comandos"),
+    ("salir", "cerrar el chat"),
+];
+
 /// (text to insert, description) for what is being typed; empty when no menu applies.
 pub fn sugerencias(
     texto: &str,
     comandos: &[(String, String)],
     modelos: &[(String, String)],
+    claude: bool,
 ) -> Vec<(String, String)> {
     let Some(resto) = texto.strip_prefix('/') else {
         return vec![];
@@ -54,10 +74,11 @@ pub fn sugerencias(
     if resto.contains(char::is_whitespace) {
         return vec![];
     }
-    let propios = PROPIOS.iter().map(|(n, d)| (n.to_string(), d.to_string()));
+    let nuestros = if claude { &PROPIOS[..] } else { &DE_OTROS };
+    let propios = nuestros.iter().map(|(n, d)| (n.to_string(), d.to_string()));
     let ajenos = comandos
         .iter()
-        .filter(|(n, _)| !PROPIOS.iter().any(|(p, _)| p == n))
+        .filter(|(n, _)| !nuestros.iter().any(|(p, _)| p == n))
         .cloned();
     let mut todos: Vec<(String, String)> = propios
         .chain(ajenos)
@@ -109,7 +130,7 @@ impl Pregunta {
                 _ => "",
             };
             let (flecha, color) = if i == self.fila {
-                ("❯ ", CORAL)
+                ("❯ ", ACENTO)
             } else {
                 ("  ", WHITE)
             };
@@ -130,7 +151,7 @@ impl Pregunta {
         }
         let escrito: String = self.otra.t.iter().collect();
         let (flecha, color) = if self.fila == opciones.len() {
-            ("❯ ", CORAL)
+            ("❯ ", ACENTO)
         } else {
             ("  ", GREY)
         };
@@ -205,17 +226,17 @@ mod tests {
     fn menu_filters_commands_and_models() {
         let c = vec![("compact".to_string(), String::new())];
         let m = vec![("sonnet".to_string(), String::new())];
-        assert_eq!(sugerencias("/comp", &c, &m)[0].0, "/compact");
-        assert_eq!(sugerencias("/model so", &c, &m)[0].0, "/model sonnet");
+        assert_eq!(sugerencias("/comp", &c, &m, true)[0].0, "/compact");
+        assert_eq!(sugerencias("/model so", &c, &m, true)[0].0, "/model sonnet");
         let m2 = vec![
             ("claude-sonnet".to_string(), String::new()),
             ("sonnet".to_string(), String::new()),
         ];
         assert_eq!(
-            sugerencias("/model sonnet", &c, &m2),
+            sugerencias("/model sonnet", &c, &m2, true),
             [("/model sonnet".to_string(), String::new())]
         );
-        assert!(sugerencias("hola /comp", &c, &m).is_empty());
+        assert!(sugerencias("hola /comp", &c, &m, true).is_empty());
     }
 
     #[test]
