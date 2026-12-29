@@ -15,14 +15,14 @@ use super::chat::{self, Inicio, modo_inicial, nombre_modo, siguiente_modo};
 use super::detect;
 use super::edit::{Editor, filas, posiciones};
 use super::list::{Lista, Paso};
-use super::logos::{self, APAGADO, Logos};
+use super::logos::{self, Logos};
 use super::prefs;
 use super::sessions::{self, Sesion};
 use super::status::git;
 use super::text::{envolver, limpio};
 use super::ui::{
     ACENTO, BASE, CARD, DIM, GREY, LINEA, Pantalla, ROJO, Raton, TENUE, WHITE, at, barra, caja,
-    cortar, elegir, emitir, extremos, falta, nivel, pastillas, tam, uso,
+    cortar, elegir, emitir, extremos, falta, fila_sesion, nivel, pastillas, tam, uso,
 };
 
 const CAP: usize = 6; // visible prompt lines
@@ -361,7 +361,7 @@ impl Hogar {
             for (i, accion) in l.acciones(filas_sesion).iter().enumerate() {
                 if let Accion::Agente(a) = accion {
                     let id = &self.agentes[*a].id;
-                    let logo = marca(&mut self.logos, id, true);
+                    let logo = self.logos.marca(id, true);
                     at(&mut out, abajo + 2 + i, x + 4, &logo);
                 }
             }
@@ -410,7 +410,7 @@ impl Hogar {
             }
             let a = &self.agentes[*i];
             let vinculado = a.listo() && self.vinculos.get(&a.id) != Some(&false);
-            let logo = marca(&mut self.logos, &a.id, vinculado);
+            let logo = self.logos.marca(&a.id, vinculado);
             let (fondo, color) = if *i == self.sel {
                 (CARD, WHITE)
             } else {
@@ -430,7 +430,7 @@ impl Hogar {
     /// Agent, model, mode and project, in boxes like the one of the shell prompt.
     fn etiquetas(&mut self, out: &mut String, fila: usize, x: usize, w: usize, a: &Agente) {
         let encendido = a.listo() && self.vinculos.get(&a.id) != Some(&false);
-        let logo = marca(&mut self.logos, &a.id, encendido);
+        let logo = self.logos.marca(&a.id, encendido);
         let mut textos = vec![(
             format!("{logo}{CARD} {WHITE}{}", a.nombre),
             a.nombre.chars().count() + 3,
@@ -528,9 +528,6 @@ impl Hogar {
         }
         let desde = self.foco.saturating_sub(alto);
         let mut zonas = vec![];
-        let ancho_nombre = 11;
-        let ancho_carpeta = if w >= 80 { 20 } else { 0 };
-        let tit = w - 7 - 2 - ancho_nombre - 1 - ancho_carpeta - 13;
         let de = |s: &&Sesion| s.agente.clone();
         let duenos: Vec<String> = self
             .visibles()
@@ -539,36 +536,12 @@ impl Hogar {
             .take(alto)
             .map(de)
             .collect();
-        let logos: Vec<String> = duenos
-            .iter()
-            .map(|id| marca(&mut self.logos, id, true))
-            .collect();
+        let logos: Vec<String> = duenos.iter().map(|id| self.logos.marca(id, true)).collect();
         for (k, (s, logo)) in self.visibles().iter().skip(desde).zip(&logos).enumerate() {
             let i = desde + k + 1;
-            let mut titulo = cortar(&s.title, tit);
-            if s.title.chars().count() > tit {
-                titulo.pop();
-                titulo.push('…');
-            }
-            let elegida = self.foco == i;
-            let (fondo, color) = if elegida { (CARD, WHITE) } else { (BASE, GREY) };
-            let (izq, der) = extremos(elegida);
-            let viva = if self.vivas.contains(&s.id) {
-                format!("{ACENTO}●")
-            } else {
-                " ".into()
-            };
-            let nombre = cortar(agents::nombre(&s.agente), ancho_nombre);
-            let carpeta = cortar(s.cwd.rsplit('/').next().unwrap_or(""), ancho_carpeta);
-            let cuando = sessions::hace(s.mtime);
-            at(
-                out,
-                fila + 1 + k,
-                x + 1,
-                &format!(
-                    "{izq}{fondo}{viva} {logo}{fondo} {color}{nombre:<ancho_nombre$} {color}{titulo:<tit$}{DIM}{carpeta:>ancho_carpeta$}{cuando:>12}{der}"
-                ),
-            );
+            let viva = self.vivas.contains(&s.id);
+            let t = fila_sesion(logo, s, viva, self.foco == i, w - 2);
+            at(out, fila + 1 + k, x + 1, &t);
             zonas.push((fila + 1 + k, x + 1, x + w - 1, Zona::Sesion(i)));
         }
         self.zonas.extend(zonas);
@@ -688,20 +661,6 @@ impl Hogar {
             Zona::Sesion(i) => self.foco = i,
         }
         None
-    }
-}
-
-/// An agent's logo in two cells, or a dot.
-fn marca(logos: &mut Logos, id: &str, encendido: bool) -> String {
-    let color = if encendido {
-        agents::tinte(id)
-    } else {
-        APAGADO
-    };
-    match logos.lineas(id, color, 1) {
-        Some(l) => l.concat(),
-        None if encendido => format!("{ACENTO}● "),
-        None => format!("{DIM}○ "),
     }
 }
 

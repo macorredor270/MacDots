@@ -12,6 +12,7 @@ mod form;
 pub mod home;
 mod list;
 mod logos;
+mod native;
 mod panels;
 mod prefs;
 mod preview;

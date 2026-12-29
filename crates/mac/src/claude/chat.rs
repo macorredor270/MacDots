@@ -24,13 +24,14 @@ use super::edit::{Editor, filas, posiciones};
 use super::form::Formulario;
 use super::list::{Lista, Paso};
 use super::logos::Logos;
-use super::panels::{Pregunta, sugerencias};
+use super::native;
+use super::panels::{Pregunta, sugerencias, visible};
 use super::prefs;
 use super::preview::Vista;
 use super::sessions;
 use super::status::{git, tok};
 use super::text::{
-    colorear, detalle, envolver, limpio, markdown, resumen, salida as lineas_salida,
+    ancho, colorear, detalle, envolver, limpio, markdown, resumen, salida as lineas_salida,
 };
 use super::ui::{
     ACENTO, BASE, CARD, DIM, GREY, LINEA, Pantalla, ROJO, Raton, TENUE, WHITE, agotado, at, barra,
@@ -1175,8 +1176,8 @@ impl Chat {
                         } else {
                             (GREY, "  ")
                         };
-                        let nombre = cortar(nombre, w - 8);
-                        let resto = w.saturating_sub(nombre.chars().count() + 10);
+                        let nombre = cortar(&visible(nombre), w - 8);
+                        let resto = w.saturating_sub(ancho(&nombre) + 10);
                         at(
                             &mut out,
                             y + 1 + i,
@@ -1431,12 +1432,7 @@ impl Chat {
             return self.archivos.clone();
         }
         let texto: String = self.ed.t.iter().collect();
-        sugerencias(
-            &texto,
-            &self.comandos,
-            &self.modelos,
-            self.agente.es_claude(),
-        )
+        sugerencias(&texto, &self.comandos, &self.modelos, &self.agente.id)
     }
 
     fn completar(&mut self) {
@@ -1673,6 +1669,8 @@ pub fn abrir(inicio: Inicio) -> Result<(), String> {
     chat.control(json!({"subtype": "initialize"}));
     chat.mirar_git();
     if let Some(id) = &inicio.resumir {
+        // Claude only says it with the first turn, and the chat may be left before
+        chat.sesion.clone_from(id);
         chat.releer(id);
     }
     if restringido {

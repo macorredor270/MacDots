@@ -1,6 +1,6 @@
 //! What the chat keeps between runs: colour theme, vim keys, last agent and approved ones.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde_json::{Value, json};
@@ -78,15 +78,24 @@ pub fn guardar(tema: Option<usize>, vim: bool) -> std::io::Result<()> {
 
 /// Changes some settings and leaves the others as they are.
 fn cambiar(f: impl FnOnce(&mut Value)) -> std::io::Result<()> {
-    let Some(ruta) = ruta() else {
-        return Ok(());
+    ruta().map_or(Ok(()), |r| cambiar_en(&r, f))
+}
+
+/// Several chats write here at once: one at a time, and nobody reads half a file.
+fn cambiar_en(ruta: &Path, f: impl FnOnce(&mut Value)) -> std::io::Result<()> {
+    let dir = ruta.parent().unwrap_or(Path::new("."));
+    std::fs::create_dir_all(dir)?;
+    let turno = std::fs::File::open(dir)?;
+    turno.lock()?;
+    let mut v = match std::fs::read_to_string(ruta) {
+        Ok(t) => serde_json::from_str(&t)?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Value::Null,
+        Err(e) => return Err(e),
     };
-    if let Some(dir) = ruta.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let mut v = guardadas();
     f(&mut v);
-    std::fs::write(ruta, v.to_string())
+    let tmp = ruta.with_extension("tmp");
+    std::fs::write(&tmp, v.to_string())?;
+    std::fs::rename(&tmp, ruta)
 }
 
 /// The agent used last.
@@ -110,6 +119,24 @@ pub fn aprobar(agente: &str) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn chats_that_save_at_once_lose_nothing() {
+        let dir = std::env::temp_dir().join(format!("mac-prefs-{}", std::process::id()));
+        let ruta = dir.join("p.json");
+        std::thread::scope(|s| {
+            for i in 0..16 {
+                let ruta = &ruta;
+                s.spawn(move || cambiar_en(ruta, |v| v[format!("k{i}")] = json!(i)).unwrap());
+            }
+        });
+        let v: Value = serde_json::from_str(&std::fs::read_to_string(&ruta).unwrap()).unwrap();
+        assert_eq!(v.as_object().unwrap().len(), 16);
+        // a broken file is reported, not replaced by an empty one
+        std::fs::write(&ruta, "{").unwrap();
+        assert!(cambiar_en(&ruta, |v| v["a"] = json!(1)).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn themes_only_swap_colours() {

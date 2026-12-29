@@ -3,12 +3,14 @@
 use crossterm::event::{KeyCode, KeyEvent};
 use serde_json::{Map, Value, json};
 
+use super::agents::CLAUDE;
 use super::edit::Editor;
+use super::native;
 use super::text::{envolver, limpio};
 use super::ui::{ACENTO, DIM, GREY, WHITE, cortar};
 
 /// Commands handled here rather than by the engine.
-pub const PROPIOS: [(&str, &str); 20] = [
+pub const PROPIOS: [(&str, &str); 21] = [
     ("agent", "cambiar de agente"),
     ("login", "vincular una cuenta"),
     ("model", "cambiar de modelo"),
@@ -27,16 +29,18 @@ pub const PROPIOS: [(&str, &str); 20] = [
     ("btw", "preguntar aparte sin cortar el turno"),
     ("tasks", "tareas en marcha"),
     ("stop", "parar una tarea (número de /tasks)"),
+    ("terminal", "abrir la sesión en la terminal del agente"),
     ("help", "atajos y comandos"),
     ("salir", "cerrar el chat"),
 ];
 
 /// The same, for agents other than Claude.
-const DE_OTROS: [(&str, &str); 13] = [
+const DE_OTROS: [(&str, &str); 15] = [
     ("agent", "cambiar de agente"),
     ("login", "vincular una cuenta"),
     ("model", "cambiar de modelo"),
     ("effort", "cambiar el esfuerzo"),
+    ("mode", "cambiar de modo o de permisos"),
     ("config", "otras opciones del agente"),
     ("new", "empezar una sesión nueva"),
     ("resume", "retomar otra sesión"),
@@ -44,6 +48,7 @@ const DE_OTROS: [(&str, &str); 13] = [
     ("export", "guardar la conversación en un archivo"),
     ("theme", "cambiar de tema de color"),
     ("vim", "activar o quitar las teclas de vim"),
+    ("terminal", "abrir la sesión en la terminal del agente"),
     ("help", "atajos y comandos"),
     ("salir", "cerrar el chat"),
 ];
@@ -53,7 +58,7 @@ pub fn sugerencias(
     texto: &str,
     comandos: &[(String, String)],
     modelos: &[(String, String)],
-    claude: bool,
+    agente: &str,
 ) -> Vec<(String, String)> {
     let Some(resto) = texto.strip_prefix('/') else {
         return vec![];
@@ -74,14 +79,22 @@ pub fn sugerencias(
     if resto.contains(char::is_whitespace) {
         return vec![];
     }
-    let nuestros = if claude { &PROPIOS[..] } else { &DE_OTROS };
+    let nuestros = if agente == CLAUDE {
+        &PROPIOS[..]
+    } else {
+        &DE_OTROS
+    };
     let propios = nuestros.iter().map(|(n, d)| (n.to_string(), d.to_string()));
     let ajenos = comandos
         .iter()
         .filter(|(n, _)| !nuestros.iter().any(|(p, _)| p == n))
         .cloned();
+    let suyos = native::comandos(agente)
+        .filter(|(n, _)| !comandos.iter().any(|c| c.0 == *n))
+        .map(|(n, d)| (n.to_string(), format!("{d}  ·  en su terminal")));
     let mut todos: Vec<(String, String)> = propios
         .chain(ajenos)
+        .chain(suyos)
         .filter(|(n, _)| n.contains(resto))
         .collect();
     // names that start with what was typed go first
@@ -90,6 +103,14 @@ pub fn sugerencias(
         .into_iter()
         .map(|(n, d)| (format!("/{n}"), d))
         .collect()
+}
+
+/// A command as the menu shows it: Codex names apps by a long number that says nothing.
+pub fn visible(nombre: &str) -> String {
+    match nombre.split_once("$app-").zip(nombre.split_once(':')) {
+        Some(((antes, _), (_, propio))) => format!("{antes}$app:{propio}"),
+        None => nombre.into(),
+    }
 }
 
 /// Answering state for the question box; `fila == opciones` is the free text row.
@@ -226,17 +247,30 @@ mod tests {
     fn menu_filters_commands_and_models() {
         let c = vec![("compact".to_string(), String::new())];
         let m = vec![("sonnet".to_string(), String::new())];
-        assert_eq!(sugerencias("/comp", &c, &m, true)[0].0, "/compact");
-        assert_eq!(sugerencias("/model so", &c, &m, true)[0].0, "/model sonnet");
+        assert_eq!(sugerencias("/comp", &c, &m, CLAUDE)[0].0, "/compact");
+        assert_eq!(
+            sugerencias("/model so", &c, &m, CLAUDE)[0].0,
+            "/model sonnet"
+        );
         let m2 = vec![
             ("claude-sonnet".to_string(), String::new()),
             ("sonnet".to_string(), String::new()),
         ];
         assert_eq!(
-            sugerencias("/model sonnet", &c, &m2, true),
+            sugerencias("/model sonnet", &c, &m2, CLAUDE),
             [("/model sonnet".to_string(), String::new())]
         );
-        assert!(sugerencias("hola /comp", &c, &m, true).is_empty());
+        // an agent's own terminal offers /compact only when the agent does not
+        let kilo = sugerencias("/comp", &c, &m, "kilo");
+        assert_eq!(kilo, [("/compact".to_string(), String::new())]);
+        assert!(
+            sugerencias("/comp", &[], &m, "kilo")[0]
+                .1
+                .ends_with("en su terminal")
+        );
+        assert_eq!(visible("/$app-695b:setup"), "/$app:setup");
+        assert_eq!(visible("/$canva:x"), "/$canva:x");
+        assert!(sugerencias("hola /comp", &c, &m, CLAUDE).is_empty());
     }
 
     #[test]

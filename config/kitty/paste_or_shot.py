@@ -1,4 +1,4 @@
-"""Kitty kitten: pastes clipboard text; a clipboard image is saved and its path pasted."""
+"""Kitty kitten: pastes clipboard text; for a clipboard image, the path of its file in Screenshots."""
 
 import os
 import subprocess
@@ -12,14 +12,20 @@ def main(args: list[str]) -> None:
 
 
 def _save_clipboard_image() -> str | None:
-    folder = os.path.expanduser("~/.cache/pasted-images")
+    folder = os.path.expanduser("~/Pictures/Screenshots")
     try:
         types = subprocess.check_output(["wl-paste", "--list-types"], stderr=subprocess.DEVNULL, timeout=1)
         if b"image/png" not in types.split():
             return None
         data = subprocess.check_output(["wl-paste", "--type", "image/png"], stderr=subprocess.DEVNULL, timeout=3)
-        os.makedirs(folder, mode=0o700, exist_ok=True)
-        path = os.path.join(folder, time.strftime("%Y%m%d-%H%M%S.png"))
+        os.makedirs(folder, exist_ok=True)
+        # a screenshot is already there: it was copied from its own file
+        for e in os.scandir(folder):
+            if e.is_file() and e.stat().st_size == len(data):
+                with open(e.path, "rb") as f:
+                    if f.read() == data:
+                        return e.path
+        path = os.path.join(folder, time.strftime("%Y-%m-%d_%H-%M-%S.png"))
         with open(path, "wb") as f:
             f.write(data)
         return path

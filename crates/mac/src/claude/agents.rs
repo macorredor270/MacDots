@@ -16,7 +16,7 @@ pub const FREEBUFF: &str = "freebuff";
 const REGISTRO: &str = "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json";
 
 /// (id, short name, `r;g;b` of its logo, programs that may already be installed), in the order shown.
-const CONOCIDOS: [(&str, &str, &str, &[&str]); 18] = [
+pub const CONOCIDOS: [(&str, &str, &str, &[&str]); 18] = [
     (CLAUDE, "Claude", "217;119;87", &["claude"]),
     ("codex-acp", "Codex", "94;200;168", &["codex-acp"]),
     ("grok-build", "Grok", "237;237;237", &["grok"]),
@@ -65,7 +65,7 @@ pub struct Agente {
     pub programa: Vec<String>,
     pub args: Vec<String>,
     pub origen: Origen,
-    version: String,
+    pub version: String,
 }
 
 impl Agente {

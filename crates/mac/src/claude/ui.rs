@@ -12,7 +12,9 @@ use crossterm::event::{
 use crossterm::execute;
 use crossterm::terminal::{self, EnterAlternateScreen, LeaveAlternateScreen};
 
+use super::logos::Logos;
 use super::sessions::{self, Linea, Sesion};
+use super::text::{ancho, caben};
 
 // The palette of the shell (`quickshell/theme/Colors.qml`): greys, and a colour only to warn.
 pub const GREY: &str = "\x1b[38;2;161;161;166m";
@@ -184,7 +186,7 @@ pub fn caja(
         let t = cortar(txt, w - 6);
         format!(
             "{color}{izq}─ {tc}{t}{color} {}{der}",
-            "─".repeat(w - 5 - t.chars().count())
+            "─".repeat(w - 5 - ancho(&t))
         )
     };
     at(out, row, col, &borde('╭', '╮', titulo, WHITE));
@@ -224,8 +226,35 @@ pub fn pastillas(out: &mut String, fila: usize, x: usize, w: usize, textos: &[(S
     }
 }
 
+/// The start of `s` that fits in `n` cells.
 pub fn cortar(s: &str, n: usize) -> String {
-    s.chars().take(n).collect()
+    s.chars().take(caben(s.chars(), n)).collect()
+}
+
+/// `s` in exactly `n` cells: cut with an ellipsis or filled with blanks.
+pub fn encajar(s: &str, n: usize) -> String {
+    let mut t = cortar(s, n);
+    if t.len() < s.len() && n > 0 {
+        t = cortar(s, n - 1) + "…";
+    }
+    let hueco = n.saturating_sub(ancho(&t));
+    t + &" ".repeat(hueco)
+}
+
+/// A row of a session list, `w` cells wide; the start screen and the picker share it.
+pub fn fila_sesion(logo: &str, s: &Sesion, viva: bool, elegida: bool, w: usize) -> String {
+    let (fondo, color) = if elegida { (CARD, WHITE) } else { (BASE, GREY) };
+    let (izq, der) = extremos(elegida);
+    let viva = if viva { "●" } else { " " };
+    let nombre = encajar(super::agents::nombre(&s.agente), 11);
+    let en = if w >= 78 { 20 } else { 0 };
+    let titulo = encajar(&s.title, w.saturating_sub(32 + en));
+    let carpeta = cortar(s.cwd.rsplit('/').next().unwrap_or(""), en);
+    let hueco = " ".repeat(en - ancho(&carpeta));
+    let cuando = sessions::hace(s.mtime);
+    format!(
+        "{izq}{fondo}{ACENTO}{viva} {logo}{fondo} {color}{nombre} {titulo}{DIM}{hueco}{carpeta}{cuando:>13}{der}"
+    )
 }
 
 pub fn tam() -> (usize, usize) {
@@ -237,8 +266,6 @@ struct Item {
     id: String,
     cwd: String,
     titulo: String,
-    cuando: String,
-    donde: String,
     hay: String,
     sesion: Option<usize>,
 }
@@ -247,7 +274,7 @@ fn envolver(t: &str, n: usize) -> Vec<String> {
     let mut out = vec![];
     let mut cur = String::new();
     for w in t.split_whitespace() {
-        if !cur.is_empty() && cur.chars().count() + 1 + w.chars().count() > n {
+        if !cur.is_empty() && ancho(&cur) + 1 + ancho(w) > n {
             out.push(std::mem::take(&mut cur));
         }
         if !cur.is_empty() {
@@ -296,25 +323,26 @@ pub fn elegir(sesiones: &[Sesion], cwd: &str) -> Option<(String, String, String)
         id: "NEW".into(),
         cwd: cwd.into(),
         titulo: "+ Nueva sesión".into(),
-        cuando: String::new(),
-        donde: String::new(),
         hay: "nueva sesión new".into(),
         sesion: None,
     }];
     for (i, s) in sesiones.iter().take(300).enumerate() {
-        let nombre = super::agents::nombre(&s.agente);
-        let donde = format!("{nombre:<12} {}", sessions::casa(&s.cwd));
         items.push(Item {
             agente: s.agente.clone(),
             id: s.id.clone(),
             cwd: s.cwd.clone(),
             titulo: s.title.clone(),
-            cuando: sessions::hace(s.mtime),
-            hay: format!("{} {}", s.title, donde).to_lowercase(),
-            donde,
+            hay: format!(
+                "{} {} {}",
+                s.title,
+                super::agents::nombre(&s.agente),
+                sessions::casa(&s.cwd)
+            )
+            .to_lowercase(),
             sesion: Some(i),
         });
     }
+    let mut logos = Logos::nuevos();
     let (mut filtro, mut sel, mut top, mut vista) = (String::new(), 0usize, 0usize, false);
     let mut previa: (usize, Vec<String>) = (usize::MAX, vec![]);
 
@@ -350,46 +378,19 @@ pub fn elegir(sesiones: &[Sesion], cwd: &str) -> Option<(String, String, String)
             ),
         );
         at(&mut out, 4, mx + 1, &format!("{ACENTO}❯ {WHITE}{filtro}"));
-        let tw = 46.min(w.saturating_sub(4));
         for k in 0..list_h {
             let Some(&i) = vis.get(top + k) else { break };
-            let it = &items[i];
             let marcada = top + k == sel;
-            let meta = if it.sesion.is_some() {
-                format!("{:>10}  {}", it.cuando, it.donde)
+            let fila = if let Some(s) = items[i].sesion.map(|s| &sesiones[s]) {
+                let logo = logos.marca(&s.agente, true);
+                fila_sesion(&logo, s, false, marcada, w)
             } else {
-                String::new()
+                let (izq, der) = extremos(marcada);
+                let fondo = if marcada { CARD } else { BASE };
+                let t = encajar(&items[i].titulo, w.saturating_sub(4));
+                format!("{izq}{fondo}  {ACENTO}{t}{der}")
             };
-            let resto = w.saturating_sub(tw + 4);
-            let mut t = cortar(&it.titulo, tw);
-            if it.titulo.chars().count() > tw {
-                t.pop();
-                t.push('…');
-            }
-            let tc = if it.sesion.is_none() {
-                ACENTO
-            } else if marcada {
-                WHITE
-            } else {
-                GREY
-            };
-            let bg = if marcada { CARD } else { BASE };
-            let meta = cortar(&meta, resto);
-            let usado = 2 + tw + 2 + meta.chars().count();
-            let barra = if marcada {
-                format!("{ACENTO}▌")
-            } else {
-                " ".into()
-            };
-            at(
-                &mut out,
-                list_top + k,
-                mx + 1,
-                &format!(
-                    "{barra}{bg}{tc} {t:<tw$}  {DIM}{meta}{bg}{}",
-                    " ".repeat(w.saturating_sub(usado))
-                ),
-            );
+            at(&mut out, list_top + k, mx + 1, &fila);
         }
         if vista {
             at(
@@ -418,11 +419,8 @@ pub fn elegir(sesiones: &[Sesion], cwd: &str) -> Option<(String, String, String)
             mx + 1,
             &format!("{DIM}↑↓ mover  ·  enter abrir  ·  ctrl+p vista previa  ·  esc cerrar"),
         );
-        out.push_str(&format!(
-            "\x1b[4;{}H\x1b[?25h",
-            mx + 3 + filtro.chars().count()
-        ));
-        emitir(&out);
+        out.push_str(&format!("\x1b[4;{}H\x1b[?25h", mx + 3 + ancho(&filtro)));
+        emitir(&(logos.enviar() + &out));
 
         let abrir = |sel: usize| {
             vis.get(sel)

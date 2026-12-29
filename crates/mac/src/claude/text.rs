@@ -14,18 +14,57 @@ pub fn limpio(s: &str) -> String {
         .collect()
 }
 
+/// Cells a character takes on screen.
+// shortcut: the wide blocks people write in, not the whole Unicode table; unicode-width if one is missing
+fn celdas(c: char) -> usize {
+    match c {
+        '\u{300}'..='\u{36f}' | '\u{200b}'..='\u{200f}' | '\u{fe00}'..='\u{fe0f}' => 0,
+        '\u{1100}'..='\u{115f}'
+        | '\u{2e80}'..='\u{303e}'
+        | '\u{3041}'..='\u{a4cf}'
+        | '\u{ac00}'..='\u{d7a3}'
+        | '\u{f900}'..='\u{faff}'
+        | '\u{fe30}'..='\u{fe6f}'
+        | '\u{ff00}'..='\u{ff60}'
+        | '\u{ffe0}'..='\u{ffe6}'
+        | '\u{1f300}'..='\u{1f64f}'
+        | '\u{1f680}'..='\u{1f6ff}'
+        | '\u{1f900}'..='\u{1f9ff}'
+        | '\u{20000}'..='\u{3fffd}' => 2,
+        _ => 1,
+    }
+}
+
+pub fn ancho(s: &str) -> usize {
+    s.chars().map(celdas).sum()
+}
+
+/// How many of these characters fit in `n` cells.
+pub fn caben(c: impl Iterator<Item = char>, n: usize) -> usize {
+    let mut usado = 0;
+    c.take_while(|&c| {
+        usado += celdas(c);
+        usado <= n
+    })
+    .count()
+}
+
 /// Hard wrap that prefers to break at spaces and keeps indentation.
 pub fn envolver(s: &str, n: usize) -> Vec<String> {
     let n = n.max(8);
     let mut out = vec![];
     for linea in s.split('\n') {
         let mut c: Vec<char> = linea.chars().collect();
-        while c.len() > n {
-            let corte = c[..n]
+        loop {
+            let m = caben(c.iter().copied(), n);
+            if m == c.len() {
+                break;
+            }
+            let corte = c[..m]
                 .iter()
                 .rposition(|&x| x == ' ')
-                .filter(|&i| i > n / 2)
-                .map_or(n, |i| i + 1);
+                .filter(|&i| i > m / 2)
+                .map_or(m, |i| i + 1);
             out.push(c.drain(..corte).collect());
         }
         out.push(c.into_iter().collect());
@@ -144,16 +183,24 @@ fn letras(s: &str, estilo: u16) -> Vec<Letra> {
     out
 }
 
+fn columnas_de(v: &[Letra]) -> usize {
+    v.iter().map(|x| celdas(x.0)).sum()
+}
+
 /// `envolver` for styled text.
 fn partir(mut v: &[Letra], n: usize) -> Vec<&[Letra]> {
     let n = n.max(8);
     let mut out = vec![];
-    while v.len() > n {
-        let corte = v[..n]
+    loop {
+        let m = caben(v.iter().map(|x| x.0), n);
+        if m == v.len() {
+            break;
+        }
+        let corte = v[..m]
             .iter()
             .rposition(|x| x.0 == ' ')
-            .filter(|&i| i > n / 2)
-            .map_or(n, |i| i + 1);
+            .filter(|&i| i > m / 2)
+            .map_or(m, |i| i + 1);
         out.push(&v[..corte]);
         v = &v[corte..];
     }
@@ -291,7 +338,7 @@ fn tabla(filas: &[&str], n: usize) -> Option<Vec<String>> {
             celdas
                 .iter()
                 .filter_map(|f| f.get(i))
-                .map(Vec::len)
+                .map(|c| columnas_de(c))
                 .max()
                 .unwrap_or(0)
         })
@@ -326,7 +373,7 @@ fn tabla(filas: &[&str], n: usize) -> Option<Vec<String>> {
                 .zip(&trozos)
                 .map(|(&a, t)| {
                     let v = t.get(k).copied().unwrap_or(&[]);
-                    let hueco = " ".repeat(a.saturating_sub(v.len()));
+                    let hueco = " ".repeat(a.saturating_sub(columnas_de(v)));
                     format!("{}{hueco}", pintar(v, color))
                 })
                 .collect();
@@ -549,6 +596,17 @@ pub fn salida(s: &str, ok: bool, abierto: bool, n: usize) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wide_letters_take_two_cells() {
+        assert_eq!(ancho("搜索ab"), 6);
+        assert_eq!(caben("搜索ab".chars(), 3), 1);
+        for l in envolver(&"搜索".repeat(20), 11) {
+            assert!(ancho(&l) <= 11);
+        }
+        assert_eq!(super::super::ui::encajar("搜索搜索", 6), "搜索… ");
+        assert_eq!(super::super::ui::encajar("ab", 4), "ab  ");
+    }
 
     #[test]
     fn strips_terminal_escapes_and_bidi() {

@@ -37,6 +37,7 @@ pub enum Accion {
     },
     Escribir(String),
     Modelo(String),
+    Modo(String),
     Esfuerzo(usize),
     Tema(usize),
 }
@@ -55,7 +56,8 @@ pub const AYUDA_AGENTE: &str = "\
 tab modo · alt+p modelo · shift+↑/↓ esfuerzo · ctrl+o ver todo · ctrl+t tareas
 ctrl+r buscar historial · @ archivo · ! comando · ↑ historial o quitar de la cola
 /agent cambiar de agente · /login cuenta · /config otras opciones · /new empezar de cero
-/model /effort /resume /context /copy /export /theme /vim";
+/model /mode /effort /resume /context /copy /export /theme /vim
+/terminal esta sesión en la terminal del agente; ahí se abren también los comandos marcados «en su terminal»";
 
 /// Commands only Claude's engine knows; with another agent they are sent to it as they are.
 const SOLO_CLAUDE: [&str; 10] = [
@@ -534,6 +536,33 @@ impl Chat {
         });
     }
 
+    /// Hands this session to the agent's own program; the chat opens again when it closes.
+    fn abrir_terminal(&mut self, comando: &str) {
+        if self.ocupado {
+            return self.aviso("espera a que termine o pulsa esc antes de abrir su terminal");
+        }
+        // a session nobody wrote in is not saved, so there is nothing to go back to
+        if self.bloques.iter().all(|b| matches!(b.tipo, Tipo::Aviso)) {
+            self.sesion.clear();
+        }
+        match native::orden(&self.agente, &self.sesion, comando) {
+            Some(orden) => self.salir_a_entrar(orden, vec![]),
+            None => self.aviso(format!("no sé abrir la terminal de {}", self.agente.nombre)),
+        }
+    }
+
+    fn elegir_modo(&mut self) {
+        if self.modos.is_empty() {
+            return self.aviso(format!("{} no tiene modos", self.agente.nombre));
+        }
+        let items = self
+            .modos
+            .iter()
+            .map(|(id, nombre)| (nombre.clone(), Accion::Modo(id.clone())))
+            .collect();
+        self.lista = Some(Lista::nueva("Modo", items));
+    }
+
     fn elegir_opcion(&mut self) {
         let otras = self.otras.iter().cloned();
         let items: Vec<(String, Accion)> = otras
@@ -550,6 +579,35 @@ impl Chat {
         let (orden, resto) = texto.split_once(' ').unwrap_or((texto, ""));
         let resto = resto.trim();
         let claude = self.agente.es_claude();
+        let nombre = orden.trim_start_matches('/');
+        let anunciada = self.comandos.iter().any(|c| c.0 == nombre);
+        if !claude && !anunciada && orden == "/plan" {
+            // the agent has the mode, but under no command
+            let plan = self.modos.iter().find(|m| m.0.ends_with("plan"));
+            if let Some(m) = plan.map(|m| m.0.clone()) {
+                self.cambiar_modo(&m);
+                if !resto.is_empty() {
+                    self.decir(resto);
+                }
+                return true;
+            }
+        }
+        if !anunciada && native::comandos(&self.agente.id).any(|c| c.0 == nombre) {
+            self.abrir_terminal(texto);
+            return true;
+        }
+        // what other agents call the same thing
+        let orden = match orden {
+            _ if claude || anunciada => orden,
+            "/models" => "/model",
+            "/variants" => "/effort",
+            "/sessions" | "/chats" => "/resume",
+            "/themes" => "/theme",
+            "/clear" => "/new",
+            "/quit" => "/salir",
+            "/agents" | "/permissions" => "/mode",
+            _ => orden,
+        };
         if !claude && SOLO_CLAUDE.contains(&orden) {
             return false;
         }
@@ -559,7 +617,9 @@ impl Chat {
                 self.salida = Some(Salida::Otra(args, None));
             }
             "/login" => self.entrar(),
-            "/new" | "/clear" if !claude => {
+            "/terminal" => self.abrir_terminal(""),
+            "/mode" if !claude => self.elegir_modo(),
+            "/new" if !claude => {
                 let args = vec![
                     "claude-chat".into(),
                     "--agent".into(),
@@ -579,7 +639,7 @@ impl Chat {
             "/acceptEdits" => self.cambiar_modo("acceptEdits"),
             "/auto" => self.cambiar_modo("auto"),
             "/bypassPermissions" => self.cambiar_modo("bypassPermissions"),
-            "/model" | "/models" if resto.is_empty() => self.elegir_modelo(),
+            "/model" if resto.is_empty() => self.elegir_modelo(),
             "/model" => self.poner_modelo(resto),
             "/context" => self.pedir(json!({"subtype": "get_context_usage"}), Espera::Contexto),
             "/effort" if resto.is_empty() => self.elegir_esfuerzo(),
@@ -902,6 +962,7 @@ impl Chat {
                 self.ed.pegar(&t);
             }
             Accion::Modelo(m) => self.poner_modelo(&m),
+            Accion::Modo(m) => self.cambiar_modo(&m),
             Accion::Esfuerzo(i) => {
                 let e = self.esfuerzos[i].0.clone();
                 self.poner_esfuerzo(&e);
