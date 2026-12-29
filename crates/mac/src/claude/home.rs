@@ -22,7 +22,7 @@ use super::status::git;
 use super::text::{envolver, limpio};
 use super::ui::{
     ACENTO, BASE, CARD, DIM, GREY, LINEA, Pantalla, ROJO, Raton, TENUE, WHITE, at, barra, caja,
-    cortar, elegir, emitir, extremos, falta, fila_sesion, nivel, pastillas, tam, uso,
+    cortar, elegir, emitir, encajar, extremos, falta, fila_sesion, nivel, pastillas, tam, uso,
 };
 
 const CAP: usize = 6; // visible prompt lines
@@ -102,6 +102,28 @@ fn modelo_claude() -> String {
 fn medidas() -> (usize, usize) {
     let w = tam().0.saturating_sub(4).clamp(20, 100);
     (w, tam().0.saturating_sub(w) / 2 + 1)
+}
+
+/// Rows for the sessions, or none if they do not fit under a prompt of `ph` rows, and whether
+/// they go over it: what is being used has to be seen.
+fn reparto(rows: usize, ph: usize, en_uso: bool) -> (Option<usize>, bool) {
+    if rows >= ph + 9 {
+        return (Some((rows - ph - 9).clamp(1, SESIONES)), false);
+    }
+    let filas = rows.saturating_sub(6).clamp(1, SESIONES);
+    (en_uso.then_some(filas), en_uso)
+}
+
+/// The first items of a help line that fit in `w` cells.
+fn enteras(ayuda: &str, w: usize) -> String {
+    let mut out = String::new();
+    for t in ayuda.split_inclusive(" · ") {
+        if out.chars().count() + t.trim_end_matches(" · ").chars().count() > w {
+            break;
+        }
+        out.push_str(t);
+    }
+    out.trim_end_matches(" · ").into()
 }
 
 impl Hogar {
@@ -290,15 +312,19 @@ impl Hogar {
         self.zonas.clear();
         let mut out = format!("\x1b[?25l{BASE}\x1b[2J");
         let (lineas, fila_cursor, col_cursor) = filas(&self.ed.t, self.ed.cur, w - 6);
-        let primera = fila_cursor.saturating_sub(CAP - 1);
-        let visibles = &lineas[primera..(primera + CAP).min(lineas.len())];
+        let cap = rows.saturating_sub(8).clamp(1, CAP);
+        let primera = fila_cursor.saturating_sub(cap - 1);
+        let visibles = &lineas[primera..(primera + cap).min(lineas.len())];
         // the text, a blank line and the boxes
         let ph = visibles.len() + 4;
         let n_sesiones = self.visibles().len();
+        let encima = self.foco > 0 || self.lista.is_some();
+        let (filas_sesion, tapa) = reparto(rows, ph, encima);
         // agents, blank, prompt, state, blank, sessions with their frame, help
-        let hueco = rows.saturating_sub(ph + 9);
-        let filas_sesion = hueco.clamp(1, SESIONES);
-        let alto = ph + 7 + filas_sesion;
+        let alto = match filas_sesion {
+            Some(f) if !tapa => ph + 7 + f,
+            _ => ph + 3,
+        };
         let id = self.agente().id.clone();
         let logo = (rows > alto + LOGO + 1)
             .then(|| self.logos.lineas(&id, agents::tinte(&id), LOGO))
@@ -324,7 +350,7 @@ impl Hogar {
                 &mut out,
                 arriba + 1,
                 x + 2,
-                &format!("{ACENTO}❯ {GREY}{}", cortar(&t, w - 6)),
+                &format!("{ACENTO}❯ {GREY}{}", encajar(&t, w - 6)),
             );
         }
         for (i, l) in visibles
@@ -342,7 +368,16 @@ impl Hogar {
         }
         self.fila_estado(&mut out, arriba + ph, x, w, &a);
 
-        let abajo = arriba + ph + 2;
+        let abajo = match filas_sesion {
+            Some(f) if tapa => rows.saturating_sub(f + 3).max(1),
+            Some(_) => arriba + ph + 2,
+            None => arriba + ph + 1,
+        };
+        if tapa {
+            out.push_str(&format!("\x1b[{abajo};1H{BASE}\x1b[J"));
+        }
+        let fila_ayuda = abajo + filas_sesion.map_or(0, |f| f + 3);
+        let filas_sesion = filas_sesion.unwrap_or(0);
         if let Some(l) = &self.lista {
             let ayuda = "↑↓ elegir · ↵ confirmar · esc cerrar";
             caja(
@@ -365,7 +400,7 @@ impl Hogar {
                     at(&mut out, abajo + 2 + i, x + 4, &logo);
                 }
             }
-        } else {
+        } else if filas_sesion > 0 {
             self.caja_sesiones(&mut out, abajo, x, w, filas_sesion, n_sesiones);
         }
 
@@ -376,14 +411,11 @@ impl Hogar {
         } else {
             "↵ abrir · ←→ agente · ↓ sesiones · alt+a todos · alt+l cuenta · ctrl+c salir"
         };
-        let ayuda = cortar(ayuda, w);
-        let col = x + w.saturating_sub(ayuda.chars().count()) / 2;
-        at(
-            &mut out,
-            (abajo + filas_sesion + 3).min(rows),
-            col,
-            &format!("{DIM}{ayuda}"),
-        );
+        if fila_ayuda <= rows {
+            let ayuda = enteras(ayuda, w);
+            let col = x + w.saturating_sub(ayuda.chars().count()) / 2;
+            at(&mut out, fila_ayuda, col, &format!("{DIM}{ayuda}"));
+        }
         if self.foco == 0 && self.lista.is_none() {
             let col = (x + 4 + col_cursor).min(cols);
             let fila = arriba + 1 + fila_cursor - primera;
@@ -462,8 +494,15 @@ impl Hogar {
         }
         if a.es_claude() && !self.uso.is_empty() {
             let mut planes = String::new();
+            let mut ancho = 0;
             for (label, p, reset) in &self.uso {
                 let resto = falta(*reset);
+                // " " + 8 bar + " 100% " and three blanks
+                ancho += label.chars().count() + resto.chars().count() + 18;
+                // the last blanks may go over the margin
+                if ancho > w {
+                    break;
+                }
                 planes.push_str(&format!(
                     "{DIM}{label} {} {}{p:>3}% {DIM}{resto}   ",
                     barra(*p, 8),
@@ -771,4 +810,36 @@ pub fn run(agente: Option<&str>) -> Result<(), String> {
     };
     agents::instalar(&agents::uno(&inicio.agente)?)?;
     chat::abrir(inicio)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{enteras, reparto};
+
+    #[test]
+    fn the_sessions_never_go_below_the_screen() {
+        for rows in 8..60 {
+            for ph in 5..=10 {
+                match reparto(rows, ph, false) {
+                    // agents, blank, prompt, state, blank, frame, help
+                    (Some(f), false) => assert!(ph + f + 8 <= rows, "{rows} {ph}"),
+                    otro => assert_eq!(otro, (None, false)),
+                }
+                let (filas, _) = reparto(rows, ph, true);
+                assert!(filas.is_some_and(|f| f + 4 <= rows), "{rows} {ph}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_help_is_cut_by_whole_items() {
+        for (w, ve) in [
+            (20, "uno · dos · tres"),
+            (9, "uno · dos"),
+            (8, "uno"),
+            (2, ""),
+        ] {
+            assert_eq!(enteras("uno · dos · tres", w), ve);
+        }
+    }
 }

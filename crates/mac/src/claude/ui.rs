@@ -246,14 +246,24 @@ pub fn fila_sesion(logo: &str, s: &Sesion, viva: bool, elegida: bool, w: usize) 
     let (fondo, color) = if elegida { (CARD, WHITE) } else { (BASE, GREY) };
     let (izq, der) = extremos(elegida);
     let viva = if viva { "●" } else { " " };
-    let nombre = encajar(super::agents::nombre(&s.agente), 11);
+    // the narrower, the less besides the title: the logo already says the agent
+    let nombre = match w {
+        52.. => encajar(super::agents::nombre(&s.agente), 11) + " ",
+        _ => String::new(),
+    };
     let en = if w >= 78 { 20 } else { 0 };
-    let titulo = encajar(&s.title, w.saturating_sub(32 + en));
+    let cuando = match w {
+        32.. => format!("{:>13}", sessions::hace(s.mtime)),
+        _ => String::new(),
+    };
+    let titulo = encajar(
+        &s.title,
+        w.saturating_sub(7 + ancho(&nombre) + en + ancho(&cuando)),
+    );
     let carpeta = cortar(s.cwd.rsplit('/').next().unwrap_or(""), en);
     let hueco = " ".repeat(en - ancho(&carpeta));
-    let cuando = sessions::hace(s.mtime);
     format!(
-        "{izq}{fondo}{ACENTO}{viva} {logo}{fondo} {color}{nombre} {titulo}{DIM}{hueco}{carpeta}{cuando:>13}{der}"
+        "{izq}{fondo}{ACENTO}{viva} {logo}{fondo} {color}{nombre}{titulo}{DIM}{hueco}{carpeta}{cuando}{der}"
     )
 }
 
