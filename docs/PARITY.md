@@ -93,6 +93,7 @@ Hyprland dentro de otro, con el ratón y el teclado movidos por un programa y si
 | Poner el fondo al iniciar sesión y al conectar una pantalla | Hecho, al arrancar la interfaz | Sí |
 | Colores a partir del fondo: interfaz, borde y kitty | Hecho | 5 de 6 fondos iguales a 1.x; el otro, a 1/255 |
 | Terminal: acento del fondo de pantalla, opacidad, letra y resumen al abrir con la M | Hecho | Ajustes > Terminal. Ventanas nuevas al instante con `kitty --single-instance` |
+| Agentes en la terminal: `agents` elige entre Claude, Codex, Grok, OpenCode, Copilot y los del registro ACP, cada uno con su cuenta | Nuevo en 2.0 | `mac agents`; `claude` empieza en Claude |
 | Una sola letra: Inter en la interfaz, GTK y lo que pida «sans-serif»; JetBrains Mono en la terminal y el código | Nuevo en 2.0. La del reloj del bloqueo se elige aparte | `fc-match` |
 | Colores en rofi (solo el acento) y GTK | Hecho; un `gtk.css` propio no se toca. Las ventanas GTK abiertas cambian al reabrirse | Sí, con Nautilus, zenity y una ventana GTK 3 |
 | Rofi: apps de MacDots arriba del menú | Hecho, con el diseño de la shell; queda para órdenes, emojis y para cuando la interfaz no responde; el buscador ya no lleva textos que traducir | Sí, en un escritorio aparte: apps, ventanas, órdenes, portapapeles y emojis |

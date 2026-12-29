@@ -40,7 +40,7 @@ MacDots/
 │   │   │   ├── chat/              conexión, claves age, archivos, fotos, Markdown y vault.rs (cifrado local)
 │   │   │   └── updates/           versión nueva, paquetes y progreso
 │   │   └── tests/                 el proceso entero, por stdin y stdout
-│   ├── mac/src/                   orden `mac`: screenshot, record, volume, wallpaper, clean, restore, crashes, rofi, shell, askpass, claude
+│   ├── mac/src/                   orden `mac`: screenshot, record, volume, wallpaper, clean, restore, crashes, rofi, shell, askpass, claude (chat de terminal: Claude nativo y los demás agentes por ACP)
 │   ├── install/
 │   │   ├── src/
 │   │   │   ├── phases/            backup, packages, links, system, security, login, boot, grub, verify…
