@@ -15,8 +15,10 @@ ShellRoot {
         id: root
 
         property bool opened
+        // Open and with its windows captured: before, they would appear one by one over the wallpaper.
+        property bool shown
         // 0 is the desktop as it is; 1, the cube.
-        property real progress: opened ? 1 : 0
+        property real progress: shown ? 1 : 0
         // The face in front, which can be between two, and the one it is turning to.
         property real position
         property int goal
@@ -24,6 +26,8 @@ ShellRoot {
         // What is open above and needs the keyboard.
         property string menu
 
+        readonly property bool capturing: opened || progress > 0
+        readonly property bool ready: cube.count > 0 && (cube.itemAt(wrap(goal))?.captured ?? true)
         readonly property int faces: Math.max(4, ...Hyprland.workspaces.values.map(workspace => workspace.id))
         // Wider than on a real cube shows less of the sides.
         readonly property real step: 65 * Math.PI / 180
@@ -43,6 +47,10 @@ ShellRoot {
             turn(Hyprland.focusedWorkspace.id - 1);
             dragging = false;
             opened = true;
+            if (ready)
+                shown = true;
+            else
+                late.restart();
         }
 
         // `%` keeps the sign.
@@ -78,7 +86,16 @@ ShellRoot {
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "macdots-cube"
         color: Colors.window
-        visible: opened || progress > 0
+        visible: shown || progress > 0
+
+        onOpenedChanged: {
+            if (!opened)
+                shown = false;
+        }
+        onReadyChanged: {
+            if (ready && opened)
+                shown = true;
+        }
 
         Behavior on progress {
             NumberAnimation {
@@ -100,6 +117,15 @@ ShellRoot {
             left: true
             right: true
             top: true
+        }
+
+        // A window that is never captured does not stop it.
+        Timer {
+            id: late
+
+            interval: 100
+
+            onTriggered: root.shown = root.opened
         }
 
         // On letting the keyboard go, Hyprland returns to the old window and its workspace: this goes after.
@@ -150,14 +176,9 @@ ShellRoot {
             target: "cube"
         }
 
-        // Drawn at twice its size and reduced, so the slanted edges are smooth.
         Item {
             anchors.fill: parent
             focus: true
-            layer.enabled: true
-            layer.samples: 4
-            layer.smooth: true
-            layer.textureSize: Qt.size(width * 2, height * 2)
 
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Escape)
@@ -173,6 +194,8 @@ ShellRoot {
             }
 
             Repeater {
+                id: cube
+
                 model: root.faces
 
                 Item {
@@ -180,6 +203,13 @@ ShellRoot {
 
                     required property int index
                     readonly property real angle: (root.wrap(index - root.position + root.faces / 2) - root.faces / 2) * root.step
+                    readonly property bool captured: {
+                        for (let i = 0; i < windows.count; i++) {
+                            if (!windows.itemAt(i)?.hasContent)
+                                return false;
+                        }
+                        return true;
+                    }
                     readonly property var workspace: Hyprland.workspaces.values.find(candidate => candidate.id === index + 1)
 
                     height: root.height
@@ -204,17 +234,34 @@ ShellRoot {
                         }
                     }
 
-                    // The empty margin smooths the edge of the texture.
+                    // Only the one in front: the others keep their first picture. Not `live`, nor faster: what
+                    // the cube draws counts as a change on the screen, so it would never stop drawing.
+                    Timer {
+                        interval: 66
+                        repeat: true
+                        running: root.shown && Math.abs(face.angle) < root.step / 2
+
+                        onTriggered: {
+                            for (let i = 0; i < windows.count; i++) {
+                                const window = windows.itemAt(i);
+                                // Without it, its capture has failed or has not arrived.
+                                if (window?.hasContent)
+                                    window.captureFrame();
+                            }
+                        }
+                    }
+
+                    // The empty margin smooths the edge of the texture; less, and it shows steps on the sides.
                     Item {
                         anchors.fill: parent
-                        anchors.margins: -4
+                        anchors.margins: -16
                         layer.enabled: true
                         layer.mipmap: true
                         layer.smooth: true
 
                         ClippingRectangle {
                             anchors.fill: parent
-                            anchors.margins: 4
+                            anchors.margins: 16
                             color: Colors.window
                             radius: 40 * root.progress
 
@@ -240,15 +287,19 @@ ShellRoot {
                                 Picture {}
 
                                 Repeater {
-                                    model: [...(face.workspace?.toplevels.values ?? [])].sort((a, b) => (a.lastIpcObject.floating - b.lastIpcObject.floating) || (b.lastIpcObject.focusHistoryID - a.lastIpcObject.focusHistoryID))
+                                    id: windows
+
+                                    // A plain list would create them all again, empty, on every change.
+                                    model: ScriptModel {
+                                        values: [...(face.workspace?.toplevels.values ?? [])].sort((a, b) => (a.lastIpcObject.floating - b.lastIpcObject.floating) || (b.lastIpcObject.focusHistoryID - a.lastIpcObject.focusHistoryID))
+                                    }
 
                                     ScreencopyView {
                                         required property var modelData
                                         readonly property var place: modelData.lastIpcObject
 
-                                        captureSource: root.visible ? modelData.wayland : null
+                                        captureSource: root.capturing ? modelData.wayland : null
                                         height: place.size?.[1] ?? 0
-                                        live: true
                                         width: place.size?.[0] ?? 0
                                         x: (place.at?.[0] ?? 0) - root.screen.x
                                         y: (place.at?.[1] ?? 0) - root.screen.y - root.top
