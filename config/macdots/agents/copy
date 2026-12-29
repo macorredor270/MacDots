@@ -1,0 +1,15 @@
+#!/bin/sh
+# copy WIDTH PROGRAM : the text comes from stdin
+# Text selected in the chat: drop the screen margin, then fill clipboard and primary selection.
+# The margin follows the chat's layout: a column of at most 88, centred, text indented by 2.
+cols=${1:-80}
+w=$((cols - 4))
+[ "$w" -gt 88 ] && w=88
+[ "$w" -lt 20 ] && w=20
+m=$(((cols - w) / 2 + 2))
+# other programs (the original interface, a shell) keep their indentation
+case ${2:-} in mac | claude-home) ;; *) m=0 ;; esac
+text=$(awk -v m="$m" '
+  { sub(/[ \t]+$/, ""); match($0, /^ */); print substr($0, (RLENGTH < m ? RLENGTH : m) + 1) }')
+printf '%s' "$text" | wl-copy
+printf '%s' "$text" | wl-copy --primary

@@ -51,6 +51,8 @@ rofi-emoji
 age
 libnotify
 kitty
+tmux             # pestañas de `claude` y `agents`
+less
 fastfetch
 
 ## Capturas, portapapeles, brillo y volumen

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# git repo FOLDER   print the repository of that folder, or the only one right inside it
+# git [diff]        show the repository of the current folder
+repo() {
+  git -C "$1" rev-parse --show-toplevel 2>/dev/null && return
+  shopt -s nullglob
+  local dentro=("$1"/*/.git)
+  [[ ${#dentro[@]} == 1 ]] && printf '%s\n' "${dentro[0]%/.git}"
+}
+if [[ $1 == repo ]]; then repo "$2"; exit; fi
+r=$(repo "$PWD") && cd "$r" || exit
+if [[ $1 == diff ]]; then
+  { git -c color.ui=always diff HEAD --stat -p; git -c color.status=always status -s | grep -F '??'; } 2>&1 | { IFS= read -r l || l='Sin cambios'; printf '%s\n' "$l"; cat; } | less -+F -R
+  exit
+fi
+if command -v lazygit >/dev/null; then exec lazygit; fi
+{ git -c color.status=always status -sb && echo && git log --graph --oneline --decorate --color=always -25; } 2>&1 | less -+F -R

@@ -15,7 +15,7 @@ use crate::frase;
 use crate::language::{Frase, tr};
 use crate::phases::packages::RamaNvidia;
 
-pub const BINARIOS: [&str; 7] = [
+pub const BINARIOS: [&str; 8] = [
     "fondo",
     "screenshot",
     "rofi-clipboard",
@@ -23,6 +23,7 @@ pub const BINARIOS: [&str; 7] = [
     "claude-sessions",
     "claude-home",
     "claude-statusline",
+    "agents",
 ];
 
 pub const FASES: [&str; 16] = [

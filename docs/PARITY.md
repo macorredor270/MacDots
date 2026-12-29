@@ -25,6 +25,7 @@ Una fila se cierra cuando la función está hecha y comprobada.
 | Logo: clic abre Inicio, clic derecho Rofi | Hecho | Sí, en un escritorio aparte |
 | Menú del logo, buscador, ventanas y portapapeles | Cambia: todo en Inicio, un panel sobre las ventanas. Super + Espacio, Super + D o el logo; Super + Tab, las ventanas; Super + Shift + V, lo copiado | Sí, en un escritorio aparte, con dos pantallas; apagar, con un `systemctl` falso |
 | Escritorios: clic derecho abre su mapa | Hecho | Sí, en un escritorio aparte |
+| Super a solas: los escritorios en un cubo, con teclado, clic, rueda y arrastre | Nuevo en 2.0. Con las ventanas quietas no dibuja; los lados son una foto fija | Sí, en un escritorio aparte |
 | Desplegables de reloj, sistema, sonido y música | Hecho, con un clic; al pasar el ratón se abrían y cerraban sin querer | Sí |
 | Junto al reloj: grabando, micrófono en uso y luz nocturna, solo mientras pasa | Nuevo en 2.0 | Sí, en un escritorio aparte, con un micrófono virtual |
 | Botón de avisos | Hecho; un punto dice que hay alguno | Sí |

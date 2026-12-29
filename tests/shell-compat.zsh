@@ -45,5 +45,13 @@ es 'x=abc; echo ${x^^}; echo ${!x*}' bash
 es 'bash: echo ${BASH_VERSION}' bash 'echo ${BASH_VERSION}'
 es 'fish: echo (date)' fish 'echo (date)'
 
+# lo que usan las pestañas de `claude` y `agents` está en el proyecto y se puede ejecutar
+repo=${0:A:h:h}
+usados=(${(fu)"$(grep -oh 'macdots/agents/[a-z.]*' $repo/config/macdots/agents/tmux.conf $repo/shell/.zshrc)"})
+(( $#usados == 4 )) || { (( mal++ )); print "MAL  agentes: $usados" }
+for f in $usados; do
+  [[ -x $repo/config/$f || ( $f == *.conf && -r $repo/config/$f ) ]] && (( ok++ )) || { (( mal++ )); print "MAL  falta config/$f" }
+done
+
 print "traductor: $ok bien, $mal mal"
 (( mal == 0 ))

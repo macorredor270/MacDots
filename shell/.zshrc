@@ -302,13 +302,13 @@ claude() {
   esac
   if [[ ! -t 0 || ! -t 1 ]]; then command claude "$@"; return; fi
   [[ $1 == new ]] && shift
-  if (( $# )); then _claude_tab "$HOME/.local/bin/mac" claude-chat "$*"; else _claude_tab "$HOME/.claude/scripts/claude-tab"; fi
+  if (( $# )); then _claude_tab "$HOME/.local/bin/mac" claude-chat "$*"; else _claude_tab "$HOME/.local/bin/claude-home"; fi
 }
 # Todos los agentes: `agents` o `agents codex-acp`
 agents() { _claude_tab "$HOME/.local/bin/mac" agents "$@"; }
 _claude_tab() {
-  local -a run=("$@") tm=(tmux -L claude -f "$HOME/.claude/tmux.conf")
-  if [[ -n $TMUX ]]; then "${run[@]}"; return; fi
+  local -a run=("$@") tm=(tmux -L claude -f "$HOME/.config/macdots/agents/tmux.conf")
+  if [[ -n $TMUX ]] || (( ! $+commands[tmux] )); then "${run[@]}"; return; fi
   if [[ $($tm display -p -t '=mac:' '#{session_attached}' 2>/dev/null) == 0 ]]; then
     $tm new-window -t '=mac:' -c "$PWD" "${(j: :)${(@q)run}}"
     _claude_look $tm attach -t '=mac'

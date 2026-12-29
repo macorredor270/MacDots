@@ -33,6 +33,7 @@ Puedes clonarlo en cualquier carpeta. Si la mueves, ejecuta `./install.sh` desde
 - **Fondos:** el acento de la interfaz, la terminal y GTK toman sus colores.
 - **Bloqueo propio:** en un proceso aparte, así que sigue ahí aunque se cierre la barra.
 - **Chat de la comunidad:** canal general, mensajes directos cifrados de extremo a extremo y archivos.
+- **Agentes en la terminal:** `agents` abre un chat con Claude, Codex, OpenCode, Copilot y otros, cada uno con su cuenta; `claude` empieza en Claude.
 - **Arranque:** temas para GRUB, Limine, rEFInd, Syslinux, Plymouth y SDDM, y logo en las imágenes unificadas del kernel. Funciona con discos LUKS2. Para volver atrás en Limine, rEFInd, Syslinux o un preset de mkinitcpio, restaura su copia `.macdots-backup`.
 - **Además:** administrador de tareas, luz nocturna, ecualizador, historial del portapapeles, capturas y grabación.
 
@@ -47,6 +48,7 @@ Las capturas son de un escritorio aislado y las personas del chat son inventadas
 
 | Atajo | Acción |
 |---|---|
+| `Super` | Los escritorios en un cubo; otra vez, o `Enter`, entra en el elegido |
 | `Super + Enter` | Terminal |
 | `Super + Espacio` | Inicio: aplicaciones, ventanas, ajustes y órdenes |
 | `Super + ,` | Ajustes |

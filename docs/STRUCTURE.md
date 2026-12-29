@@ -83,7 +83,8 @@ MacDots/
 ├── config/                        → ~/.config       (ruta fija)
 │   ├── hypr/                      Lua: hyprland.lua carga un archivo por tema
 │   ├── fontconfig/  kitty/  rofi/  fastfetch/  bat/  fish/  nano/  gtk-3.0/  gtk-4.0/  qt6ct/
-│   ├── pipewire/  wireplumber/  macdots/
+│   ├── pipewire/  wireplumber/
+│   ├── macdots/                   alias, animaciones y agents/ (las pestañas de tmux de `claude` y `agents`)
 │   └── starship.toml  mimeapps.list  code-flags.conf  community.url
 ├── shell/                         → ~/.zshrc y ~/.bashrc    (ruta fija)
 ├── local-share/                   → ~/.local/share  (ruta fija)

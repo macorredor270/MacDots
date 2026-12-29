@@ -1,0 +1,10 @@
+#!/bin/sh
+# The session list; the chosen one opens in a new tab.
+sel=$("$HOME/.local/bin/claude-sessions" --pick) || exit 0
+id=$(printf '%s' "$sel" | cut -f1)
+dir=$(printf '%s' "$sel" | cut -f2)
+if [ "$id" = NEW ]; then
+  tmux new-window -c "$dir" "$HOME/.local/bin/claude-home"
+else
+  tmux new-window -c "$dir" "$HOME/.local/bin/mac" claude-chat --resume "$id"
+fi
