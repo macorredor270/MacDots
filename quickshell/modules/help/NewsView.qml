@@ -21,7 +21,7 @@ Sheet {
         const changes = (Macd.system?.changes ?? []).map(line => {
             const [, kind, side, text] = line.match(/^\w+ · (?:(\w+)(?:\(([^)]*)\))?!?: )?(.*)$/) ?? [];
             return {
-                kind: kind && Object.hasOwn(kinds, kind) ? kind : "",
+                kind: kinds[kind] ? kind : "",
                 side: side ?? "",
                 text: (text ?? line).replace(/^./, first => first.toUpperCase())
             };

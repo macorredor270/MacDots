@@ -78,16 +78,22 @@ PanelWindow {
         when: root.opened
     }
 
+    function come(): void {
+        if (!opened || !first.drawn)
+            return;
+        // Once its content is built.
+        Qt.callLater(() => {
+            if (root.opened)
+                appear.restart();
+        });
+    }
+
     // Only when it opens: going along the bar just swaps the content.
     onOpenedChanged: {
         visited = false;
         if (opened) {
             disappear.stop();
-            // Once its content is built.
-            Qt.callLater(() => {
-                if (root.opened)
-                    appear.restart();
-            });
+            come();
         } else {
             appear.stop();
             disappear.restart();
@@ -119,6 +125,14 @@ PanelWindow {
         focus: true
 
         Keys.onEscapePressed: Popovers.close()
+
+        FirstFrame {
+            id: first
+
+            shown: root.visible
+
+            onDrawnChanged: root.come()
+        }
 
         Card {
             id: card

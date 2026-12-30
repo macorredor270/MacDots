@@ -8,6 +8,7 @@ import Quickshell.Widgets
 import qs.services
 import qs.theme
 import qs.utils
+import qs.widgets
 
 // The workspaces as the faces of a cube, with Super on its own.
 // Another process on purpose: the bar is usually drawn without the graphics card, and this needs it.
@@ -19,7 +20,7 @@ ShellRoot {
         // Open and with its windows captured: before, they would appear one by one over the wallpaper.
         property bool shown
         // 0 is the desktop as it is; 1, the cube.
-        property real progress: shown ? 1 : 0
+        property real progress: shown && first.drawn ? 1 : 0
         // The face in front, which can be between two, and the one it is turning to.
         property real position
         property int goal
@@ -279,6 +280,12 @@ ShellRoot {
             }
 
             target: "cube"
+        }
+
+        FirstFrame {
+            id: first
+
+            shown: root.visible
         }
 
         Item {

@@ -3,9 +3,14 @@ import Quickshell
 import Quickshell.Wayland
 import qs.services
 import qs.theme
+import qs.widgets
 
 // Over everything, like the lock screen: the windows leave and only the desktop is left.
 PanelWindow {
+    id: root
+
+    readonly property bool present: Home.opened && first.drawn
+
     WlrLayershell.keyboardFocus: Home.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "macdots-home"
@@ -23,6 +28,12 @@ PanelWindow {
         top: true
     }
 
+    FirstFrame {
+        id: first
+
+        shown: root.visible
+    }
+
     Loader {
         id: view
 
@@ -31,8 +42,8 @@ PanelWindow {
         anchors.fill: parent
         enabled: Home.opened
         focus: true
-        opacity: Home.opened ? 1 : 0
-        scale: Home.opened ? 1 : 0.96
+        opacity: root.present ? 1 : 0
+        scale: root.present ? 1 : 0.96
 
         sourceComponent: HomeView {}
 

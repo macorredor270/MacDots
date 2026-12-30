@@ -20,6 +20,8 @@ const APP_USAGE: &str = "usage: mac app <settings|wallpapers|tasks|updates|help|
 const MAX_LOG: u64 = 2 * 1024 * 1024;
 /// Pixels per second the processor draws without losing frames: 4K at 75 Hz.
 const SOFTWARE_LIMIT: f64 = 625e6;
+/// Drawing with the processor, animations move every 16 ms whatever the screen can show.
+const SOFTWARE_RATE: f64 = 63.0;
 
 pub fn run(args: &[String]) -> Result<(), String> {
     match args.first().map(String::as_str) {
@@ -120,7 +122,7 @@ fn open_in_bar(window: &str) -> Result<(), String> {
 }
 
 fn quickshell(entry: &str) -> Result<Command, String> {
-    quickshell_with(entry, true, draws_by_software())
+    quickshell_with(entry, true, draws_by_software(SOFTWARE_RATE, false))
 }
 
 fn quickshell_with(entry: &str, no_duplicate: bool, software: bool) -> Result<Command, String> {
@@ -155,28 +157,27 @@ fn quickshell_with(entry: &str, no_duplicate: bool, software: bool) -> Result<Co
     Ok(command)
 }
 
-/// About 50 MB less and no video memory. `MACDOTS_GPU=1` forces the graphics card.
-fn draws_by_software() -> bool {
-    if env::var_os("MACDOTS_GPU").is_some_and(|v| !v.is_empty() && v != "0")
-        || env::var_os("QT_QUICK_BACKEND").is_some_and(|v| !v.is_empty())
-    {
+/// About 50 MB less and no video memory, on screens where it is as smooth as the graphics card.
+/// `MACDOTS_GPU` decides instead: 1, the card; 0, the processor.
+fn draws_by_software(fastest: f64, inherited: bool) -> bool {
+    if let Some(card) = env::var_os("MACDOTS_GPU").filter(|value| !value.is_empty()) {
+        return card == "0";
+    }
+    if !inherited && env::var_os("QT_QUICK_BACKEND").is_some_and(|v| !v.is_empty()) {
         return false;
     }
     util::output_trim("hyprctl", &["monitors", "-j"])
-        .is_none_or(|json| load(&json) <= SOFTWARE_LIMIT)
+        .is_none_or(|json| processor_is_enough(&json, fastest))
 }
 
-fn load(monitors: &str) -> f64 {
+fn processor_is_enough(monitors: &str, fastest: f64) -> bool {
     let monitors: serde_json::Value = serde_json::from_str(monitors).unwrap_or_default();
     let value = |monitor: &serde_json::Value, key: &str| monitor[key].as_f64().unwrap_or_default();
-    monitors
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(|monitor| {
-            value(monitor, "width") * value(monitor, "height") * value(monitor, "refreshRate")
-        })
-        .fold(0.0, f64::max)
+    monitors.as_array().into_iter().flatten().all(|monitor| {
+        let rate = value(monitor, "refreshRate");
+        rate <= fastest
+            && value(monitor, "width") * value(monitor, "height") * rate <= SOFTWARE_LIMIT
+    })
 }
 
 /// Opens what the user wants at login, once per session: the bar may start many times.
@@ -257,7 +258,13 @@ fn restart() -> Result<(), String> {
         }
         thread::sleep(Duration::from_millis(50));
     }
-    let mut command = quickshell("quickshell")?;
+    // Asked from the bar, what it was drawn with comes inherited: it is decided again.
+    let inherited = env::var_os("QT_QUICK_BACKEND").is_some_and(|backend| backend == "software");
+    let software = draws_by_software(SOFTWARE_RATE, inherited);
+    let mut command = quickshell_with("quickshell", true, software)?;
+    if inherited && !software {
+        command.env_remove("QT_QUICK_BACKEND");
+    }
     command.process_group(0);
     command
         .spawn()
@@ -290,12 +297,16 @@ fn lock() -> Result<(), String> {
     if let Ok(lock_entry) = project().map(|root| root.join("quickshell/lock.qml")) {
         let _ = kill_entry(&lock_entry);
     }
-    let unlocked = quickshell_with("quickshell/lock.qml", false, draws_by_software())
-        .and_then(|mut command| {
-            let status = command.env("MACDOTS_LOCK", "1").status();
-            status.map_err(|error| error.to_string())
-        })
-        .is_ok_and(|status| status.success());
+    let unlocked = quickshell_with(
+        "quickshell/lock.qml",
+        false,
+        draws_by_software(f64::INFINITY, false),
+    )
+    .and_then(|mut command| {
+        let status = command.env("MACDOTS_LOCK", "1").status();
+        status.map_err(|error| error.to_string())
+    })
+    .is_ok_and(|status| status.success());
     if unlocked {
         return Ok(());
     }
@@ -321,13 +332,19 @@ fn preview() -> Result<(), String> {
 mod tests {
     #[test]
     fn only_very_demanding_screens_need_the_graphics_card() {
-        let load = |width: u32, height: u32, rate: f64| {
-            super::load(&format!(
-                r#"[{{"width":1920,"height":1080,"refreshRate":60}},{{"width":{width},"height":{height},"refreshRate":{rate}}}]"#
-            ))
+        let enough = |width: u32, height: u32, rate: f64, fastest: f64| {
+            super::processor_is_enough(
+                &format!(
+                    r#"[{{"width":1920,"height":1080,"refreshRate":60}},{{"width":{width},"height":{height},"refreshRate":{rate}}}]"#
+                ),
+                fastest,
+            )
         };
-        assert!(load(3840, 2160, 75.0) <= super::SOFTWARE_LIMIT);
-        assert!(load(3840, 2160, 144.0) > super::SOFTWARE_LIMIT);
-        assert!(super::load("not json") <= super::SOFTWARE_LIMIT);
+        assert!(enough(3840, 2160, 75.0, f64::INFINITY));
+        assert!(!enough(3840, 2160, 144.0, f64::INFINITY));
+        assert!(enough(3840, 2160, 60.0, super::SOFTWARE_RATE));
+        assert!(!enough(1920, 1080, 74.973, super::SOFTWARE_RATE));
+        assert!(!enough(2880, 1920, 120.0, super::SOFTWARE_RATE));
+        assert!(super::processor_is_enough("not json", super::SOFTWARE_RATE));
     }
 }
