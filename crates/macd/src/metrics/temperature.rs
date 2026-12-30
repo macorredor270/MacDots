@@ -26,7 +26,7 @@ pub fn find_sensor(class: &Path) -> Option<PathBuf> {
                 .into_iter()
                 .filter(|zone| read(&zone.join("temp")).is_some())
                 .collect();
-            zones.sort_by_key(|zone| {
+            zones.sort_by_cached_key(|zone| {
                 let kind = text(&zone.join("type")).unwrap_or_default();
                 !(kind.contains("x86_pkg_temp") || kind.contains("cpu"))
             });

@@ -7,6 +7,7 @@ Rectangle {
 
     property alias placeholder: hint.text
     property alias text: input.text
+    property alias maximumLength: input.maximumLength
     property bool secret
     property bool revealed
 
@@ -76,8 +77,9 @@ Rectangle {
 
         active: root.revealed
         anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
         icon: "eye"
-        label: I18n.tr("password.show")
+        label: I18n.tr(root.revealed ? "lock.hide" : "password.show")
         visible: root.secret
 
         onClicked: {

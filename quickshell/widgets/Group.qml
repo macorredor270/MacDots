@@ -12,6 +12,7 @@ ColumnLayout {
 
     // How far it still is: the groups of a page come in one after another.
     property real away
+    property int staggerMs: 0
 
     Layout.fillWidth: true
     opacity: 1 - away
@@ -24,6 +25,8 @@ ColumnLayout {
     Component.onCompleted: {
         if (!Motion.active)
             return;
+        const idx = Array.from(root.parent?.children ?? []).indexOf(root);
+        staggerMs = Math.min(6, Math.max(0, idx)) * 40;
         away = 1;
         arrival.start();
     }
@@ -32,7 +35,7 @@ ColumnLayout {
         id: arrival
 
         PauseAnimation {
-            duration: Math.min(6, Array.from(root.parent?.children ?? []).indexOf(root)) * 40
+            duration: root.staggerMs
         }
 
         Glide {

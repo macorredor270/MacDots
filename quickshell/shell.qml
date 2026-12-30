@@ -110,7 +110,10 @@ ShellRoot {
     IpcHandler {
         // Everything ("all"), or only "windows" or "clipboard".
         function toggle(mode: string): void {
-            Home.toggle(mode === "all" ? "" : mode);
+            if (mode === "all" || mode === "")
+                Home.toggle("");
+            else if (mode === "windows" || mode === "clipboard")
+                Home.toggle(mode);
         }
 
         target: "home"
@@ -136,7 +139,10 @@ ShellRoot {
 
     IpcHandler {
         function toggle(page: string): void {
-            Windows.openApp("settings", page);
+            if (page)
+                Windows.openApp("settings", page);
+            else
+                Windows.toggle("settings");
         }
 
         // The application of the settings has saved something.
@@ -205,6 +211,8 @@ ShellRoot {
         function tab(name: string): void {
             if (["calendar", "timer", "stopwatch", "alarms"].includes(name))
                 ClockTools.activeTab = name;
+            if (Popovers.current === "calendar")
+                return;
             Popovers.toggleOn("calendar", Screens.focused);
         }
 

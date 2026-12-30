@@ -12,7 +12,7 @@ bind(mod .. " + SPACE",    run("mac shell call home toggle all || rofi -show dru
 bind(mod .. " + D",        run("mac shell call home toggle all || rofi -show drun"))
 bind("ALT + SPACE",        run("mac shell call home toggle all || rofi -show drun"))
 -- Super sola, al soltarla: el cubo de los escritorios.
-bind(mod .. " + SUPER_L",  run("quickshell ipc -p ~/.local/share/macdots/quickshell/apps/Cube.qml call cube toggle"), { release = true })
+bind(mod .. " + SUPER_L",  run("quickshell ipc -p ~/.local/share/macdots/quickshell/apps/Cube.qml call cube toggle || (quickshell --no-duplicate -p ~/.local/share/macdots/quickshell/apps/Cube.qml >/dev/null 2>&1 &)"), { release = true })
 bind(mod .. " + Tab",      run("mac shell call home toggle windows || rofi -show window"))
 bind(mod .. " + R",        run("rofi -show run"))
 

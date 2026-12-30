@@ -19,6 +19,8 @@ Singleton {
     property var gains: [0, 0, 0, 0, 0, 0]
 
     function setGain(band: int, gain: real): void {
+        if (band < 0 || band >= gains.length)
+            return;
         const rounded = Math.round(Math.max(-limits.gain, Math.min(limits.gain, gain)) * 10) / 10;
         if (gains[band] === rounded)
             return;
@@ -28,10 +30,18 @@ Singleton {
             live.start();
     }
 
+    function cancelPending(): void {
+        live.stop();
+        keep.stop();
+    }
+
     onStateChanged: {
-        // Late answers must not move the band being dragged.
-        if (state && !keep.running)
+        // Late answers must not move the band being dragged, unless a profile change replaced it.
+        if (state && (!keep.running || state.profile !== "custom")) {
+            if (state.profile !== "custom")
+                cancelPending();
             gains = state.gains;
+        }
     }
 
     // A drag moves many times a second: this is enough for the ear.

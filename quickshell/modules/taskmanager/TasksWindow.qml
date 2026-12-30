@@ -3,7 +3,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.services
-import qs.theme
 import qs.widgets
 
 AppWindow {
@@ -13,7 +12,7 @@ AppWindow {
     property string initialPage: ""
     property string tab: tabs.includes(initialPage) ? initialPage : tabs.includes(Quickshell.env("MACDOTS_PAGE")) ? Quickshell.env("MACDOTS_PAGE") : tabs[0]
     property int way: 1
-    property int last
+    property int last: Math.max(0, tabs.indexOf(tab))
     // The last minute of each figure.
     property var gpu: []
     property var gpuMemory: []
@@ -24,6 +23,8 @@ AppWindow {
     }
 
     function refresh(): void {
+        if (tab === "startup")
+            return;
         Macd.send("get_processes", {});
         if (tab === "performance")
             Macd.send("get_performance", {});
@@ -60,10 +61,10 @@ AppWindow {
         // The button of the startup, with every application inside.
         Select {
             label: I18n.tr("tasks.startup.add")
-            options: DesktopEntries.applications.values.map(app => ({
+            options: root.tab === "startup" ? DesktopEntries.applications.values.map(app => ({
                         value: app.id.endsWith(".desktop") ? app.id : `${app.id}.desktop`,
                         text: app.name
-                    })).sort((a, b) => a.text.localeCompare(b.text))
+                    })).sort((a, b) => a.text.localeCompare(b.text)) : []
             other: I18n.tr("tasks.startup.add")
             visible: root.tab === "startup"
 
@@ -95,7 +96,7 @@ AppWindow {
     Timer {
         interval: 1000
         repeat: true
-        running: true
+        running: root.visible && root.tab !== "startup"
         triggeredOnStart: true
 
         onTriggered: root.refresh()
@@ -104,7 +105,7 @@ AppWindow {
     // The first answer has nothing to compare with.
     Timer {
         interval: 250
-        running: true
+        running: root.visible && root.tab !== "startup"
 
         onTriggered: root.refresh()
     }
@@ -118,11 +119,19 @@ AppWindow {
                 // Without a bar there is a message instead.
                 if (!text.startsWith("{"))
                     return;
-                const before = JSON.parse(text);
-                Macd.history = Object.keys(before).reduce((all, name) => {
-                    all[name] = [...before[name], ...Macd.history[name]].slice(-60);
-                    return all;
-                }, {});
+                try {
+                    const before = JSON.parse(text);
+                    if (!before || typeof before !== "object")
+                        return;
+                    Macd.history = Object.keys(before).reduce((all, name) => {
+                        const prev = Array.isArray(before[name]) ? before[name] : [];
+                        const curr = Array.isArray(Macd.history[name]) ? Macd.history[name] : [];
+                        all[name] = [...prev, ...curr].slice(-60);
+                        return all;
+                    }, Object.assign({}, Macd.history));
+                } catch (e) {
+                    console.warn("TasksWindow: failed to parse metrics history:", e);
+                }
             }
         }
     }

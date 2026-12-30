@@ -1,4 +1,10 @@
-use std::{fs, io::ErrorKind, path::Path};
+use std::{
+    fs,
+    io::ErrorKind,
+    path::{Path, PathBuf},
+    sync::Mutex,
+    time::SystemTime,
+};
 
 use macdots_proto::{message::Event, paths, settings::Settings};
 
@@ -11,6 +17,33 @@ use palette::Palette;
 
 const HEADER: &str = "/* Written by MacDots from the wallpaper. */\n";
 
+type PaletteKey = (PathBuf, Option<SystemTime>, u64);
+static PALETTE_CACHE: Mutex<Option<(PaletteKey, Palette)>> = Mutex::new(None);
+
+fn extract_cached(image: &Path) -> Result<Palette, String> {
+    let key = fs::metadata(image)
+        .ok()
+        .map(|meta| (image.to_path_buf(), meta.modified().ok(), meta.len()));
+    if let Some(key) = &key {
+        let cache = PALETTE_CACHE
+            .lock()
+            .unwrap_or_else(|broken| broken.into_inner());
+        if let Some((cached_key, cached_palette)) = cache.as_ref()
+            && cached_key == key
+        {
+            return Ok(cached_palette.clone());
+        }
+    }
+    let palette = palette::extract(image)?;
+    if let Some(key) = key {
+        let mut cache = PALETTE_CACHE
+            .lock()
+            .unwrap_or_else(|broken| broken.into_inner());
+        *cache = Some((key, palette.clone()));
+    }
+    Ok(palette)
+}
+
 pub fn event() -> Event {
     match current() {
         Ok((wallpaper, palette)) => answer(wallpaper.as_deref(), &palette),
@@ -20,7 +53,7 @@ pub fn event() -> Event {
 
 /// Takes the colours of a new wallpaper to the windows and the programs.
 pub fn change(image: &Path) -> Result<Event, String> {
-    let palette = palette::extract(image)?;
+    let palette = extract_cached(image)?;
     border(&palette)?;
     terminal::kitty(&palette, &settings::load()?)?;
     let config = paths::config_home().ok_or("HOME is not set")?;
@@ -47,9 +80,9 @@ pub fn apply_border() -> Result<(), String> {
     border(&current()?.1)
 }
 
-fn current() -> Result<(Option<std::path::PathBuf>, Palette), String> {
+fn current() -> Result<(Option<PathBuf>, Palette), String> {
     match wallpapers::current() {
-        Some(image) => palette::extract(&image).map(|palette| (Some(image), palette)),
+        Some(image) => extract_cached(&image).map(|palette| (Some(image), palette)),
         None => Ok((None, Palette::default())),
     }
 }

@@ -1,4 +1,9 @@
-use std::{ffi::OsString, path::Path, process::Command};
+use std::{
+    ffi::OsString,
+    fs,
+    path::Path,
+    process::{Command, Stdio},
+};
 
 pub type Rgb = [f64; 3];
 
@@ -8,7 +13,7 @@ const MIN_CONTRAST: f64 = 4.5;
 const DARK_TEXT: (&str, Rgb) = ("#0a0a0a", [10.0 / 255.0; 3]);
 const LIGHT_TEXT: (&str, Rgb) = ("#ededed", [237.0 / 255.0; 3]);
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Palette {
     pub accent: Rgb,
     pub accent_text: &'static str,
@@ -40,11 +45,35 @@ impl Palette {
 }
 
 pub fn extract(image: &Path) -> Result<Palette, String> {
+    if !image.is_absolute() || !fs::metadata(image).is_ok_and(|meta| meta.is_file()) {
+        return Err(format!("{}: not a regular file", image.display()));
+    }
     // Only the first frame of an animation.
     let mut source = OsString::from(image);
     source.push("[0]");
-    let output = Command::new("magick")
-        .args(["-define", "jpeg:size=480x480"])
+    let output = Command::new("nice")
+        .args([
+            "-n",
+            "10",
+            "magick",
+            "-limit",
+            "thread",
+            "2",
+            "-limit",
+            "memory",
+            "256MiB",
+            "-limit",
+            "map",
+            "512MiB",
+            "-limit",
+            "disk",
+            "1GiB",
+            "-limit",
+            "time",
+            "30",
+            "-define",
+            "jpeg:size=480x480",
+        ])
         .arg(source)
         .args([
             "-resize",
@@ -53,6 +82,7 @@ pub fn extract(image: &Path) -> Result<Palette, String> {
             "8",
             "rgb:-",
         ])
+        .stdin(Stdio::null())
         .output()
         .map_err(|error| format!("magick: {error}"))?;
     if !output.status.success() || output.stdout.len() < 3 {

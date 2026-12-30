@@ -39,27 +39,55 @@ Singleton {
     // Emitted when a hosted window that is already open is asked to focus or switch page.
     signal windowAsked(name: string, page: string)
 
+    readonly property var validPages: ({
+            help: ["shortcuts", "news"],
+            settings: ["desktop", "bar", "displays", "input", "lock", "terminal", "sound", "network", "session", "security", "community", "diagnostics", "about"],
+            tasks: ["processes", "performance", "startup"],
+            updates: [],
+            wallpapers: []
+        })
+    readonly property var shellWindows: ({
+            photo: true,
+            setup: true,
+            tour: true
+        })
+
     function canonicalApp(name: string): string {
-        return apps[name] ?? name;
+        return apps[name] ?? "";
+    }
+
+    function sanitizePage(key: string, page: string): string {
+        if (!page)
+            return "";
+        const allowed = validPages[key];
+        return allowed && allowed.includes(page) ? page : "";
     }
 
     function isHosted(name: string): bool {
-        return !Macd.app && Boolean(hostedApps[canonicalApp(name)]);
+        const key = canonicalApp(name);
+        return !Macd.app && Boolean(hostedApps[key]);
     }
 
     function openInShell(name: string, page: string): void {
+        if (name === "chat") {
+            showChat("");
+            return;
+        }
         const key = canonicalApp(name);
-        if (!hostedApps[key]) {
-            openApp(key, page);
+        if (!key)
+            return;
+        const safePage = sanitizePage(key, page);
+        if (!isHosted(key)) {
+            openApp(key, safePage);
             return;
         }
         Popovers.close();
         const nextPages = Object.assign({}, pages);
-        if (page || !openWindows[key])
-            nextPages[key] = page;
+        if (safePage || !openWindows[key])
+            nextPages[key] = safePage;
         pages = nextPages;
         if (openWindows[key]) {
-            windowAsked(key, page);
+            windowAsked(key, safePage);
             return;
         }
         const nextOpen = Object.assign({}, openWindows);
@@ -97,29 +125,41 @@ Singleton {
         close();
         Chat.open(conversation);
         // If it was already open, somewhere else.
-        ToplevelManager.toplevels.values.find(window => window.title === I18n.tr("chat.title") && window.appId.startsWith("dev.macorredor.MacDots"))?.activate();
+        ToplevelManager.toplevels.values.find(window => window.title === I18n.tr("chat.title") && (window.appId ?? "").startsWith("dev.macorredor.MacDots"))?.activate();
     }
 
     // Those that are an application of their own (or hosted inside the bar shell).
     function openApp(name: string, page: string): void {
+        if (name === "chat") {
+            if (!Macd.app)
+                showChat("");
+            else
+                Quickshell.execDetached(["mac", "app", "chat"]);
+            return;
+        }
         const key = canonicalApp(name);
+        if (!key)
+            return;
+        const safePage = sanitizePage(key, page);
         if (isHosted(key)) {
-            openInShell(key, page);
+            openInShell(key, safePage);
             return;
         }
         Popovers.close();
-        Quickshell.execDetached(["mac", "app", key, ...(page ? [page] : [])]);
+        Quickshell.execDetached(["mac", "app", key, ...(safePage ? [safePage] : [])]);
     }
 
     function show(name: string): void {
-        if (apps[name] || Macd.app) {
-            openApp(apps[name] ?? name, "");
+        if (apps[name] || (Macd.app && name === "chat")) {
+            openApp(name, "");
             return;
         }
         if (name === "chat") {
             showChat("");
             return;
         }
+        if (!shellWindows[name])
+            return;
         Popovers.close();
         previous = "";
         current = name;

@@ -106,6 +106,7 @@ Rectangle {
             Image {
                 Layout.preferredHeight: Metrics.icon
                 Layout.preferredWidth: Metrics.icon
+                asynchronous: true
                 source: root.image
                 sourceSize: Qt.size(32, 32)
             }

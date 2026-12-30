@@ -13,8 +13,16 @@ Singleton {
         return Hyprland.workspaces.values.find(workspace => workspace.id === id)?.toplevels.values ?? [];
     }
 
-    // Class of the window of each process that has one.
-    readonly property var windowClasses: new Map(Hyprland.toplevels.values.map(window => [window.lastIpcObject.pid, window.lastIpcObject.class]))
+    // Class of the window of each process that has one; built on demand to avoid churn while Tasks is closed.
+    function windowClassesMap(): var {
+        const map = new Map();
+        for (const window of Hyprland.toplevels.values) {
+            const ipc = window.lastIpcObject;
+            if (ipc?.pid)
+                map.set(ipc.pid, ipc.class ?? "");
+        }
+        return map;
+    }
 
     function refreshWindows(): void {
         Hyprland.refreshToplevels();
@@ -35,6 +43,8 @@ Singleton {
     }
 
     function step(delta: int): void {
+        if (delta === 0)
+            return;
         Hyprland.dispatch(`hl.dsp.focus({ workspace = "r${delta < 0 ? "-" : "+"}1" })`);
     }
 }

@@ -1,6 +1,8 @@
 //! What the task manager shows. Nothing is read while it is closed.
 
-use std::{collections::HashMap, fs, path::Path, sync::Mutex};
+use std::{
+    collections::HashMap, fs, os::unix::fs::MetadataExt, path::Path, sync::Mutex, time::SystemTime,
+};
 
 use macdots_proto::message::{Event, ProcessInfo, Signal};
 use rustix::process::{Pid, kill_process};
@@ -9,16 +11,23 @@ use crate::metrics::{cpu, memory};
 
 struct Sample {
     cpu: Vec<cpu::Times>,
-    ticks: HashMap<i32, u64>,
+    ticks: HashMap<(i32, u64), u64>,
+}
+
+struct PasswdCache {
+    key: (Option<SystemTime>, u64),
+    users: HashMap<u32, String>,
 }
 
 /// The counters only grow: usage is the difference with the previous question.
 static LAST: Mutex<Option<Sample>> = Mutex::new(None);
+static PASSWD: Mutex<Option<PasswdCache>> = Mutex::new(None);
 
 struct Stat {
     name: String,
     state: char,
     ticks: u64,
+    starttime: u64,
     pages: u64,
 }
 
@@ -48,7 +57,7 @@ pub fn signal(pid: i32, signal: Signal) -> Event {
 fn sample() -> std::io::Result<Event> {
     let cpu = cpu::read_all()?;
     let memory = memory::read_all()?;
-    let users = users(&fs::read_to_string("/etc/passwd").unwrap_or_default());
+    let users = cached_users();
     let mut last = LAST.lock().unwrap_or_else(|broken| broken.into_inner());
     let elapsed = last
         .as_ref()
@@ -65,28 +74,42 @@ fn sample() -> std::io::Result<Event> {
         else {
             continue;
         };
+        let path = entry.path();
         // It may have ended since the list was read.
-        let Some(stat) = fs::read(entry.path().join("stat"))
+        let Some(stat) = fs::read(path.join("stat"))
             .ok()
             .and_then(|text| parse_stat(&String::from_utf8_lossy(&text)))
         else {
             continue;
         };
+        let key = (pid, stat.starttime);
         let used = last
             .as_ref()
-            .and_then(|last| last.ticks.get(&pid))
+            .and_then(|last| last.ticks.get(&key))
             .map_or(0, |before| stat.ticks.saturating_sub(*before));
-        ticks.insert(pid, stat.ticks);
+        ticks.insert(key, stat.ticks);
         // Kernel threads that are doing nothing.
         if stat.pages == 0 && used == 0 {
             continue;
         }
-        let share = used as f64 / elapsed.max(1) as f64;
+        let share = if elapsed > 0 {
+            used as f64 / elapsed as f64
+        } else {
+            0.0
+        };
+        let user = entry
+            .metadata()
+            .ok()
+            .map(|meta| {
+                let uid = meta.uid();
+                users.get(&uid).cloned().unwrap_or_else(|| uid.to_string())
+            })
+            .unwrap_or_default();
         processes.push(ProcessInfo {
             pid,
             name: stat.name,
-            command: command(&entry.path()),
-            user: users_name(&entry.path(), &users),
+            command: command(&path),
+            user,
             state: stat.state,
             // As `top` counts it: 100 is one whole core.
             cpu: (share * (cpu.len() - 1) as f64 * 1000.0).round() / 10.0,
@@ -123,34 +146,51 @@ fn sample() -> std::io::Result<Event> {
 fn parse_stat(text: &str) -> Option<Stat> {
     let (start, rest) = text.rsplit_once(')')?;
     let (_, name) = start.split_once('(')?;
-    let fields: Vec<&str> = rest.split_whitespace().collect();
-    let number = |index: usize| fields.get(index)?.parse::<u64>().ok();
+    let mut fields = rest.split_whitespace();
+    let state = fields.next()?.chars().next()?;
+    let utime = fields.nth(10)?.parse::<u64>().ok()?;
+    let stime = fields.next()?.parse::<u64>().ok()?;
+    let starttime = fields.nth(6)?.parse::<u64>().ok()?;
+    let pages = fields.nth(1)?.parse::<u64>().ok()?;
     Some(Stat {
         name: name.into(),
-        state: fields.first()?.chars().next()?,
-        ticks: number(11)? + number(12)?,
-        pages: number(21)?,
+        state,
+        ticks: utime + stime,
+        starttime,
+        pages,
     })
 }
 
-fn users(passwd: &str) -> HashMap<String, String> {
+fn cached_users() -> HashMap<u32, String> {
+    let key = fs::metadata("/etc/passwd")
+        .ok()
+        .map(|meta| (meta.modified().ok(), meta.len()));
+    let mut cache = PASSWD.lock().unwrap_or_else(|broken| broken.into_inner());
+    if let (Some(key), Some(existing)) = (key, cache.as_ref())
+        && existing.key == key
+    {
+        return existing.users.clone();
+    }
+    let parsed = users(&fs::read_to_string("/etc/passwd").unwrap_or_default());
+    if let Some(key) = key {
+        *cache = Some(PasswdCache {
+            key,
+            users: parsed.clone(),
+        });
+    }
+    parsed
+}
+
+fn users(passwd: &str) -> HashMap<u32, String> {
     passwd
         .lines()
         .filter_map(|line| {
             let mut fields = line.split(':');
             let name = fields.next()?;
-            Some((fields.nth(1)?.into(), name.into()))
+            let uid = fields.nth(1)?.parse::<u32>().ok()?;
+            Some((uid, name.into()))
         })
         .collect()
-}
-
-fn users_name(process: &Path, users: &HashMap<String, String>) -> String {
-    let status = fs::read_to_string(process.join("status")).unwrap_or_default();
-    let id = status
-        .lines()
-        .find_map(|line| line.strip_prefix("Uid:")?.split_whitespace().next())
-        .unwrap_or_default();
-    users.get(id).cloned().unwrap_or_else(|| id.into())
 }
 
 fn command(process: &Path) -> String {

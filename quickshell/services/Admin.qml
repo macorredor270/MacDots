@@ -7,8 +7,10 @@ Singleton {
     id: root
 
     readonly property var state: Macd.admin
+    readonly property int disconnects: Macd.disconnects
     property string working: ""
     property string last: ""
+    property bool refreshInFlight
     readonly property bool failed: state?.failed ?? false
     // What to tell about the last change of `name`.
     function result(name: string): string {
@@ -21,8 +23,10 @@ Singleton {
 
     function refresh(): void {
         last = "";
-        if (!working)
+        if (!working) {
+            refreshInFlight = true;
             Macd.send("get_admin", {});
+        }
     }
 
     function run(name: string, type: string, fields: var): void {
@@ -32,7 +36,18 @@ Singleton {
         Macd.send(type, fields);
     }
 
+    onDisconnectsChanged: {
+        if (disconnects > 0) {
+            refreshInFlight = false;
+            working = "";
+        }
+    }
     onStateChanged: {
+        if (refreshInFlight && working) {
+            refreshInFlight = false;
+            return;
+        }
+        refreshInFlight = false;
         last = working;
         working = "";
     }

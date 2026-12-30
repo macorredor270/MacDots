@@ -48,7 +48,7 @@ AppWindow {
     // The new version opens its news by itself; anything else would go unnoticed.
     onProgressChanged: {
         if (progress && !Updates.running && !visible && !progress.changed)
-            Quickshell.execDetached(["notify-send", "-a", "MacDots", "-i", "software-update-available", Updates.headline, detail()]);
+            Quickshell.execDetached(["notify-send", "-a", "MacDots", "-i", "software-update-available", "--", Updates.headline, detail()]);
     }
 
     // The line under the header is the progress.
@@ -131,16 +131,33 @@ AppWindow {
         ListView {
             id: list
 
+            property bool follow: true
+
             Layout.fillHeight: true
             Layout.fillWidth: true
             Layout.topMargin: Metrics.space4
             boundsBehavior: Flickable.StopAtBounds
             clip: true
-            model: root.logging ? Updates.log : root.steps
 
             delegate: root.logging ? line : step
+            model: ScriptModel {
+                values: root.logging ? Updates.log : root.steps
 
-            onCountChanged: Qt.callLater(positionViewAtEnd)
+                onValuesChanged: {
+                    if (list.follow)
+                        Qt.callLater(list.positionViewAtEnd);
+                }
+            }
+
+            onContentYChanged: {
+                if (moving || dragging)
+                    follow = atYEnd;
+            }
+            onCountChanged: {
+                if (follow)
+                    Qt.callLater(positionViewAtEnd);
+            }
+            onMovementEnded: follow = atYEnd
 
             ScrollMark {
                 view: list
@@ -186,7 +203,7 @@ AppWindow {
         id: step
 
         StepRow {
-            width: ListView.view.width
+            width: ListView.view?.width ?? 0
         }
     }
 
@@ -200,7 +217,7 @@ AppWindow {
             font.family: Typography.mono
             font.pixelSize: Typography.small
             text: modelData
-            width: ListView.view.width - Metrics.space3
+            width: Math.max(0, (ListView.view?.width ?? 0) - Metrics.space3)
             wrapMode: Text.WrapAnywhere
         }
     }

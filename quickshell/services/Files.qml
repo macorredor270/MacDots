@@ -9,12 +9,14 @@ Singleton {
     readonly property bool choosing: dialog.running
     readonly property var images: ["*.png", "*.jpg", "*.jpeg", "*.webp"]
     property var done: null
+    property string pickedPath: ""
 
     function choose(title: string, patterns: var, chosen: var): void {
         if (dialog.running)
             return;
+        pickedPath = "";
         done = chosen;
-        const filter = patterns.length ? [`--file-filter=${I18n.tr("files.images")} | ${patterns.join(" ")}`] : [];
+        const filter = patterns?.length ? [`--file-filter=${I18n.tr("files.images")} | ${patterns.join(" ")}`] : [];
         dialog.command = ["zenity", "--file-selection", `--title=${title}`, ...filter];
         dialog.running = true;
     }
@@ -24,11 +26,16 @@ Singleton {
 
         stdout: StdioCollector {
             // Nothing when it is cancelled.
-            onStreamFinished: {
-                const path = text.replace(/\n$/, "");
-                if (path)
-                    root.done(path);
-            }
+            onStreamFinished: root.pickedPath = text.replace(/\n$/, "")
+        }
+
+        onExited: (code, status) => {
+            const callback = root.done;
+            const path = root.pickedPath;
+            root.done = null;
+            root.pickedPath = "";
+            if (code === 0 && path && typeof callback === "function")
+                callback(path);
         }
     }
 }

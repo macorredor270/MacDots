@@ -19,6 +19,14 @@ SettingRow {
     Component.onCompleted: Macd.send("get_timezone", {})
     onFoundChanged: searching = false
 
+    Connections {
+        function onDisconnected(): void {
+            root.searching = false;
+        }
+
+        target: Macd
+    }
+
     TextButton {
         enabled: !root.searching
         text: I18n.tr("timezone.detect")

@@ -73,7 +73,7 @@ FocusScope {
             ], {
                 model: Macd.system?.processor ?? "",
                 summary: percentage(last(history.cpu)),
-                consumers: busiest("cpu").map(([name, value]) => [name, `${(value / Math.max(1, threads)).toFixed(1)}%`]),
+                hasConsumers: true,
                 figures: [[tr("speed"), ghz], [tr("temperature"), degrees(now?.temperature)], [I18n.tr("tasks.tab.processes"), String(usage?.count ?? 0)], [tr("uptime"), Units.duration(now?.uptime_seconds ?? 0)]]
             }), resource("memory", I18n.tr("system.memory"), false, [
                 {
@@ -83,7 +83,7 @@ FocusScope {
             ], {
                 model: Units.size(memory),
                 summary: Units.size(taken),
-                consumers: busiest("memory").map(([name, value]) => [name, Units.size(value)]),
+                hasConsumers: true,
                 figures: [[tr("used"), Units.size(taken)], [tr("available"), Units.size(memory - taken)], [I18n.tr("tasks.cached"), Units.size(usage?.memory_cached ?? 0)], [I18n.tr("tasks.swap"), usage?.swap_total ? `${Units.size(usage.swap_used)} / ${Units.size(usage.swap_total)}` : I18n.tr("tasks.swap.none")]]
             })];
         if (now?.gpu)
@@ -103,7 +103,6 @@ FocusScope {
                 interval: 1,
                 figures: [[tr("vram"), `${Units.size(now.gpu.memory_used)} / ${Units.size(now.gpu.memory_total)}`], [tr("temperature"), degrees(now.gpu.temperature)]]
             }));
-        const used = now?.disk_total ? 100 * now.disk_used / now.disk_total : 0;
         list.push(resource("disk", tr("disk"), true, [
             {
                 name: tr("read"),
@@ -132,6 +131,7 @@ FocusScope {
         return list;
     }
     readonly property var current: parts.find(part => part.id === chosen) ?? parts[0]
+    readonly property var consumers: current.id === "cpu" ? busiest("cpu").map(([name, value]) => [name, `${(value / Math.max(1, threads)).toFixed(1)}%`]) : current.id === "memory" ? busiest("memory").map(([name, value]) => [name, Units.size(value)]) : []
     // Few readings are spread over at least this many, so that they do not look like noise at one edge.
     readonly property int span: Math.max(30, current.series[0].values.length)
     readonly property int seconds: (span - 1) * current.interval
@@ -169,7 +169,7 @@ FocusScope {
                     if (!next)
                         return;
                     root.chosen = next.id;
-                    nextItemInFocusChain(by > 0).forceActiveFocus(by > 0 ? Qt.TabFocusReason : Qt.BacktabFocusReason);
+                    nextItemInFocusChain(by > 0)?.forceActiveFocus(by > 0 ? Qt.TabFocusReason : Qt.BacktabFocusReason);
                 }
 
                 required property int index
@@ -177,7 +177,10 @@ FocusScope {
 
                 Accessible.name: part ? `${part.title}, ${part.summary}` : ""
                 Accessible.role: Accessible.Button
-                Accessible.onPressAction: root.chosen = part.id
+                Accessible.onPressAction: {
+                    if (part)
+                        root.chosen = part.id;
+                }
                 Layout.fillWidth: true
                 activeFocusOnTab: true
                 border.color: activeFocus ? Colors.accent : "transparent"
@@ -188,9 +191,15 @@ FocusScope {
                 radius: Metrics.radiusControl
 
                 Keys.onDownPressed: step(1)
-                Keys.onReturnPressed: root.chosen = part.id
+                Keys.onReturnPressed: {
+                    if (part)
+                        root.chosen = part.id;
+                }
                 Keys.onUpPressed: step(-1)
-                Keys.onSpacePressed: root.chosen = part.id
+                Keys.onSpacePressed: {
+                    if (part)
+                        root.chosen = part.id;
+                }
 
                 MouseArea {
                     id: mouse
@@ -198,7 +207,10 @@ FocusScope {
                     anchors.fill: parent
                     hoverEnabled: true
 
-                    onClicked: root.chosen = card.part.id
+                    onClicked: {
+                        if (card.part)
+                            root.chosen = card.part.id;
+                    }
                 }
 
                 RowLayout {
@@ -367,13 +379,13 @@ FocusScope {
 
         Heading {
             text: I18n.tr("tasks.perf.threads")
-            visible: root.chosen === "cpu"
+            visible: root.current.id === "cpu"
         }
 
         // What each thread is doing now: the busier, the more tinted.
         RowLayout {
             spacing: 2
-            visible: root.chosen === "cpu"
+            visible: root.current.id === "cpu"
 
             Repeater {
                 model: root.threads
@@ -412,7 +424,7 @@ FocusScope {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 spacing: 0
-                visible: root.current.consumers !== undefined
+                visible: root.current.hasConsumers === true
 
                 Heading {
                     Layout.bottomMargin: Metrics.space1
@@ -420,13 +432,13 @@ FocusScope {
                 }
 
                 Repeater {
-                    model: root.current.consumers?.length ?? 0
+                    model: root.consumers.length
 
                     RowLayout {
                         id: consumer
 
                         required property int index
-                        readonly property var pair: root.current.consumers?.[index] ?? ["", ""]
+                        readonly property var pair: root.consumers[index] ?? ["", ""]
 
                         Layout.preferredHeight: 24
                         spacing: Metrics.space2
@@ -434,6 +446,7 @@ FocusScope {
                         Image {
                             Layout.preferredHeight: 14
                             Layout.preferredWidth: 14
+                            asynchronous: true
                             source: Apps.icon(consumer.pair[0]) || Quickshell.iconPath("application-x-executable", true)
                             sourceSize: Qt.size(28, 28)
                         }

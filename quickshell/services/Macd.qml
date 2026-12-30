@@ -66,18 +66,32 @@ Singleton {
     property string lockPicture
 
     signal brightness(percent: int)
+    property int disconnects
+    signal disconnected
 
     // Asked before the daemon is up; it would not hear it.
     property var early: []
+    property bool settingsMutated
+    property bool wallpaperMutated
+    property int restartBackoff: 2000
 
     function send(type: string, fields: var): void {
+        if (app) {
+            if (type === "set_settings" || type === "reset_settings" || type === "set_face")
+                settingsMutated = true;
+            else if (type === "set_wallpaper" || type === "random_wallpaper" || type === "set_wallpaper_fit")
+                wallpaperMutated = true;
+        }
         const line = JSON.stringify(Object.assign({
             type
         }, fields)) + "\n";
-        if (daemon.processId)
+        if (daemon.processId) {
             daemon.write(line);
-        else
+        } else if (type !== "unlock_chat" && type !== "protect_chat" && type !== "join_hidden_network") {
+            if (early.length >= 64)
+                early.shift();
             early.push(line);
+        }
     }
 
     function set(key: string, value: var): void {
@@ -90,44 +104,64 @@ Singleton {
     }
 
     function receive(line: string): void {
-        const event = JSON.parse(line);
+        if (!line)
+            return;
+        let event;
+        try {
+            event = JSON.parse(line);
+        } catch (error) {
+            console.error("macd: invalid json:", error);
+            return;
+        }
+        if (!event || typeof event !== "object")
+            return;
         switch (event.type) {
         case "metrics":
             metrics = event;
             const latest = {
                 cpu: event.cpu_percent,
-                memory: 100 * event.memory_used / event.memory_total,
+                memory: event.memory_total > 0 ? 100 * event.memory_used / event.memory_total : 0,
                 download: event.download_per_second,
                 upload: event.upload_per_second,
                 read: event.disk_read_per_second,
                 write: event.disk_write_per_second
             };
             // A new object, so that the graphs notice the change.
-            history = Object.keys(latest).reduce((all, name) => {
-                all[name] = [...history[name], latest[name]].slice(-60);
-                return all;
-            }, {});
+            const nextHistory = {};
+            for (const name of Object.keys(latest)) {
+                const prev = history[name] ?? [];
+                nextHistory[name] = prev.length >= 60 ? [...prev.slice(-59), latest[name]] : [...prev, latest[name]];
+            }
+            history = nextHistory;
             break;
         case "settings":
-            const before = JSON.stringify([settings, language, face]);
-            settings = event.settings;
-            language = event.language;
+            const checkSettings = app && configured && settingsMutated;
+            const before = checkSettings ? JSON.stringify([settings, language, face]) : "";
+            settings = event.settings ?? {};
+            language = event.language ?? "en";
             face = event.face ?? "";
-            if (app && configured && JSON.stringify([settings, language, face]) !== before && !telling.running)
-                telling.start();
-            Motion.reduced = settings.reducedMotion;
+            if (checkSettings) {
+                settingsMutated = false;
+                if (JSON.stringify([settings, language, face]) !== before && !telling.running)
+                    telling.start();
+            }
+            Motion.reduced = Boolean(settings.reducedMotion);
             configured = true;
             break;
         case "brightness":
-            if (event.percent !== null)
+            if (event.percent !== null && event.percent !== undefined)
                 brightness(event.percent);
             break;
         case "palette":
-            const old = JSON.stringify([wallpaper, wallpaperScreens]);
+            const checkPalette = app && painted && wallpaperMutated;
+            const old = checkPalette ? JSON.stringify([wallpaper, wallpaperScreens]) : "";
             wallpaper = event.wallpaper ?? "";
-            wallpaperScreens = event.screens;
-            if (app && painted && JSON.stringify([wallpaper, wallpaperScreens]) !== old)
-                Quickshell.execDetached(["mac", "shell", "call", "wallpapers", "refresh"]);
+            wallpaperScreens = event.screens ?? {};
+            if (checkPalette) {
+                wallpaperMutated = false;
+                if (JSON.stringify([wallpaper, wallpaperScreens]) !== old)
+                    Quickshell.execDetached(["mac", "shell", "call", "wallpapers", "refresh"]);
+            }
             painted = true;
             Colors.accent = event.monochrome ? Colors.text : event.accent;
             Colors.accentText = event.monochrome ? Colors.window : event.accent_text;
@@ -222,6 +256,7 @@ Singleton {
         }
 
         onStarted: {
+            root.restartBackoff = 2000;
             root.send("get_settings", {});
             root.send("get_palette", {});
             if (locking)
@@ -232,6 +267,10 @@ Singleton {
             if (!running) {
                 root.metrics = null;
                 Chat.lost();
+                root.disconnects++;
+                root.disconnected();
+                restart.interval = root.restartBackoff;
+                root.restartBackoff = Math.min(30000, root.restartBackoff * 2);
                 restart.start();
             }
         }

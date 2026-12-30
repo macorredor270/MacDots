@@ -24,12 +24,14 @@ Rectangle {
     Image {
         anchors.fill: parent
         asynchronous: true
+        cache: false
         fillMode: Image.PreserveAspectCrop
+        mipmap: true
         // Names can have "#", "%" or "?", which mean something else in an address.
         source: Units.address(root.path)
         opacity: status === Image.Ready ? 1 : 0
         scale: mouse.containsMouse || root.selected ? 1.05 : 1
-        sourceSize.width: 480
+        sourceSize: Qt.size(480, 480)
 
         Behavior on opacity {
             Glide {}
@@ -63,7 +65,7 @@ Rectangle {
             anchors.leftMargin: Metrics.space2
             anchors.rightMargin: Metrics.space2
             font.pixelSize: Typography.small
-            text: root.name.replace(/\.[^.]+$/, "")
+            text: root.name
         }
     }
 

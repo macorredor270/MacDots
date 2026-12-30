@@ -5,9 +5,9 @@ SettingRow {
     id: root
 
     required property string name
-    readonly property var on: Admin.state?.layers[name]
+    readonly property var on: Admin.state?.layers?.[name]
 
-    about: Admin.result(name) || I18n.tr(on === null ? `security.${name}.missing` : `security.${name}.about`)
+    about: Admin.result(name) || I18n.tr(on === null && I18n.has(`security.${name}.missing`) ? `security.${name}.missing` : `security.${name}.about`)
     title: I18n.tr(`security.${name}`)
 
     Switch {

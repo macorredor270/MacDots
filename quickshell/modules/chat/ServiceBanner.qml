@@ -11,7 +11,7 @@ Item {
 
     readonly property var announcement: Chat.info.announcement
     readonly property bool down: Chat.broken || announcement?.level === "down"
-    readonly property string body: announcement?.text ?? I18n.tr(down ? "chat.down.about" : "chat.outdated.about")
+    readonly property string body: down ? (announcement?.level === "down" && announcement?.text ? announcement.text : I18n.tr("chat.down.about")) : (announcement?.text ?? I18n.tr("chat.outdated.about"))
     readonly property var support: [["Instagram", "https://www.instagram.com/macorredor.dev"], ["TikTok", "https://www.tiktok.com/@macorredor.dev"], ["GitHub", "https://github.com/macorredor270/MacDots/issues"]]
 
     implicitHeight: content.implicitHeight + Metrics.space4 * 2

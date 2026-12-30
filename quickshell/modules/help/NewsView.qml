@@ -13,7 +13,7 @@ Sheet {
             "": "news.other"
         })
 
-    empty: I18n.tr("shortcuts.none")
+    empty: I18n.has("news.none") ? I18n.tr("news.none") : I18n.tr("shortcuts.none")
     headerSubtitle: [Macd.system?.compositor, Macd.system?.kernel, Macd.system?.commit ? `#${Macd.system.commit}` : ""].filter(Boolean).join("  ·  ")
     headerTitle: Macd.system?.os ? `MacDots · ${Macd.system.os}` : ""
     groups: {
@@ -21,7 +21,7 @@ Sheet {
         const changes = (Macd.system?.changes ?? []).map(line => {
             const [, kind, side, text] = line.match(/^\w+ · (?:(\w+)(?:\(([^)]*)\))?!?: )?(.*)$/) ?? [];
             return {
-                kind: kinds[kind] ? kind : "",
+                kind: kind && Object.hasOwn(kinds, kind) ? kind : "",
                 side: side ?? "",
                 text: (text ?? line).replace(/^./, first => first.toUpperCase())
             };

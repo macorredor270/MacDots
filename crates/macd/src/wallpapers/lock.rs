@@ -113,7 +113,11 @@ fn convert(
     let hint = format!("jpeg:size={hint}");
     let changes = [&["-auto-orient"], changes].concat();
     magick::run(from, &hint, &changes, &target, &temporary)?;
-    fs::rename(&temporary, to).map_err(|error| format!("{}: {error}", to.display()))
+    if let Err(error) = fs::rename(&temporary, to) {
+        let _ = fs::remove_file(&temporary);
+        return Err(format!("{}: {error}", to.display()));
+    }
+    Ok(())
 }
 
 /// Only in the profiles that already have an image of their own in the new tabs.
@@ -130,9 +134,12 @@ fn firefox(image: &Path) -> Result<(), String> {
                 continue;
             }
             let temporary = library.join(format!(".macdots.{}", process::id()));
-            fs::copy(image, &temporary)
-                .and_then(|_| fs::rename(&temporary, file.path()))
-                .map_err(|error| format!("{}: {error}", file.path().display()))?;
+            let copied =
+                fs::copy(image, &temporary).and_then(|_| fs::rename(&temporary, file.path()));
+            if let Err(error) = copied {
+                let _ = fs::remove_file(&temporary);
+                return Err(format!("{}: {error}", file.path().display()));
+            }
         }
     }
     Ok(())

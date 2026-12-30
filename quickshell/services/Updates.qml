@@ -11,6 +11,7 @@ Singleton {
     readonly property int expectedSteps: 16
     readonly property var news: Macd.updates
     readonly property var progress: Macd.updateProgress
+    readonly property int disconnects: Macd.disconnects
     // In the bar, what that application says.
     property bool elsewhere
     readonly property bool running: progress?.running ?? elsewhere
@@ -19,7 +20,7 @@ Singleton {
     readonly property int packages: news?.packages ?? 0
     readonly property int pending: packages + (latest ? 1 : 0)
     readonly property var totals: progress?.totals ?? null
-    readonly property real percent: !progress ? 0 : !running ? 100 : Math.min(95, progress.steps.length / expectedSteps * 100)
+    readonly property real percent: !progress ? 0 : !running ? 100 : Math.min(95, (progress.steps?.length ?? 0) / expectedSteps * 100)
     readonly property string headline: {
         if (running)
             return I18n.tr("updates.running");
@@ -62,15 +63,22 @@ Singleton {
         Macd.send("start_update", {});
     }
 
+    onDisconnectsChanged: {
+        if (disconnects > 0) {
+            checking = false;
+            if (Macd.updateProgress?.running)
+                Macd.updateProgress = null;
+        }
+    }
     onNewsChanged: checking = false
     onRunningChanged: {
         if (Macd.app)
-            Quickshell.execDetached(["mac", "shell", "call", "updates", "running", running]);
+            Quickshell.execDetached(["mac", "shell", "call", "updates", "running", String(running)]);
     }
     onProgressChanged: {
         if (!progress)
             return;
-        if (progress.lines.length)
+        if (progress.lines?.length)
             log = [...log, ...progress.lines].slice(-maxLog);
         if (progress.running)
             return;
@@ -83,7 +91,7 @@ Singleton {
     Timer {
         interval: 1000
         repeat: true
-        running: root.running
+        running: root.progress?.running ?? false
 
         onTriggered: root.elapsed++
     }

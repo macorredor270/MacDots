@@ -75,10 +75,14 @@ LazyLoader {
 
         onVisibleChanged: {
             if (!visible)
-                Chat.close();
+                Qt.callLater(() => {
+                    if (!window.visible)
+                        Chat.close();
+                });
         }
 
         Shortcut {
+            enabled: !window.locked
             sequences: [StandardKey.Find]
 
             onActivated: search.focusInput()
@@ -90,11 +94,14 @@ LazyLoader {
             anchors.fill: parent
             focus: true
 
-            Component.onCompleted: composer.focusInput()
+            Component.onCompleted: {
+                if (!window.locked)
+                    composer.focusInput();
+            }
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_F11)
                     window.fullscreen = !window.fullscreen;
-                else if (event.key === Qt.Key_Escape)
+                else if (event.key === Qt.Key_Escape && !window.locked)
                     window.back();
                 else
                     return;
@@ -108,6 +115,9 @@ LazyLoader {
             }
 
             Item {
+                enabled: !window.locked
+                visible: !window.locked
+
                 anchors {
                     bottom: parent.bottom
                     left: sidebar.right
@@ -142,7 +152,9 @@ LazyLoader {
             Sidebar {
                 id: sidebar
 
+                enabled: !window.locked
                 height: parent.height
+                visible: !window.locked
                 wanted: search.text.trim().toLowerCase()
                 width: 280
             }
@@ -150,8 +162,9 @@ LazyLoader {
             InfoPanel {
                 id: panel
 
+                enabled: !window.locked && Chat.panel !== null
                 height: parent.height
-                visible: x < parent.width
+                visible: !window.locked && x < parent.width
                 width: 280
                 x: parent.width - (Chat.panel ? width : 0)
 
@@ -169,14 +182,19 @@ LazyLoader {
                 id: drop
 
                 anchors.fill: parent
-                enabled: Chat.connected
+                enabled: Chat.connected && !window.locked
                 keys: ["text/uri-list"]
 
                 onDropped: event => {
                     for (const url of event.urls) {
                         const address = url.toString();
-                        if (address.startsWith("file:///"))
-                            Chat.sendFile(decodeURIComponent(address.slice(7)));
+                        if (address.startsWith("file:///")) {
+                            try {
+                                Chat.sendFile(decodeURIComponent(address.slice(7)));
+                            } catch (error) {
+                                console.warn("drop:", error);
+                            }
+                        }
                     }
                     event.accept(Qt.CopyAction);
                 }

@@ -122,34 +122,15 @@ ColumnLayout {
             spacing: 2
 
             Repeater {
-                model: [
-                    {
-                        id: "calendar",
-                        text: I18n.tr("clock.calendar"),
-                        activeDot: false
-                    },
-                    {
-                        id: "timer",
-                        text: I18n.tr("clock.timer"),
-                        activeDot: ClockTools.runningTimer !== null || ClockTools.ringingTimer !== null
-                    },
-                    {
-                        id: "stopwatch",
-                        text: I18n.tr("clock.stopwatch"),
-                        activeDot: ClockTools.stopwatchRunning
-                    },
-                    {
-                        id: "alarms",
-                        text: I18n.tr("clock.alarms"),
-                        activeDot: ClockTools.nextAlarmText !== "" || ClockTools.ringingAlarm !== null
-                    }
-                ]
+                model: ["calendar", "timer", "stopwatch", "alarms"]
 
                 Rectangle {
                     id: segment
 
-                    required property var modelData
-                    readonly property bool selected: ClockTools.activeTab === modelData.id
+                    required property string modelData
+                    readonly property bool selected: ClockTools.activeTab === modelData
+                    readonly property string label: I18n.tr(`clock.${modelData}`)
+                    readonly property bool activeDot: modelData === "timer" ? (ClockTools.runningTimer !== null || ClockTools.ringingTimer !== null) : modelData === "stopwatch" ? ClockTools.stopwatchRunning : modelData === "alarms" ? (ClockTools.nextAlarmText !== "" || ClockTools.ringingAlarm !== null) : false
 
                     Layout.fillHeight: true
                     Layout.fillWidth: true
@@ -183,7 +164,7 @@ ColumnLayout {
                             color: segment.selected ? Colors.text : Colors.textMuted
                             font.pixelSize: Typography.small
                             font.weight: segment.selected ? Font.DemiBold : Font.Normal
-                            text: segment.modelData.text
+                            text: segment.label
                         }
 
                         Rectangle {
@@ -191,7 +172,7 @@ ColumnLayout {
                             color: Colors.accent
                             height: 5
                             radius: 2.5
-                            visible: segment.modelData.activeDot
+                            visible: segment.activeDot
                             width: 5
                         }
                     }
@@ -202,7 +183,7 @@ ColumnLayout {
                         anchors.fill: parent
                         hoverEnabled: true
 
-                        onClicked: ClockTools.activeTab = segment.modelData.id
+                        onClicked: ClockTools.activeTab = segment.modelData
                     }
                 }
             }
@@ -343,20 +324,26 @@ ColumnLayout {
     }
 
     // Tab 2: Native timers + Pomodoro presets.
-    TimerView {
+    Loader {
         Layout.fillWidth: true
-        visible: ClockTools.activeTab === "timer"
+        active: ClockTools.activeTab === "timer"
+        sourceComponent: TimerView {}
+        visible: active
     }
 
     // Tab 3: Native stopwatch with laps.
-    StopwatchView {
+    Loader {
         Layout.fillWidth: true
-        visible: ClockTools.activeTab === "stopwatch"
+        active: ClockTools.activeTab === "stopwatch"
+        sourceComponent: StopwatchView {}
+        visible: active
     }
 
     // Tab 4: Persistent alarms.
-    AlarmsView {
+    Loader {
         Layout.fillWidth: true
-        visible: ClockTools.activeTab === "alarms"
+        active: ClockTools.activeTab === "alarms"
+        sourceComponent: AlarmsView {}
+        visible: active
     }
 }

@@ -22,8 +22,10 @@ PanelWindow {
         top: true
     }
 
+    Component.onDestruction: Popovers.setBarHover(root.screen.name, false)
+
     HoverHandler {
-        onHoveredChanged: Popovers.overBar = hovered
+        onHoveredChanged: Popovers.setBarHover(root.screen.name, hovered)
     }
 
     // The empty space opens the menu of the system, only with the right button.
@@ -73,17 +75,11 @@ PanelWindow {
         spacing: 2
 
         // What changes goes first, so the icons of the corner keep their place.
-        System {
-            id: system
-        }
+        System {}
 
-        Tray {
-            id: tray
-        }
+        Tray {}
 
-        Output {
-            id: output
-        }
+        Output {}
 
         Bell {}
 

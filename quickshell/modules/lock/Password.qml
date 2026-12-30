@@ -11,6 +11,7 @@ Column {
 
     required property LockState session
     required property bool typing
+    required property bool main
 
     function focusInput(): void {
         input.forceActiveFocus();
@@ -18,7 +19,7 @@ Column {
 
     Connections {
         function onWrongChanged(): void {
-            if (root.session.wrong && Motion.fast > 0)
+            if (root.main && root.session.wrong && Motion.fast > 0)
                 shake.restart();
         }
 
@@ -83,13 +84,13 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 font.pixelSize: 24
                 text: root.session.password
-                visible: root.session.revealed
+                visible: root.main && root.session.revealed && !root.session.checking
                 width: Math.min(implicitWidth, root.width - 16)
             }
 
             Repeater {
                 model: ScriptModel {
-                    values: root.session.revealed ? [] : Array.from({
+                    values: !root.main || root.session.revealed ? [] : Array.from({
                         length: line.count
                     }, (_, index) => index)
                 }
@@ -150,7 +151,7 @@ Column {
                     // While the password is checked, it breathes.
                     SequentialAnimation {
                         loops: Animation.Infinite
-                        running: Motion.active && root.session.checking
+                        running: root.main && Motion.active && root.session.checking
 
                         onStopped: bar.opacity = 1
 
@@ -176,7 +177,7 @@ Column {
                         id: blink
 
                         loops: 12
-                        running: Motion.active && !root.session.checking
+                        running: root.main && Motion.active && !root.session.checking
 
                         onStopped: bar.opacity = 1
 
@@ -208,7 +209,7 @@ Column {
                     Connections {
                         function onPasswordChanged(): void {
                             bar.opacity = 1;
-                            if (Motion.active)
+                            if (root.main && Motion.active)
                                 blink.restart();
                         }
 
@@ -232,7 +233,10 @@ Column {
         height: Metrics.control
         spacing: Metrics.space4
 
-        onSaysChanged: fresh.restart()
+        onSaysChanged: {
+            if (root.main)
+                fresh.restart();
+        }
 
         NumberAnimation {
             id: fresh
@@ -268,8 +272,9 @@ Column {
         }
 
         TextButton {
+            enabled: root.main
             text: I18n.tr(root.session.revealed ? "lock.hide" : "lock.show")
-            visible: input.length > 0 && !root.session.checking
+            visible: root.main && input.length > 0 && !root.session.checking
 
             onClicked: {
                 root.session.revealed = !root.session.revealed;

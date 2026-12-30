@@ -4,8 +4,6 @@ import qs.services
 
 // Follows the computer when it travels: looks at the start and in each new network.
 Scope {
-    id: root
-
     readonly property var timezone: Macd.timezone
     readonly property string network: Wifi.active?.name ?? ""
 
@@ -17,7 +15,7 @@ Scope {
         if (!timezone?.previous)
             return;
         Date.timeZoneUpdated();
-        Quickshell.execDetached(["notify-send", "-a", "MacDots", "-i", "preferences-system-time", I18n.tr("timezone.changed"), `${timezone.previous} → ${timezone.zone}`]);
+        Quickshell.execDetached(["notify-send", "-a", "MacDots", "-i", "preferences-system-time", "--", I18n.tr("timezone.changed"), `${timezone.previous} → ${timezone.zone}`]);
     }
 
     Timer {

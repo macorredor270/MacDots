@@ -3,7 +3,6 @@ import Quickshell
 import Quickshell.Io
 import qs.services
 import qs.theme
-import qs.widgets
 
 // What is happening now and is easy to forget. Nothing most of the time.
 Row {
@@ -15,7 +14,7 @@ Row {
 
     // `mac grabar` leaves it while it records.
     FileView {
-        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/macdots-recording`
+        path: `${Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"}/macdots-recording`
         printErrors: false
         watchChanges: true
 
@@ -50,7 +49,6 @@ Row {
         Stat {
             dimmed: Audio.micMuted
             icon: "mic"
-            iconSize: Metrics.icon
         }
     }
 
@@ -63,7 +61,6 @@ Row {
 
         Stat {
             icon: "moon"
-            iconSize: Metrics.icon
         }
     }
 }

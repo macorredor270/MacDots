@@ -33,6 +33,7 @@ Column {
         anchors.right: parent.right
         border.color: Colors.line
         color: Colors.raised
+        enabled: root.open
         height: options.height + 12
         opacity: root.open ? 1 : 0
         radius: Metrics.radiusMenu
@@ -117,7 +118,10 @@ Column {
 
         Accessible.name: text.text
         Accessible.role: Accessible.Button
-        Accessible.onPressAction: root.press(modelData)
+        Accessible.onPressAction: {
+            if (enabled)
+                root.press(modelData);
+        }
         activeFocusOnTab: true
         border.color: activeFocus ? Colors.accent : "transparent"
         border.width: 2

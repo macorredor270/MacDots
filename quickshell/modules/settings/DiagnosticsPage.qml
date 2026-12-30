@@ -35,6 +35,15 @@ Page {
         Macd.send("get_reports", {});
     }
 
+    Connections {
+        function onDisconnected(): void {
+            root.running = false;
+            root.asking = false;
+        }
+
+        target: Macd
+    }
+
     actions: TextButton {
         enabled: !root.running
         text: I18n.tr("diagnostics.run")

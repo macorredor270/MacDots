@@ -9,13 +9,15 @@ Column {
     id: root
 
     required property var modelData
-    readonly property bool running: modelData.state === "running"
+    readonly property string status: modelData?.state ?? ""
+    readonly property bool running: status === "running"
     readonly property var marks: ({
             running: ["•", Colors.text],
             done: ["✓", Colors.textMuted],
             warning: ["!", Colors.warning],
             failed: ["✗", Colors.critical]
         })
+    readonly property var mark: marks[status] ?? ["•", Colors.textMuted]
 
     bottomPadding: Metrics.space2
 
@@ -25,24 +27,24 @@ Column {
 
         Label {
             anchors.verticalCenter: parent.verticalCenter
-            color: root.marks[root.modelData.state][1]
+            color: root.mark[1]
             font.weight: Font.DemiBold
             horizontalAlignment: Text.AlignHCenter
-            text: root.marks[root.modelData.state][0]
+            text: root.mark[0]
             width: Metrics.icon
         }
 
         Label {
             anchors.verticalCenter: parent.verticalCenter
-            color: root.modelData.state === "done" ? Colors.textMuted : Colors.text
-            text: root.modelData.title || I18n.tr("updates.downloading")
+            color: root.status === "done" ? Colors.textMuted : Colors.text
+            text: root.modelData?.title || I18n.tr("updates.downloading")
             width: root.width - x
             x: Metrics.space6
         }
     }
 
     Repeater {
-        model: root.modelData.notes
+        model: root.modelData?.notes ?? []
 
         Label {
             required property var modelData

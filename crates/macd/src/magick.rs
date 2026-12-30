@@ -16,12 +16,16 @@ pub fn run(
     target: &OsStr,
     temporary: &Path,
 ) -> Result<(), String> {
+    if !source.is_absolute() || !fs::metadata(source).is_ok_and(|meta| meta.is_file()) {
+        return Err(format!("{}: not a regular file", source.display()));
+    }
     // Only the first frame of a GIF.
     let mut first = OsString::from(source);
     first.push("[0]");
     let output = Command::new("nice")
         .args([
-            "-n", "10", "magick", "-limit", "thread", "2", "-define", hint,
+            "-n", "10", "magick", "-limit", "thread", "2", "-limit", "memory", "256MiB", "-limit",
+            "map", "512MiB", "-limit", "disk", "1GiB", "-limit", "time", "30", "-define", hint,
         ])
         .arg(first)
         .args(changes)

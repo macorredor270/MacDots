@@ -7,6 +7,7 @@ SettingRow {
 
     required property string key
     required property int limit
+    readonly property string savedValue: Macd.settings[root.key] ?? ""
 
     function save(): void {
         saving.stop();
@@ -16,6 +17,12 @@ SettingRow {
     Component.onDestruction: {
         if (saving.running)
             save();
+    }
+    onSavedValueChanged: {
+        if (!saving.running && field.text !== savedValue) {
+            field.text = savedValue;
+            saving.stop();
+        }
     }
 
     Timer {
@@ -30,9 +37,10 @@ SettingRow {
         id: field
 
         implicitWidth: 260
+        maximumLength: root.limit
 
         Component.onCompleted: {
-            text = Macd.settings[root.key] ?? "";
+            text = root.savedValue;
             saving.stop();
         }
         onAccepted: root.save()

@@ -32,7 +32,10 @@ FocusScope {
         function onOpenedChanged(): void {
             list.chosen = false;
             list.pointer = null;
-            Qt.callLater(list.restart);
+            if (Home.opened) {
+                line.forceActiveFocus();
+                list.restart();
+            }
         }
 
         function onQueryChanged(): void {
@@ -40,7 +43,7 @@ FocusScope {
         }
 
         function onResultsChanged(): void {
-            Qt.callLater(list.restart);
+            list.restart();
         }
 
         target: Home
@@ -68,13 +71,22 @@ FocusScope {
             width: parent.width
 
             onAccepted: {
-                if (list.currentItem)
-                    Home.run(list.currentItem.modelData);
+                const results = Home.results;
+                if (!results || results.length === 0)
+                    return;
+                const index = list.currentIndex >= 0 && list.currentIndex < results.length ? list.currentIndex : 0;
+                Home.run(results[index]);
             }
             onMoved: steps => {
+                if (list.count <= 0)
+                    return;
                 list.chosen = true;
-                for (let step = 0; step < Math.abs(steps); step++)
+                if (Math.abs(steps) === 1) {
                     steps > 0 ? list.incrementCurrentIndex() : list.decrementCurrentIndex();
+                } else {
+                    const current = list.currentIndex < 0 ? 0 : list.currentIndex;
+                    list.currentIndex = Math.max(0, Math.min(list.count - 1, current + steps));
+                }
             }
         }
 
@@ -131,7 +143,7 @@ FocusScope {
             }
 
             Behavior on height {
-                enabled: card.parent.visible && Home.opened && Home.shown
+                enabled: Home.opened && Home.shown
 
                 Glide {
                     duration: Motion.normal

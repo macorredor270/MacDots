@@ -8,6 +8,7 @@ Item {
     required property url source
     // Without the blur, as on the lock screen.
     property bool sharp
+    readonly property bool coveredBySharp: sharpImage.visible && sharpImage.opacity >= 1 && sharpImage.status === Image.Ready
 
     Rectangle {
         anchors.fill: parent
@@ -18,6 +19,7 @@ Item {
         id: last
 
         anchors.fill: parent
+        visible: !root.coveredBySharp && now.opacity < 1
     }
 
     Haze {
@@ -26,12 +28,17 @@ Item {
         anchors.fill: parent
         opacity: 0
         source: root.source
+        visible: !root.coveredBySharp
 
         onReadyChanged: {
             if (ready)
                 enter.restart();
             else
                 opacity = 0;
+        }
+        onSourceChanged: {
+            if (ready && opacity < 1)
+                enter.restart();
         }
     }
 
@@ -52,13 +59,15 @@ Item {
     }
 
     Image {
+        id: sharpImage
+
         anchors.fill: parent
         asynchronous: true
         fillMode: Image.PreserveAspectCrop
         opacity: root.sharp ? 1 : 0
         retainWhileLoading: true
-        source: root.source
-        sourceSize: Qt.size(root.width, root.height)
+        source: opacity > 0 ? root.source : ""
+        sourceSize: root.width > 0 && root.height > 0 ? Qt.size(root.width, root.height) : undefined
         visible: opacity > 0
 
         Behavior on opacity {

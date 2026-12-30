@@ -22,7 +22,7 @@ Rectangle {
     Timer {
         interval: Motion.greeting / 2
         repeat: true
-        running: Motion.active
+        running: Motion.active && root.visible
 
         onTriggered: root.turn = (root.turn + 1) % root.turns.length
     }

@@ -65,7 +65,10 @@ Item {
     MouseArea {
         anchors.fill: parent
 
-        onClicked: Notifications.activate(root.note)
+        onClicked: {
+            if (root.note)
+                Notifications.activate(root.note);
+        }
     }
 
     ColumnLayout {
@@ -88,6 +91,7 @@ Item {
             Image {
                 Layout.preferredHeight: 20
                 Layout.preferredWidth: 20
+                asynchronous: true
                 source: root.icon
                 sourceSize: Qt.size(40, 40)
                 visible: status === Image.Ready
@@ -114,7 +118,7 @@ Item {
                 implicitHeight: 20
                 label: I18n.tr("common.close")
 
-                onClicked: root.note.dismiss()
+                onClicked: root.note?.dismiss()
             }
         }
 
@@ -175,7 +179,7 @@ Item {
                     cache: !root.isLocalFile
                     fillMode: Image.PreserveAspectFit
                     source: root.fileSource
-                    sourceSize: root.widePreview ? Qt.size(288, 162) : Qt.size(96, 96)
+                    sourceSize: Qt.size(288, 162)
                 }
             }
         }
@@ -193,7 +197,7 @@ Item {
 
                     text: modelData?.text ?? ""
 
-                    onClicked: modelData.invoke()
+                    onClicked: modelData?.invoke()
                 }
             }
         }

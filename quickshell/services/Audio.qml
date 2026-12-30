@@ -1,5 +1,4 @@
 pragma Singleton
-import QtQuick
 import Quickshell
 import Quickshell.Services.Pipewire
 import qs.utils
@@ -27,10 +26,10 @@ Singleton {
     readonly property var streams: nodes.filter(node => node.isStream && node.isSink)
 
     // Those that are using the microphone.
-    readonly property var listeners: [...new Set(Pipewire.linkGroups.values.filter(link => link.source === source && link.target?.isStream).map(link => link.target.properties["application.name"] || nameOf(link.target)))]
+    readonly property var listeners: [...new Set(Pipewire.linkGroups.values.filter(link => link.source === source && link.target?.isStream).map(link => link.target.properties?.["application.name"] || nameOf(link.target)).filter(Boolean))]
 
     function nameOf(node: PwNode): string {
-        return node.description || node.nickname || node.name;
+        return node ? (node.description || node.nickname || node.name || "") : "";
     }
 
     function setPercent(value: real): void {
@@ -63,6 +62,17 @@ Singleton {
 
     // PipeWire only reports the volume of the nodes being tracked.
     PwObjectTracker {
-        objects: [root.sink, root.source, ...Pipewire.linkGroups.values.map(link => link.target)]
+        objects: {
+            const set = new Set();
+            if (root.sink)
+                set.add(root.sink);
+            if (root.source)
+                set.add(root.source);
+            for (const link of Pipewire.linkGroups.values) {
+                if (link.source === root.source && link.target?.isStream)
+                    set.add(link.target);
+            }
+            return [...set];
+        }
     }
 }

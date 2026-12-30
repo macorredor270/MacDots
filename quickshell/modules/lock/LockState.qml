@@ -24,26 +24,46 @@ Scope {
     property bool seeThrough
 
     // The picture, loaded before there is any screen to show it on: they find it ready.
-    readonly property size pixels: Quickshell.screens.reduce((most, screen) => {
-        const width = screen.width * screen.devicePixelRatio;
-        return width > most.width ? Qt.size(width, screen.height * screen.devicePixelRatio) : most;
-    }, Qt.size(1, 1))
+    readonly property size pixels: {
+        let maxW = 0;
+        let maxH = 0;
+        for (const screen of Quickshell.screens) {
+            const w = Math.round(screen.width * screen.devicePixelRatio);
+            const h = Math.round(screen.height * screen.devicePixelRatio);
+            if (w > maxW)
+                maxW = w;
+            if (h > maxH)
+                maxH = h;
+        }
+        return maxW > 0 && maxH > 0 ? Qt.size(maxW, maxH) : Qt.size(1920, 1080);
+    }
     readonly property bool pictured: early.status === Image.Ready || early.status === Image.Error
+    readonly property real skyGlare: sky.colors[0]?.hslLightness ?? 0.6
+    property bool skyReady
 
     // Waiting for a yes: "suspend", "reboot" or "poweroff".
     property string asking
     property string failedAction
     property var notes: []
+    readonly property var validPowerActions: ["suspend", "reboot", "poweroff"]
 
     signal unlocked
 
     // An empty password is tried too: it is PAM who decides.
     function submit(): void {
-        if (preview)
+        if (preview) {
+            password = "";
+            revealed = false;
             unlocked();
-        else if (!checking) {
+        } else if (!checking) {
             locked = 0;
-            wrong = !pam.start();
+            if (!pam.start()) {
+                password = "";
+                revealed = false;
+                wrong = true;
+            } else {
+                wrong = false;
+            }
         }
     }
 
@@ -56,6 +76,8 @@ Scope {
     }
 
     function ask(action: string): void {
+        if (!validPowerActions.includes(action))
+            return;
         failedAction = "";
         asking = action;
         forget.restart();
@@ -64,7 +86,7 @@ Scope {
     function confirm(): void {
         const action = asking;
         asking = "";
-        if (!preview)
+        if (!preview && validPowerActions.includes(action))
             power.exec(["systemctl", action]);
     }
 
@@ -87,6 +109,19 @@ Scope {
         sourceSize: root.pixels
     }
 
+    ColorQuantizer {
+        id: sky
+
+        depth: 0
+        rescaleSize: 32
+        source: early.status === Image.Ready ? early.source : ""
+
+        onColorsChanged: {
+            if (colors.length > 0)
+                root.skyReady = true;
+        }
+    }
+
     PamContext {
         id: pam
 
@@ -100,6 +135,7 @@ Scope {
         }
         onCompleted: result => {
             root.password = "";
+            root.revealed = false;
             if (result === PamResult.Success)
                 root.unlocked();
             else
@@ -144,23 +180,33 @@ Scope {
         command: ["hyprctl", "devices", "-j"]
         stdout: StdioCollector {
             onStreamFinished: {
-                if (text)
-                    root.capsLock = JSON.parse(text).keyboards.some(keyboard => keyboard.capsLock);
+                if (!text)
+                    return;
+                try {
+                    const parsed = JSON.parse(text);
+                    root.capsLock = Array.isArray(parsed?.keyboards) && parsed.keyboards.some(keyboard => Boolean(keyboard?.capsLock));
+                } catch (error) {
+                    console.warn("devices:", error);
+                }
             }
         }
     }
 
     // Written by the bar; there is none if it is not running.
     FileView {
-        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/macdots-notifications.json`
+        readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR")
+
+        path: runtimeDir ? `${runtimeDir}/macdots-notifications.json` : ""
         printErrors: false
-        watchChanges: true
+        watchChanges: runtimeDir !== ""
 
         onFileChanged: reload()
         onLoaded: {
             // It may be caught half written; another change follows.
             try {
-                root.notes = JSON.parse(text());
+                const parsed = JSON.parse(text() || "[]");
+                if (Array.isArray(parsed))
+                    root.notes = parsed.filter(item => item && typeof item === "object");
             } catch (error) {
                 console.warn("notifications:", error);
             }

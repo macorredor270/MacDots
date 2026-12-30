@@ -76,7 +76,10 @@ FocusScope {
             }
 
             Repeater {
-                model: root.entries
+                model: ScriptModel {
+                    objectProp: "id"
+                    values: root.entries
+                }
 
                 Line {
                     id: entry
@@ -111,12 +114,12 @@ FocusScope {
                 Line {
                     required property string modelData
                     readonly property string program: Units.program(modelData)
-                    readonly property var use: root.known[program]
+                    readonly property var use: Object.hasOwn(root.known, program) ? root.known[program] : null
 
                     command: modelData
                     glyph: use?.[0] ?? ""
                     image: use ? "" : Apps.icon(program) || Quickshell.iconPath("application-x-executable", true)
-                    name: use ? I18n.tr(`tasks.startup.is.${modelData.includes("--type image") ? "clipboardImages" : use[1]}`) : program
+                    name: use ? I18n.tr(`tasks.startup.is.${program === "cliphist" && modelData.includes("--type image") ? "clipboardImages" : use[1]}`) : program
 
                     Label {
                         anchors.fill: parent
@@ -179,12 +182,15 @@ FocusScope {
 
                     Image {
                         anchors.fill: parent
+                        asynchronous: true
                         source: row.image
                         sourceSize: Qt.size(32, 32)
+                        visible: row.image !== ""
                     }
 
                     Icon {
                         name: row.glyph
+                        visible: row.glyph !== ""
                     }
                 }
 

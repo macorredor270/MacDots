@@ -17,17 +17,10 @@ pub fn apply(previous: Option<&Settings>, next: &Settings) -> Result<(), String>
         theme::apply_border()?;
         monitors::apply_saved()?;
     }
-    if next.game_mode {
-        return hyprland::eval(GAME_MODE);
-    }
     let change_layout =
         !next.kb_layout.is_empty() && hyprland::keyboard_layout()? != next.kb_layout;
     hyprland::eval(&config(next, change_layout))
 }
-
-const GAME_MODE: &str = "hl.config({ animations = { enabled = false }, \
-    decoration = { rounding = 0, blur = { enabled = false }, shadow = { enabled = false } }, \
-    general = { gaps_in = 0, gaps_out = 0 } })";
 
 fn same(a: &Settings, b: &Settings) -> bool {
     a.game_mode == b.game_mode && a.kb_layout == b.kb_layout && config(a, false) == config(b, false)
@@ -46,19 +39,35 @@ fn config(settings: &Settings, change_layout: bool) -> String {
         mouse_sens,
         natural_scroll,
         kb_layout,
+        game_mode,
         ..
     } = settings;
     // `kb_layout` only has letters, digits and ",_-": see `Settings::sanitize`.
     let keyboard = if change_layout {
         let options = if kb_layout.contains(',') {
-            "kb_options = \"grp:alt_shift_toggle\", "
+            "grp:alt_shift_toggle"
         } else {
             ""
         };
-        format!("kb_layout = \"{kb_layout}\", kb_variant = \"\", {options}")
+        format!("kb_layout = \"{kb_layout}\", kb_variant = \"\", kb_options = \"{options}\", ")
     } else {
         String::new()
     };
+    let border_size = border_size.round() as i64;
+    if *game_mode {
+        return format!(
+            "hl.config({{ animations = {{ enabled = false }}, \
+             decoration = {{ rounding = 0, blur = {{ enabled = false }}, shadow = {{ enabled = false }} }}, \
+             general = {{ gaps_in = 0, gaps_out = 0, border_size = {border_size} }}, \
+             input = {{ {keyboard}sensitivity = {mouse_sens:.2}, \
+             touchpad = {{ natural_scroll = {natural_scroll} }} }} }})"
+        );
+    }
+    let rounding = rounding.round() as i64;
+    let blur_size = blur_size.round() as i64;
+    let blur_passes = blur_passes.round() as i64;
+    let gaps_in = gaps_in.round() as i64;
+    let gaps_out = gaps_out.round() as i64;
     format!(
         "hl.config({{ decoration = {{ rounding = {rounding}, blur = {{ enabled = {blur}, \
          size = {blur_size}, passes = {blur_passes} }} }}, \

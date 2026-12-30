@@ -10,7 +10,6 @@ Pill {
 
     Stat {
         icon: Macd.settings.dnd ? "bell-off" : "bell"
-        iconSize: Metrics.icon
 
         // Something is waiting; how many, inside. A number would move the rest of the bar.
         Rectangle {

@@ -30,9 +30,17 @@ Item {
     implicitWidth: row.implicitWidth + leftPadding + rightPadding
 
     Component.onDestruction: Popovers.unregister(root)
+    onPopoverChanged: {
+        if (popover && screen)
+            Popovers.register(root);
+        else
+            Popovers.unregister(root);
+    }
     onScreenChanged: {
         if (popover && screen)
             Popovers.register(root);
+        else
+            Popovers.unregister(root);
     }
 
     // Flat at rest; subtle rounded ghost highlight only on hover or when open.
@@ -75,9 +83,14 @@ Item {
             else
                 root.clicked(event.button);
         }
-        onExited: tooltipDismissed = false
+        onExited: {
+            tooltipDismissed = false;
+            wheel = 0;
+        }
         onPressed: tooltipDismissed = true
         onWheel: event => {
+            if (event.angleDelta.y === 0)
+                return;
             wheel += event.angleDelta.y;
             if (Math.abs(wheel) >= 120) {
                 root.scrolled(wheel > 0);
@@ -94,9 +107,13 @@ Item {
         x: root.leftPadding
     }
 
-    Tooltip {
-        shown: mouse.containsMouse && !mouse.tooltipDismissed && Popovers.current === ""
-        target: root
-        text: root.tooltip
+    LazyLoader {
+        active: root.tooltip !== "" && mouse.containsMouse && !mouse.tooltipDismissed && Popovers.current === ""
+
+        Tooltip {
+            shown: mouse.containsMouse && !mouse.tooltipDismissed && Popovers.current === ""
+            target: root
+            text: root.tooltip
+        }
     }
 }

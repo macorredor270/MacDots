@@ -17,7 +17,7 @@ Item {
     readonly property var file: message.file
     readonly property bool mine: message.from === Chat.me
     readonly property int indent: Metrics.space4 + 32 + Metrics.space3
-    readonly property int most: Math.min(540, width - indent - 140)
+    readonly property int most: Math.max(0, Math.min(540, width - indent - 140))
     // Under the date, if there is one.
     readonly property int start: (date.visible ? date.y + date.height + Metrics.space2 : 0) + (entry.first ? Metrics.space4 : 3)
 
@@ -142,7 +142,9 @@ Item {
                 Layout.preferredWidth: implicitWidth * ratio
                 Layout.topMargin: Metrics.space1
                 asynchronous: true
+                cache: false
                 source: Units.address(root.file?.thumbnail ?? "")
+                sourceSize: Qt.size(640, 400)
                 visible: status === Image.Ready
 
                 TapHandler {
@@ -152,7 +154,7 @@ Item {
 
             RowLayout {
                 spacing: Metrics.space2
-                visible: root.file !== null
+                visible: Boolean(root.file)
 
                 Icon {
                     name: root.file?.image ? "image" : "file"

@@ -34,7 +34,11 @@ Page {
             other: device.current ? Audio.nameOf(device.current) : "—"
             value: device.current?.id
 
-            onPicked: value => device.chosen(device.nodes.find(node => node.id === value))
+            onPicked: value => {
+                const found = device.nodes.find(node => node.id === value);
+                if (found)
+                    device.chosen(found);
+            }
         }
     }
 
@@ -111,12 +115,18 @@ Page {
             VolumeRow {
                 required property PwNode modelData
 
-                muted: modelData.audio.muted
-                percent: Units.volumeToPercent(modelData.audio.volume)
-                title: modelData.properties["application.name"] || Audio.nameOf(modelData)
+                muted: modelData?.audio?.muted ?? false
+                percent: Units.volumeToPercent(modelData?.audio?.volume ?? 0)
+                title: modelData?.properties["application.name"] || Audio.nameOf(modelData)
 
-                onMoved: percent => modelData.audio.volume = Units.percentToVolume(percent)
-                onToggled: modelData.audio.muted = !modelData.audio.muted
+                onMoved: percent => {
+                    if (modelData?.audio)
+                        modelData.audio.volume = Units.percentToVolume(percent);
+                }
+                onToggled: {
+                    if (modelData?.audio)
+                        modelData.audio.muted = !modelData.audio.muted;
+                }
             }
         }
     }

@@ -1,4 +1,3 @@
-import QtQuick
 import qs.services
 import qs.theme
 
@@ -6,7 +5,10 @@ Pill {
     id: root
 
     readonly property var metrics: Macd.metrics
-    readonly property int memoryPercent: metrics ? metrics.memory_used / metrics.memory_total * 100 : 0
+    readonly property int memoryPercent: metrics && metrics.memory_total > 0 ? Math.round(metrics.memory_used / metrics.memory_total * 100) : 0
+    readonly property bool showingCpu: metrics !== null && (Macd.settings.showCpu ?? false)
+    readonly property bool showingTemp: (metrics?.temperature ?? null) !== null && (Macd.settings.showTemp ?? false)
+    readonly property bool showingMem: metrics !== null && (Macd.settings.showMem ?? false)
 
     leftPadding: Metrics.space2
     popover: "system"
@@ -14,7 +16,7 @@ Pill {
     spacing: Metrics.space2 + 2
     tooltip: I18n.tr("system.title")
     // Off by default: the menu opens the same popover.
-    visible: Battery.present || metrics !== null && [Macd.settings.showCpu, Macd.settings.showTemp, Macd.settings.showMem].some(Boolean)
+    visible: Battery.present || showingCpu || showingTemp || showingMem
 
     Stat {
         color: Colors.level(root.metrics?.cpu_percent ?? 0, 80, 95)
@@ -22,7 +24,7 @@ Pill {
         iconOpacity: 0.55
         iconSize: 15
         text: `${root.metrics?.cpu_percent ?? 0}%`
-        visible: root.metrics !== null && (Macd.settings.showCpu ?? false)
+        visible: root.showingCpu
     }
 
     Stat {
@@ -31,7 +33,7 @@ Pill {
         iconOpacity: 0.55
         iconSize: 15
         text: `${root.metrics?.temperature ?? 0}°`
-        visible: (root.metrics?.temperature ?? null) !== null && (Macd.settings.showTemp ?? false)
+        visible: root.showingTemp
     }
 
     Stat {
@@ -40,7 +42,7 @@ Pill {
         iconOpacity: 0.55
         iconSize: 15
         text: `${root.memoryPercent}%`
-        visible: root.metrics !== null && (Macd.settings.showMem ?? false)
+        visible: root.showingMem
     }
 
     Stat {

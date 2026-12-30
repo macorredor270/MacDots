@@ -49,30 +49,7 @@ QtObject {
             }
         })
 
-    readonly property bool active: (config?.enabled ?? true) && !reduced && !(config?.reduced ?? false)
-
-    function ms(group: string, key: string, fallback: int): int {
-        if (!active)
-            return 0;
-        const value = config?.[group]?.[key];
-        return typeof value === "number" && value >= 0 ? Math.round(value) : fallback;
-    }
-
-    function rawMs(group: string, key: string, fallback: int): int {
-        const value = config?.[group]?.[key];
-        return typeof value === "number" && value >= 0 ? Math.round(value) : fallback;
-    }
-
-    function px(key: string, fallback: int): int {
-        if (!active)
-            return 0;
-        const value = config?.offsetsPx?.[key];
-        return typeof value === "number" ? Math.round(value) : fallback;
-    }
-
-    function curve(key: string, fallback: int): int {
-        const name = config?.easing?.[key] ?? "";
-        const map = {
+    readonly property var easingMap: ({
             Linear: Easing.Linear,
             OutQuad: Easing.OutQuad,
             OutCubic: Easing.OutCubic,
@@ -83,12 +60,36 @@ QtObject {
             InOutQuad: Easing.InOutQuad,
             InOutCubic: Easing.InOutCubic,
             InOutQuint: Easing.InOutQuint
-        };
-        return map[name] ?? fallback;
+        })
+
+    readonly property bool active: (config?.enabled ?? true) && !reduced && !(config?.reduced ?? false)
+
+    function ms(group: string, key: string, fallback: int): int {
+        if (!active)
+            return 0;
+        const value = config?.[group]?.[key];
+        return typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.round(value) : fallback;
+    }
+
+    function rawMs(group: string, key: string, fallback: int): int {
+        const value = config?.[group]?.[key];
+        return typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.round(value) : fallback;
+    }
+
+    function px(key: string, fallback: int): int {
+        if (!active)
+            return 0;
+        const value = config?.offsetsPx?.[key];
+        return typeof value === "number" && Number.isFinite(value) ? Math.round(value) : fallback;
+    }
+
+    function curve(key: string, fallback: int): int {
+        const name = config?.easing?.[key] ?? "";
+        return easingMap[name] ?? fallback;
     }
 
     function apply(parsed: var): void {
-        if (!parsed || typeof parsed !== "object")
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
             return;
         config = parsed;
     }
@@ -100,7 +101,6 @@ QtObject {
 
     // Shared open/close sync delays.
     readonly property int sharedOpenDelay: ms("shared", "openDelayMs", 0)
-    readonly property int sharedCloseDelay: ms("shared", "closeDelayMs", 0)
 
     // Per-surface durations.
     readonly property int windowOpen: ms("durationsMs", "windowOpen", 340)

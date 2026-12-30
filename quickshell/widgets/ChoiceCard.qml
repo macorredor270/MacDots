@@ -13,7 +13,10 @@ Rectangle {
     Accessible.checked: selected
     Accessible.name: label
     Accessible.role: Accessible.RadioButton
-    Accessible.onPressAction: picked()
+    Accessible.onPressAction: {
+        if (enabled)
+            picked();
+    }
     activeFocusOnTab: true
     border.color: selected ? Colors.text : activeFocus ? Colors.accent : Colors.line
     border.width: selected || activeFocus ? 2 : 1

@@ -23,7 +23,7 @@ ColumnLayout {
 
             required property int index
             required property var modelData
-            readonly property int room: root.most - modelData.quote * 11 - modelData.indent * 20
+            readonly property int room: Math.max(0, root.most - modelData.quote * 11 - modelData.indent * 20)
 
             Layout.fillWidth: true
             spacing: Metrics.space2
@@ -158,11 +158,11 @@ ColumnLayout {
                         id: grid
 
                         columnSpacing: 0
-                        columns: row.modelData.rows[0].length
+                        columns: Math.max(1, row.modelData.rows?.[0]?.length ?? 1)
                         rowSpacing: 0
 
                         Repeater {
-                            model: [].concat(...row.modelData.rows)
+                            model: [].concat(...(row.modelData.rows ?? []))
 
                             Rectangle {
                                 id: cell
@@ -174,8 +174,8 @@ ColumnLayout {
                                 Layout.fillWidth: true
                                 border.color: Colors.line
                                 color: index < grid.columns ? Colors.control : "transparent"
-                                implicitHeight: value.height + Metrics.space1 * 2
-                                implicitWidth: value.width + Metrics.space2 * 2
+                                implicitHeight: value.implicitHeight + Metrics.space1 * 2
+                                implicitWidth: Math.min(Math.ceil(value.implicitWidth), 260) + Metrics.space2 * 2
 
                                 RichLine {
                                     id: value
@@ -183,7 +183,7 @@ ColumnLayout {
                                     anchors.centerIn: parent
                                     font.weight: cell.index < grid.columns ? Font.DemiBold : Font.Normal
                                     html: cell.modelData
-                                    width: Math.min(Math.ceil(implicitWidth), 260)
+                                    width: Math.max(0, parent.width - Metrics.space2 * 2)
                                 }
                             }
                         }

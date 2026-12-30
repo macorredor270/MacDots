@@ -11,13 +11,25 @@ ColumnLayout {
     readonly property bool on: Chat.info.protected
     readonly property bool valid: password.text.length >= 8 && password.text === again.text && (!on || current.text !== "")
 
-    function submit(next: string): void {
-        Chat.protect(current.text, next);
-        for (const field of [current, password, again])
+    function clearFields(): void {
+        for (const field of [current, password, again]) {
             field.text = "";
+            field.revealed = false;
+        }
+    }
+
+    function submit(next: string): void {
+        const currentValue = current.text;
+        clearFields();
+        Chat.protect(currentValue, next);
     }
 
     spacing: Metrics.space2
+
+    onVisibleChanged: {
+        if (!visible)
+            clearFields();
+    }
 
     Label {
         Layout.fillWidth: true
@@ -58,10 +70,12 @@ ColumnLayout {
     }
 
     Label {
+        readonly property bool mismatch: again.text !== "" && again.text !== password.text
+
         Layout.fillWidth: true
-        color: Chat.failed ? Colors.critical : Colors.textMuted
+        color: mismatch || Chat.failed ? Colors.critical : Colors.textMuted
         font.pixelSize: Typography.small
-        text: again.text && again.text !== password.text ? I18n.tr("chat.password.different") : Chat.notice
+        text: mismatch ? I18n.tr("chat.password.different") : Chat.notice
         visible: text !== ""
         wrapMode: Text.Wrap
     }

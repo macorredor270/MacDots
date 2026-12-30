@@ -11,9 +11,13 @@ SettingRow {
     property alias to: slider.to
     property alias step: slider.step
     property var format: value => `${value} px`
+    property real lastSent: NaN
+    readonly property real currentSetting: Macd.settings[root.key] ?? 0
 
     about: I18n.has(`settings.${key}.about`) ? I18n.tr(`settings.${key}.about`) : ""
     title: I18n.tr(`settings.${key}`)
+
+    onCurrentSettingChanged: lastSent = NaN
 
     Slider {
         id: slider
@@ -21,11 +25,17 @@ SettingRow {
         Layout.preferredWidth: 200
         label: root.title
         step: 1
-        value: Macd.settings[root.key] ?? 0
+        value: root.currentSetting
         wheel: false
 
-        // Without the decimals that binary fractions leave.
-        onMoved: value => Macd.set(root.key, Number((Math.round(value / step) * step).toFixed(2)))
+        // Without the decimals that binary fractions leave; deduplicated to avoid flooding `macd` on drag.
+        onMoved: value => {
+            const snapped = Number((Math.round(value / step) * step).toFixed(2));
+            if (snapped === root.lastSent)
+                return;
+            root.lastSent = snapped;
+            Macd.set(root.key, snapped);
+        }
     }
 
     Label {

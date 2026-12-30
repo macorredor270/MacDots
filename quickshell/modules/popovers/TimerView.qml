@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs.services
 import qs.theme
 import qs.widgets
@@ -127,36 +128,19 @@ ColumnLayout {
                 spacing: Metrics.space2
 
                 Repeater {
-                    model: [
-                        {
-                            key: "h",
-                            value: root.customHours,
-                            max: 23,
-                            suffix: "h"
-                        },
-                        {
-                            key: "m",
-                            value: root.customMinutes,
-                            max: 59,
-                            suffix: "m"
-                        },
-                        {
-                            key: "s",
-                            value: root.customSeconds,
-                            max: 59,
-                            suffix: "s"
-                        }
-                    ]
+                    model: ["h", "m", "s"]
 
                     Item {
                         id: spinner
 
-                        required property var modelData
+                        required property string modelData
+                        readonly property int value: modelData === "h" ? root.customHours : modelData === "m" ? root.customMinutes : root.customSeconds
+                        property int wheelAccum: 0
 
                         function bump(delta: int): void {
-                            if (modelData.key === "h")
+                            if (modelData === "h")
                                 root.customHours = root.stepValue(root.customHours, delta, 23);
-                            else if (modelData.key === "m")
+                            else if (modelData === "m")
                                 root.customMinutes = root.stepValue(root.customMinutes, delta, 59);
                             else
                                 root.customSeconds = root.stepValue(root.customSeconds, delta, 59);
@@ -188,7 +172,7 @@ ColumnLayout {
                                     font.pixelSize: 18
                                     font.weight: Font.DemiBold
                                     horizontalAlignment: Text.AlignHCenter
-                                    text: ClockTools.pad2(spinner.modelData.value)
+                                    text: ClockTools.pad2(spinner.value)
                                     width: 28
                                 }
 
@@ -207,12 +191,20 @@ ColumnLayout {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 color: Colors.textMuted
                                 font.pixelSize: Typography.small
-                                text: spinner.modelData.suffix
+                                text: spinner.modelData
                             }
                         }
 
                         WheelHandler {
-                            onWheel: event => spinner.bump(event.angleDelta.y > 0 ? 1 : -1)
+                            onWheel: event => {
+                                if (event.angleDelta.y === 0)
+                                    return;
+                                spinner.wheelAccum += event.angleDelta.y;
+                                if (Math.abs(spinner.wheelAccum) >= 120) {
+                                    spinner.bump(spinner.wheelAccum > 0 ? 1 : -1);
+                                    spinner.wheelAccum = 0;
+                                }
+                            }
                         }
                     }
                 }
@@ -243,96 +235,112 @@ ColumnLayout {
     }
 
     // Active timers list.
-    ColumnLayout {
+    Flickable {
         Layout.fillWidth: true
-        spacing: Metrics.space2
+        Layout.preferredHeight: Math.min(timersCol.implicitHeight, 260)
+        boundsBehavior: Flickable.StopAtBounds
+        clip: true
+        contentHeight: timersCol.implicitHeight
         visible: ClockTools.timers.length > 0
 
-        Repeater {
-            model: ClockTools.timers
+        ColumnLayout {
+            id: timersCol
 
-            Rectangle {
-                id: card
+            spacing: Metrics.space2
+            width: parent.width
 
-                required property var modelData
-                readonly property real progress: modelData.totalMs > 0 ? Math.max(0, Math.min(1, modelData.remainingMs / modelData.totalMs)) : 0
+            Repeater {
+                model: ScriptModel {
+                    objectProp: "id"
+                    values: ClockTools.timers
+                }
 
-                Layout.fillWidth: true
-                border.color: modelData.finished ? Colors.accent : Colors.line
-                border.width: 1
-                color: Colors.window
-                implicitHeight: timerCol.implicitHeight + Metrics.space2 * 2
-                radius: Metrics.radiusControl
+                Rectangle {
+                    id: card
 
-                ColumnLayout {
-                    id: timerCol
+                    required property var modelData
+                    readonly property real remaining: ClockTools.remainingOf(modelData)
+                    readonly property real progress: modelData.totalMs > 0 ? Math.max(0, Math.min(1, remaining / modelData.totalMs)) : 0
 
-                    anchors.fill: parent
-                    anchors.margins: Metrics.space2
-                    spacing: Metrics.space2
+                    Layout.fillWidth: true
+                    border.color: modelData.finished ? Colors.accent : Colors.line
+                    border.width: 1
+                    color: Colors.window
+                    implicitHeight: timerCol.implicitHeight + Metrics.space2 * 2
+                    radius: Metrics.radiusControl
 
-                    RowLayout {
-                        Layout.fillWidth: true
+                    ColumnLayout {
+                        id: timerCol
+
+                        anchors.fill: parent
+                        anchors.margins: Metrics.space2
                         spacing: Metrics.space2
 
-                        Column {
+                        RowLayout {
                             Layout.fillWidth: true
-                            spacing: 2
+                            spacing: Metrics.space2
 
-                            Label {
-                                color: card.modelData.finished ? Colors.accent : Colors.text
-                                font.pixelSize: 20
-                                font.weight: Font.DemiBold
-                                text: ClockTools.formatDuration(card.modelData.remainingMs, false)
+                            Column {
+                                Layout.fillWidth: true
+                                spacing: 2
+
+                                Label {
+                                    color: card.modelData.finished ? Colors.accent : Colors.text
+                                    font.pixelSize: 20
+                                    font.weight: Font.DemiBold
+                                    text: ClockTools.formatDuration(card.remaining, false)
+                                    width: parent.width
+                                }
+
+                                Label {
+                                    color: Colors.textMuted
+                                    font.pixelSize: Typography.small
+                                    text: card.modelData.label || ClockTools.formatDuration(card.modelData.totalMs, false)
+                                    width: parent.width
+                                }
                             }
 
-                            Label {
-                                color: Colors.textMuted
-                                font.pixelSize: Typography.small
-                                text: card.modelData.label || ClockTools.formatDuration(card.modelData.totalMs, false)
+                            TextButton {
+                                text: "+1m"
+
+                                onClicked: ClockTools.addMinute(card.modelData.id)
+                            }
+
+                            IconButton {
+                                filled: card.modelData.running
+                                icon: card.modelData.running ? "pause-dark" : "timer"
+                                label: I18n.tr(card.modelData.running ? "clock.pause" : "clock.resume")
+
+                                onClicked: ClockTools.toggleTimer(card.modelData.id)
+                            }
+
+                            IconButton {
+                                icon: "refresh"
+                                label: I18n.tr("clock.reset")
+
+                                onClicked: ClockTools.resetTimer(card.modelData.id)
+                            }
+
+                            IconButton {
+                                icon: "close"
+                                label: I18n.tr("clock.delete")
+
+                                onClicked: ClockTools.removeTimer(card.modelData.id)
                             }
                         }
-
-                        TextButton {
-                            text: "+1m"
-
-                            onClicked: ClockTools.addMinute(card.modelData.id)
-                        }
-
-                        IconButton {
-                            filled: card.modelData.running
-                            icon: card.modelData.running ? "pause-dark" : "timer"
-                            label: I18n.tr(card.modelData.running ? "clock.pause" : "clock.resume")
-
-                            onClicked: ClockTools.toggleTimer(card.modelData.id)
-                        }
-
-                        IconButton {
-                            icon: "refresh"
-                            label: I18n.tr("clock.reset")
-
-                            onClicked: ClockTools.resetTimer(card.modelData.id)
-                        }
-
-                        IconButton {
-                            icon: "close"
-                            label: I18n.tr("clock.delete")
-
-                            onClicked: ClockTools.removeTimer(card.modelData.id)
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        color: Colors.control
-                        implicitHeight: 3
-                        radius: 1.5
 
                         Rectangle {
-                            color: card.modelData.finished ? Colors.warning : Colors.accent
-                            height: parent.height
-                            radius: parent.radius
-                            width: Math.round(parent.width * card.progress)
+                            Layout.fillWidth: true
+                            color: Colors.control
+                            implicitHeight: 3
+                            radius: 1.5
+
+                            Rectangle {
+                                color: card.modelData.finished ? Colors.warning : Colors.accent
+                                height: parent.height
+                                radius: parent.radius
+                                width: Math.round(parent.width * card.progress)
+                            }
                         }
                     }
                 }

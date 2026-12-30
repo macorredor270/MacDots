@@ -1,7 +1,7 @@
 pub mod cpu;
 mod disk;
 pub mod memory;
-pub mod network;
+mod network;
 pub mod temperature;
 
 use std::{io, path::PathBuf, time::Instant};
@@ -10,7 +10,8 @@ use macdots_proto::message::Event;
 
 fn totals() -> io::Result<[u64; 4]> {
     let (read, written) = disk::traffic()?;
-    Ok([read, written, network::received()?, network::sent()?])
+    let (received, sent) = network::traffic()?;
+    Ok([read, written, received, sent])
 }
 
 /// Turns the kernel counters into usage between one sample and the next.

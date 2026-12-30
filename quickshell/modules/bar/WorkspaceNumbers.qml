@@ -12,8 +12,15 @@ Item {
     required property ShellScreen screen
     readonly property string popover: "workspaces"
     readonly property int activeId: Workspaces.activeOn(screen)
-    readonly property var shownIds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(id => id <= 5 || id === activeId || Workspaces.usedIds.includes(id))
-    readonly property int activeIndex: Math.max(0, shownIds.indexOf(activeId))
+    readonly property var shownIds: {
+        const list = [1, 2, 3, 4, 5];
+        for (let id = 6; id <= 10; id++) {
+            if (id === activeId || Workspaces.usedIds.includes(id))
+                list.push(id);
+        }
+        return list;
+    }
+    readonly property int activeIndex: shownIds.indexOf(activeId)
     readonly property int cellWidth: 24
 
     implicitHeight: Metrics.barHeight
@@ -26,8 +33,9 @@ Item {
         // The same as the background of a `Pill`.
         across: Metrics.barHeight - 7
         extent: root.cellWidth - 2
-        place: root.activeIndex * root.cellWidth + 1
+        place: Math.max(0, root.activeIndex) * root.cellWidth + 1
         shift: 3
+        visible: root.activeIndex >= 0
     }
 
     Row {
@@ -36,26 +44,28 @@ Item {
         height: parent.height
 
         Repeater {
-            model: root.shownIds
+            model: 10
 
             Pill {
                 id: button
 
-                required property int modelData
-                readonly property bool current: modelData === root.activeId
-                readonly property bool occupied: Workspaces.windows(modelData).length > 0
+                required property int index
+                readonly property int wsId: index + 1
+                readonly property bool current: wsId === root.activeId
+                readonly property bool occupied: Workspaces.windows(wsId).length > 0
 
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 hoverBackdrop: !button.current
                 leftPadding: 4
                 rightPadding: 4
-                tooltip: Workspaces.describe(modelData)
+                tooltip: button.hovered ? Workspaces.describe(wsId) : ""
+                visible: wsId <= 5 || current || Workspaces.usedIds.includes(wsId)
 
                 onClicked: pressed => {
                     if (pressed === Qt.RightButton)
                         Popovers.toggle(root);
                     else
-                        Workspaces.show(modelData);
+                        Workspaces.show(wsId);
                 }
                 onScrolled: up => Workspaces.step(up ? -1 : 1)
 
@@ -66,7 +76,7 @@ Item {
                     font.weight: button.current ? Font.DemiBold : Font.Normal
                     horizontalAlignment: Text.AlignHCenter
                     opacity: button.current ? 1 : button.hovered ? 0.85 : button.occupied ? 0.65 : 0.35
-                    text: button.modelData
+                    text: button.wsId
                     width: Metrics.icon
 
                     Behavior on opacity {

@@ -22,7 +22,7 @@ LazyLoader {
         title: I18n.tr("lock.face")
 
         onVisibleChanged: {
-            if (!visible)
+            if (!visible && Windows.current === "photo")
                 Windows.back();
         }
 

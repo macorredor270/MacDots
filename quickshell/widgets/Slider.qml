@@ -80,6 +80,8 @@ Item {
         property int turned: 0
 
         function follow(x: real): void {
+            if (width <= 0)
+                return;
             root.dragged = root.from + Math.max(0, Math.min(1, x / width)) * (root.to - root.from);
             root.moved(root.dragged);
         }
@@ -99,6 +101,8 @@ Item {
                 event.accepted = false;
                 return;
             }
+            if (event.angleDelta.y === 0)
+                return;
             turned += event.angleDelta.y;
             if (Math.abs(turned) >= 120) {
                 root.turn(turned > 0 ? root.step : -root.step);

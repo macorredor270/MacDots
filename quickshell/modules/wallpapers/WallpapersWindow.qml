@@ -32,6 +32,8 @@ AppWindow {
     // Among those in view, so the folder and the search count.
     function chooseAny(): void {
         const others = shown.filter(path => path !== current);
+        if (others.length === 0)
+            return;
         choose(others[Math.floor(Math.random() * others.length)]);
     }
 
@@ -65,7 +67,7 @@ AppWindow {
     trailing: [
         Select {
             label: I18n.tr("wallpapers.folder")
-            options: ["", ...Macd.wallpaperFolders.map(folder => `${folder}/`)].map(value => ({
+            options: ["", ...Macd.wallpaperFolders.map(folder => `${folder.replace(/\/+$/, "")}/`)].map(value => ({
                         value,
                         text: value ? root.nameOf(value.slice(0, -1)) : I18n.tr("wallpapers.all")
                     }))
@@ -193,7 +195,11 @@ AppWindow {
 
         command: ["zenity", "--file-selection", "--directory", `--title=${I18n.tr("wallpapers.title")}`]
         stdout: SplitParser {
-            onRead: path => root.setFolders([...Macd.wallpaperFolders.filter(folder => folder !== path), path])
+            onRead: path => {
+                const trimmed = path.trim();
+                if (trimmed)
+                    root.setFolders([...Macd.wallpaperFolders.filter(folder => folder !== trimmed), trimmed]);
+            }
         }
     }
 
@@ -214,8 +220,20 @@ AppWindow {
         clip: true
         focus: true
         leftMargin: gap
-        model: root.shown
         topMargin: gap
+
+        model: ScriptModel {
+            values: root.shown
+
+            onValuesChanged: {
+                if (root.shown.length === 0) {
+                    grid.currentIndex = -1;
+                    return;
+                }
+                grid.currentIndex = Math.max(0, root.shown.indexOf(root.current));
+                grid.positionViewAtIndex(grid.currentIndex, GridView.Contain);
+            }
+        }
 
         // Scroll without a flick: while one is running, a click only stops it and chooses nothing.
         WheelHandler {
@@ -223,17 +241,18 @@ AppWindow {
 
             onWheel: event => {
                 const top = grid.originY - grid.topMargin;
-                const end = grid.originY + grid.contentHeight - grid.height;
+                const end = Math.max(top, grid.originY + grid.contentHeight - grid.height);
                 grid.contentY = Math.max(top, Math.min(end, grid.contentY - event.angleDelta.y));
             }
         }
 
-        Keys.onReturnPressed: root.choose(root.shown[currentIndex])
-        Keys.onSpacePressed: root.choose(root.shown[currentIndex])
-        // Opens where the current one is.
-        onModelChanged: {
-            currentIndex = Math.max(0, root.shown.indexOf(root.current));
-            positionViewAtIndex(currentIndex, GridView.Contain);
+        Keys.onReturnPressed: {
+            if (currentIndex >= 0 && currentIndex < root.shown.length)
+                root.choose(root.shown[currentIndex]);
+        }
+        Keys.onSpacePressed: {
+            if (currentIndex >= 0 && currentIndex < root.shown.length)
+                root.choose(root.shown[currentIndex]);
         }
 
         delegate: Item {
@@ -248,7 +267,7 @@ AppWindow {
             WallpaperTile {
                 current: cell.modelData === root.current
                 height: parent.height - grid.gap
-                name: root.nameOf(cell.modelData).replace(/\.\w+$/, "")
+                name: root.nameOf(cell.modelData).replace(/\.[^.]+$/, "")
                 path: cell.modelData
                 selected: grid.activeFocus && cell.GridView.isCurrentItem
                 width: parent.width - grid.gap + (cell.index % grid.columns === grid.columns - 1 ? grid.rest : 0)

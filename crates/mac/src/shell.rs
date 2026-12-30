@@ -4,10 +4,10 @@ use std::{
     env, fs,
     fs::{File, OpenOptions, TryLockError},
     os::unix::process::CommandExt,
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use macdots_proto::{autostart, paths};
@@ -120,29 +120,36 @@ fn open_in_bar(window: &str) -> Result<(), String> {
 }
 
 fn quickshell(entry: &str) -> Result<Command, String> {
+    quickshell_with(entry, true, draws_by_software())
+}
+
+fn quickshell_with(entry: &str, no_duplicate: bool, software: bool) -> Result<Command, String> {
     let path = log_file()?;
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
     }
-    let full = fs::metadata(&path).is_ok_and(|file| file.len() > MAX_LOG);
+    if fs::metadata(&path).is_ok_and(|file| file.len() > MAX_LOG) {
+        // Rename instead of truncating in place while another process may still hold the fd.
+        let _ = fs::rename(&path, path.with_extension("log.old"));
+    }
     let log = OpenOptions::new()
         .create(true)
-        .append(!full)
-        .write(true)
-        .truncate(full)
+        .append(true)
         .open(&path)
         .map_err(|error| format!("{}: {error}", path.display()))?;
     let errors = log.try_clone().map_err(|error| error.to_string())?;
     let mut command = Command::new("quickshell");
-    command
+    if no_duplicate {
         // A crashed one starts again on its own: never a second bar on top.
-        .arg("--no-duplicate")
+        command.arg("--no-duplicate");
+    }
+    command
         .arg("-p")
         .arg(project()?.join(entry))
         .stdin(Stdio::null())
         .stdout(log)
         .stderr(errors);
-    if draws_by_software() {
+    if software {
         command.env("QT_QUICK_BACKEND", "software");
     }
     Ok(command)
@@ -150,7 +157,9 @@ fn quickshell(entry: &str) -> Result<Command, String> {
 
 /// About 50 MB less and no video memory. `MACDOTS_GPU=1` forces the graphics card.
 fn draws_by_software() -> bool {
-    if env::var_os("MACDOTS_GPU").is_some() || env::var_os("QT_QUICK_BACKEND").is_some() {
+    if env::var_os("MACDOTS_GPU").is_some_and(|v| !v.is_empty() && v != "0")
+        || env::var_os("QT_QUICK_BACKEND").is_some_and(|v| !v.is_empty())
+    {
         return false;
     }
     util::output_trim("hyprctl", &["monitors", "-j"])
@@ -201,13 +210,12 @@ fn start() -> Result<(), String> {
     }
 }
 
-fn stop() -> Result<(), String> {
-    let project = project()?.join("quickshell");
+fn kill_entry(path: &Path) -> Result<(), String> {
     // Each call ends one instance; the limit is for one that keeps coming back.
     for _ in 0..5 {
         let status = Command::new("quickshell")
             .args(["kill", "-p"])
-            .arg(&project)
+            .arg(path)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status()
@@ -219,16 +227,50 @@ fn stop() -> Result<(), String> {
     Ok(())
 }
 
+fn stop() -> Result<(), String> {
+    let root = project()?;
+    kill_entry(&root.join("quickshell"))?;
+    let cube = root.join("quickshell/apps/Cube.qml");
+    if cube.is_file() {
+        let _ = kill_entry(&cube);
+    }
+    Ok(())
+}
+
 fn restart() -> Result<(), String> {
     stop()?;
-    // It has to let go of the notifications name and of the askpass socket.
-    thread::sleep(Duration::from_millis(400));
+    // Wait briefly for the previous instance to release the notifications bus name and askpass socket.
+    let shell_dir = project()?.join("quickshell");
+    let deadline = Instant::now() + Duration::from_millis(1200);
+    thread::sleep(Duration::from_millis(150));
+    while Instant::now() < deadline {
+        let alive = Command::new("quickshell")
+            .args(["ipc", "-p"])
+            .arg(&shell_dir)
+            .arg("show")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success());
+        if !alive {
+            break;
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
     let mut command = quickshell("quickshell")?;
     command.process_group(0);
     command
         .spawn()
         .map(drop)
-        .map_err(|error| format!("quickshell: {error}"))
+        .map_err(|error| format!("quickshell: {error}"))?;
+    if project()?.join("quickshell/apps/Cube.qml").is_file() {
+        // Cube uses its own GPU-accelerated process (see autostart.lua).
+        if let Ok(mut cube) = quickshell_with("quickshell/apps/Cube.qml", true, false) {
+            cube.process_group(0);
+            let _ = cube.spawn();
+        }
+    }
+    Ok(())
 }
 
 /// Its own process: the lock survives the bar. If it fails, hyprlock takes its place.
@@ -241,7 +283,12 @@ fn lock() -> Result<(), String> {
         Err(TryLockError::WouldBlock) => return Ok(()),
         Err(TryLockError::Error(error)) => return Err(format!("macdots-lock: {error}")),
     }
-    let unlocked = quickshell("quickshell/lock.qml")
+    // Holding `macdots-lock` guarantees any running `lock.qml` is a preview window, not an active
+    // session lock; close it and launch without `--no-duplicate` so a preview cannot bypass locking.
+    if let Ok(lock_entry) = project().map(|root| root.join("quickshell/lock.qml")) {
+        let _ = kill_entry(&lock_entry);
+    }
+    let unlocked = quickshell_with("quickshell/lock.qml", false, draws_by_software())
         .and_then(|mut command| {
             let status = command.env("MACDOTS_LOCK", "1").status();
             status.map_err(|error| error.to_string())

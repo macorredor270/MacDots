@@ -1,4 +1,3 @@
-import QtQuick
 import qs.services
 
 Sheet {
@@ -33,13 +32,17 @@ Sheet {
     groups: {
         const plain = text => text.toLowerCase().replace(/[\s+]+/g, " ").trim();
         const wanted = plain(filter);
-        return all.map(group => ({
-                    title: I18n.tr(group.title),
-                    rows: group.rows.map(([keys, text]) => ({
-                                keys: keys.replace(/\{(\w+)\}/, (_, name) => I18n.tr(`shortcuts.${name}`)),
-                                text: I18n.tr(text)
-                            })).filter(row => plain(`${row.keys} ${row.text} ${I18n.tr(group.title)}`).includes(wanted))
-                })).filter(group => group.rows.length > 0);
+        return all.map(group => {
+            const title = I18n.tr(group.title);
+            const titlePlain = plain(title);
+            return {
+                title,
+                rows: group.rows.map(([keys, text]) => ({
+                            keys: keys.replace(/\{(\w+)\}/, (_, name) => I18n.tr(`shortcuts.${name}`)),
+                            text: I18n.tr(text)
+                        })).filter(row => wanted === "" || plain(`${row.keys} ${row.text} ${titlePlain}`).includes(wanted))
+            };
+        }).filter(group => group.rows.length > 0);
     }
 
     onFilterChanged: contentY = 0

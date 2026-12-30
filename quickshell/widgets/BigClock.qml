@@ -14,6 +14,7 @@ Column {
     SystemClock {
         id: clock
 
+        enabled: root.visible
         precision: SystemClock.Minutes
     }
 

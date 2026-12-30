@@ -26,9 +26,10 @@ PanelWindow {
     Loader {
         id: view
 
-        // Built once: opening it only has to move it.
-        active: true
+        // Built on first open and kept ready thereafter so startup pays zero cost.
+        active: Home.initialized
         anchors.fill: parent
+        enabled: Home.opened
         focus: true
         opacity: Home.opened ? 1 : 0
         scale: Home.opened ? 1 : 0.96

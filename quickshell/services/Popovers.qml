@@ -10,25 +10,57 @@ Singleton {
     property ShellScreen screen: null
     property real center: 0
     // The pointer is on the bar, from where they open.
-    property bool overBar
+    property var hoveredScreens: ({})
+    readonly property bool overBar: Object.keys(hoveredScreens).length > 0
 
     // The application whose menu is open.
     property var trayItem: null
 
     property var anchors: ({})
 
+    function setBarHover(screenName: string, hovered: bool): void {
+        if (!screenName)
+            return;
+        if (hovered && hoveredScreens[screenName])
+            return;
+        if (!hovered && !hoveredScreens[screenName])
+            return;
+        const next = Object.assign({}, hoveredScreens);
+        if (hovered)
+            next[screenName] = true;
+        else
+            delete next[screenName];
+        hoveredScreens = next;
+    }
+
     function register(anchor: Item): void {
-        anchors[`${anchor.screen.name}/${anchor.popover}`] = anchor;
+        if (!anchor?.screen || !anchor.popover)
+            return;
+        const next = Object.assign({}, anchors);
+        for (const key of Object.keys(next)) {
+            if (next[key] === anchor)
+                delete next[key];
+        }
+        next[`${anchor.screen.name}/${anchor.popover}`] = anchor;
+        anchors = next;
     }
 
     function unregister(anchor: Item): void {
-        for (const key of Object.keys(anchors)) {
-            if (anchors[key] === anchor)
-                delete anchors[key];
+        let changed = false;
+        const next = Object.assign({}, anchors);
+        for (const key of Object.keys(next)) {
+            if (next[key] === anchor) {
+                delete next[key];
+                changed = true;
+            }
         }
+        if (changed)
+            anchors = next;
     }
 
     function open(anchor: Item): void {
+        if (!anchor?.screen)
+            return;
         screen = anchor.screen;
         center = anchor.visible && anchor.width > 0 ? anchor.mapToItem(null, anchor.width / 2, 0).x : screen.width / 2;
         current = anchor.popover;
@@ -57,8 +89,24 @@ Singleton {
         current = "barMenu";
     }
 
+    // Action deferred until the popover finishes closing (e.g. region screenshots).
+    property var afterClose: null
+
     function close(): void {
         current = "";
+    }
+
+    function runAfterClose(fn: var): void {
+        afterClose = fn;
+        close();
+    }
+
+    function flushAfterClose(): void {
+        if (!afterClose)
+            return;
+        const fn = afterClose;
+        afterClose = null;
+        fn();
     }
 
     function isOpen(anchor: Item): bool {
@@ -73,6 +121,8 @@ Singleton {
     }
 
     function toggleOn(name: string, target: ShellScreen): void {
+        if (!target)
+            return;
         const anchor = anchors[`${target.name}/${name}`];
         if (anchor)
             toggle(anchor);

@@ -11,7 +11,6 @@ PanelWindow {
 
     required property string message
     property string error
-    property string prompt
     property bool secret: true
     // The last answer is being checked.
     property bool busy
@@ -19,12 +18,22 @@ PanelWindow {
     signal submitted(answer: string)
     signal cancelled
 
+    function clearSecret(): void {
+        field.text = "";
+        field.revealed = false;
+    }
+
     function submit(): void {
         if (busy)
             return;
         const answer = field.text;
-        field.text = "";
+        clearSecret();
         submitted(answer);
+    }
+
+    function cancel(): void {
+        clearSecret();
+        cancelled();
     }
 
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
@@ -32,9 +41,15 @@ PanelWindow {
     WlrLayershell.namespace: "macdots-password"
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
-    screen: Screens.focused
 
+    onBusyChanged: {
+        if (!busy)
+            field.focusInput();
+    }
     Component.onCompleted: {
+        const focused = Screens.focused;
+        if (focused)
+            screen = focused;
         field.focusInput();
         appear.start();
     }
@@ -72,89 +87,97 @@ PanelWindow {
         top: true
     }
 
-    Rectangle {
-        id: dialog
+    FocusScope {
+        anchors.fill: parent
+        focus: true
 
-        anchors.centerIn: parent
-        border.color: Colors.line
-        color: Colors.window
-        height: form.implicitHeight + Metrics.space4 * 2
-        radius: Metrics.radiusWindow
-        width: 380
+        Keys.onEscapePressed: root.cancel()
 
-        ColumnLayout {
-            id: form
+        Rectangle {
+            id: dialog
 
-            spacing: Metrics.space3
+            anchors.centerIn: parent
+            border.color: Colors.line
+            color: Colors.window
+            height: form.implicitHeight + Metrics.space4 * 2
+            radius: Metrics.radiusWindow
+            width: 380
 
-            anchors {
-                left: parent.left
-                margins: Metrics.space4
-                right: parent.right
-                top: parent.top
-            }
+            ColumnLayout {
+                id: form
 
-            RowLayout {
-                spacing: Metrics.space2 + 2
+                spacing: Metrics.space3
 
-                Icon {
-                    name: "lock"
+                anchors {
+                    left: parent.left
+                    margins: Metrics.space4
+                    right: parent.right
+                    top: parent.top
+                }
+
+                RowLayout {
+                    spacing: Metrics.space2 + 2
+
+                    Icon {
+                        name: "lock"
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        font.pixelSize: Typography.title
+                        font.weight: Font.DemiBold
+                        text: I18n.tr("password.title")
+                    }
                 }
 
                 Label {
                     Layout.fillWidth: true
-                    font.pixelSize: Typography.title
-                    font.weight: Font.DemiBold
-                    text: I18n.tr("password.title")
-                }
-            }
-
-            Label {
-                Layout.fillWidth: true
-                color: Colors.textMuted
-                font.pixelSize: Typography.small
-                maximumLineCount: 6
-                text: root.message
-                visible: text !== ""
-                wrapMode: Text.Wrap
-            }
-
-            Field {
-                id: field
-
-                Layout.fillWidth: true
-                placeholder: root.prompt || I18n.tr("password.label")
-                secret: root.secret
-
-                onAccepted: root.submit()
-                onCancelled: root.cancelled()
-            }
-
-            Label {
-                Layout.fillWidth: true
-                color: Colors.critical
-                font.pixelSize: Typography.small
-                text: root.error
-                visible: text !== ""
-                wrapMode: Text.Wrap
-            }
-
-            RowLayout {
-                Layout.alignment: Qt.AlignRight
-                spacing: Metrics.space2
-
-                TextButton {
-                    text: I18n.tr("common.cancel")
-
-                    onClicked: root.cancelled()
+                    color: Colors.textMuted
+                    font.pixelSize: Typography.small
+                    maximumLineCount: 6
+                    text: root.message
+                    visible: text !== ""
+                    wrapMode: Text.Wrap
                 }
 
-                TextButton {
+                Field {
+                    id: field
+
+                    Layout.fillWidth: true
                     enabled: !root.busy
-                    primary: true
-                    text: I18n.tr("password.accept")
+                    placeholder: I18n.tr("password.label")
+                    secret: root.secret
 
-                    onClicked: root.submit()
+                    onAccepted: root.submit()
+                    onCancelled: root.cancel()
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    color: Colors.critical
+                    font.pixelSize: Typography.small
+                    text: root.error
+                    visible: text !== ""
+                    wrapMode: Text.Wrap
+                }
+
+                RowLayout {
+                    Layout.alignment: Qt.AlignRight
+                    spacing: Metrics.space2
+
+                    TextButton {
+                        text: I18n.tr("common.cancel")
+
+                        onClicked: root.cancel()
+                    }
+
+                    TextButton {
+                        enabled: !root.busy
+                        primary: true
+                        text: I18n.tr("password.accept")
+
+                        onClicked: root.submit()
+                    }
                 }
             }
         }

@@ -34,6 +34,8 @@ Rectangle {
                 readonly property bool current: modelData.key !== undefined && modelData.key === root.sortKey
 
                 function sort(): void {
+                    if (modelData.key === undefined)
+                        return;
                     root.sorted(modelData.key, current ? !root.descending : modelData.number ?? false);
                 }
 

@@ -30,7 +30,7 @@ Rectangle {
     }
 
     function focusFirst(): void {
-        (list.itemAtIndex(0) ?? footer.children.find(row => row.visible && row.activeFocusOnTab))?.forceActiveFocus(Qt.TabFocusReason);
+        (list.itemAtIndex(0) ?? footer?.children.find(row => row.visible && row.activeFocusOnTab))?.forceActiveFocus(Qt.TabFocusReason);
     }
 
     property Item footer: null

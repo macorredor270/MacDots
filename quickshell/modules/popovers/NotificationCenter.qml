@@ -89,7 +89,7 @@ ColumnLayout {
 
             note: modelData
             padding: 0
-            width: ListView.view.width
+            width: ListView.view?.width ?? 0
 
             Separator {
                 width: parent.width

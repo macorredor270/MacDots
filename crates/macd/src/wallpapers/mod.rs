@@ -19,6 +19,7 @@ pub mod lock;
 
 const EXTENSIONS: [&str; 6] = ["png", "jpg", "jpeg", "webp", "gif", "bmp"];
 const MAX_DEPTH: usize = 32;
+const MAX_FILES: usize = 5000;
 const START_LIMIT: Duration = Duration::from_secs(2);
 /// Not in 1.x, which has the same image everywhere.
 const SCREENS: &str = "por-pantalla.json";
@@ -37,10 +38,13 @@ pub fn event() -> Event {
 
 pub fn set_folders(folders: &[String]) -> Event {
     let change = || {
-        if let Some(bad) = folders
-            .iter()
-            .find(|folder| folder.contains(['\n', '\r']) || !Path::new(folder).is_dir())
-        {
+        if let Some(bad) = folders.iter().find(|folder| {
+            let path = Path::new(folder);
+            folder.contains(['\n', '\r'])
+                || !path.is_absolute()
+                || path == Path::new("/")
+                || !path.is_dir()
+        }) {
             return Err(format!("not a folder: {bad}"));
         }
         let lines: String = folders.iter().map(|folder| format!("{folder}\n")).collect();
@@ -123,8 +127,7 @@ pub fn restore() -> Event {
     let put = || {
         let wanted = wanted()?;
         if !wanted.is_empty() {
-            start_awww()?;
-            let shown = awww(&["query".as_ref()])?;
+            let shown = start_awww()?;
             for (screen, image) in wanted {
                 if !shows(&shown, &screen, &image) {
                     show(&image, &screen)?;
@@ -273,18 +276,20 @@ fn awww(arguments: &[&OsStr]) -> Result<String, String> {
     }
 }
 
-fn start_awww() -> Result<(), String> {
-    let ready = || {
-        Command::new("awww")
+fn start_awww() -> Result<String, String> {
+    let query = || -> Result<Option<String>, String> {
+        let output = Command::new("awww")
             .arg("query")
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .map(|status| status.success())
-            .map_err(|error| format!("awww: {error}"))
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|error| format!("awww: {error}"))?;
+        Ok(output
+            .status
+            .success()
+            .then(|| String::from_utf8_lossy(&output.stdout).into_owned()))
     };
-    if ready()? {
-        return Ok(());
+    if let Some(shown) = query()? {
+        return Ok(shown);
     }
     Command::new("setsid")
         .args(["-f", "awww-daemon"])
@@ -297,8 +302,8 @@ fn start_awww() -> Result<(), String> {
     let start = Instant::now();
     while start.elapsed() < START_LIMIT {
         thread::sleep(Duration::from_millis(50));
-        if ready()? {
-            return Ok(());
+        if let Some(shown) = query()? {
+            return Ok(shown);
         }
     }
     Err("awww-daemon does not answer".into())
@@ -325,6 +330,9 @@ fn scan(folders: &[String], recursive: bool) -> Vec<String> {
     let mut pending: Vec<(PathBuf, usize)> =
         folders.iter().map(|folder| (folder.into(), 0)).collect();
     while let Some((dir, depth)) = pending.pop() {
+        if found.len() >= MAX_FILES {
+            break;
+        }
         // By real path, so links that loop end.
         let Ok(real) = fs::canonicalize(&dir) else {
             continue;
@@ -336,6 +344,9 @@ fn scan(folders: &[String], recursive: bool) -> Vec<String> {
             continue;
         };
         for entry in entries.flatten() {
+            if found.len() >= MAX_FILES {
+                break;
+            }
             let path = entry.path();
             let hidden = entry.file_name().to_string_lossy().starts_with('.');
             let Ok(metadata) = fs::metadata(&path) else {

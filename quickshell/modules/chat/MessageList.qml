@@ -12,22 +12,28 @@ Item {
     // Newest first: the list grows from below and stays there on its own.
     readonly property var entries: {
         const visible = Chat.messages.filter(message => Chat.conversationOf(message) === Chat.conversation);
-        return visible.map((message, index) => {
-            const previous = visible[index - 1];
-            const day = !previous || new Date(previous.time * 1000).toDateString() !== new Date(message.time * 1000).toDateString();
-            return {
+        const dayKey = time => {
+            const d = new Date(time * 1000);
+            return d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate();
+        };
+        const keys = visible.map(message => dayKey(message.time));
+        const out = new Array(visible.length);
+        for (let i = 0; i < visible.length; i++) {
+            const message = visible[i];
+            const prev = i > 0 ? visible[i - 1] : null;
+            const next = i + 1 < visible.length ? visible[i + 1] : null;
+            const samePrev = prev !== null && keys[i] === keys[i - 1] && prev.from === message.from && message.time - prev.time <= 300;
+            const sameNext = next !== null && keys[i] === keys[i + 1] && message.from === next.from && next.time - message.time <= 300;
+            const day = prev === null || keys[i] !== keys[i - 1];
+            out[visible.length - 1 - i] = {
                 number: message.number,
                 message,
                 day,
-                first: day || !together(previous, message),
-                last: !visible[index + 1] || !together(message, visible[index + 1])
+                first: day || !samePrev,
+                last: !next || !sameNext
             };
-        }).reverse();
-    }
-
-    // Of the same person, the same day and not long apart: they are drawn as one block.
-    function together(one: var, next: var): bool {
-        return one.from === next.from && next.time - one.time <= 300 && new Date(one.time * 1000).toDateString() === new Date(next.time * 1000).toDateString();
+        }
+        return out;
     }
 
     ListView {
@@ -106,7 +112,7 @@ Item {
                 currentIndex = activeFocus ? 0 : -1;
         }
         onContentYChanged: {
-            if (moving)
+            if (!turning)
                 atEnd = atYEnd;
         }
         onCountChanged: {

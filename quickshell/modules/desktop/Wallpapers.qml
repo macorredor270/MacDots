@@ -4,8 +4,6 @@ import qs.services
 
 // At the start and when a screen is plugged in, each one gets its wallpaper.
 Scope {
-    id: root
-
     readonly property string screens: Quickshell.screens.map(screen => screen.name).join()
 
     onScreensChanged: wait.restart()

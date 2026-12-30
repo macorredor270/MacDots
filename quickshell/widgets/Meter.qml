@@ -5,7 +5,6 @@ Rectangle {
     id: root
 
     property real percent
-    property alias fill: bar.color
 
     color: Colors.track
     implicitHeight: 4

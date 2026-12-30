@@ -35,6 +35,11 @@ PanelWindow {
     // It stays while it fades out, with what it was showing.
     visible: opened || card.opacity > 0
 
+    onVisibleChanged: {
+        if (!visible && Popovers.current === "")
+            Popovers.flushAfterClose();
+    }
+
     // Only the card catches the pointer: the rest of the surface lets it through.
     mask: Region {
         height: card.height + Metrics.space2
@@ -53,7 +58,7 @@ PanelWindow {
     // Taking the focus makes the pointer blink over the bar, and that is not a visit.
     Timer {
         interval: Motion.fast
-        running: root.opened && root.pointed
+        running: root.opened && root.pointed && !root.visited
 
         onTriggered: root.visited = true
     }
@@ -79,7 +84,10 @@ PanelWindow {
         if (opened) {
             disappear.stop();
             // Once its content is built.
-            Qt.callLater(appear.restart);
+            Qt.callLater(() => {
+                if (root.opened)
+                    appear.restart();
+            });
         } else {
             appear.stop();
             disappear.restart();
@@ -89,7 +97,7 @@ PanelWindow {
     // It stays until a click anywhere else; those on the bars are for their buttons.
     HyprlandFocusGrab {
         active: root.opened
-        windows: root.opened ? [root, ...new Set(Object.values(Popovers.anchors).map(anchor => anchor.QsWindow.window))] : []
+        windows: root.opened ? [root, ...new Set(Object.values(Popovers.anchors).map(anchor => anchor?.QsWindow?.window).filter(Boolean))] : []
 
         onCleared: Popovers.close()
     }

@@ -17,7 +17,7 @@ T.Popup {
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
     contentHeight: column.height
     focus: true
-    height: Math.min(contentHeight + padding * 2, (parent?.Window.height ?? 0) - margins * 2)
+    height: Math.max(0, Math.min(contentHeight + padding * 2, (parent?.Window?.height ?? 400) - margins * 2))
     margins: Metrics.space2
     // Takes the click outside: on its own button it would open it again, and on another thing it would press it.
     modal: true
@@ -34,6 +34,7 @@ T.Popup {
 
         // From here on the rows pass it to each other.
         Keys.onDownPressed: column.children.find(row => row.visible && row.activeFocusOnTab)?.forceActiveFocus(Qt.TabFocusReason)
+        Keys.onUpPressed: [...column.children].reverse().find(row => row.visible && row.activeFocusOnTab)?.forceActiveFocus(Qt.BacktabFocusReason)
 
         Column {
             id: column

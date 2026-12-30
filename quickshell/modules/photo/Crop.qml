@@ -13,7 +13,7 @@ FocusScope {
     property real zoom: 1
     // Centre of the square, from 0 to 1.
     property point centre: Qt.point(0.5, 0.5)
-    readonly property bool ready: photo.status === Image.Ready
+    readonly property bool ready: photo.status === Image.Ready && photo.implicitWidth > 0 && photo.implicitHeight > 0
     readonly property real ratio: ready ? photo.implicitWidth / photo.implicitHeight : 1
     // Of the square, in parts of the width and of the height.
     readonly property size part: Square.part(ratio, zoom)
@@ -27,6 +27,8 @@ FocusScope {
     }
 
     function move(dx: real, dy: real): void {
+        if (view.width <= 0 || view.height <= 0)
+            return;
         centre = Square.inside(Qt.point(centre.x + dx / view.width * part.width, centre.y + dy / view.height * part.height), part);
     }
 
@@ -38,22 +40,37 @@ FocusScope {
     focus: true
 
     Keys.onPressed: event => {
-        const actions = {
-            [Qt.Key_Escape]: () => closed(),
-            [Qt.Key_Return]: () => save(),
-            [Qt.Key_Enter]: () => save(),
-            [Qt.Key_Plus]: () => zoomTo(zoom + 0.25),
-            [Qt.Key_Equal]: () => zoomTo(zoom + 0.25),
-            [Qt.Key_Minus]: () => zoomTo(zoom - 0.25),
-            [Qt.Key_Left]: () => move(-12, 0),
-            [Qt.Key_Right]: () => move(12, 0),
-            [Qt.Key_Up]: () => move(0, -12),
-            [Qt.Key_Down]: () => move(0, 12)
-        };
-        const action = actions[event.key];
-        if (action)
-            action();
-        event.accepted = !!action;
+        switch (event.key) {
+        case Qt.Key_Escape:
+            closed();
+            break;
+        case Qt.Key_Return:
+        case Qt.Key_Enter:
+            save();
+            break;
+        case Qt.Key_Plus:
+        case Qt.Key_Equal:
+            zoomTo(zoom + 0.25);
+            break;
+        case Qt.Key_Minus:
+            zoomTo(zoom - 0.25);
+            break;
+        case Qt.Key_Left:
+            move(-12, 0);
+            break;
+        case Qt.Key_Right:
+            move(12, 0);
+            break;
+        case Qt.Key_Up:
+            move(0, -12);
+            break;
+        case Qt.Key_Down:
+            move(0, 12);
+            break;
+        default:
+            return;
+        }
+        event.accepted = true;
     }
 
     ColumnLayout {

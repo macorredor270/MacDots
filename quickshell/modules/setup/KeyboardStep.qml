@@ -59,7 +59,7 @@ Step {
                 text: modelData.name
                 trailingIcons: marked ? ["check"] : []
                 // Beside the bar that shows where the list is.
-                width: ListView.view.width - Metrics.space3
+                width: Math.max(0, (ListView.view?.width ?? 0) - Metrics.space3)
 
                 onClicked: Macd.set("kbLayout", modelData.id)
             }
@@ -71,6 +71,7 @@ Step {
             }
 
             ScrollMark {
+                parent: list
                 view: list
             }
         }

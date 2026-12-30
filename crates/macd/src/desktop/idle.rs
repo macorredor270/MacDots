@@ -37,7 +37,7 @@ fn config(settings: &Settings) -> String {
         |action| format!("hyprctl eval 'hl.dispatch(hl.dsp.dpms({{ action = \"{action}\" }}))'");
     let on = screen("enable");
     // Whoever never locks because of idleness does not want it on waking up either.
-    let sleep = if settings.idle_off_min + settings.idle_lock_min > 0.0 {
+    let sleep = if settings.idle_lock_min > 0.0 {
         // 3: the computer sleeps once the screen is locked, not before.
         format!("    before_sleep_cmd = {LOCK}\n    inhibit_sleep = 3\n")
     } else {
@@ -48,11 +48,14 @@ fn config(settings: &Settings) -> String {
          general {{\n    lock_cmd = {LOCK}\n{sleep}    after_sleep_cmd = {on}\n}}\n"
     );
     if settings.idle_lock_min > 0.0 {
-        let seconds = settings.idle_lock_min * 60.0;
+        let seconds = (settings.idle_lock_min * 60.0).round() as u64;
         text += &format!("listener {{\n    timeout = {seconds}\n    on-timeout = {LOCK}\n}}\n");
     }
     if settings.idle_off_min > 0.0 {
-        let (seconds, off) = (settings.idle_off_min * 60.0, screen("disable"));
+        let (seconds, off) = (
+            (settings.idle_off_min * 60.0).round() as u64,
+            screen("disable"),
+        );
         text += &format!(
             "listener {{\n    timeout = {seconds}\n    on-timeout = {off}\n    on-resume = {on}\n}}\n"
         );

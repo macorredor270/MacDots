@@ -70,12 +70,18 @@ LazyLoader {
         property bool settled
 
         function find(name: string): rect {
+            if (!screen)
+                return Qt.rect(0, 0, 0, 0);
             const place = popover => {
                 const anchor = Popovers.anchors[`${screen.name}/${popover}`];
                 return anchor?.visible && anchor.width > 0 ? Qt.rect(anchor.mapToItem(null, 0, 0).x, 0, anchor.width, Metrics.barHeight) : Qt.rect(0, 0, 0, 0);
             };
             // The logo is what is left before the workspaces.
-            return name === "launcher" ? Qt.rect(Metrics.space1, 0, place("workspaces").x - Metrics.space1 * 2, Metrics.barHeight) : place(name);
+            if (name === "launcher") {
+                const workspaces = place("workspaces");
+                return workspaces.width > 0 ? Qt.rect(Metrics.space1, 0, Math.max(0, workspaces.x - Metrics.space1 * 2), Metrics.barHeight) : Qt.rect(0, 0, 0, 0);
+            }
+            return place(name);
         }
 
         function go(by: int): void {
@@ -98,9 +104,11 @@ LazyLoader {
         exclusionMode: ExclusionMode.Ignore
 
         Component.onCompleted: {
-            screen = Screens.focused;
+            const focused = Screens.focused;
+            if (focused)
+                screen = focused;
             steps = all.filter(step => !step.at || find(step.at).width > 0);
-            target = find(steps[0].at);
+            target = steps.length > 0 ? find(steps[0].at) : Qt.rect(0, 0, 0, 0);
             Qt.callLater(() => settled = true);
         }
 

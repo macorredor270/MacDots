@@ -6,8 +6,6 @@ import qs.widgets
 
 // Windows-taskbar-style quick menu opened from empty space on the bar.
 Column {
-    id: root
-
     spacing: 2
     width: 244
 
@@ -100,10 +98,7 @@ Column {
         text: I18n.tr("shortcuts.region")
         width: parent.width
 
-        onClicked: {
-            Popovers.close();
-            Quickshell.execDetached(["sh", "-c", "sleep 0.18 && exec mac screenshot region"]);
-        }
+        onClicked: Popovers.runAfterClose(() => Quickshell.execDetached(["mac", "screenshot", "region"]))
     }
 
     Item {

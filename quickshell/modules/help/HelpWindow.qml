@@ -1,7 +1,6 @@
 import QtQuick
 import Quickshell
 import qs.services
-import qs.theme
 import qs.widgets
 
 AppWindow {
@@ -34,8 +33,8 @@ AppWindow {
         width: 176
 
         // What is found is read, not chosen: the list moves without leaving the search.
-        Keys.onDownPressed: root.tab === "shortcuts" ? shortcuts.scroll(1) : news.scroll(1)
-        Keys.onUpPressed: root.tab === "shortcuts" ? shortcuts.scroll(-1) : news.scroll(-1)
+        Keys.onDownPressed: root.tab === "shortcuts" ? shortcuts.scroll(1) : newsLoader.item?.scroll(1)
+        Keys.onUpPressed: root.tab === "shortcuts" ? shortcuts.scroll(-1) : newsLoader.item?.scroll(-1)
         onCancelled: text = ""
     }
 
@@ -55,17 +54,21 @@ AppWindow {
         id: shortcuts
 
         anchors.fill: parent
-        filter: search.text
+        filter: root.tab === "shortcuts" ? search.text : ""
         focus: root.tab === "shortcuts"
-        visible: focus
+        visible: root.tab === "shortcuts"
     }
 
-    NewsView {
-        id: news
+    Loader {
+        id: newsLoader
 
+        active: root.tab === "news"
         anchors.fill: parent
-        filter: search.text
         focus: root.tab === "news"
-        visible: focus
+        visible: root.tab === "news"
+
+        sourceComponent: NewsView {
+            filter: root.tab === "news" ? search.text : ""
+        }
     }
 }

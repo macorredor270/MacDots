@@ -1,3 +1,6 @@
 #!/bin/sh
 # For SUDO_ASKPASS, which does not accept arguments.
+if [ -n "${HOME:-}" ] && [ -x "$HOME/.local/bin/mac" ]; then
+    exec "$HOME/.local/bin/mac" askpass "$1"
+fi
 exec mac askpass "$1"

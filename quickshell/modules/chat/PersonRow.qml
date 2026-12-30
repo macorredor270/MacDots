@@ -20,7 +20,10 @@ Rectangle {
 
     Accessible.name: unread ? `${Chat.name(uid)}, ${unread}` : Chat.name(uid)
     Accessible.role: Accessible.Button
-    Accessible.onPressAction: clicked()
+    Accessible.onPressAction: {
+        if (enabled)
+            clicked();
+    }
     activeFocusOnTab: true
     border.color: activeFocus ? Colors.accent : "transparent"
     border.width: 2
@@ -28,10 +31,10 @@ Rectangle {
     implicitHeight: detail ? 56 : 44
     radius: Metrics.radiusMenu
 
-    Keys.onDownPressed: nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason)
+    Keys.onDownPressed: nextItemInFocusChain(true)?.forceActiveFocus(Qt.TabFocusReason)
     Keys.onReturnPressed: clicked()
     Keys.onSpacePressed: clicked()
-    Keys.onUpPressed: nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason)
+    Keys.onUpPressed: nextItemInFocusChain(false)?.forceActiveFocus(Qt.BacktabFocusReason)
 
     Behavior on color {
         ColorAnimation {
@@ -63,7 +66,7 @@ Rectangle {
 
             font.weight: root.unread || root.selected ? Font.DemiBold : Font.Normal
             text: Chat.nick(root.uid)
-            width: Math.min(implicitWidth, parent.width - tag.width - when.width - Metrics.space3)
+            width: Math.max(0, Math.min(implicitWidth, parent.width - tag.width - when.width - Metrics.space3))
         }
 
         // Two people can have the same name.

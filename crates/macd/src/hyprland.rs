@@ -31,9 +31,11 @@ fn run(arguments: &[&str]) -> Result<String, String> {
         .map_err(|error| format!("hyprctl: {error}"))?;
     let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
     // `eval` reports a mistake in the text and still ends well.
-    if output.status.success() && !text.starts_with("error") {
+    if output.status.success() && !text.to_ascii_lowercase().starts_with("error") {
         Ok(text)
     } else {
-        Err(format!("hyprctl {}: {text}", arguments[0]))
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        let detail = if text.is_empty() { stderr } else { text };
+        Err(format!("hyprctl {}: {detail}", arguments[0]))
     }
 }

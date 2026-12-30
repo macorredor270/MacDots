@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import Quickshell
 import qs.services
 import qs.theme
 import qs.widgets
@@ -18,6 +17,8 @@ Column {
         spacing: Metrics.space2
 
         Repeater {
+            id: tiles
+
             model: 10
 
             Rectangle {
@@ -33,18 +34,29 @@ Column {
                     Popovers.close();
                 }
 
+                function focusIndex(next: int): void {
+                    const target = tiles.itemAt((next + 10) % 10);
+                    if (target)
+                        target.forceActiveFocus(Qt.TabFocusReason);
+                }
+
                 Accessible.name: Workspaces.describe(number)
                 Accessible.role: Accessible.Button
                 Accessible.onPressAction: choose()
                 activeFocusOnTab: true
                 border.color: current || activeFocus ? Colors.accent : Colors.line
                 color: mouse.containsMouse || current ? Colors.hover : Colors.control
+                focus: current
                 height: 60
                 radius: Metrics.radiusControl + 2
                 width: 96
 
+                Keys.onDownPressed: focusIndex(index + 5)
+                Keys.onLeftPressed: focusIndex(index - 1)
                 Keys.onReturnPressed: choose()
+                Keys.onRightPressed: focusIndex(index + 1)
                 Keys.onSpacePressed: choose()
+                Keys.onUpPressed: focusIndex(index - 5)
 
                 Label {
                     color: tile.current ? Colors.text : Colors.textMuted
@@ -66,6 +78,8 @@ Column {
                         Image {
                             required property var modelData
 
+                            asynchronous: true
+                            fillMode: Image.PreserveAspectFit
                             height: 20
                             source: Apps.icon(modelData.wayland?.appId ?? "") || Qt.resolvedUrl("../../assets/icons/desktop.svg")
                             sourceSize: Qt.size(40, 40)

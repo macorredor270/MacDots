@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import qs.services
 import qs.theme
@@ -74,7 +73,7 @@ AppWindow {
     property Item marked
     property int place: pages.indexOf(page)
     property int way: 1
-    property int last
+    property int last: Math.max(0, pages.indexOf(page))
 
     // The page changes with the arrows, and the keyboard goes with it.
     property bool walking
@@ -100,11 +99,11 @@ AppWindow {
         if (top - margin < view.contentY)
             view.contentY = Math.max(0, top - margin);
         else if (top + item.height + margin > view.contentY + view.height)
-            view.contentY = Math.min(view.contentHeight - view.height, top + item.height + margin - view.height);
+            view.contentY = Math.min(Math.max(0, view.contentHeight - view.height), top + item.height + margin - view.height);
     }
 
     function turn(pages: real): void {
-        scroll.contentY = Math.max(0, Math.min(scroll.contentHeight - scroll.height, scroll.contentY + pages * scroll.height));
+        scroll.contentY = Math.max(0, Math.min(Math.max(0, scroll.contentHeight - scroll.height), scroll.contentY + pages * scroll.height));
     }
 
     appId: "dev.macorredor.MacDots.Settings"
@@ -257,8 +256,8 @@ AppWindow {
                 x: Math.round((scroll.width - width) / 2)
                 y: Metrics.space6
 
-                Keys.onDownPressed: keys.focused.nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason)
-                Keys.onUpPressed: keys.focused.nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason)
+                Keys.onDownPressed: keys.focused?.nextItemInFocusChain(true)?.forceActiveFocus(Qt.TabFocusReason)
+                Keys.onUpPressed: keys.focused?.nextItemInFocusChain(false)?.forceActiveFocus(Qt.BacktabFocusReason)
                 onSourceChanged: scroll.contentY = 0
             }
         }

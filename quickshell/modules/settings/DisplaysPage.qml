@@ -8,7 +8,7 @@ Page {
     title: I18n.tr("settings.displays")
 
     Component.onCompleted: Macd.send("get_monitors", {})
-    onReset: Macd.send("reset_monitors", {})
+    onReset: Displays.reset()
 
     MonitorQuestion {}
 
@@ -46,7 +46,7 @@ Page {
                 }
 
                 TextButton {
-                    enabled: exact.mode !== ""
+                    enabled: exact.mode !== "" && exact.mode !== monitor.modelData.mode
                     text: I18n.tr("common.apply")
 
                     onClicked: exact.apply()

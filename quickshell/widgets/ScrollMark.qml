@@ -23,7 +23,7 @@ Item {
         if (maxContentY <= 0)
             return;
         const clamped = Math.min(1, Math.max(0, (pointerY - thumbHeight / 2) / travel));
-        view.contentY = Math.round(clamped * maxContentY);
+        view.contentY = Math.round(view.originY + clamped * maxContentY);
     }
 
     anchors.right: edge.right

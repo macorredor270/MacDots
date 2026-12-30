@@ -8,7 +8,7 @@ Column {
     id: root
 
     readonly property var metrics: Macd.metrics
-    readonly property real memoryPercent: metrics ? metrics.memory_used / metrics.memory_total * 100 : 0
+    readonly property real memoryPercent: metrics && metrics.memory_total > 0 ? metrics.memory_used / metrics.memory_total * 100 : 0
 
     spacing: Metrics.space2
     width: 260

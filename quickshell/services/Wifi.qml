@@ -13,11 +13,13 @@ Singleton {
     // Lists on screen. The networks that are not saved only exist while one of them is scanning.
     property int views
     readonly property var networks: {
+        if (views <= 0)
+            return [];
         // In steps, so rows do not jump with every small change of the signal.
         const rank = network => (network.connected ? 4 : 0) + (network.known ? 2 : 0) + Math.round(network.signalStrength * 4) / 4;
         return [...(device?.networks.values ?? [])].filter(network => network.name).sort((a, b) => rank(b) - rank(a));
     }
-    readonly property var active: networks.find(network => network.connected) ?? null
+    readonly property var active: device?.networks.values.find(network => network.connected) ?? null
     readonly property bool connected: Networking.devices.values.some(device => device.connected)
     // The one of the network in use, by cable or not.
     readonly property string icon: active ? signalIcon(active.signalStrength) : connected ? "wired" : "wifi"
@@ -62,7 +64,7 @@ Singleton {
 
     // Quickshell cannot join WEP nor company networks.
     function takesPassword(network: var): bool {
-        return [WifiSecurityType.WpaPsk, WifiSecurityType.Wpa2Psk, WifiSecurityType.Sae].includes(network.security);
+        return Boolean(network) && [WifiSecurityType.WpaPsk, WifiSecurityType.Wpa2Psk, WifiSecurityType.Sae].includes(network.security);
     }
 
     // NetworkManager refuses shorter ones, and Quickshell does not say so.
@@ -79,12 +81,18 @@ Singleton {
     }
 
     function fail(): void {
-        error = I18n.tr(asking ? "wifi.wrong_password" : "wifi.failed");
-        if (takesPassword(trying))
-            asking = trying;
+        const failedNetwork = trying;
+        if (!failedNetwork)
+            return;
+        const wasAsking = asking === failedNetwork;
+        trying = null;
+        error = I18n.tr(wasAsking ? "wifi.wrong_password" : "wifi.failed");
+        if (takesPassword(failedNetwork))
+            asking = failedNetwork;
     }
 
     function cancel(): void {
+        trying = null;
         asking = null;
         error = "";
     }
@@ -108,14 +116,13 @@ Singleton {
 
         // Some refusals do not come with the signal above.
         function onStateChangingChanged(): void {
-            if (!root.trying.stateChanging && !root.trying.connected)
+            if (root.trying && !root.trying.stateChanging && !root.trying.connected)
                 root.fail();
         }
 
         function onConnectedChanged(): void {
-            if (!root.trying.connected)
+            if (!root.trying?.connected)
                 return;
-            root.trying = null;
             root.cancel();
         }
     }

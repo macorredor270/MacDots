@@ -15,8 +15,8 @@ PanelWindow {
     property bool dimmed
     property bool shown
 
-    function show(icon: string, percent: int, caption: string, dimmed: bool): void {
-        if (settling.running || !(Macd.settings.osdEnabled ?? true) || Popovers.current === "connections")
+    function show(icon: string, percent: int, caption: string, dimmed: bool, isAudio: bool): void {
+        if ((isAudio && settling.running) || !(Macd.settings.osdEnabled ?? true) || Popovers.current === "connections")
             return;
         root.icon = icon;
         root.percent = percent;
@@ -27,11 +27,11 @@ PanelWindow {
     }
 
     function showVolume(): void {
-        show("vol", Audio.percent, Audio.muted ? I18n.tr("osd.muted") : `${Audio.percent}%`, Audio.muted);
+        show("vol", Audio.percent, Audio.muted ? I18n.tr("osd.muted") : `${Audio.percent}%`, Audio.muted, true);
     }
 
     function showMic(): void {
-        show("mic", Audio.micPercent, Audio.micMuted ? I18n.tr("osd.muted") : I18n.tr("osd.mic", Audio.micPercent), Audio.micMuted);
+        show("mic", Audio.micPercent, Audio.micMuted ? I18n.tr("osd.muted") : I18n.tr("osd.mic", Audio.micPercent), Audio.micMuted, true);
     }
 
     WlrLayershell.layer: WlrLayer.Overlay
@@ -100,7 +100,7 @@ PanelWindow {
         target: Macd
 
         function onBrightness(percent: int): void {
-            root.show("sun", percent, `${percent}%`, false);
+            root.show("sun", percent, `${percent}%`, false, false);
         }
     }
 
@@ -123,11 +123,15 @@ PanelWindow {
         }
 
         Behavior on scale {
-            Glide {}
+            Glide {
+                duration: root.shown ? Motion.glide : Motion.normal
+            }
         }
 
         Behavior on y {
-            Glide {}
+            Glide {
+                duration: root.shown ? Motion.glide : Motion.normal
+            }
         }
 
         Icon {

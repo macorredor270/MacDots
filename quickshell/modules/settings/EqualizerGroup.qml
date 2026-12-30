@@ -17,9 +17,13 @@ Group {
             checked: Equalizer.on
             label: I18n.tr("eq.title")
 
-            onToggled: checked => Macd.send("set_equalizer", {
+            onToggled: checked => {
+                if (!checked)
+                    Equalizer.cancelPending();
+                Macd.send("set_equalizer", {
                     on: checked
-                })
+                });
+            }
         }
     }
 
@@ -36,9 +40,12 @@ Group {
                     }))
             value: Equalizer.profile
 
-            onPicked: profile => Macd.send("set_equalizer_profile", {
+            onPicked: profile => {
+                Equalizer.cancelPending();
+                Macd.send("set_equalizer_profile", {
                     profile
-                })
+                });
+            }
         }
     }
 

@@ -5,6 +5,8 @@ QtObject {
     // The largest square of a picture of `ratio` (width / height), `zoom` times smaller, in parts
     // of its width and of its height.
     function part(ratio: real, zoom: real): size {
+        if (!(ratio > 0) || !(zoom > 0))
+            return Qt.size(1, 1);
         return Qt.size(Math.min(1, 1 / ratio) / zoom, Math.min(1, ratio) / zoom);
     }
 

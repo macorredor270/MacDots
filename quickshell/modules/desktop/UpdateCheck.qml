@@ -4,19 +4,16 @@ import qs.services
 
 // Tells once that there is a new version, or that an update was left halfway.
 Scope {
-    id: root
-
     readonly property var news: Macd.updates
     property string told
     property bool first: true
 
     function tell(title: string, body: string): void {
-        if (!Macd.settings.dnd)
-            Quickshell.execDetached(["notify-send", "-a", "MacDots", "-i", "software-update-available", title, body]);
+        Quickshell.execDetached(["notify-send", "-a", "MacDots", "-i", "software-update-available", "--", title, body]);
     }
 
     onNewsChanged: {
-        if (!news)
+        if (!news || Macd.settings.dnd)
             return;
         if (first && news.unfinished && !Updates.running)
             tell(I18n.tr("updates.unfinished"), I18n.tr("updates.unfinished.about"));

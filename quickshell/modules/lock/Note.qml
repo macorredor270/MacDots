@@ -98,15 +98,16 @@ Rectangle {
             id: own
 
             anchors.centerIn: parent
+            asynchronous: true
             height: 24
-            source: Apps.icon(root.note.app)
+            source: Apps.icon(root.note?.app ?? "")
             sourceSize: Qt.size(48, 48)
             width: 24
         }
 
         Icon {
             anchors.centerIn: parent
-            name: root.note.app === "MacDots" ? "mac" : "bell"
+            name: root.note?.app === "MacDots" ? "mac" : "bell"
             size: 18
             visible: own.status !== Image.Ready
         }
@@ -124,20 +125,20 @@ Rectangle {
         Label {
             font.pixelSize: Typography.title
             font.weight: Font.DemiBold
-            text: root.note.app
+            text: root.note?.app ?? ""
             width: parent.width
         }
 
         Label {
             color: Colors.textMuted
-            text: root.note.title
+            text: root.note?.title ?? ""
             width: parent.width
         }
 
         Label {
             color: Colors.textMuted
             maximumLineCount: 2
-            text: root.note.body
+            text: root.note?.body ?? ""
             visible: root.full && text !== ""
             width: parent.width
             wrapMode: Text.Wrap
@@ -151,7 +152,7 @@ Rectangle {
         anchors.rightMargin: Metrics.space4
         color: Colors.textMuted
         opacity: hover.hovered || close.activeFocus ? 0 : 1
-        text: root.note.time
+        text: root.note?.time ?? ""
         y: Metrics.space3 + 1
     }
 

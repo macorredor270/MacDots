@@ -23,7 +23,7 @@ hl.config({
         inactive_opacity = 1.0,
         blur = {
             enabled = true,
-            size = 7,
+            size = 6,
             passes = 2,
             vibrancy = 0.35,
             vibrancy_darkness = 0.25,
@@ -108,8 +108,13 @@ end
 local function fade_in(speed, bezier)
     hl.animation({ leaf = "fadeIn", enabled = true, speed = speed, bezier = bezier })
 end
+local fullscreen_seq = 0
 hl.on("window.fullscreen", function(win)
     if win == nil or (win.fullscreen or 0) == 0 then return end
+    fullscreen_seq = fullscreen_seq + 1
+    local seq = fullscreen_seq
     fade_in(2.6, "linger")
-    hl.timer(function() fade_in(1.6, "glide") end, { timeout = 300, type = "oneshot" })
+    hl.timer(function()
+        if seq == fullscreen_seq then fade_in(1.6, "glide") end
+    end, { timeout = 300, type = "oneshot" })
 end)

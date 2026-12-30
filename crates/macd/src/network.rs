@@ -15,10 +15,16 @@ pub fn event() -> Event {
 }
 
 pub fn forget(uuid: &str) -> Event {
+    if !is_uuid(uuid) {
+        return done(Err("not a network uuid".into()));
+    }
     done(nmcli(&["connection", "delete", "uuid", uuid]))
 }
 
 pub fn set_autoconnect(uuid: &str, on: bool) -> Event {
+    if !is_uuid(uuid) {
+        return done(Err("not a network uuid".into()));
+    }
     let value = if on { "yes" } else { "no" };
     done(nmcli(&[
         "connection",
@@ -28,6 +34,15 @@ pub fn set_autoconnect(uuid: &str, on: bool) -> Event {
         "connection.autoconnect",
         value,
     ]))
+}
+
+fn is_uuid(uuid: &str) -> bool {
+    !uuid.is_empty()
+        && uuid.len() <= 64
+        && !uuid.starts_with('-')
+        && uuid
+            .bytes()
+            .all(|byte| byte.is_ascii_hexdigit() || byte == b'-')
 }
 
 /// Joins a network that does not say its name. An empty password is an open network.
@@ -64,8 +79,6 @@ fn join(name: &str, password: &str) -> Result<String, String> {
         return Err("not a network name".into());
     }
     let mut add = vec![
-        "-g",
-        "connection.uuid",
         "connection",
         "add",
         "type",
@@ -86,29 +99,43 @@ fn join(name: &str, password: &str) -> Result<String, String> {
         add.extend(["wifi-sec.key-mgmt", "wpa-psk"]);
     }
     let known = uuids()?;
-    nmcli(&add)?;
-    let new = uuids()?.into_iter().find(|uuid| !known.contains(uuid));
-    let uuid = new.ok_or("NetworkManager did not add the network")?;
+    let added = nmcli(&add)?;
+    let uuid = parse_added_uuid(&added)
+        .or_else(|| uuids().ok()?.into_iter().find(|uuid| !known.contains(uuid)))
+        .ok_or("NetworkManager did not add the network")?;
     let connect = || {
         if !password.is_empty() {
             write_password(&uuid, password)?;
         }
-        nmcli(&["--wait", CONNECT_TIMEOUT, "connection", "up", "uuid", &uuid])?;
-        nmcli(&[
-            "connection",
-            "modify",
-            "uuid",
-            &uuid,
-            "connection.autoconnect",
-            "yes",
-        ])
+        nmcli(&["--wait", CONNECT_TIMEOUT, "connection", "up", "uuid", &uuid])
     };
     let result = connect();
     if result.is_err() {
         // A network that never worked must not stay among the saved ones.
-        nmcli(&["connection", "delete", "uuid", &uuid])?;
+        let _ = nmcli(&["connection", "delete", "uuid", &uuid]);
+        return result;
     }
+    // Keep the working connection even if enabling autoconnect fails.
+    let _ = nmcli(&[
+        "connection",
+        "modify",
+        "uuid",
+        &uuid,
+        "connection.autoconnect",
+        "yes",
+    ]);
     result
+}
+
+/// Parses the UUID printed by `nmcli connection add`: `Connection 'name' (<uuid>) successfully added.`
+fn parse_added_uuid(output: &str) -> Option<String> {
+    let trimmed = output.trim();
+    if trimmed.len() == 36 && is_uuid(trimmed) {
+        return Some(trimmed.to_string());
+    }
+    let (_, after) = trimmed.rsplit_once('(')?;
+    let (candidate, _) = after.split_once(')')?;
+    (candidate.len() == 36 && is_uuid(candidate)).then(|| candidate.to_string())
 }
 
 /// What WPA accepts. Without control characters it cannot add orders to the editor either.
@@ -263,7 +290,21 @@ fn nmcli(arguments: &[&str]) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_password, saved, values, wifi_link};
+    use super::{is_password, is_uuid, parse_added_uuid, saved, values, wifi_link};
+
+    #[test]
+    fn validates_and_parses_uuids() {
+        assert!(is_uuid("550e8400-e29b-41d4-a716-446655440000"));
+        assert!(!is_uuid(""));
+        assert!(!is_uuid("--help"));
+        assert!(!is_uuid("bad uuid"));
+        assert_eq!(
+            parse_added_uuid(
+                "Connection 'Home (5G)' (550e8400-e29b-41d4-a716-446655440000) successfully added."
+            ),
+            Some("550e8400-e29b-41d4-a716-446655440000".into())
+        );
+    }
 
     #[test]
     fn reads_nmcli() {

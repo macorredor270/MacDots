@@ -1,4 +1,3 @@
-import QtQuick
 import Quickshell
 import Quickshell.Io
 
@@ -6,43 +5,63 @@ import Quickshell.Io
 Scope {
     id: root
 
+    readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR")
     property Socket client: null
     property string message
 
     function answer(socket: Socket, password: var): void {
+        if (!socket || !socket.connected)
+            return;
         socket.write(JSON.stringify({
             password
         }) + "\n");
         socket.flush();
+        socket.connected = false;
     }
 
     function finish(password: var): void {
         const socket = client;
         client = null;
+        message = "";
         answer(socket, password);
     }
 
     SocketServer {
-        active: true
-        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/macdots-askpass.sock`
+        active: root.runtimeDir !== ""
+        path: root.runtimeDir ? `${root.runtimeDir}/macdots-askpass.sock` : ""
 
         handler: Socket {
             id: socket
 
             parser: SplitParser {
                 onRead: line => {
+                    if (socket === root.client)
+                        return;
                     if (root.client) {
                         root.answer(socket, null);
                         return;
                     }
-                    root.message = JSON.parse(line).message;
+                    let parsed;
+                    try {
+                        parsed = JSON.parse(line);
+                    } catch (error) {
+                        root.answer(socket, null);
+                        return;
+                    }
+                    if (!parsed || typeof parsed !== "object" || typeof parsed.message !== "string") {
+                        root.answer(socket, null);
+                        return;
+                    }
+                    root.message = parsed.message.slice(0, 512);
                     root.client = socket;
                 }
             }
 
             onConnectedChanged: {
-                if (!connected && root.client === socket)
+                if (!connected && root.client === socket) {
                     root.client = null;
+                    root.message = "";
+                }
             }
         }
     }

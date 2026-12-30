@@ -30,13 +30,34 @@ Page {
 
     Component.onCompleted: Macd.send("get_networks", {})
     onActiveChanged: Macd.send("get_networks", {})
-    onNetworksChanged: {
-        if (joining && !networks.failed) {
-            adding = false;
+    onAddingChanged: {
+        if (!adding) {
             hiddenName.text = "";
             hiddenPassword.text = "";
+            hiddenPassword.revealed = false;
         }
+    }
+    onNetworksChanged: {
+        if (joining && !networks?.failed)
+            adding = false;
         joining = false;
+    }
+
+    Connections {
+        function onDisconnected(): void {
+            root.joining = false;
+        }
+
+        target: Macd
+    }
+
+    Connections {
+        function onEnabledChanged(): void {
+            if (!Wifi.enabled)
+                root.adding = false;
+        }
+
+        target: Wifi
     }
 
     Group {

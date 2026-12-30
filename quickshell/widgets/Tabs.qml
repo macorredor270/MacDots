@@ -67,6 +67,8 @@ Item {
                 onSelectedChanged: {
                     if (selected)
                         root.marked = this;
+                    else if (root.marked === this)
+                        root.marked = null;
                 }
 
                 Behavior on color {

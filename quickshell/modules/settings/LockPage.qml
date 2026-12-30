@@ -51,6 +51,7 @@ Page {
                 Layout.preferredHeight: 54
                 Layout.preferredWidth: 96
                 asynchronous: true
+                cache: false
                 fillMode: Image.PreserveAspectCrop
                 source: Units.address(Macd.settings.lockWallpaper || Macd.lockPicture)
                 sourceSize.width: 192

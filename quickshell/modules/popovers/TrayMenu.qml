@@ -17,7 +17,7 @@ Column {
     readonly property Toplevel window: {
         const names = [item?.id, item?.title, item?.tooltipTitle].map(name => (name ?? "").toLowerCase()).filter(name => name.length > 2);
         return ToplevelManager.toplevels.values.find(toplevel => {
-            const app = toplevel.appId.toLowerCase();
+            const app = (toplevel.appId ?? "").toLowerCase();
             return app.length > 2 && names.some(name => name.includes(app) || app.includes(name));
         }) ?? null;
     }
@@ -64,12 +64,14 @@ Column {
             if (root.window)
                 root.window.activate();
             else
-                root.item.activate();
+                root.item?.activate();
             Popovers.close();
         }
     }
 
     ListRow {
+        id: backRow
+
         icon: "chevron-left"
         text: I18n.tr("tray.back")
         visible: root.path.length > 0
@@ -82,43 +84,61 @@ Column {
         }
     }
 
-    Repeater {
-        model: (root.path[root.path.length - 1] ?? top).children
+    Flickable {
+        boundsBehavior: Flickable.StopAtBounds
+        clip: true
+        contentHeight: entriesCol.implicitHeight
+        height: Math.min(entriesCol.implicitHeight, Popovers.screen ? Math.round(Popovers.screen.height * 0.65) : 460)
+        width: root.width
 
-        Item {
-            id: entry
+        Column {
+            id: entriesCol
 
-            required property QsMenuEntry modelData
-
-            height: modelData?.isSeparator ? Metrics.space2 + 1 : row.implicitHeight
+            spacing: 2
             width: root.width
 
-            Separator {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: entry.modelData?.isSeparator ?? false
-                width: parent.width
-            }
+            Repeater {
+                model: (root.path[root.path.length - 1] ?? top).children
 
-            ListRow {
-                id: row
+                Item {
+                    id: entry
 
-                markable: false
-                enabled: entry.modelData?.enabled ?? false
-                marked: entry.modelData?.checkState === Qt.Checked
-                opacity: enabled ? 1 : 0.5
-                text: (entry.modelData?.text ?? "").replace(/_(?!_)/, "")
-                trailingIcons: entry.modelData?.hasChildren ? ["chevron-right"] : []
-                visible: !(entry.modelData?.isSeparator ?? true)
-                width: parent.width
+                    required property QsMenuEntry modelData
 
-                onClicked: {
-                    if (entry.modelData.hasChildren) {
-                        root.path = [...root.path, submenu.createObject(root, {
-                                menu: entry.modelData
-                            })];
-                    } else {
-                        entry.modelData.triggered();
-                        Popovers.close();
+                    height: modelData?.isSeparator ? Metrics.space2 + 1 : row.implicitHeight
+                    width: root.width
+
+                    Separator {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: entry.modelData?.isSeparator ?? false
+                        width: parent.width
+                    }
+
+                    ListRow {
+                        id: row
+
+                        markable: false
+                        enabled: entry.modelData?.enabled ?? false
+                        marked: entry.modelData?.checkState === Qt.Checked
+                        opacity: enabled ? 1 : 0.5
+                        text: (entry.modelData?.text ?? "").replace(/_(.)/g, "$1")
+                        trailingIcons: entry.modelData?.hasChildren ? ["chevron-right"] : []
+                        visible: !(entry.modelData?.isSeparator ?? true)
+                        width: parent.width
+
+                        onClicked: {
+                            if (!entry.modelData)
+                                return;
+                            if (entry.modelData.hasChildren) {
+                                root.path = [...root.path, submenu.createObject(root, {
+                                        menu: entry.modelData
+                                    })];
+                                backRow.forceActiveFocus();
+                            } else {
+                                entry.modelData.triggered();
+                                Popovers.close();
+                            }
+                        }
                     }
                 }
             }

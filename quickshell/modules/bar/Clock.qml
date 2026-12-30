@@ -6,8 +6,6 @@ import qs.widgets
 
 // Middle click stops a ringing timer or alarm immediately.
 Pill {
-    id: root
-
     acceptedButtons: Qt.MiddleButton
     highlighted: ClockTools.ringing
     leftPadding: Metrics.space2 + 2
@@ -56,7 +54,7 @@ Pill {
 
             Icon {
                 anchors.verticalCenter: parent.verticalCenter
-                name: ClockTools.barMode === "stopwatch" ? "stopwatch" : ClockTools.barMode === "alarm" || ClockTools.ringingAlarm !== null ? "alarm" : "timer"
+                name: ClockTools.ringingTimer !== null ? "timer" : ClockTools.ringingAlarm !== null || ClockTools.barMode === "alarm" ? "alarm" : ClockTools.barMode === "stopwatch" ? "stopwatch" : "timer"
                 opacity: ClockTools.ringing ? 1 : 0.75
                 size: 15
             }

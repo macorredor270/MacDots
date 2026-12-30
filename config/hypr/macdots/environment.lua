@@ -2,7 +2,13 @@
 
 -- Las herramientas viven en ~/.local/bin: se añade al PATH de la sesión.
 local home = os.getenv("HOME") or ""
-hl.env("PATH", home .. "/.local/bin:" .. (os.getenv("PATH") or "/usr/local/bin:/usr/bin"))
+if home ~= "" then
+    local path = os.getenv("PATH") or "/usr/local/bin:/usr/bin"
+    local local_bin = home .. "/.local/bin"
+    if not (":" .. path .. ":"):find(":" .. local_bin .. ":", 1, true) then
+        hl.env("PATH", local_bin .. ":" .. path)
+    end
+end
 
 -- Las variables de NVIDIA solo valen si las pantallas cuelgan de ella. En un portátil
 -- híbrido las mueve la gráfica integrada, y forzar NVIDIA deja la pantalla en negro.

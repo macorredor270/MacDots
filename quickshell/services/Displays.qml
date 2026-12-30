@@ -8,41 +8,61 @@ Singleton {
 
     // How the screen was before a change that nobody has confirmed yet.
     property var previous: null
+    property bool awaitingApply
     property int secondsLeft
     readonly property int minSize: 320
     readonly property int maxSize: 16384
     readonly property var monitors: Macd.monitors
 
     function find(name: string): var {
-        return monitors.find(monitor => monitor.name === name) ?? null;
+        return (monitors ?? []).find(monitor => monitor.name === name) ?? null;
     }
 
     // `1920x1080` or `1920x1080@60` as a mode, or nothing. Without Hz, the most that size is known to have.
     function parse(text: string, modes: var): string {
-        const [, width, height, rate] = text.trim().match(/^(\d+)\s*[x×]\s*(\d+)(?:\s*@\s*(\d+(?:[.,]\d+)?))?$/i) ?? [];
-        if (![width, height].every(size => size >= minSize && size <= maxSize))
+        const [, rawW, rawH, rate] = text.trim().match(/^(\d+)\s*[x×]\s*(\d+)(?:\s*@\s*(\d+(?:[.,]\d+)?))?$/i) ?? [];
+        const width = Number(rawW);
+        const height = Number(rawH);
+        if (!Number.isFinite(width) || !Number.isFinite(height) || width < minSize || width > maxSize || height < minSize || height > maxSize)
             return "";
-        const known = modes.filter(mode => mode.startsWith(`${width}x${height}@`)).map(mode => Number(mode.split("@")[1]));
-        const hertz = rate ? Number(rate.replace(",", ".")) : Math.max(...known, known.length ? 0 : 60);
-        return hertz >= 1 && hertz <= 1000 ? `${Number(width)}x${Number(height)}@${hertz.toFixed(2)}` : "";
+        const prefix = `${width}x${height}@`;
+        const known = (modes ?? []).filter(mode => typeof mode === "string" && mode.startsWith(prefix)).map(mode => Number(mode.split("@")[1])).filter(Number.isFinite);
+        const hertz = rate ? Number(rate.replace(",", ".")) : (known.length ? Math.max(...known) : 60);
+        return Number.isFinite(hertz) && hertz >= 1 && hertz <= 1000 ? `${width}x${height}@${hertz.toFixed(2)}` : "";
     }
 
     function change(name: string, mode: string, scale: real): void {
-        previous = previous ?? find(name);
+        if (!previous || previous.name !== name)
+            previous = find(name);
+        awaitingApply = true;
         secondsLeft = 15;
         apply(name, mode, scale);
     }
 
     function keep(): void {
-        Macd.send("save_monitor", {
-            name: previous.name
-        });
+        if (!previous)
+            return;
+        const name = previous.name;
         previous = null;
+        awaitingApply = false;
+        Macd.send("save_monitor", {
+            name
+        });
     }
 
     function revert(): void {
-        apply(previous.name, previous.mode, previous.scale);
+        if (!previous)
+            return;
+        const old = previous;
         previous = null;
+        awaitingApply = false;
+        apply(old.name, old.mode, old.scale);
+    }
+
+    function reset(): void {
+        previous = null;
+        awaitingApply = false;
+        Macd.send("reset_monitors", {});
     }
 
     function apply(name: string, mode: string, scale: real): void {
@@ -54,10 +74,21 @@ Singleton {
     }
 
     onMonitorsChanged: {
-        const now = previous && find(previous.name);
-        // Refused, or back to where it was: nothing to ask.
-        if (now && now.mode === previous.mode && now.scale === previous.scale)
+        if (!previous)
+            return;
+        const now = find(previous.name);
+        if (!now) {
             previous = null;
+            awaitingApply = false;
+            return;
+        }
+        const changed = now.mode !== previous.mode || now.scale !== previous.scale;
+        if (changed) {
+            awaitingApply = false;
+        } else if (!awaitingApply) {
+            // Back to where it was: nothing to ask.
+            previous = null;
+        }
     }
 
     Timer {

@@ -10,6 +10,7 @@ Item {
 
     Image {
         anchors.fill: parent
+        asynchronous: true
         fillMode: Image.PreserveAspectFit
         source: parent.name ? Qt.resolvedUrl(`../assets/icons/${parent.name}.svg`) : ""
         // Twice the size, for screens with scaling.

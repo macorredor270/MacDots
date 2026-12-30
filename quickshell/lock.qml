@@ -13,9 +13,23 @@ ShellRoot {
 
     readonly property bool preview: Quickshell.env("MACDOTS_LOCK") === "preview"
 
+    property bool xrayEnabled
+
     function close(): void {
         settling.stop();
         lock.locked = true;
+    }
+
+    function finishUnlock(): void {
+        glassTimeout.stop();
+        leave.stop();
+        if (glass.running)
+            glass.running = false;
+        // First this: on leaving without it, the compositor keeps the screen locked.
+        lock.locked = false;
+        if (!root.preview && root.xrayEnabled)
+            Quickshell.execDetached(["hyprctl", "eval", root.xray(false)]);
+        Qt.quit();
     }
 
     function xray(on: bool): string {
@@ -45,8 +59,24 @@ ShellRoot {
         command: ["hyprctl", "eval", root.xray(true)]
 
         onExited: (code, status) => {
+            glassTimeout.stop();
+            root.xrayEnabled = code === 0;
             shared.seeThrough = code === 0;
             shared.leaving = true;
+            leave.restart();
+        }
+    }
+
+    Timer {
+        id: glassTimeout
+
+        interval: 250
+
+        onTriggered: {
+            if (glass.running)
+                glass.running = false;
+            shared.leaving = true;
+            leave.restart();
         }
     }
 
@@ -60,11 +90,13 @@ ShellRoot {
                 root.close();
         }
         onUnlocked: {
-            if (root.preview)
+            if (root.preview || Motion.glide <= 0) {
                 leaving = true;
-            else
+                leave.restart();
+            } else {
                 glass.running = true;
-            leave.start();
+                glassTimeout.restart();
+            }
         }
     }
 
@@ -72,15 +104,9 @@ ShellRoot {
     Timer {
         id: leave
 
-        interval: Motion.glide + 60
+        interval: Motion.glide > 0 ? Motion.glide + 60 : 0
 
-        onTriggered: {
-            // First this: on leaving without it, the compositor keeps the screen locked.
-            lock.locked = false;
-            if (!root.preview)
-                Quickshell.execDetached(["hyprctl", "eval", root.xray(false)]);
-            Qt.quit();
-        }
+        onTriggered: root.finishUnlock()
     }
 
     WlSessionLock {
@@ -94,7 +120,7 @@ ShellRoot {
 
             LockScreen {
                 anchors.fill: parent
-                main: surface.screen === Quickshell.screens[0]
+                main: surface.screen === (Screens.focused ?? Quickshell.screens[0])
                 session: shared
             }
         }

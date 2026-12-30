@@ -10,6 +10,18 @@ ColumnLayout {
     id: root
 
     property alias roomy: section.roomy
+    property bool counted
+
+    function syncViews(active: bool): void {
+        if (active === counted)
+            return;
+        counted = active;
+        Wifi.views = Math.max(0, Wifi.views + (active ? 1 : -1));
+    }
+
+    function updateListing(): void {
+        syncViews(section.listing);
+    }
 
     function status(): string {
         if (!Wifi.reachable)
@@ -18,17 +30,18 @@ ColumnLayout {
             return I18n.tr("wifi.no_adapter");
         if (!Wifi.enabled)
             return I18n.tr("wifi.off");
-        if (Wifi.networks.length === 0)
+        if (Wifi.active)
+            return Wifi.active.name;
+        if (section.listing && Wifi.networks.length === 0)
             return I18n.tr(patience.running ? "wifi.searching" : "wifi.none");
-        return Wifi.active?.name ?? "";
+        return "";
     }
 
     spacing: Metrics.space3
 
     Component.onDestruction: {
         Wifi.cancel();
-        if (section.listing)
-            Wifi.views--;
+        syncViews(false);
     }
 
     // An empty list is only bad news after a whole search.
@@ -52,7 +65,7 @@ ColumnLayout {
         title: "Wi-Fi"
         usable: Wifi.device !== null
 
-        onListingChanged: Wifi.views += listing ? 1 : -1
+        onListingChanged: Qt.callLater(root.updateListing)
         onToggled: on => Wifi.setEnabled(on)
 
         row: Component {
@@ -64,9 +77,12 @@ ColumnLayout {
                 meta: modelData?.stateChanging ? I18n.tr("wifi.connecting") : modelData?.connected ? I18n.tr("bluetooth.connected") : ""
                 text: modelData?.name ?? ""
                 trailingIcons: [...(modelData && Wifi.needsPassword(modelData) ? ["lock"] : []), Wifi.signalIcon(modelData?.signalStrength ?? 0)]
-                width: ListView.view.width
+                width: ListView.view?.width ?? 0
 
-                onClicked: Wifi.toggle(modelData)
+                onClicked: {
+                    if (modelData)
+                        Wifi.toggle(modelData);
+                }
             }
         }
     }
@@ -97,6 +113,19 @@ ColumnLayout {
         Keys.onEscapePressed: Wifi.cancel()
 
         sourceComponent: ColumnLayout {
+            function clearSecret(): void {
+                password.text = "";
+                password.revealed = false;
+            }
+
+            function submitSecret(): void {
+                const value = password.text;
+                if (!Wifi.acceptable(value) || (Wifi.asking?.stateChanging ?? false))
+                    return;
+                clearSecret();
+                Wifi.submit(value);
+            }
+
             spacing: Metrics.space2
 
             Component.onCompleted: password.focusInput()
@@ -104,9 +133,15 @@ ColumnLayout {
             Connections {
                 target: Wifi
 
+                function onAskingChanged(): void {
+                    clearSecret();
+                    if (Wifi.asking)
+                        password.focusInput();
+                }
+
                 function onErrorChanged(): void {
                     if (Wifi.error)
-                        password.text = "";
+                        clearSecret();
                 }
             }
 
@@ -122,8 +157,11 @@ ColumnLayout {
                 placeholder: I18n.tr("wifi.password")
                 secret: true
 
-                onAccepted: Wifi.submit(text)
-                onCancelled: Wifi.cancel()
+                onAccepted: submitSecret()
+                onCancelled: {
+                    clearSecret();
+                    Wifi.cancel();
+                }
             }
 
             RowLayout {
@@ -133,7 +171,10 @@ ColumnLayout {
                 TextButton {
                     text: I18n.tr("common.cancel")
 
-                    onClicked: Wifi.cancel()
+                    onClicked: {
+                        clearSecret();
+                        Wifi.cancel();
+                    }
                 }
 
                 TextButton {
@@ -141,7 +182,7 @@ ColumnLayout {
                     primary: true
                     text: I18n.tr(Wifi.asking?.stateChanging ? "wifi.connecting" : "wifi.connect")
 
-                    onClicked: Wifi.submit(password.text)
+                    onClicked: submitSecret()
                 }
             }
         }

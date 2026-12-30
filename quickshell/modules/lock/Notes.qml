@@ -17,6 +17,7 @@ Column {
     // Whole cards from the first in sight: four at most, and those that fit.
     property int first
     property bool clearing: false
+    property var clearingIds: []
     readonly property int shown: {
         let index = first;
         while (index < Math.min(cards.count, first + 4) && end(index) - offset <= available - 40)
@@ -43,6 +44,7 @@ Column {
     function clear(): void {
         if (clearing || notes.length === 0)
             return;
+        clearingIds = notes.map(note => note.id);
         if (Motion.popoverClose <= 0) {
             finishClear();
             return;
@@ -52,11 +54,19 @@ Column {
     }
 
     function finishClear(): void {
+        const ids = new Set(clearingIds);
+        clearingIds = [];
         clearing = false;
-        session.notes = [];
+        const remaining = session.notes.filter(note => !ids.has(note.id));
+        session.notes = remaining;
         stack.x = 0;
         stack.opacity = 1;
-        call("clear");
+        if (remaining.length === 0) {
+            call("clear");
+        } else {
+            for (const id of ids)
+                call("dismiss", String(id));
+        }
     }
 
     function call(...command): void {

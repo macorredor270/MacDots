@@ -6,7 +6,6 @@ import Quickshell.Services.Pipewire
 import qs.services
 import qs.theme
 import qs.utils
-import qs.widgets
 
 ColumnLayout {
     id: root
@@ -17,10 +16,10 @@ ColumnLayout {
     // Some browsers do not let MPRIS touch the volume, but PipeWire has their sound.
     readonly property PwNode stream: {
         const name = (player?.desktopEntry || player?.identity || "").toLowerCase();
-        if (!name || player.volumeSupported)
+        if (!name || player?.volumeSupported)
             return null;
         return Audio.streams.find(stream => {
-            const own = stream.name.toLowerCase();
+            const own = (stream?.name ?? "").toLowerCase();
             return own && (own.includes(name) || name.includes(own));
         }) ?? null;
     }
@@ -36,9 +35,9 @@ ColumnLayout {
     Timer {
         interval: 1000
         repeat: true
-        running: root.player?.isPlaying ?? false
+        running: root.visible && (root.player?.isPlaying ?? false)
 
-        onTriggered: root.player.positionChanged()
+        onTriggered: root.player?.positionChanged()
     }
 
     Label {
@@ -88,8 +87,8 @@ ColumnLayout {
             Image {
                 id: art
 
-                // The picture of the track; otherwise the one of the web that plays it, or of the application.
-                readonly property string site: !Players.inBrowser ? "" : String(root.player?.metadata["xesam:url"] ?? "").match(/^https?:\/\/[^\/?#@]+(?=[\/?#]|$)/i)?.[0] ?? ""
+                // The picture of the track; otherwise HTTPS favicon of the web that plays it, or the app icon.
+                readonly property string site: !Players.inBrowser ? "" : String(root.player?.metadata?.["xesam:url"] ?? "").match(/^https:\/\/[^\/?#@]+(?=[\/?#]|$)/i)?.[0] ?? ""
                 readonly property var sources: [root.player?.trackArtUrl ?? "", ...(site ? [`${site}/apple-touch-icon.png`, `${site}/favicon.ico`] : []), Players.icon].filter(source => source)
                 readonly property string wanted: sources.join("\n")
                 property int attempt
@@ -153,7 +152,10 @@ ColumnLayout {
             to: root.player?.length ?? 1
             value: root.player?.position ?? 0
 
-            onMoved: value => root.player.position = value
+            onMoved: value => {
+                if (root.player)
+                    root.player.position = value;
+            }
         }
 
         Label {
@@ -174,7 +176,10 @@ ColumnLayout {
             icon: "shuffle"
             label: I18n.tr("media.shuffle")
 
-            onClicked: root.player.shuffle = !root.player.shuffle
+            onClicked: {
+                if (root.player)
+                    root.player.shuffle = !root.player.shuffle;
+            }
         }
 
         IconButton {
@@ -182,7 +187,7 @@ ColumnLayout {
             label: I18n.tr("media.back")
             visible: !root.timed && (root.player?.canSeek ?? false)
 
-            onClicked: root.player.seek(-10)
+            onClicked: root.player?.seek(-10)
         }
 
         IconButton {
@@ -190,7 +195,7 @@ ColumnLayout {
             icon: "previous"
             label: I18n.tr("media.previous")
 
-            onClicked: root.player.previous()
+            onClicked: root.player?.previous()
         }
 
         IconButton {
@@ -200,7 +205,7 @@ ColumnLayout {
             implicitHeight: 36
             label: I18n.tr(root.player?.isPlaying ? "media.pause" : "media.play")
 
-            onClicked: root.player.togglePlaying()
+            onClicked: root.player?.togglePlaying()
         }
 
         IconButton {
@@ -208,7 +213,7 @@ ColumnLayout {
             icon: "next"
             label: I18n.tr("media.next")
 
-            onClicked: root.player.next()
+            onClicked: root.player?.next()
         }
 
         IconButton {
@@ -216,7 +221,7 @@ ColumnLayout {
             label: I18n.tr("media.forward")
             visible: !root.timed && (root.player?.canSeek ?? false)
 
-            onClicked: root.player.seek(10)
+            onClicked: root.player?.seek(10)
         }
 
         IconButton {
@@ -230,6 +235,8 @@ ColumnLayout {
             label: I18n.tr(mode === MprisLoopState.Track ? "media.repeat.track" : mode === MprisLoopState.Playlist ? "media.repeat.list" : "media.repeat.none")
 
             onClicked: {
+                if (!root.player)
+                    return;
                 const next = {
                     [MprisLoopState.None]: MprisLoopState.Playlist,
                     [MprisLoopState.Playlist]: MprisLoopState.Track,
@@ -264,9 +271,9 @@ ColumnLayout {
             value: root.stream ? Units.volumeToPercent(root.stream.audio?.volume ?? 0) : (root.player?.volume ?? 0) * 100
 
             onMoved: value => {
-                if (root.stream)
+                if (root.stream?.audio)
                     root.stream.audio.volume = Units.percentToVolume(value);
-                else
+                else if (root.player)
                     root.player.volume = value / 100;
             }
         }

@@ -19,7 +19,7 @@ HeaderWindow {
     property bool busy
 
     readonly property bool hosted: windowKey !== ""
-    readonly property bool front: hosted ? ToplevelManager.activeToplevel?.title === root.title && (ToplevelManager.activeToplevel?.appId ?? "").startsWith("dev.macorredor.MacDots") : ToplevelManager.activeToplevel?.appId === appId
+    readonly property bool front: !hosted && ToplevelManager.activeToplevel?.appId === appId
 
     // Asked from outside while it was already open; the page may be empty.
     signal asked(page: string)
@@ -27,7 +27,7 @@ HeaderWindow {
     signal leaving
 
     function activateWindow(): void {
-        const match = hosted ? ToplevelManager.toplevels.values.find(window => window.title === root.title && window.appId.startsWith("dev.macorredor.MacDots")) : ToplevelManager.toplevels.values.find(window => window.appId === root.appId);
+        const match = hosted ? ToplevelManager.toplevels.values.find(window => window.title === root.title && (window.appId ?? "").startsWith("dev.macorredor.MacDots")) : ToplevelManager.toplevels.values.find(window => window.appId === root.appId);
         match?.activate();
     }
 

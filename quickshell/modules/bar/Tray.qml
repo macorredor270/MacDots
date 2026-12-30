@@ -15,6 +15,11 @@ Row {
     height: parent.height
     visible: SystemTray.items.values.length > 0
 
+    onExpandedChanged: {
+        if (!expanded && Popovers.current === "tray")
+            Popovers.close();
+    }
+
     Pill {
         id: toggle
 
@@ -63,6 +68,8 @@ Row {
                 tooltip: modelData?.tooltipTitle || modelData?.title || ""
 
                 onClicked: pressed => {
+                    if (!modelData)
+                        return;
                     if (pressed === Qt.MiddleButton)
                         modelData.secondaryActivate();
                     else if (pressed === Qt.LeftButton && !modelData.onlyMenu)
@@ -70,10 +77,11 @@ Row {
                     else
                         Popovers.openTray(button, button.screen, modelData);
                 }
-                onScrolled: up => modelData.scroll(up ? 120 : -120, false)
+                onScrolled: up => modelData?.scroll(up ? 120 : -120, false)
 
                 Image {
                     anchors.verticalCenter: parent.verticalCenter
+                    asynchronous: true
                     fillMode: Image.PreserveAspectFit
                     height: Metrics.icon
                     opacity: button.hovered || button.highlighted ? 1 : 0.88

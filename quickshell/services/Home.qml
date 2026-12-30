@@ -1,5 +1,4 @@
 pragma Singleton
-import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
@@ -12,12 +11,15 @@ Singleton {
     property bool opened
     // Still on screen, fading out: the list stays until the end.
     property bool shown
+    // Avoids scanning all .desktop entries and icons at startup before Home is ever opened.
+    property bool initialized
     property ShellScreen screen: null
     // "" is any search; "windows" and "clipboard" list only that.
     property string mode
     property string query
     // Waiting for a yes: "suspend", "reboot", "poweroff" or "exit".
     property string asking
+    readonly property var validAskings: ["suspend", "reboot", "poweroff", "exit"]
 
     readonly property var entries: {
         if (!opened && !shown)
@@ -74,11 +76,19 @@ Singleton {
     // Waits for this screen to leave: it would be in the picture, and it gives the focus back on its way out.
     property var after: null
 
+    function defer(fn: var): void {
+        if (!shown)
+            fn();
+        else
+            after = fn;
+    }
+
     onShownChanged: {
         if (shown || !after)
             return;
-        after();
+        const fn = after;
         after = null;
+        fn();
     }
 
     property var uses: ({})
@@ -119,6 +129,8 @@ Singleton {
         })
 
     readonly property var apps: {
+        if (!initialized)
+            return [];
         const seen = {};
         const list = [];
         for (const app of DesktopEntries.applications.values) {
@@ -138,35 +150,67 @@ Singleton {
                 words: app.keywords.join(" "),
                 image: app.icon ? Quickshell.iconPath(app.icon, true) : "",
                 icon: "desktop",
-                run: () => app.runInTerminal ? Quickshell.execDetached(["kitty", "-e", ...app.command]) : app.execute()
+                run: () => {
+                    if (app.runInTerminal && app.command?.length > 0)
+                        Quickshell.execDetached(["kitty", ...(app.workingDirectory ? ["--directory", app.workingDirectory] : []), "-e", ...app.command]);
+                    else
+                        app.execute();
+                }
             });
         }
         return list.sort((a, b) => a.text.localeCompare(b.text));
     }
 
     // "New private window" and the like, that each application declares.
-    readonly property var tasks: [].concat(...DesktopEntries.applications.values.filter(app => app.name && !app.noDisplay && !hiddenApps[app.id] && !app.id.startsWith("dev.macorredor.MacDots.")).map(app => app.actions.map(action => ({
-                    key: `${app.id}/${action.id}`,
-                    text: action.name,
+    readonly property var tasks: {
+        if (!initialized)
+            return [];
+        const list = [];
+        for (const app of DesktopEntries.applications.values) {
+            if (!app.name || app.noDisplay || hiddenApps[app.id] || app.id.startsWith("dev.macorredor.MacDots."))
+                continue;
+            if (!app.actions || app.actions.length === 0)
+                continue;
+            const image = app.icon ? Quickshell.iconPath(app.icon, true) : "";
+            for (const item of app.actions) {
+                list.push({
+                    key: `${app.id}/${item.id}`,
+                    text: item.name,
                     detail: app.name,
-                    image: app.icon ? Quickshell.iconPath(app.icon, true) : "",
+                    image,
                     icon: "desktop",
-                    run: () => action.execute()
-                }))))
+                    run: () => item.execute()
+                });
+            }
+        }
+        return list;
+    }
 
     // The last one used first, and at the end the one in front: Enter goes to the previous.
-    readonly property var windows: Hyprland.toplevels.values.filter(window => window.wayland).map(window => ({
-                key: `window/${window.address}`,
-                text: window.title || window.wayland.appId,
-                detail: I18n.tr("home.window", window.workspace?.name ?? ""),
-                words: `${window.wayland.appId} ${Apps.title(window.wayland.appId)}`,
-                image: Apps.icon(window.wayland.appId),
-                icon: "desktop",
-                order: window.activated ? Infinity : window.lastIpcObject.focusHistoryID ?? 0,
-                run: () => after = () => window.wayland.activate()
-            })).sort((a, b) => a.order - b.order)
+    readonly property var windows: {
+        if (!opened && !shown)
+            return [];
+        return Hyprland.toplevels.values.filter(window => window.wayland).map(window => ({
+                    key: `window/${window.address}`,
+                    text: window.title || window.wayland.appId,
+                    detail: I18n.tr("home.window", window.workspace?.name ?? ""),
+                    words: `${window.wayland.appId} ${Apps.title(window.wayland.appId)}`,
+                    image: Apps.icon(window.wayland.appId),
+                    icon: "desktop",
+                    order: window.activated ? Infinity : window.lastIpcObject?.focusHistoryID ?? 0,
+                    run: () => defer(() => window?.wayland?.activate())
+                })).sort((a, b) => a.order - b.order);
+    }
 
-    readonly property var actions: [...[["desktop", "desktop"], ["bar", "bar"], ["displays", "display"], ["input", "keyboard"], ["lock", "lock"], ["terminal", "terminal"], ["sound", "vol"], ["network", "wifi"], ["session", "power"], ["security", "shield"], ["community", "chat"], ["diagnostics", "pulse"], ["about", "info"]].map(([page, icon]) => action(`settings.${page}`, icon, "settings.title", () => Windows.openApp("settings", page))), action("settings.title", "settings", "", () => Windows.show("settings")), action("wallpapers.title", "image", "", () => Windows.show("wallpapers")), action("tasks.title", "cpu", "", () => Windows.show("tasks")), action("updates.title", "download", "", () => Windows.show("updater")), action("help.title", "help", "", () => Windows.show("welcome")), action("chat.title", "chat", "", () => Windows.show("chat")), action("system.title", "pulse", "", () => Popovers.toggleOn("system", screen)), action("notifications.title", "bell", "", () => Popovers.toggleOn("notifications", screen)), action("shortcuts.clipboard", "copy", "", () => open("clipboard")), action("shortcuts.random", "shuffle", "wallpapers.title", () => Macd.send("random_wallpaper", {})), action("settings.dnd", "bell-off", "", () => Macd.set("dnd", !Macd.settings.dnd)), action("settings.nightLight", "moon", "", () => Macd.set("nightLight", !Macd.settings.nightLight)), shot("shortcuts.region", ["mac", "screenshot", "region"]), shot("shortcuts.screen", ["mac", "screenshot", "full"]), shot("shortcuts.annotate", ["mac", "anotar"]), shot("shortcuts.record", ["mac", "grabar"]), shot("shortcuts.color", ["mac", "color"]), action("menu.lock", "lock", "", () => Quickshell.execDetached(["mac", "shell", "lock"])), action("session.suspend", "moon", "", () => ask("suspend")), action("session.reboot", "refresh", "", () => ask("reboot")), action("session.off", "power", "", () => ask("poweroff")), action("session.exit", "power", "", () => ask("exit"))]
+    readonly property var actions: [...[["desktop", "desktop"], ["bar", "bar"], ["displays", "display"], ["input", "keyboard"], ["lock", "lock"], ["terminal", "terminal"], ["sound", "vol"], ["network", "wifi"], ["session", "power"], ["security", "shield"], ["community", "chat"], ["diagnostics", "pulse"], ["about", "info"]].map(([page, icon]) => action(`settings.${page}`, icon, "settings.title", () => Windows.openApp("settings", page))), action("settings.title", "settings", "", () => Windows.show("settings")), action("wallpapers.title", "image", "", () => Windows.show("wallpapers")), action("tasks.title", "cpu", "", () => Windows.show("tasks")), action("updates.title", "download", "", () => Windows.show("updater")), action("help.title", "help", "", () => Windows.show("welcome")), Object.assign(action("chat.title", "chat", "", () => Windows.show("chat")), {
+            words: "macdots mensajes messages"
+        }), action("system.title", "pulse", "", () => {
+            if (screen ?? Screens.focused)
+                Popovers.toggleOn("system", screen ?? Screens.focused);
+        }), action("notifications.title", "bell", "", () => {
+            if (screen ?? Screens.focused)
+                Popovers.toggleOn("notifications", screen ?? Screens.focused);
+        }), action("shortcuts.clipboard", "copy", "", () => open("clipboard")), action("shortcuts.random", "shuffle", "wallpapers.title", () => Macd.send("random_wallpaper", {})), action("settings.dnd", "bell-off", "", () => Macd.set("dnd", !Macd.settings.dnd)), action("settings.nightLight", "moon", "", () => Macd.set("nightLight", !Macd.settings.nightLight)), shot("shortcuts.region", ["mac", "screenshot", "region"]), shot("shortcuts.screen", ["mac", "screenshot", "full"]), shot("shortcuts.annotate", ["mac", "anotar"]), shot("shortcuts.record", ["mac", "grabar"]), shot("shortcuts.color", ["mac", "color"]), action("menu.lock", "lock", "", () => Quickshell.execDetached(["mac", "shell", "lock"])), action("session.suspend", "moon", "", () => ask("suspend")), action("session.reboot", "refresh", "", () => ask("reboot")), action("session.off", "power", "", () => ask("poweroff")), action("session.exit", "power", "", () => ask("exit"))]
 
     // "No" is the one chosen: holding Enter down must not turn the computer off.
     readonly property var answers: [
@@ -178,7 +222,14 @@ Singleton {
         {
             key: "yes",
             text: I18n.tr("common.yes"),
-            run: () => asking === "exit" ? Hyprland.dispatch("hl.dsp.exit()") : Quickshell.execDetached(["systemctl", asking])
+            run: () => {
+                if (!validAskings.includes(asking))
+                    return;
+                if (asking === "exit")
+                    Hyprland.dispatch("hl.dsp.exit()");
+                else
+                    Quickshell.execDetached(["systemctl", asking]);
+            }
         }
     ]
 
@@ -193,18 +244,22 @@ Singleton {
     }
 
     function shot(text: string, command: list<string>): var {
-        return action(text, "display", "shortcuts.capture", () => after = () => Quickshell.execDetached(command));
+        return action(text, "display", "shortcuts.capture", () => defer(() => Quickshell.execDetached(command)));
     }
 
     function open(mode: string): void {
+        initialized = true;
+        after = null;
         Popovers.close();
         Workspaces.refreshWindows();
         screen = Screens.focused;
         query = "";
         asking = "";
         root.mode = mode;
-        if (mode === "clipboard")
+        if (mode === "clipboard") {
+            history.running = false;
             history.running = true;
+        }
         opened = true;
     }
 
@@ -230,12 +285,16 @@ Singleton {
     }
 
     function ask(what: string): void {
+        if (!validAskings.includes(what))
+            return;
         query = "";
         asking = what;
         opened = true;
     }
 
     function run(entry: var): void {
+        if (!entry || typeof entry.run !== "function")
+            return;
         // It closes first: what it runs may open it again, with a question or a list.
         const action = entry.run;
         close();
@@ -255,25 +314,33 @@ Singleton {
         // There is none until something is opened.
         printErrors: false
 
-        onLoaded: root.uses = JSON.parse(text())
+        onLoaded: {
+            try {
+                const parsed = JSON.parse(text() || "{}");
+                root.uses = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+            } catch (error) {
+                root.uses = {};
+            }
+        }
     }
 
     Process {
         id: history
 
-        command: ["sh", "-c", "dir=\"${XDG_RUNTIME_DIR:-/tmp}/macdots-clip\"; mkdir -p \"$dir\"; cliphist list | awk -F '\\t' 'NR<=40 {print}' | while IFS=\"$(printf '\\t')\" read -r id rest; do case \"$rest\" in '[[ binary data '*) ext=$(printf '%s' \"$rest\" | awk '{print tolower($(NF-1))}'); f=\"$dir/$id.$ext\"; [ -s \"$f\" ] || printf '%s\\t%s\\n' \"$id\" \"$rest\" | cliphist decode > \"$f\" 2>/dev/null; printf '%s\\t%s\\t%s\\n' \"$id\" \"$rest\" \"$f\" ;; *) printf '%s\\t%s\\t\\n' \"$id\" \"$rest\" ;; esac; done"]
+        command: ["sh", "-c", "base=\"$XDG_RUNTIME_DIR\"; [ -n \"$base\" ] && [ -d \"$base\" ] || exit 0; dir=\"$base/macdots-clip\"; mkdir -p -m 700 \"$dir\" && chmod 700 \"$dir\"; keep=\"\"; cliphist list | head -n 40 | while IFS=\"$(printf '\\t')\" read -r id rest; do case \"$id\" in ''|*[!0-9]*) continue ;; esac; thumb=\"\"; if printf '%s' \"$rest\" | grep -Eq '^\\[\\[ binary data .+ (png|jpg|jpeg|webp|gif) [0-9]+x[0-9]+ \\]\\]$'; then ext=$(printf '%s' \"$rest\" | sed -E 's/.* (png|jpg|jpeg|webp|gif) [0-9]+x[0-9]+ \\]\\]$/\\1/I' | tr 'A-Z' 'a-z'); f=\"$dir/$id.$ext\"; [ -s \"$f\" ] || printf '%s\\t%s\\n' \"$id\" \"$rest\" | cliphist decode > \"$f\" 2>/dev/null; [ -s \"$f\" ] && thumb=\"$f\" && keep=\"$keep $id.$ext\"; fi; printf '%s\\t%s\\t%s\\n' \"$id\" \"$rest\" \"$thumb\"; done; for old in \"$dir\"/*; do [ -f \"$old\" ] || continue; b=$(basename \"$old\"); case \" $keep \" in *\" $b \"*) ;; *) rm -f -- \"$old\" ;; esac; done"]
         stdout: StdioCollector {
             onStreamFinished: root.copied = text.split("\n").filter(line => line).map(line => {
-                const parts = line.split("\t");
-                const id = parts[0] ?? "";
-                const content = parts[1] ?? "";
-                const thumb = parts[2] ?? "";
+                const firstTab = line.indexOf("\t");
+                const lastTab = line.lastIndexOf("\t");
+                const id = firstTab >= 0 ? line.slice(0, firstTab) : "";
+                const content = firstTab >= 0 && lastTab > firstTab ? line.slice(firstTab + 1, lastTab) : "";
+                const thumb = lastTab >= 0 ? line.slice(lastTab + 1) : "";
                 const image = content.match(/^\[\[ binary data (.+) (\w+) (\d+)x(\d+) \]\]$/);
                 return {
                     key: `copy/${id}`,
                     text: image ? I18n.tr("home.image", image[3], image[4]) : content.trim(),
                     detail: image ? image[2].toUpperCase() : "",
-                    preview: image && thumb ? `file://${thumb}` : "",
+                    preview: image && thumb ? Units.address(thumb) : "",
                     icon: image ? "image" : "",
                     run: () => Quickshell.execDetached(["mac", "clipboard", id])
                 };

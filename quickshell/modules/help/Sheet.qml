@@ -14,8 +14,8 @@ Flickable {
     property string headerTitle
     property string headerSubtitle
 
-    function scroll(by: int): void {
-        contentY = Math.max(0, Math.min(contentHeight - height, contentY + by * 64));
+    function scroll(by: real): void {
+        contentY = Math.max(0, Math.min(Math.max(0, contentHeight - height), contentY + by * 64));
     }
 
     activeFocusOnTab: true

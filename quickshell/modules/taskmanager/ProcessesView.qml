@@ -20,17 +20,18 @@ FocusScope {
     property string selected
     property var unfolded: ({})
     property string message
-    readonly property var rows: build(usage?.processes ?? [], wanted, Workspaces.windowClasses)
+    readonly property var rows: build(usage?.processes ?? [], wanted)
     readonly property var chosen: rows.find(row => row.key === selected && !row.header) ?? null
     readonly property var signalled: Macd.signalled
 
-    function build(processes: var, wanted: string, windows: var): var {
+    function build(processes: var, wanted: string): var {
+        const windows = Workspaces.windowClassesMap();
         const groups = new Map();
         for (const process of processes) {
             // Kernel threads have no memory of their own and nothing to be done with them.
             if (process.memory === 0)
                 continue;
-            if (![process.name, process.command, process.user, String(process.pid)].some(text => text.toLowerCase().includes(wanted)))
+            if (wanted !== "" && ![process.name, process.command, process.user, String(process.pid)].some(text => text.toLowerCase().includes(wanted)))
                 continue;
             const app = process.command.split(" ")[0].split("/").pop() || process.name;
             const key = generic.test(app) ? `${process.pid}` : `${app}:${process.user}`;
@@ -38,6 +39,7 @@ FocusScope {
                 key,
                 app,
                 window: "",
+                title: "",
                 user: process.user,
                 cpu: 0,
                 memory: 0,
@@ -49,14 +51,18 @@ FocusScope {
             group.members.push(process);
             groups.set(key, group);
         }
+        for (const group of groups.values())
+            group.title = group.window && Apps.title(group.window).replace(/ \(.*\)$/, "") || group.app;
+        const dir = descending ? -1 : 1;
         const orders = {
-            cpu: (a, b) => a.cpu - b.cpu || a.memory - b.memory,
-            memory: (a, b) => a.memory - b.memory,
-            name: (a, b) => a.app.localeCompare(b.app),
-            pid: (a, b) => a.members[0].pid - b.members[0].pid,
-            user: (a, b) => a.user.localeCompare(b.user) || b.memory - a.memory
+            cpu: (a, b) => dir * (a.cpu - b.cpu || a.memory - b.memory),
+            memory: (a, b) => dir * (a.memory - b.memory),
+            name: (a, b) => dir * a.title.localeCompare(b.title),
+            pid: (a, b) => dir * (a.members[0].pid - b.members[0].pid),
+            user: (a, b) => dir * a.user.localeCompare(b.user) || b.memory - a.memory
         };
-        const sorted = [...groups.values()].sort((a, b) => (descending ? -1 : 1) * orders[sortKey](a, b));
+        const compare = orders[sortKey] ?? orders.memory;
+        const sorted = [...groups.values()].sort(compare);
         const list = [];
         for (const apps of [true, false]) {
             const section = sorted.filter(group => (group.window !== "") === apps);
@@ -80,7 +86,7 @@ FocusScope {
             key: group.key,
             header: false,
             app: group.window || group.app,
-            title: group.window && Apps.title(group.window).replace(/ \(.*\)$/, "") || group.app,
+            title: group.title,
             detail: single?.command ?? "",
             pid: single?.pid ?? 0,
             user: group.user,
@@ -112,9 +118,12 @@ FocusScope {
     }
 
     function unfold(key: string): void {
-        unfolded = Object.assign({}, unfolded, {
-            [key]: !unfolded[key]
-        });
+        const next = Object.assign({}, unfolded);
+        if (next[key])
+            delete next[key];
+        else
+            next[key] = true;
+        unfolded = next;
     }
 
     function send(signal: string): void {
@@ -142,12 +151,6 @@ FocusScope {
         list.positionViewAtIndex(index === 1 ? 0 : index, ListView.Contain);
     }
 
-    function openMenu(at: point): void {
-        menu.x = at.x;
-        menu.y = at.y;
-        menu.open();
-    }
-
     focus: true
 
     Component.onCompleted: Workspaces.refreshWindows()
@@ -156,6 +159,20 @@ FocusScope {
         // When it works, the list shows it.
         if (signalled && !signalled.sent)
             message = I18n.tr("tasks.refused", signalled.signal.toUpperCase(), signalled.pid);
+    }
+    onUsageChanged: {
+        const keys = Object.keys(unfolded);
+        if (keys.length === 0)
+            return;
+        const alive = new Set(rows.map(row => row.key));
+        if (keys.every(key => alive.has(key)))
+            return;
+        const next = {};
+        for (const key of keys) {
+            if (alive.has(key))
+                next[key] = true;
+        }
+        unfolded = next;
     }
 
     Connections {
@@ -257,7 +274,7 @@ FocusScope {
                 break;
             case Qt.Key_Menu:
                 if (row)
-                    root.openMenu(Qt.point(width / 3, list.y + Math.max(0, root.rows.indexOf(row) * Metrics.control - contentY)));
+                    menu.openAt(Qt.point(width / 3, list.y + Math.max(0, root.rows.indexOf(row) * Metrics.control - contentY)));
                 break;
             default:
                 return;
@@ -287,7 +304,7 @@ FocusScope {
             }
             onMenuRequested: (x, y) => {
                 clicked();
-                root.openMenu(item.mapToItem(root, x, y));
+                menu.openAt(item.mapToItem(root, x, y));
             }
             onUnfoldRequested: root.unfold(modelData.key)
         }
@@ -325,7 +342,7 @@ FocusScope {
 
         Row {
             spacing: Metrics.space6
-            visible: root.message === ""
+            visible: root.message === "" && root.usage !== null
 
             anchors {
                 left: parent.left
@@ -333,24 +350,42 @@ FocusScope {
                 verticalCenter: parent.verticalCenter
             }
 
-            Repeater {
-                model: root.usage ? [[I18n.tr("tasks.tab.processes"), root.usage.count], ["CPU", `${root.usage.cpu_percent}%`], [I18n.tr("system.memory"), `${Units.size(root.usage.memory_used)} / ${Units.size(root.usage.memory_total)}`]] : []
+            Row {
+                spacing: Metrics.space2
 
-                Row {
-                    id: total
+                Label {
+                    color: Colors.textMuted
+                    text: I18n.tr("tasks.tab.processes")
+                }
 
-                    required property var modelData
+                Label {
+                    text: root.usage ? String(root.usage.count) : ""
+                }
+            }
 
-                    spacing: Metrics.space2
+            Row {
+                spacing: Metrics.space2
 
-                    Label {
-                        color: Colors.textMuted
-                        text: total.modelData[0]
-                    }
+                Label {
+                    color: Colors.textMuted
+                    text: "CPU"
+                }
 
-                    Label {
-                        text: total.modelData[1]
-                    }
+                Label {
+                    text: root.usage ? `${root.usage.cpu_percent}%` : ""
+                }
+            }
+
+            Row {
+                spacing: Metrics.space2
+
+                Label {
+                    color: Colors.textMuted
+                    text: I18n.tr("system.memory")
+                }
+
+                Label {
+                    text: root.usage ? `${Units.size(root.usage.memory_used)} / ${Units.size(root.usage.memory_total)}` : ""
                 }
             }
         }

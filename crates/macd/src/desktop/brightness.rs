@@ -21,8 +21,8 @@ pub fn dim(on: bool) -> Event {
             .join("brightness-before");
         if on {
             if let Some(percent) = now.filter(|percent| *percent > SAVING) {
-                files::write(&before, &percent.to_string())?;
                 set(SAVING)?;
+                files::write(&before, &percent.to_string())?;
             }
         } else if let Ok(saved) = fs::read_to_string(&before) {
             if let (Some(SAVING), Ok(percent)) = (now, saved.trim().parse()) {
@@ -52,10 +52,15 @@ fn set(percent: u8) -> Result<(), String> {
 /// `None` on computers without a backlight.
 fn read(class: &Path) -> Option<u8> {
     let number = |path: &Path| fs::read_to_string(path).ok()?.trim().parse::<u64>().ok();
-    fs::read_dir(class).ok()?.flatten().find_map(|entry| {
+    let mut entries: Vec<_> = fs::read_dir(class).ok()?.flatten().collect();
+    entries.sort_by_key(|entry| entry.file_name());
+    entries.into_iter().find_map(|entry| {
         let now = number(&entry.path().join("brightness"))?;
         let max = number(&entry.path().join("max_brightness"))?;
-        Some((now * 100).checked_div(max)?.min(100) as u8)
+        if max == 0 {
+            return None;
+        }
+        Some(((now * 100 + max / 2) / max).min(100) as u8)
     })
 }
 

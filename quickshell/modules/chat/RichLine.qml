@@ -1,5 +1,4 @@
 import QtQuick
-import qs.services
 import qs.theme
 import qs.widgets
 
@@ -19,7 +18,10 @@ TextEdit {
     textFormat: TextEdit.RichText
     wrapMode: TextEdit.Wrap
 
-    onLinkActivated: link => Qt.openUrlExternally(link)
+    onLinkActivated: link => {
+        if (/^https?:\/\//i.test(link))
+            Qt.openUrlExternally(link);
+    }
 
     HoverHandler {
         cursorShape: root.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor

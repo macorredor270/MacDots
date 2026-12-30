@@ -40,7 +40,7 @@ Item {
     Shape {
         id: shape
 
-        readonly property var points: Equalizer.curve.map((gain, index) => Qt.point(root.width * index / (Equalizer.curve.length - 1), root.yOf(gain)))
+        readonly property var points: Equalizer.curve.length > 1 ? Equalizer.curve.map((gain, index) => Qt.point(root.width * index / (Equalizer.curve.length - 1), root.yOf(gain))) : []
 
         height: root.plotHeight
         preferredRendererType: Shape.CurveRenderer
@@ -130,6 +130,8 @@ Item {
                 id: mouse
 
                 function follow(y: real): void {
+                    if (root.plotHeight <= 0)
+                        return;
                     const gain = root.range * (1 - 2 * y / root.plotHeight);
                     Equalizer.setGain(band.index, Math.round(gain / Equalizer.limits.step) * Equalizer.limits.step);
                 }
@@ -139,6 +141,7 @@ Item {
                 preventStealing: true
 
                 onDoubleClicked: Equalizer.setGain(band.index, 0)
+                onPressed: event => follow(event.y)
                 onPositionChanged: event => {
                     if (pressed)
                         follow(event.y);

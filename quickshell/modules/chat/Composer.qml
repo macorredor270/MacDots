@@ -12,6 +12,7 @@ ColumnLayout {
     // What is written stays in its conversation: a private text never ends in the channel.
     property var drafts: ({})
     property string conversation: Chat.conversation
+    property bool wasEditing
     readonly property int spare: Chat.maxText - input.length
 
     function focusInput(): void {
@@ -53,7 +54,15 @@ ColumnLayout {
 
     Connections {
         function onEditingChanged(): void {
-            input.text = Chat.editing?.text ?? "";
+            if (Chat.editing) {
+                if (!root.wasEditing)
+                    root.drafts[root.conversation] = input.text;
+                root.wasEditing = true;
+                input.text = Chat.editing.text ?? "";
+            } else if (root.wasEditing) {
+                root.wasEditing = false;
+                input.text = root.drafts[root.conversation] ?? "";
+            }
             input.cursorPosition = input.length;
             root.focusInput();
         }
@@ -63,7 +72,9 @@ ColumnLayout {
         }
 
         function onConversationChanged(): void {
-            root.drafts[root.conversation] = input.text;
+            if (!root.wasEditing)
+                root.drafts[root.conversation] = input.text;
+            root.wasEditing = false;
             root.conversation = Chat.conversation;
             input.text = root.drafts[root.conversation] ?? "";
             input.cursorPosition = input.length;
@@ -189,7 +200,7 @@ ColumnLayout {
                     wrapMode: TextEdit.Wrap
 
                     // Without this, Tab writes a tab and the keyboard never leaves.
-                    Keys.onBacktabPressed: nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason)
+                    Keys.onBacktabPressed: nextItemInFocusChain(false)?.forceActiveFocus(Qt.BacktabFocusReason)
                     Keys.onPressed: event => {
                         const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
                         // Inside a block of code it starts another line.
@@ -209,7 +220,7 @@ ColumnLayout {
                             Chat.paste();
                         }
                     }
-                    Keys.onTabPressed: nextItemInFocusChain().forceActiveFocus(Qt.TabFocusReason)
+                    Keys.onTabPressed: nextItemInFocusChain()?.forceActiveFocus(Qt.TabFocusReason)
                     onCursorRectangleChanged: {
                         if (cursorRectangle.y < scroll.contentY)
                             scroll.contentY = cursorRectangle.y;

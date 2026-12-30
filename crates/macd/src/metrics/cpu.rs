@@ -1,4 +1,7 @@
-use std::{fs, io};
+use std::{
+    fs::{self, File},
+    io::{self, BufRead, BufReader},
+};
 
 pub struct Times {
     busy: u64,
@@ -18,8 +21,9 @@ impl Times {
 }
 
 pub fn read() -> io::Result<Times> {
-    parse(&fs::read_to_string("/proc/stat")?)
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "/proc/stat"))
+    let mut line = String::new();
+    BufReader::new(File::open("/proc/stat")?).read_line(&mut line)?;
+    parse(&line).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "/proc/stat"))
 }
 
 /// The whole processor and then each core.
@@ -34,19 +38,27 @@ pub fn read_all() -> io::Result<Vec<Times>> {
 
 fn parse(stat: &str) -> Option<Times> {
     // user nice system idle iowait irq softirq steal; guest time is already inside user.
-    let times: Vec<u64> = stat
-        .lines()
-        .next()?
-        .strip_prefix("cpu")?
+    let line = stat.lines().next()?;
+    let rest = line.strip_prefix("cpu")?;
+    let mut fields = rest
         .split_whitespace()
         // The number of the core is next to "cpu".
-        .skip(usize::from(!stat.starts_with("cpu ")))
-        .take(8)
-        .map(|time| time.parse().ok())
-        .collect::<Option<_>>()?;
-    let total = times.iter().sum();
+        .skip(usize::from(!line.starts_with("cpu ")));
+    let mut times = [0u64; 8];
+    let mut count = 0usize;
+    for slot in &mut times {
+        let Some(token) = fields.next() else {
+            break;
+        };
+        *slot = token.parse().ok()?;
+        count += 1;
+    }
+    if count < 5 {
+        return None;
+    }
+    let total: u64 = times[..count].iter().sum();
     Some(Times {
-        busy: total - times.get(3)? - times.get(4)?,
+        busy: total.saturating_sub(times[3]).saturating_sub(times[4]),
         total,
     })
 }

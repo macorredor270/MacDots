@@ -17,14 +17,12 @@ Pill {
     Stat {
         dimmed: !Wifi.connected
         icon: Wifi.icon
-        iconSize: Metrics.icon
         visible: Macd.settings.showNet ?? true
     }
 
     Stat {
         dimmed: Audio.muted
         icon: "vol"
-        iconSize: Metrics.icon
         visible: Audio.ready
     }
 }

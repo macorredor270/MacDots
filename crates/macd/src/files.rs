@@ -1,10 +1,14 @@
 use std::{
+    ffi::OsString,
     fs::{self, DirBuilder, OpenOptions},
     io::{self, Write},
     os::unix::fs::{DirBuilderExt, OpenOptionsExt},
     path::Path,
     process,
+    sync::atomic::{AtomicU64, Ordering},
 };
+
+static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// Replaces the file in one step: a power cut leaves the old one or the new one, never half.
 pub fn write(path: &Path, text: &str) -> Result<(), String> {
@@ -19,17 +23,31 @@ pub fn write_private(path: &Path, text: &str) -> Result<(), String> {
 fn replace(path: &Path, text: &str, folder: u32, mode: u32) -> Result<(), String> {
     let attempt = || -> io::Result<()> {
         let dir = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
+        let name = path.file_name().ok_or(io::ErrorKind::InvalidInput)?;
         DirBuilder::new().recursive(true).mode(folder).create(dir)?;
-        let temporary = path.with_extension(format!("tmp{}", process::id()));
+        let seq = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
+        let mut temp_name = OsString::from(".");
+        temp_name.push(name);
+        temp_name.push(format!(".tmp.{}.{seq}", process::id()));
+        let temporary = dir.join(temp_name);
         let mut file = OpenOptions::new()
             .write(true)
-            .create(true)
-            .truncate(true)
+            .create_new(true)
             .mode(mode)
             .open(&temporary)?;
-        file.write_all(text.as_bytes())?;
-        file.sync_all()?;
-        fs::rename(&temporary, path)
+        let write_result = file
+            .write_all(text.as_bytes())
+            .and_then(|()| file.sync_all());
+        drop(file);
+        if let Err(error) = write_result {
+            let _ = fs::remove_file(&temporary);
+            return Err(error);
+        }
+        if let Err(error) = fs::rename(&temporary, path) {
+            let _ = fs::remove_file(&temporary);
+            return Err(error);
+        }
+        Ok(())
     };
     attempt().map_err(|error| format!("{}: {error}", path.display()))
 }

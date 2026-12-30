@@ -1,14 +1,13 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs.services
 import qs.theme
 import qs.widgets
 
 // High-precision native stopwatch with split lap history.
 ColumnLayout {
-    id: root
-
     spacing: Metrics.space3
 
     Rectangle {
@@ -63,7 +62,10 @@ ColumnLayout {
         Layout.preferredHeight: Math.min(count * 32, 160)
         boundsBehavior: Flickable.StopAtBounds
         clip: true
-        model: ClockTools.laps
+        model: ScriptModel {
+            objectProp: "number"
+            values: ClockTools.laps
+        }
         spacing: 4
         visible: count > 0
 

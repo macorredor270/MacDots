@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs.services
 import qs.theme
 import qs.widgets
@@ -101,7 +102,17 @@ ColumnLayout {
                     }
 
                     WheelHandler {
-                        onWheel: event => root.newHour = (root.newHour + (event.angleDelta.y > 0 ? 1 : 23)) % 24
+                        property int accum: 0
+
+                        onWheel: event => {
+                            if (event.angleDelta.y === 0)
+                                return;
+                            accum += event.angleDelta.y;
+                            if (Math.abs(accum) >= 120) {
+                                root.newHour = (root.newHour + (accum > 0 ? 1 : 23)) % 24;
+                                accum = 0;
+                            }
+                        }
                     }
                 }
 
@@ -151,7 +162,17 @@ ColumnLayout {
                     }
 
                     WheelHandler {
-                        onWheel: event => root.newMinute = (root.newMinute + (event.angleDelta.y > 0 ? 1 : 59)) % 60
+                        property int accum: 0
+
+                        onWheel: event => {
+                            if (event.angleDelta.y === 0)
+                                return;
+                            accum += event.angleDelta.y;
+                            if (Math.abs(accum) >= 120) {
+                                root.newMinute = (root.newMinute + (accum > 0 ? 1 : 59)) % 60;
+                                accum = 0;
+                            }
+                        }
                     }
                 }
             }
@@ -219,63 +240,78 @@ ColumnLayout {
     }
 
     // Saved alarms list.
-    ColumnLayout {
+    Flickable {
         Layout.fillWidth: true
-        spacing: Metrics.space2
+        Layout.preferredHeight: Math.min(alarmsCol.implicitHeight, 260)
+        boundsBehavior: Flickable.StopAtBounds
+        clip: true
+        contentHeight: alarmsCol.implicitHeight
         visible: ClockTools.alarms.length > 0
 
-        Repeater {
-            model: ClockTools.alarms
+        ColumnLayout {
+            id: alarmsCol
 
-            Rectangle {
-                id: alarmCard
+            spacing: Metrics.space2
+            width: parent.width
 
-                required property var modelData
+            Repeater {
+                model: ScriptModel {
+                    objectProp: "id"
+                    values: ClockTools.alarms
+                }
 
-                Layout.fillWidth: true
-                border.color: Colors.line
-                border.width: 1
-                color: Colors.window
-                implicitHeight: alarmRow.implicitHeight + Metrics.space2 * 2
-                radius: Metrics.radiusControl
+                Rectangle {
+                    id: alarmCard
 
-                RowLayout {
-                    id: alarmRow
+                    required property var modelData
 
-                    anchors.fill: parent
-                    anchors.margins: Metrics.space2
-                    spacing: Metrics.space2
+                    Layout.fillWidth: true
+                    border.color: Colors.line
+                    border.width: 1
+                    color: Colors.window
+                    implicitHeight: alarmRow.implicitHeight + Metrics.space2 * 2
+                    radius: Metrics.radiusControl
 
-                    Column {
-                        Layout.fillWidth: true
-                        opacity: alarmCard.modelData.enabled ? 1 : 0.45
-                        spacing: 2
+                    RowLayout {
+                        id: alarmRow
 
-                        Label {
-                            font.pixelSize: 18
-                            font.weight: Font.DemiBold
-                            text: ClockTools.formatTime(alarmCard.modelData.hour, alarmCard.modelData.minute)
+                        anchors.fill: parent
+                        anchors.margins: Metrics.space2
+                        spacing: Metrics.space2
+
+                        Column {
+                            Layout.fillWidth: true
+                            opacity: alarmCard.modelData.enabled ? 1 : 0.45
+                            spacing: 2
+
+                            Label {
+                                font.pixelSize: 18
+                                font.weight: Font.DemiBold
+                                text: ClockTools.formatTime(alarmCard.modelData.hour, alarmCard.modelData.minute)
+                                width: parent.width
+                            }
+
+                            Label {
+                                color: Colors.textMuted
+                                font.pixelSize: Typography.small
+                                text: [alarmCard.modelData.label, root.describeDays(alarmCard.modelData.days)].filter(Boolean).join(" · ")
+                                width: parent.width
+                            }
                         }
 
-                        Label {
-                            color: Colors.textMuted
-                            font.pixelSize: Typography.small
-                            text: [alarmCard.modelData.label, root.describeDays(alarmCard.modelData.days)].filter(Boolean).join(" · ")
+                        Switch {
+                            checked: alarmCard.modelData.enabled
+                            label: ClockTools.formatTime(alarmCard.modelData.hour, alarmCard.modelData.minute)
+
+                            onToggled: ClockTools.toggleAlarm(alarmCard.modelData.id)
                         }
-                    }
 
-                    Switch {
-                        checked: alarmCard.modelData.enabled
-                        label: ClockTools.formatTime(alarmCard.modelData.hour, alarmCard.modelData.minute)
+                        IconButton {
+                            icon: "close"
+                            label: I18n.tr("clock.delete")
 
-                        onToggled: ClockTools.toggleAlarm(alarmCard.modelData.id)
-                    }
-
-                    IconButton {
-                        icon: "close"
-                        label: I18n.tr("clock.delete")
-
-                        onClicked: ClockTools.removeAlarm(alarmCard.modelData.id)
+                            onClicked: ClockTools.removeAlarm(alarmCard.modelData.id)
+                        }
                     }
                 }
             }

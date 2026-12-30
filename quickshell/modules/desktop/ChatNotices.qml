@@ -16,7 +16,7 @@ Scope {
         if (Chat.muted(Chat.all) || Chat.muted(conversation) || Chat.viewing === conversation)
             return;
         const old = current[conversation];
-        const nick = Chat.people[message.from]?.nick ?? "anon";
+        const nick = (Chat.people[message.from]?.nick ?? "anon").replace(/[\x00-\x1f\x7f]/g, "");
         const command = ["notify-send", "--app-name=MacDots Chat", `--icon=${Quickshell.shellPath("assets/icons/chat.svg")}`, "--print-id"];
         if (old?.number)
             command.push(`--replace-id=${old.number}`);
@@ -25,7 +25,7 @@ Scope {
         // From someone else: nothing in it can be read as markup.
         // It is left in the history of notifications, which is not encrypted.
         const text = conversation && Chat.info.protected ? I18n.tr("chat.direct.new") : Chat.preview(message);
-        const body = text.replace(/</g, "‹").replace(/>/g, "›").replace(/&/g, "&amp;");
+        const body = text.replace(/[\x00-\x1f\x7f]/g, " ").replace(/</g, "‹").replace(/>/g, "›");
         command.push("--", conversation ? nick : `${nick} (general)`, body);
         old?.stop();
         current[conversation] = waiting.createObject(root, {

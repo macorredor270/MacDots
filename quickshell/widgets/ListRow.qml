@@ -24,15 +24,18 @@ Item {
 
     Accessible.name: meta ? `${text}, ${meta}` : text
     Accessible.role: Accessible.Button
-    Accessible.onPressAction: clicked()
+    Accessible.onPressAction: {
+        if (enabled)
+            clicked();
+    }
     activeFocusOnTab: true
     implicitHeight: ruled ? Metrics.row : 32
     opacity: enabled ? 1 : 0.5
 
-    Keys.onDownPressed: nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason)
+    Keys.onDownPressed: nextItemInFocusChain(true)?.forceActiveFocus(Qt.TabFocusReason)
     Keys.onReturnPressed: clicked()
     Keys.onSpacePressed: clicked()
-    Keys.onUpPressed: nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason)
+    Keys.onUpPressed: nextItemInFocusChain(false)?.forceActiveFocus(Qt.BacktabFocusReason)
 
     // In a window the names line up with the rest of the page, and only the highlight sticks out.
     Rectangle {
@@ -88,7 +91,7 @@ Item {
             width: Metrics.icon
 
             Icon {
-                name: "check"
+                name: root.marked ? "check" : ""
                 visible: root.marked
             }
         }
@@ -98,7 +101,7 @@ Item {
             font.family: root.fontFamily
             font.weight: root.selected ? Font.DemiBold : Font.Normal
             text: root.text
-            width: Math.min(implicitWidth, parent.width - x)
+            width: Math.max(0, Math.min(implicitWidth, parent.width - x))
         }
     }
 

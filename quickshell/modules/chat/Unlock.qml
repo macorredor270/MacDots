@@ -11,20 +11,32 @@ Rectangle {
     function submit(): void {
         if (!password.text || Chat.unlocking)
             return;
-        Chat.unlock(password.text);
+        const secret = password.text;
         password.text = "";
+        password.revealed = false;
+        Chat.unlock(secret);
     }
 
     color: Colors.window
 
-    onVisibleChanged: {
+    Component.onCompleted: {
         if (visible)
             password.focusInput();
+    }
+    onVisibleChanged: {
+        if (visible) {
+            password.focusInput();
+        } else {
+            password.text = "";
+            password.revealed = false;
+        }
     }
 
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true
+
+        onWheel: wheel => wheel.accepted = true
     }
 
     ColumnLayout {

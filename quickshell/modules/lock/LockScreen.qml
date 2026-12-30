@@ -33,6 +33,7 @@ FocusScope {
     Keys.onEscapePressed: {
         if (power.open) {
             power.close();
+            password.focusInput();
             return;
         }
         if (session.preview && !typing)
@@ -67,10 +68,11 @@ FocusScope {
             color: Colors.window
         }
 
-        // Always there, under the sharp one, so that the first letter has nothing to prepare.
+        // Only visible when the sharp picture starts fading out, avoiding full-screen blur overdraw at rest.
         Haze {
             anchors.fill: parent
             source: picture.source
+            visible: !picture.plain && picture.opacity < 1
         }
 
         Image {
@@ -80,6 +82,7 @@ FocusScope {
             readonly property bool plain: GraphicsInfo.api === GraphicsInfo.Software
 
             anchors.fill: parent
+            asynchronous: true
             fillMode: Image.PreserveAspectCrop
             opacity: root.gathered && !plain ? 0 : 1
             source: Units.address(Macd.lockPicture)
@@ -92,7 +95,7 @@ FocusScope {
 
         // As dark as the time needs to be read on this picture, no more.
         Rectangle {
-            readonly property real glare: sky.colors[0]?.hslLightness ?? 0.6
+            readonly property real glare: root.session.skyGlare
             readonly property real rest: Math.min(0.56, Math.max(0.24, glare * 0.8 - 0.22))
 
             anchors.fill: parent
@@ -105,20 +108,18 @@ FocusScope {
         }
     }
 
-    ColorQuantizer {
-        id: sky
-
-        depth: 0
-        // What the time stands on.
-        imageRect: Qt.rect(picture.implicitWidth * 0.3, picture.implicitHeight * 0.08, picture.implicitWidth * 0.4, picture.implicitHeight * 0.28)
-        rescaleSize: 32
-        source: picture.status === Image.Ready ? picture.source : ""
-
-        // Only now it is known how dark, so it darkens once.
-        onColorsChanged: {
-            if (colors.length > 0)
+    Connections {
+        function onSkyReadyChanged(): void {
+            if (root.session.skyReady)
                 root.arrived = true;
         }
+
+        target: root.session
+    }
+
+    Component.onCompleted: {
+        if (root.session.skyReady)
+            root.arrived = true;
     }
 
     // Without a picture there is nothing to measure.
@@ -182,6 +183,7 @@ FocusScope {
             id: password
 
             anchors.horizontalCenter: parent.horizontalCenter
+            main: root.main
             opacity: root.main && !root.leaving ? 1 : 0
             session: root.session
             typing: root.typing

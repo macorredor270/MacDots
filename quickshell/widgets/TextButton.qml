@@ -12,7 +12,10 @@ Rectangle {
 
     Accessible.name: text
     Accessible.role: Accessible.Button
-    Accessible.onPressAction: clicked()
+    Accessible.onPressAction: {
+        if (enabled)
+            clicked();
+    }
     activeFocusOnTab: true
     border.color: activeFocus ? Colors.accent : "transparent"
     border.width: 2
@@ -44,7 +47,7 @@ Rectangle {
 
         anchors.centerIn: parent
         color: root.primary ? Colors.window : Colors.text
-        width: Math.min(implicitWidth, root.width - Metrics.space3 * 2)
+        width: Math.max(0, Math.min(implicitWidth, root.width - Metrics.space3 * 2))
     }
 
     MouseArea {

@@ -15,7 +15,10 @@ Loader {
     }
 
     Component.onCompleted: source = wanted
-    onLoaded: Qt.callLater(arrive.restart)
+    onLoaded: Qt.callLater(() => {
+        if (!leave.running && root.status === Loader.Ready)
+            arrive.restart();
+    })
     onWantedChanged: {
         if (status === Loader.Null)
             return;

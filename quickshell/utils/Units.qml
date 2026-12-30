@@ -23,13 +23,23 @@ QtObject {
 
     // Top of a percentage graph: the first round step with room over the highest reading.
     function ceiling(values: var): int {
-        const high = 1.2 * Math.max(0, ...values);
+        let peak = 0;
+        for (const value of values ?? []) {
+            if (Number.isFinite(value) && value > peak)
+                peak = value;
+        }
+        const high = 1.2 * peak;
         return [10, 20, 50].find(step => high <= step) ?? 100;
     }
 
     // The same for traffic, which has no limit: a step whose half is a round figure too.
     function speedCeiling(values: var): real {
-        const high = Math.max(10 * 1024, 1.2 * Math.max(0, ...values));
+        let peak = 0;
+        for (const value of values ?? []) {
+            if (Number.isFinite(value) && value > peak)
+                peak = value;
+        }
+        const high = Math.max(10 * 1024, 1.2 * peak);
         const unit = Math.pow(1024, Math.floor(Math.log2(high) / 10));
         return ([2, 4, 10, 20, 40, 100, 200, 400].find(step => high <= step * unit) ?? 1024) * unit;
     }
@@ -52,7 +62,7 @@ QtObject {
     // The program a startup command is about: `sh -c '…; exec x'` runs x, `wl-paste --watch x` feeds x.
     function program(command: string): string {
         const found = command.match(/--watch (\S+)/) ?? command.match(/^sh -c .*\bexec (\S+)/) ?? command.match(/^(\S+)/);
-        return found?.[1].replace(/['"]+$/, "").split("/").pop() ?? "";
+        return found?.[1].replace(/^['"]+|['"]+$/g, "").split("/").pop() ?? "";
     }
 
     // 60 -> 60, 3200 -> 3.2k

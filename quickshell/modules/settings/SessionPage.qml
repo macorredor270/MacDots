@@ -1,10 +1,8 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Services.UPower
 import qs.services
-import qs.theme
 import qs.widgets
 
 Page {
@@ -65,7 +63,10 @@ Page {
                 text: root.asking ? I18n.tr(`session.${root.asking}`) : ""
                 visible: root.asking !== ""
 
-                onClicked: Quickshell.execDetached(root.commands[root.asking])
+                onClicked: {
+                    if (root.commands[root.asking])
+                        Quickshell.execDetached(root.commands[root.asking]);
+                }
             }
         }
     }
@@ -85,7 +86,7 @@ Page {
         }
 
         SettingRow {
-            about: I18n.tr(["power.saver.about", "power.balanced.about", "power.performance.about"][PowerProfiles.profile])
+            about: I18n.tr(["power.saver.about", "power.balanced.about", "power.performance.about"][PowerProfiles.profile] ?? "power.balanced.about")
             title: I18n.tr("power.title")
             visible: root.profiles
 

@@ -16,30 +16,60 @@ pub struct Memory {
 
 pub fn read_all() -> io::Result<Memory> {
     let text = fs::read_to_string("/proc/meminfo")?;
-    let (used, total) =
-        parse(&text).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "/proc/meminfo"))?;
-    let value = |name| bytes(&text, name).unwrap_or(0);
-    let swap_total = value("SwapTotal:");
-    Ok(Memory {
-        used,
+    parse_all(&text).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "/proc/meminfo"))
+}
+
+fn parse(meminfo: &str) -> Option<(u64, u64)> {
+    let mut total = None;
+    let mut available = None;
+    for line in meminfo.lines() {
+        if let Some(rest) = line.strip_prefix("MemTotal:") {
+            total = parse_kb(rest);
+        } else if let Some(rest) = line.strip_prefix("MemAvailable:") {
+            available = parse_kb(rest);
+        }
+        if total.is_some() && available.is_some() {
+            break;
+        }
+    }
+    let total = total?;
+    Some((total.saturating_sub(available?), total))
+}
+
+fn parse_all(meminfo: &str) -> Option<Memory> {
+    let mut total = None;
+    let mut available = None;
+    let mut cached = 0u64;
+    let mut buffers = 0u64;
+    let mut swap_total = 0u64;
+    let mut swap_free = 0u64;
+    for line in meminfo.lines() {
+        if let Some(rest) = line.strip_prefix("MemTotal:") {
+            total = parse_kb(rest);
+        } else if let Some(rest) = line.strip_prefix("MemAvailable:") {
+            available = parse_kb(rest);
+        } else if let Some(rest) = line.strip_prefix("Cached:") {
+            cached = parse_kb(rest).unwrap_or(0);
+        } else if let Some(rest) = line.strip_prefix("Buffers:") {
+            buffers = parse_kb(rest).unwrap_or(0);
+        } else if let Some(rest) = line.strip_prefix("SwapTotal:") {
+            swap_total = parse_kb(rest).unwrap_or(0);
+        } else if let Some(rest) = line.strip_prefix("SwapFree:") {
+            swap_free = parse_kb(rest).unwrap_or(0);
+        }
+    }
+    let total = total?;
+    Some(Memory {
+        used: total.saturating_sub(available?),
         total,
-        cached: value("Cached:") + value("Buffers:"),
-        swap_used: swap_total.saturating_sub(value("SwapFree:")),
+        cached: cached + buffers,
+        swap_used: swap_total.saturating_sub(swap_free),
         swap_total,
     })
 }
 
-fn parse(meminfo: &str) -> Option<(u64, u64)> {
-    let total = bytes(meminfo, "MemTotal:")?;
-    Some((
-        total.saturating_sub(bytes(meminfo, "MemAvailable:")?),
-        total,
-    ))
-}
-
-fn bytes(meminfo: &str, name: &str) -> Option<u64> {
-    let line = meminfo.lines().find_map(|line| line.strip_prefix(name))?;
-    Some(line.split_whitespace().next()?.parse::<u64>().ok()? * 1024)
+fn parse_kb(rest: &str) -> Option<u64> {
+    Some(rest.split_whitespace().next()?.parse::<u64>().ok()? * 1024)
 }
 
 #[cfg(test)]

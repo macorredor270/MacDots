@@ -17,7 +17,16 @@ LazyLoader {
 
     active: wanted || leaving
 
-    onWantedChanged: leaving = !wanted
+    onWantedChanged: {
+        if (wanted) {
+            leaving = false;
+        } else if (!item || !item.visible) {
+            Windows.setupStep = 0;
+            leaving = false;
+        } else {
+            leaving = true;
+        }
+    }
 
     PanelWindow {
         id: window
@@ -54,7 +63,9 @@ LazyLoader {
         visible: !arrived || shown || content.opacity > 0
 
         Component.onCompleted: {
-            screen = Screens.focused;
+            const focused = Screens.focused;
+            if (focused)
+                screen = focused;
             // After the first frame, so that it fades in over the desktop.
             Qt.callLater(() => arrived = true);
         }
@@ -233,14 +244,21 @@ LazyLoader {
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: Metrics.lockMargin / 2
                 anchors.horizontalCenter: parent.horizontalCenter
+                activeFocusOnTab: enabled
                 color: Colors.text
                 enabled: window.step === 0
-                opacity: !enabled ? 0 : skip.containsMouse ? 1 : 0.72
+                opacity: !enabled ? 0 : skip.containsMouse || activeFocus ? 1 : 0.72
                 text: I18n.tr("setup.skip.all")
 
                 Accessible.name: text
                 Accessible.role: Accessible.Button
-                Accessible.onPressAction: Windows.close()
+                Accessible.onPressAction: {
+                    if (enabled)
+                        Windows.close();
+                }
+
+                Keys.onReturnPressed: Windows.close()
+                Keys.onSpacePressed: Windows.close()
 
                 Behavior on opacity {
                     Glide {}

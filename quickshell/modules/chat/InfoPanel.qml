@@ -57,7 +57,7 @@ Item {
             text: I18n.tr("chat.count", Chat.info.online.length)
         }
         model: ScriptModel {
-            values: Chat.info.online
+            values: root.visible && root.uid === "" ? Chat.info.online : []
         }
     }
 
@@ -105,7 +105,7 @@ Item {
 
             Loader {
                 Layout.fillWidth: true
-                active: root.mine
+                active: root.visible && root.mine
                 sourceComponent: ColumnLayout {
                     spacing: Metrics.space3
 

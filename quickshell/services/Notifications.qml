@@ -21,6 +21,7 @@ Singleton {
     }
 
     function clear(): void {
+        popupIds = [];
         for (const note of all)
             note.dismiss();
     }
@@ -31,15 +32,20 @@ Singleton {
 
     function body(note: Notification): string {
         // The home folder says nothing and takes a whole line.
-        return note.body.replace(/<[^>]*>/g, "").split(`${Quickshell.env("HOME")}/`).join("~/");
+        const cleaned = (note.body ?? "").replace(/<[^>]*>/g, "");
+        const home = Quickshell.env("HOME");
+        return home ? cleaned.split(`${home}/`).join("~/") : cleaned;
     }
 
     function dismiss(id: int): void {
+        hidePopup(id);
         all.find(note => note.id === id)?.dismiss();
     }
 
-    // What a click on it does: the application decides; for local file previews (e.g. screenshots), open them.
+    // What a click on it does: the application decides; for local image previews (e.g. screenshots), open them.
     function activate(note: Notification): void {
+        if (!note)
+            return;
         const action = note.actions.find(action => action.identifier === "default");
         hidePopup(note.id);
         if (action) {
@@ -47,33 +53,64 @@ Singleton {
             action.invoke();
             return;
         }
-        for (const value of [note.image ?? "", note.appIcon ?? ""]) {
-            const path = value.match(/^(?:image:\/\/icon\/|file:\/\/)?(\/.*)$/)?.[1];
-            if (path) {
-                Popovers.close();
-                Quickshell.execDetached(["xdg-open", path]);
-                return;
-            }
+        const image = note.image ?? "";
+        const rawPath = image.match(/^(?:image:\/\/icon\/|file:\/\/)?(\/.*)$/)?.[1];
+        if (!rawPath)
+            return;
+        let path = rawPath;
+        try {
+            if (image.startsWith("file://"))
+                path = decodeURIComponent(rawPath);
+        } catch (error) {
+            return;
+        }
+        if (/\.(png|jpe?g|webp|gif|bmp|avif|tiff?)$/i.test(path) && !path.includes("..")) {
+            Popovers.close();
+            Quickshell.execDetached(["xdg-open", path]);
         }
     }
 
-    onAllChanged: shared.setText(JSON.stringify(all.map(note => ({
-                id: note.id,
-                app: note.appName || I18n.tr("notifications.system"),
-                time: arrival(note),
-                title: note.summary || note.appName,
-                body: body(note)
-            }))))
+    onAllChanged: {
+        const liveIds = new Set(all.map(note => note.id));
+        const nextPopups = popupIds.filter(id => liveIds.has(id));
+        if (nextPopups.length !== popupIds.length)
+            popupIds = nextPopups;
+        for (const key of Object.keys(arrivals)) {
+            if (!liveIds.has(Number(key)))
+                delete arrivals[key];
+        }
+        syncTimer.restart();
+    }
     onReadingChanged: {
         if (reading)
             popupIds = [];
+    }
+
+    Timer {
+        id: syncTimer
+
+        interval: 50
+
+        onTriggered: {
+            if (!shared.path)
+                return;
+            shared.setText(JSON.stringify(root.all.map(note => ({
+                        id: note.id,
+                        app: note.appName || I18n.tr("notifications.system"),
+                        time: root.arrival(note),
+                        title: note.summary || note.appName,
+                        body: root.body(note)
+                    }))));
+        }
     }
 
     // For the lock screen, which is another process. Only this user can enter that folder.
     FileView {
         id: shared
 
-        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/macdots-notifications.json`
+        readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR")
+
+        path: runtimeDir ? `${runtimeDir}/macdots-notifications.json` : ""
         printErrors: false
     }
 
@@ -85,7 +122,7 @@ Singleton {
 
         onNotification: note => {
             // How long it stays is up to the person, not to each application.
-            root.arrivals[note.id] = Qt.formatTime(new Date(), "HH:mm");
+            root.arrivals[note.id] = Qt.formatTime(new Date(), (Macd.settings.clock24h ?? true) ? "HH:mm" : "h:mm AP");
             note.tracked = true;
             const urgent = note.urgency === NotificationUrgency.Critical;
             if (!root.reading && (urgent || !Macd.settings.dnd))

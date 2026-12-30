@@ -13,11 +13,11 @@ PopupWindow {
     // Aligns strictly with the Hyprland outer window border on both screen edges.
     readonly property int edgeGap: Math.max(Metrics.space2, Macd.settings.gapsOut ?? Metrics.space2)
 
-    function syncPosition(): void {
+    function syncPosition(): bool {
         const item = root.target;
         const win = item?.QsWindow.window;
         if (!item || !win)
-            return;
+            return false;
         const pos = item.mapToItem(null, 0, 0);
         const centerX = pos.x + item.width / 2;
         const winW = win.width > 0 ? win.width : (win.screen?.width ?? 0);
@@ -27,6 +27,19 @@ PopupWindow {
         anchor.rect.y = Math.round(pos.y + item.height + edgeGap);
         anchor.rect.width = 1;
         anchor.rect.height = 1;
+        return true;
+    }
+
+    function updateState(): void {
+        if (shown && text) {
+            if (!visible)
+                delay.restart();
+            else
+                syncPosition();
+        } else {
+            delay.stop();
+            visible = false;
+        }
     }
 
     anchor.adjustment: PopupAdjustment.None
@@ -37,31 +50,21 @@ PopupWindow {
     implicitHeight: label.implicitHeight + Metrics.space3
     implicitWidth: label.implicitWidth + Metrics.space3 * 2
 
-    Component.onCompleted: {
-        if (shown && text)
-            delay.start();
-    }
-
+    Component.onCompleted: updateState()
     onImplicitWidthChanged: {
         if (visible)
             syncPosition();
     }
-    onShownChanged: {
-        if (shown && text) {
-            delay.start();
-        } else {
-            delay.stop();
-            visible = false;
-        }
-    }
+    onShownChanged: updateState()
+    onTextChanged: updateState()
 
     Timer {
         id: delay
 
         interval: Motion.tooltipShow
         onTriggered: {
-            root.syncPosition();
-            root.visible = true;
+            if (root.shown && root.text && root.syncPosition())
+                root.visible = true;
         }
     }
 
@@ -73,6 +76,8 @@ PopupWindow {
         radius: Metrics.radiusControl
 
         Behavior on opacity {
+            enabled: root.visible
+
             NumberAnimation {
                 duration: Motion.fast
             }

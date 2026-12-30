@@ -16,7 +16,13 @@ Item {
     property int span: 60
 
     function points(series: var): var {
-        return series.map((value, index) => Qt.point(shape.width - (series.length - 1 - index) * shape.width / (span - 1), shape.height * (1 - Math.max(0, Math.min(100, value)) / 100)));
+        if (!Array.isArray(series) || series.length === 0)
+            return [];
+        const denom = Math.max(1, span - 1);
+        return series.map((value, index) => {
+            const safe = Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0;
+            return Qt.point(shape.width - (series.length - 1 - index) * shape.width / denom, shape.height * (1 - safe / 100));
+        });
     }
 
     clip: true

@@ -18,9 +18,15 @@ Loader {
     onLoaded: {
         opacity = 0;
         // After the frame that builds it, which is the slow one.
-        Qt.callLater(arrive.restart);
+        Qt.callLater(() => {
+            if (root.status === Loader.Ready)
+                arrive.restart();
+        });
     }
-    onSourceChanged: opacity = 0
+    onSourceChanged: {
+        arrive.stop();
+        opacity = 0;
+    }
 
     ParallelAnimation {
         id: arrive

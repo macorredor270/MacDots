@@ -1,5 +1,4 @@
 pragma ComponentBehavior: Bound
-import QtQuick
 import qs.services
 
 // The mode and the scale of a screen.
@@ -9,8 +8,12 @@ Group {
     required property var modelData
 
     function readable(mode: string): string {
+        if (!mode)
+            return "";
         const [size, rate] = mode.split("@");
-        return `${size.replace("x", " × ")}, ${Number(rate)} Hz`;
+        const formatted = (size ?? "").replace("x", " × ");
+        const hz = Number(rate);
+        return Number.isFinite(hz) && rate !== undefined ? `${formatted}, ${hz} Hz` : formatted;
     }
 
     // One change at a time: there is a single question.

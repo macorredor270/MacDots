@@ -25,9 +25,8 @@ FloatingWindow {
     minimumSize: Qt.size(Math.min(720, preferred.width), 480)
 
     Component.onCompleted: {
-        implicitWidth = Math.min(preferred.width, Screens.focused.width - Metrics.space6 * 2);
-        implicitHeight = Math.min(preferred.height, Screens.focused.height - Metrics.barHeight - Metrics.space6 * 2);
-        Qt.callLater(openAnim.restart);
+        implicitWidth = Math.min(preferred.width, (Screens.focused?.width ?? preferred.width) - Metrics.space6 * 2);
+        implicitHeight = Math.min(preferred.height, (Screens.focused?.height ?? preferred.height + Metrics.barHeight) - Metrics.barHeight - Metrics.space6 * 2);
     }
     onVisibleChanged: {
         if (visible)
@@ -137,7 +136,7 @@ FloatingWindow {
             readonly property real to: actions.x - Metrics.space3
 
             spacing: Metrics.space2
-            width: Math.min(implicitWidth, to - from)
+            width: Math.max(0, Math.min(implicitWidth, to - from))
             x: Math.round(Math.max(from, Math.min(to - width, (parent.width - width) / 2)))
 
             anchors.verticalCenter: parent.verticalCenter

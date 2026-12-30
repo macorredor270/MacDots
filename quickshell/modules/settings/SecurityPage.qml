@@ -7,7 +7,7 @@ import qs.widgets
 Page {
     id: root
 
-    readonly property var mitigations: Admin.state?.layers.mitigations
+    readonly property var mitigations: Admin.state?.layers?.mitigations
 
     about: I18n.tr("settings.security.about")
     title: I18n.tr("settings.security")
@@ -55,7 +55,7 @@ Page {
             color: Colors.textMuted
             Layout.topMargin: Metrics.space1
             text: I18n.tr("security.mitigations.restart")
-            visible: typeof root.mitigations === "boolean" && root.mitigations !== (Admin.state.mitigations_now ?? root.mitigations)
+            visible: typeof root.mitigations === "boolean" && root.mitigations !== (Admin.state?.mitigations_now ?? root.mitigations)
             wrapMode: Text.Wrap
         }
     }

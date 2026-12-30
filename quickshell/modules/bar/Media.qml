@@ -18,21 +18,23 @@ Pill {
     visible: Boolean(player?.trackTitle || player?.trackArtist) && (Macd.settings.showMediaChip ?? true)
 
     onClicked: {
-        if (player.canTogglePlaying)
+        if (player?.canTogglePlaying)
             player.togglePlaying();
     }
     onScrolled: up => {
-        if (up && player.canGoPrevious)
+        if (up && player?.canGoPrevious)
             player.previous();
-        else if (!up && player.canGoNext)
+        else if (!up && player?.canGoNext)
             player.next();
     }
 
     Image {
         anchors.verticalCenter: parent.verticalCenter
+        asynchronous: true
+        fillMode: Image.PreserveAspectFit
         height: Metrics.icon
         opacity: root.player?.isPlaying ? 1 : 0.4
-        source: Players.icon || Qt.resolvedUrl("../../assets/icons/music.svg")
+        source: root.visible ? (Players.icon || Qt.resolvedUrl("../../assets/icons/music.svg")) : ""
         sourceSize: Qt.size(Metrics.icon * 2, Metrics.icon * 2)
         width: Metrics.icon
     }

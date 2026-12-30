@@ -17,7 +17,10 @@ Rectangle {
 
     Accessible.name: label
     Accessible.role: Accessible.Button
-    Accessible.onPressAction: clicked()
+    Accessible.onPressAction: {
+        if (enabled)
+            clicked();
+    }
     activeFocusOnTab: true
     border.color: activeFocus ? Colors.accent : "transparent"
     border.width: 2
@@ -57,16 +60,19 @@ Rectangle {
         }
     }
 
-    Icon {
+    Loader {
+        active: root.hoverIcon !== ""
         anchors.centerIn: parent
-        name: root.hoverIcon
-        opacity: root.showHoverIcon ? 1 : 0
-        size: root.iconSize
-        visible: root.hoverIcon !== ""
 
-        Behavior on opacity {
-            NumberAnimation {
-                duration: Motion.fast
+        sourceComponent: Icon {
+            name: root.hoverIcon
+            opacity: root.showHoverIcon ? 1 : 0
+            size: root.iconSize
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Motion.fast
+                }
             }
         }
     }

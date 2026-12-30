@@ -21,12 +21,18 @@ Page {
 
     // The issue is public, so nothing in it can tell who writes it.
     function anonymous(text: string): string {
+        const home = Quickshell.env("HOME");
         const user = Quickshell.env("USER");
-        const homeless = text.split(Quickshell.env("HOME")).join("~");
-        return user ? homeless.split(user).join("user") : homeless;
+        const homeless = home ? text.split(home).join("~") : text;
+        if (!user)
+            return homeless;
+        const safe = user.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        return homeless.replace(new RegExp(`\\b${safe}\\b`, "g"), "user");
     }
 
     function report(): void {
+        if (!system)
+            return;
         const body = [`MacDots ${Macd.version} (${system.commit})`, `${system.os}, ${system.kernel}, ${system.compositor}`, "", ...failures.map(failure => `- ${failure}`)].join("\n");
         open(`/issues/new?title=${encodeURIComponent("Installation failures")}&body=${encodeURIComponent(anonymous(body))}`);
     }

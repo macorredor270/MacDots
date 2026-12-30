@@ -1,4 +1,3 @@
-import QtQuick
 import qs.services
 
 // A setting with a few values: `{ value, text }`.

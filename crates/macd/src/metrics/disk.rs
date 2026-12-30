@@ -7,24 +7,39 @@ pub fn percent() -> io::Result<u8> {
     Ok((used * 100).checked_div(stat.f_blocks).unwrap_or(0) as u8)
 }
 
+const VIRTUAL_BLOCK: [&str; 6] = ["loop", "ram", "zram", "dm-", "sr", "fd"];
+
 /// Bytes read and written since boot.
 pub fn traffic() -> io::Result<(u64, u64)> {
     Ok(parse(&fs::read_to_string("/proc/diskstats")?, |name| {
+        if VIRTUAL_BLOCK.iter().any(|prefix| name.starts_with(prefix)) {
+            return false;
+        }
         // Partitions are not there, and virtual disks would count the same bytes twice.
         Path::new("/sys/block").join(name).join("device").exists()
     }))
 }
 
 fn parse(diskstats: &str, physical: impl Fn(&str) -> bool) -> (u64, u64) {
-    diskstats
-        .lines()
-        .map(|line| line.split_whitespace().collect::<Vec<_>>())
-        .filter(|fields| fields.len() > 9 && physical(fields[2]))
-        .fold((0, 0), |(read, written), fields| {
-            // Sectors of 512 bytes, whatever the disk uses.
-            let bytes = |index: usize| fields[index].parse::<u64>().unwrap_or(0) * 512;
-            (read + bytes(5), written + bytes(9))
-        })
+    diskstats.lines().fold((0, 0), |(read, written), line| {
+        let mut fields = line.split_whitespace();
+        let Some(name) = fields.nth(2) else {
+            return (read, written);
+        };
+        if !physical(name) {
+            return (read, written);
+        }
+        // Sectors of 512 bytes, whatever the disk uses.
+        let read_sectors = fields
+            .nth(2)
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(0);
+        let write_sectors = fields
+            .nth(3)
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(0);
+        (read + read_sectors * 512, written + write_sectors * 512)
+    })
 }
 
 #[cfg(test)]

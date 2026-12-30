@@ -17,7 +17,7 @@ PanelWindow {
     color: "transparent"
     exclusiveZone: 0
     // Tall and fixed: a card that comes or goes does not resize the surface on every frame.
-    implicitHeight: Math.round(Screens.focused.height * 0.7)
+    implicitHeight: Math.round((Screens.focused?.height ?? 1080) * 0.7)
     implicitWidth: list.width + Metrics.space4 * 2
     mask: Region {
         height: list.contentHeight
@@ -154,7 +154,10 @@ PanelWindow {
                 interval: Motion.notificationAutoHide
                 running: !content.critical && !pointer.hovered && Popovers.current === ""
 
-                onTriggered: Notifications.hidePopup(card.modelData.id)
+                onTriggered: {
+                    if (card.modelData)
+                        Notifications.hidePopup(card.modelData.id);
+                }
             }
         }
     }

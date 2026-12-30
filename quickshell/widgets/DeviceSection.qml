@@ -85,7 +85,7 @@ ColumnLayout {
         visible: root.listing && count > 0
 
         model: ScriptModel {
-            values: root.items
+            values: root.listing ? root.items : []
         }
     }
 }

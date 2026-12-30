@@ -50,13 +50,18 @@ Singleton {
     readonly property bool enabled: Macd.settings.community ?? false
     readonly property bool connected: info.status === "connected"
     readonly property string me: info.me ?? ""
-    readonly property var people: Object.assign({}, ...info.people.map(person => ({
-                [person.uid]: person
-            })))
-    readonly property int unread: Object.values(info.unread).reduce((sum, count) => sum + count, 0)
+    readonly property var people: {
+        const map = Object.create(null);
+        for (const person of info.people ?? [])
+            map[person.uid] = person;
+        return map;
+    }
+    readonly property int unread: Object.values(info.unread ?? {}).reduce((sum, count) => sum + count, 0)
     readonly property bool broken: info.status === "down"
     // Last message of each conversation, newest first.
     readonly property var latest: {
+        if (!shown)
+            return [];
         const found = {
             "": null
         };
@@ -111,7 +116,7 @@ Singleton {
             nbsp: " ",
             amp: "&"
         };
-        const text = message.blocks.map(block => (block.html ?? block.rows?.[0].join(" ") ?? "").replace(/<br>/g, " ").replace(/<[^>]*>/g, "").replace(/&(\w+);/g, (_, name) => symbols[name]) || (block.text ?? "")).join(" ");
+        const text = (message.blocks ?? []).map(block => (block.html ?? block.rows?.[0]?.join(" ") ?? "").replace(/<br>/g, " ").replace(/<[^>]*>/g, "").replace(/&(\w+);/g, (match, name) => Object.hasOwn(symbols, name) ? symbols[name] : match) || (block.text ?? "")).join(" ");
         return text.replace(/\s+/g, " ").trim();
     }
 
@@ -217,7 +222,7 @@ Singleton {
     }
 
     function canOpen(message: var): bool {
-        return message.to === "" && message.file.image && /\.(png|jpe?g|webp|gif)$/i.test(message.file.name);
+        return Boolean(message?.file) && message.to === "" && Boolean(message.file.image) && /\.(png|jpe?g|webp|gif)$/i.test(message.file.name ?? "");
     }
 
     function block(uid: string, on: bool): void {
@@ -243,10 +248,12 @@ Singleton {
         if (event.action === "file" || event.action === "paste")
             sending = Math.max(0, sending - 1);
         if (event.action === "download") {
+            const shouldOpen = opening;
             downloading = 0;
-            if (event.ok && opening)
+            opening = false;
+            if (event.ok && shouldOpen && event.path)
                 Quickshell.execDetached(["xdg-open", event.path]);
-            else if (event.ok)
+            else if (event.ok && event.path)
                 tell(I18n.tr("chat.saved", event.path), false);
         }
         if (event.action === "unlock" || event.action === "protect")
@@ -263,7 +270,7 @@ Singleton {
             return;
         }
         if (event.notice)
-            tell(I18n.tr(`chat.notice.${event.notice.text}`, ...event.notice.values), true);
+            tell(I18n.tr(`chat.notice.${event.notice.text}`, ...(event.notice.values ?? [])), true);
         if (text)
             unsent(text.conversation, text.text);
         else if (event.action === "paste" && !event.notice)
@@ -274,7 +281,7 @@ Singleton {
         switch (event.type) {
         case "chat":
             info = event;
-            wait = event.wait;
+            wait = event.wait ?? 0;
             break;
         case "chat_messages":
             messages = event.messages;
@@ -329,6 +336,7 @@ Singleton {
             unsent(conversation, text);
         sending = 0;
         downloading = 0;
+        opening = false;
         unlocking = false;
     }
 
@@ -336,8 +344,10 @@ Singleton {
         conversation: viewing
     })
     onEnabledChanged: {
-        if (!enabled)
+        if (!enabled) {
             messages = [];
+            typing = {};
+        }
     }
 
     Timer {
@@ -368,11 +378,17 @@ Singleton {
         running: Object.keys(root.typing).length > 0
 
         onTriggered: {
-            const typing = Object.assign({}, root.typing);
-            for (const uid in typing)
-                if (typing[uid].until <= Date.now())
-                    delete typing[uid];
-            root.typing = typing;
+            const now = Date.now();
+            let removed = false;
+            const next = {};
+            for (const uid in root.typing) {
+                if (root.typing[uid].until <= now)
+                    removed = true;
+                else
+                    next[uid] = root.typing[uid];
+            }
+            if (removed)
+                root.typing = next;
         }
     }
 }

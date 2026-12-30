@@ -7,6 +7,7 @@ import Quickshell.Wayland
 import Quickshell.Widgets
 import qs.services
 import qs.theme
+import qs.utils
 
 // The workspaces as the faces of a cube, with Super on its own.
 // Another process on purpose: the bar is usually drawn without the graphics card, and this needs it.
@@ -22,29 +23,54 @@ ShellRoot {
         // The face in front, which can be between two, and the one it is turning to.
         property real position
         property int goal
+        property int lastFaces: 4
         property bool dragging
-        // What is open above and needs the keyboard.
-        property string menu
+        // Interactive layers opened above the cube while it is open.
+        property var openMenus: []
+        // Deferred focus target applied after Hyprland releases this layer's keyboard grab.
+        property int targetWorkspace: 0
+        property string targetWindow: ""
+        property bool awaitingRelease
 
+        readonly property bool hasMenu: openMenus.length > 0
         readonly property bool capturing: opened || progress > 0
         readonly property bool ready: cube.count > 0 && (cube.itemAt(wrap(goal))?.captured ?? true)
-        readonly property int faces: Math.max(4, ...Hyprland.workspaces.values.map(workspace => workspace.id))
+        readonly property int faces: {
+            let highest = 4;
+            for (const workspace of Hyprland.workspaces.values) {
+                if (workspace && workspace.id > highest)
+                    highest = workspace.id;
+            }
+            return Math.min(20, highest);
+        }
         // Wider than on a real cube shows less of the sides.
         readonly property real step: 65 * Math.PI / 180
         // A little further than the faces need, for a gap between them.
         readonly property real apothem: 1.025 * width / (2 * Math.tan(step / 2))
         readonly property real camera: width * 4
+        readonly property real cutoff: camera + apothem > 0 ? apothem / (camera + apothem) : 0
         // It starts under the bar.
         readonly property real top: screen.height - height
 
         function show(): void {
+            focusing.stop();
+            late.stop();
+            targetWorkspace = 0;
+            targetWindow = "";
+            awaitingRelease = false;
+            openMenus = [];
+            mouseArea.wheelDelta = 0;
             Hyprland.refreshToplevels();
             Macd.send("get_palette", {});
             Macd.send("get_settings", {});
-            screen = Quickshell.screens.find(candidate => candidate.name === Hyprland.focusedMonitor.name);
+            const focusedScreen = Screens.focused;
+            if (focusedScreen)
+                screen = focusedScreen;
+            const currentId = Hyprland.focusedWorkspace?.id ?? 1;
+            const startFace = currentId > 0 ? Math.min(currentId - 1, faces - 1) : 0;
             // Straight to the current one, without turning.
             dragging = true;
-            turn(Hyprland.focusedWorkspace.id - 1);
+            turn(startFace);
             dragging = false;
             opened = true;
             if (ready)
@@ -69,32 +95,105 @@ ShellRoot {
             turn(goal + (distance > faces / 2 ? distance - faces : distance));
         }
 
-        function leave(target: string): void {
+        function cancel(): void {
+            late.stop();
+            focusing.stop();
+            targetWorkspace = 0;
+            targetWindow = "";
+            awaitingRelease = false;
+            dragging = false;
+            openMenus = [];
             opened = false;
-            focusing.target = target;
-            focusing.restart();
+        }
+
+        function leave(workspaceId: int, windowAddress: string): void {
+            late.stop();
+            focusing.stop();
+            dragging = false;
+            openMenus = [];
+            targetWorkspace = workspaceId > 0 ? workspaceId : 0;
+            targetWindow = /^[0-9a-fA-F]+$/.test(windowAddress) ? windowAddress : "";
+            awaitingRelease = targetWorkspace > 0 || targetWindow !== "";
+            opened = false;
+            if (!awaitingRelease)
+                return;
+            if (!visible)
+                Qt.callLater(() => root.applyFocus(true));
+            else
+                focusing.restart();
+        }
+
+        function applyFocus(finalPass: bool): void {
+            if (opened)
+                return;
+            let dispatched = false;
+            if (targetWindow) {
+                Hyprland.dispatch(`hl.dsp.focus({ window = "address:0x${targetWindow}" })`);
+                dispatched = true;
+            } else if (targetWorkspace > 0) {
+                // Re-check after Hyprland has released exclusive focus so switching while open
+                // or workspace_back_and_forth never snaps back to the old workspace.
+                const currentId = Hyprland.focusedWorkspace?.id ?? 0;
+                if (currentId !== targetWorkspace) {
+                    Hyprland.dispatch(`hl.dsp.focus({ workspace = ${targetWorkspace} })`);
+                    dispatched = true;
+                }
+            }
+            if (dispatched) {
+                focusing.stop();
+                awaitingRelease = false;
+            }
+            if (finalPass) {
+                focusing.stop();
+                awaitingRelease = false;
+                targetWorkspace = 0;
+                targetWindow = "";
+            }
         }
 
         function enter(): void {
+            if (!opened)
+                return;
+            if (dragging) {
+                dragging = false;
+                goal = Math.round(position);
+            }
             turn(goal);
-            const id = wrap(goal) + 1;
-            // Focusing the current one would go back to the previous.
-            leave(id === Hyprland.focusedWorkspace.id ? "" : `{ workspace = ${id} }`);
+            const id = Math.round(wrap(goal)) + 1;
+            leave(id, "");
         }
 
-        WlrLayershell.keyboardFocus: !opened ? WlrKeyboardFocus.None : menu ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
+        WlrLayershell.keyboardFocus: !opened ? WlrKeyboardFocus.None : hasMenu ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "macdots-cube"
         color: Colors.window
         visible: shown || progress > 0
 
+        onFacesChanged: {
+            if (lastFaces > 0 && faces !== lastFaces) {
+                const currentFace = ((goal % lastFaces) + lastFaces) % lastFaces;
+                const clamped = Math.min(currentFace, faces - 1);
+                const wasDragging = dragging;
+                dragging = true;
+                goal = clamped;
+                position = clamped;
+                dragging = wasDragging;
+            }
+            lastFaces = faces;
+        }
         onOpenedChanged: {
-            if (!opened)
+            if (!opened) {
                 shown = false;
+                late.stop();
+            }
         }
         onReadyChanged: {
             if (ready && opened)
                 shown = true;
+        }
+        onVisibleChanged: {
+            if (!visible && !opened && (targetWorkspace > 0 || targetWindow !== ""))
+                Qt.callLater(() => root.applyFocus(false));
         }
 
         Behavior on progress {
@@ -128,37 +227,43 @@ ShellRoot {
             onTriggered: root.shown = root.opened
         }
 
-        // On letting the keyboard go, Hyprland returns to the old window and its workspace: this goes after.
+        // Fallback if the old workspace has no window to emit `activewindow` when keyboard focus releases.
         Timer {
             id: focusing
 
-            property string target
+            interval: 50
 
-            interval: 60
-
-            onTriggered: {
-                if (target)
-                    Hyprland.dispatch(`hl.dsp.focus(${target})`);
-            }
+            onTriggered: root.applyFocus(false)
         }
 
         Connections {
             function onFocusedWorkspaceChanged(): void {
-                if (root.opened && Hyprland.focusedWorkspace)
-                    root.turnTo(Hyprland.focusedWorkspace.id - 1);
+                if (root.opened && Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id > 0)
+                    root.turnTo(Math.min(Hyprland.focusedWorkspace.id - 1, root.faces - 1));
             }
 
             function onRawEvent(event: HyprlandEvent): void {
-                if (event.name === "openlayer" && !/^macdots-(cube|bar|osd|notifications)$/.test(event.data)) {
-                    root.menu = event.data;
-                } else if (event.name === "closelayer" && event.data === root.menu) {
-                    root.menu = "";
+                if (event.name === "closelayer" && event.data === "macdots-cube") {
+                    if (!root.opened && (root.targetWorkspace > 0 || root.targetWindow !== ""))
+                        Qt.callLater(() => root.applyFocus(true));
+                    return;
+                }
+                if (!root.opened && root.awaitingRelease && (event.name === "workspace" || (event.name === "activewindow" && event.data !== ","))) {
+                    Qt.callLater(() => root.applyFocus(false));
+                    return;
+                }
+                if (event.name === "openlayer" && root.opened && !/^(macdots-(cube|bar|osd|notifications)|awww-daemon|swww-daemon|hyprpaper|swaybg|mpvpaper|blackout)$/.test(event.data)) {
+                    if (!root.openMenus.includes(event.data))
+                        root.openMenus = [...root.openMenus, event.data];
+                } else if (event.name === "closelayer" && root.openMenus.includes(event.data)) {
+                    root.openMenus = root.openMenus.filter(name => name !== event.data);
                 } else if (event.name === "openwindow" && root.opened) {
                     // It would open behind.
-                    const [address, workspace] = event.parse(4);
+                    const [address, rawWorkspace] = event.parse(4);
+                    const workspace = parseInt(rawWorkspace, 10);
                     if (workspace > 0)
-                        root.turnTo(workspace - 1);
-                    root.leave(`{ window = "address:0x${address}" }`);
+                        root.turnTo(Math.min(workspace - 1, root.faces - 1));
+                    root.leave(workspace > 0 ? workspace : 0, address ?? "");
                 }
             }
 
@@ -181,16 +286,25 @@ ShellRoot {
             focus: true
 
             Keys.onPressed: event => {
-                if (event.key === Qt.Key_Escape)
-                    root.opened = false;
-                else if (event.key === Qt.Key_Left)
+                if (!root.opened)
+                    return;
+                if (event.key === Qt.Key_Escape) {
+                    event.accepted = true;
+                    root.cancel();
+                } else if (event.key === Qt.Key_Left) {
+                    event.accepted = true;
                     root.turn(root.goal - 1);
-                else if (event.key === Qt.Key_Right)
+                } else if (event.key === Qt.Key_Right) {
+                    event.accepted = true;
                     root.turn(root.goal + 1);
-                else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
-                    root.enter();
-                else if (event.key >= Qt.Key_1 && event.key < Qt.Key_1 + Math.min(9, root.faces))
+                } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                    event.accepted = true;
+                    if (!event.isAutoRepeat)
+                        root.enter();
+                } else if (event.key >= Qt.Key_1 && event.key < Qt.Key_1 + Math.min(9, root.faces)) {
+                    event.accepted = true;
                     root.turnTo(event.key - Qt.Key_1);
+                }
             }
 
             Repeater {
@@ -204,6 +318,9 @@ ShellRoot {
                     required property int index
                     readonly property real angle: (root.wrap(index - root.position + root.faces / 2) - root.faces / 2) * root.step
                     readonly property bool captured: {
+                        const expected = face.workspace?.toplevels.values.length ?? 0;
+                        if (expected > 0 && windows.count < expected)
+                            return false;
                         for (let i = 0; i < windows.count; i++) {
                             if (!windows.itemAt(i)?.hasContent)
                                 return false;
@@ -211,14 +328,19 @@ ShellRoot {
                         return true;
                     }
                     readonly property var workspace: Hyprland.workspaces.values.find(candidate => candidate.id === index + 1)
+                    readonly property string monitorName: workspace?.monitor?.name ?? root.screen?.name ?? ""
+                    readonly property real monitorX: workspace?.monitor?.x ?? root.screen?.x ?? 0
+                    readonly property real monitorY: workspace?.monitor?.y ?? root.screen?.y ?? 0
 
                     height: root.height
-                    visible: Math.abs(angle) < Math.PI / 2 && Math.cos(angle) > root.apothem / (root.camera + root.apothem)
+                    visible: root.capturing && Math.abs(angle) < Math.PI / 2 && Math.cos(angle) > root.cutoff
                     width: root.width
                     z: Math.cos(angle)
 
                     transform: Matrix4x4 {
                         matrix: {
+                            if (!face.visible)
+                                return Qt.matrix4x4();
                             const size = 1 - 0.5 * root.progress;
                             const cos = Math.cos(face.angle);
                             const sin = Math.sin(face.angle);
@@ -239,7 +361,7 @@ ShellRoot {
                     Timer {
                         interval: 66
                         repeat: true
-                        running: root.shown && Math.abs(face.angle) < root.step / 2
+                        running: root.shown && face.visible && Math.abs(face.angle) < root.step / 2
 
                         onTriggered: {
                             for (let i = 0; i < windows.count; i++) {
@@ -255,7 +377,7 @@ ShellRoot {
                     Item {
                         anchors.fill: parent
                         anchors.margins: -16
-                        layer.enabled: true
+                        layer.enabled: face.visible && (root.progress > 0.001 || Math.abs(face.angle) > 0.001)
                         layer.mipmap: true
                         layer.smooth: true
 
@@ -266,7 +388,10 @@ ShellRoot {
                             radius: 40 * root.progress
 
                             // Also under the blur, which fades at the edges.
-                            Picture {}
+                            Picture {
+                                monitorName: face.monitorName
+                                visible: contents.blur > 0.01
+                            }
 
                             // Out of focus as it turns away.
                             Item {
@@ -275,7 +400,7 @@ ShellRoot {
                                 readonly property real blur: Math.min(1, Math.abs(face.angle) / root.step) * root.progress
 
                                 anchors.fill: parent
-                                layer.enabled: blur > 0.01
+                                layer.enabled: face.visible && blur > 0.01
 
                                 layer.effect: MultiEffect {
                                     autoPaddingEnabled: false
@@ -284,25 +409,32 @@ ShellRoot {
                                     blurMax: 32
                                 }
 
-                                Picture {}
+                                Picture {
+                                    monitorName: face.monitorName
+                                }
 
                                 Repeater {
                                     id: windows
 
                                     // A plain list would create them all again, empty, on every change.
                                     model: ScriptModel {
-                                        values: [...(face.workspace?.toplevels.values ?? [])].sort((a, b) => (a.lastIpcObject.floating - b.lastIpcObject.floating) || (b.lastIpcObject.focusHistoryID - a.lastIpcObject.focusHistoryID))
+                                        values: {
+                                            if (!root.capturing)
+                                                return [];
+                                            const list = face.workspace?.toplevels.values ?? [];
+                                            return [...list].sort((a, b) => (Boolean(a.lastIpcObject?.floating) - Boolean(b.lastIpcObject?.floating)) || ((b.lastIpcObject?.focusHistoryID ?? 0) - (a.lastIpcObject?.focusHistoryID ?? 0)));
+                                        }
                                     }
 
                                     ScreencopyView {
                                         required property var modelData
                                         readonly property var place: modelData.lastIpcObject
 
-                                        captureSource: root.capturing ? modelData.wayland : null
-                                        height: place.size?.[1] ?? 0
-                                        width: place.size?.[0] ?? 0
-                                        x: (place.at?.[0] ?? 0) - root.screen.x
-                                        y: (place.at?.[1] ?? 0) - root.screen.y - root.top
+                                        captureSource: face.visible ? modelData.wayland : null
+                                        height: place?.size?.[1] ?? 0
+                                        width: place?.size?.[0] ?? 0
+                                        x: (place?.at?.[0] ?? 0) - face.monitorX
+                                        y: (place?.at?.[1] ?? 0) - face.monitorY - root.top
                                     }
                                 }
                             }
@@ -319,12 +451,23 @@ ShellRoot {
         }
 
         MouseArea {
+            id: mouseArea
+
             property real startX
             property real start
             property bool moved
+            property real wheelDelta
 
             anchors.fill: parent
+            enabled: root.opened
 
+            onCanceled: {
+                root.dragging = false;
+                if (moved) {
+                    moved = false;
+                    root.turn(Math.round(root.position));
+                }
+            }
             onPositionChanged: mouse => {
                 if (Math.abs(mouse.x - startX) > 10) {
                     moved = true;
@@ -349,15 +492,31 @@ ShellRoot {
                 else
                     root.enter();
             }
-            onWheel: wheel => root.turn(root.goal + (wheel.angleDelta.y < 0 ? 1 : -1))
+            onWheel: wheel => {
+                const delta = wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : wheel.angleDelta.x;
+                if (delta === 0)
+                    return;
+                wheelDelta += delta;
+                if (Math.abs(wheelDelta) >= 120) {
+                    const steps = Math.trunc(wheelDelta / 120);
+                    wheelDelta -= steps * 120;
+                    root.turn(root.goal + (steps < 0 ? 1 : -1));
+                }
+            }
         }
     }
 
     // The wallpaper where it is on the screen, bar included.
     component Picture: Image {
+        property string monitorName: root.screen?.name ?? ""
+        readonly property string wallpaperPath: (monitorName && Macd.wallpaperScreens?.[monitorName]) || Macd.wallpaper || ""
+        readonly property real pixelRatio: root.screen?.devicePixelRatio ?? 1
+
+        asynchronous: true
         fillMode: Image.PreserveAspectCrop
-        height: root.screen.height
-        source: Macd.wallpaper ? `file://${Macd.wallpaper}` : ""
+        height: root.screen?.height ?? root.height
+        source: Units.address(wallpaperPath)
+        sourceSize: Qt.size(Math.max(1, Math.round((root.screen?.width ?? width) * pixelRatio)), Math.max(1, Math.round((root.screen?.height ?? height) * pixelRatio)))
         width: root.width
         y: -root.top
     }

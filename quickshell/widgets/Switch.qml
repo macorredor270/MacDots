@@ -13,7 +13,10 @@ Rectangle {
     Accessible.checked: checked
     Accessible.name: label
     Accessible.role: Accessible.CheckBox
-    Accessible.onPressAction: toggled(!checked)
+    Accessible.onPressAction: {
+        if (enabled)
+            toggled(!checked);
+    }
     activeFocusOnTab: true
     color: checked ? Colors.accent : Colors.track
     implicitHeight: 20

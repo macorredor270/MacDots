@@ -8,6 +8,9 @@ import qs.widgets
 ColumnLayout {
     id: root
 
+    readonly property string savedNick: Macd.settings.nick ?? ""
+    readonly property string savedPhrase: Macd.settings.frase ?? ""
+
     function save(): void {
         saving.stop();
         Macd.set("nick", nick.text.slice(0, 16));
@@ -17,13 +20,25 @@ ColumnLayout {
     spacing: Metrics.space2
 
     Component.onCompleted: {
-        nick.text = Macd.settings.nick;
-        phrase.text = Macd.settings.frase;
+        nick.text = savedNick;
+        phrase.text = savedPhrase;
         saving.stop();
     }
     Component.onDestruction: {
         if (saving.running)
             save();
+    }
+    onSavedNickChanged: {
+        if (!saving.running && nick.text !== savedNick) {
+            nick.text = savedNick;
+            saving.stop();
+        }
+    }
+    onSavedPhraseChanged: {
+        if (!saving.running && phrase.text !== savedPhrase) {
+            phrase.text = savedPhrase;
+            saving.stop();
+        }
     }
 
     Timer {
@@ -38,6 +53,7 @@ ColumnLayout {
         id: nick
 
         Layout.fillWidth: true
+        maximumLength: 16
         placeholder: I18n.tr("chat.nick")
 
         onAccepted: root.save()
@@ -48,6 +64,7 @@ ColumnLayout {
         id: phrase
 
         Layout.fillWidth: true
+        maximumLength: 80
         placeholder: I18n.tr("chat.phrase")
 
         onAccepted: root.save()

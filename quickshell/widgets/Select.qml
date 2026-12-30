@@ -18,7 +18,6 @@ Rectangle {
     readonly property int chosenIndex: options.findIndex(option => option.value === value)
     readonly property var chosen: options[chosenIndex] ?? null
     readonly property bool hasText: shown.text !== ""
-    readonly property alias open: menu.opened
 
     signal picked(value: var)
 
@@ -30,7 +29,10 @@ Rectangle {
 
     Accessible.name: `${label}: ${shown.text}`
     Accessible.role: Accessible.ComboBox
-    Accessible.onPressAction: menu.open()
+    Accessible.onPressAction: {
+        if (enabled)
+            menu.open();
+    }
     activeFocusOnTab: true
     border.color: activeFocus ? Colors.accent : "transparent"
     border.width: 2
@@ -95,7 +97,7 @@ Rectangle {
         closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
         focus: true
         modal: true
-        height: Math.min(contentHeight + padding * 2, 400, root.Window.height - margins * 2)
+        height: Math.max(0, Math.min(contentHeight + padding * 2, 400, (root.Window?.height ?? 400) - margins * 2))
         padding: Metrics.space1
         transformOrigin: T.Popup.TopRight
         width: Math.max(root.width, Math.min(320, widest.width + Metrics.space3 * 5))
@@ -173,12 +175,13 @@ Rectangle {
                 clip: true
                 highlightMoveDuration: 0
                 model: {
+                    if (!menu.visible)
+                        return [];
                     const wanted = search.text.trim().toLowerCase();
                     return wanted ? root.options.filter(option => `${option.text} ${option.meta ?? ""}`.toLowerCase().includes(wanted)) : root.options;
                 }
 
                 delegate: ListRow {
-                    required property int index
                     required property var modelData
 
                     activeFocusOnTab: false
@@ -187,7 +190,7 @@ Rectangle {
                     marked: modelData.value === root.value
                     meta: modelData.meta ?? ""
                     text: modelData.text
-                    width: ListView.view.width
+                    width: ListView.view?.width ?? 0
 
                     onClicked: root.pick(modelData)
                 }

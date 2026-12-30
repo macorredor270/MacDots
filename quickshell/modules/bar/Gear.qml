@@ -12,6 +12,5 @@ Pill {
 
     Stat {
         icon: "settings"
-        iconSize: Metrics.icon
     }
 }
