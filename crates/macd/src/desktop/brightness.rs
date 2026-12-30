@@ -21,8 +21,8 @@ pub fn dim(on: bool) -> Event {
             .join("brightness-before");
         if on {
             if let Some(percent) = now.filter(|percent| *percent > SAVING) {
-                set(SAVING)?;
                 files::write(&before, &percent.to_string())?;
+                set(SAVING)?;
             }
         } else if let Ok(saved) = fs::read_to_string(&before) {
             if let (Some(SAVING), Ok(percent)) = (now, saved.trim().parse()) {

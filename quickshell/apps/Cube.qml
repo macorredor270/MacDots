@@ -318,9 +318,6 @@ ShellRoot {
                     required property int index
                     readonly property real angle: (root.wrap(index - root.position + root.faces / 2) - root.faces / 2) * root.step
                     readonly property bool captured: {
-                        const expected = face.workspace?.toplevels.values.length ?? 0;
-                        if (expected > 0 && windows.count < expected)
-                            return false;
                         for (let i = 0; i < windows.count; i++) {
                             if (!windows.itemAt(i)?.hasContent)
                                 return false;
@@ -418,9 +415,8 @@ ShellRoot {
 
                                     // A plain list would create them all again, empty, on every change.
                                     model: ScriptModel {
+                                        // Always there: creating them on opening would delay the cube.
                                         values: {
-                                            if (!root.capturing)
-                                                return [];
                                             const list = face.workspace?.toplevels.values ?? [];
                                             return [...list].sort((a, b) => (Boolean(a.lastIpcObject?.floating) - Boolean(b.lastIpcObject?.floating)) || ((b.lastIpcObject?.focusHistoryID ?? 0) - (a.lastIpcObject?.focusHistoryID ?? 0)));
                                         }
@@ -430,7 +426,7 @@ ShellRoot {
                                         required property var modelData
                                         readonly property var place: modelData.lastIpcObject
 
-                                        captureSource: face.visible ? modelData.wayland : null
+                                        captureSource: root.capturing ? modelData.wayland : null
                                         height: place?.size?.[1] ?? 0
                                         width: place?.size?.[0] ?? 0
                                         x: (place?.at?.[0] ?? 0) - face.monitorX

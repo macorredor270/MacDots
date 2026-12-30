@@ -266,6 +266,8 @@ fn restart() -> Result<(), String> {
     if project()?.join("quickshell/apps/Cube.qml").is_file() {
         // Cube uses its own GPU-accelerated process (see autostart.lua).
         if let Ok(mut cube) = quickshell_with("quickshell/apps/Cube.qml", true, false) {
+            // Asked from the bar, it would inherit its drawing without the card: a black screen.
+            cube.env_remove("QT_QUICK_BACKEND");
             cube.process_group(0);
             let _ = cube.spawn();
         }

@@ -13,8 +13,6 @@ ShellRoot {
 
     readonly property bool preview: Quickshell.env("MACDOTS_LOCK") === "preview"
 
-    property bool xrayEnabled
-
     function close(): void {
         settling.stop();
         lock.locked = true;
@@ -27,7 +25,8 @@ ShellRoot {
             glass.running = false;
         // First this: on leaving without it, the compositor keeps the screen locked.
         lock.locked = false;
-        if (!root.preview && root.xrayEnabled)
+        // Always: a slow `hyprctl` may have turned it on after giving up on it.
+        if (!root.preview)
             Quickshell.execDetached(["hyprctl", "eval", root.xray(false)]);
         Qt.quit();
     }
@@ -60,7 +59,6 @@ ShellRoot {
 
         onExited: (code, status) => {
             glassTimeout.stop();
-            root.xrayEnabled = code === 0;
             shared.seeThrough = code === 0;
             shared.leaving = true;
             leave.restart();
