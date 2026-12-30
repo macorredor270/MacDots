@@ -192,6 +192,12 @@ ColumnLayout {
                         readonly property bool chosen: root.newDays.includes(index)
 
                         color: chosen ? Colors.accent : chipMouse.containsMouse ? Colors.hover : Colors.control
+
+                        Behavior on color {
+                            ColorAnimation {
+                                duration: Motion.fast
+                            }
+                        }
                         height: 26
                         radius: Metrics.radiusControl
                         width: 32

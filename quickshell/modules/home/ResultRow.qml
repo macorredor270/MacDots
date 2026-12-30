@@ -17,6 +17,11 @@ Rectangle {
             Home.run(modelData);
     }
     color: mouse.pressed ? Colors.pressed : "transparent"
+    Behavior on color {
+        ColorAnimation {
+            duration: Motion.fast
+        }
+    }
     radius: Metrics.radiusControl
 
     ListView.onPooled: pooled = true

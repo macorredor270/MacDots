@@ -29,6 +29,11 @@ Rectangle {
     Accessible.selected: selected
     Accessible.onPressAction: clicked()
     color: selected ? Colors.pressed : mouse.containsMouse ? Colors.hover : "transparent"
+    Behavior on color {
+        ColorAnimation {
+            duration: Motion.fast
+        }
+    }
     implicitHeight: Metrics.control
 
     Rectangle {

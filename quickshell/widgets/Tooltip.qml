@@ -68,11 +68,17 @@ PopupWindow {
         }
     }
 
+    FirstFrame {
+        id: first
+
+        shown: root.visible
+    }
+
     Rectangle {
         anchors.fill: parent
         border.color: Colors.line
         color: Colors.raised
-        opacity: root.visible ? 1 : 0
+        opacity: first.drawn ? 1 : 0
         radius: Metrics.radiusControl
 
         Behavior on opacity {

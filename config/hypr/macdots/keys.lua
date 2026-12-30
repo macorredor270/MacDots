@@ -1,6 +1,18 @@
 local mod = "SUPER"
 local bind = hl.bind
 local function run(cmd) return hl.dsp.exec_cmd(cmd) end
+-- Directo a la interfaz, sin lanzar ningún programa; si no está en marcha, la orden de reserva.
+local function shell(name, otherwise)
+    return function()
+        for _, layer in ipairs(hl.get_layers()) do
+            if layer.namespace == "macdots-bar" then
+                hl.dispatch(hl.dsp.global("macdots:" .. name))
+                return
+            end
+        end
+        if otherwise then hl.exec_cmd(otherwise) end
+    end
+end
 
 -- Aplicaciones
 -- Una sola instancia: las ventanas siguientes abren al instante.
@@ -8,23 +20,23 @@ bind(mod .. " + Return",   run("kitty --single-instance"))
 bind("CTRL + ALT + T",     run("kitty --single-instance"))
 bind(mod .. " + E",        run("nautilus"))
 -- Inicio de MacDots; si la interfaz no responde, rofi.
-bind(mod .. " + SPACE",    run("mac shell call home toggle all || rofi -show drun"))
-bind(mod .. " + D",        run("mac shell call home toggle all || rofi -show drun"))
-bind("ALT + SPACE",        run("mac shell call home toggle all || rofi -show drun"))
+bind(mod .. " + SPACE",    shell("home", "rofi -show drun"))
+bind(mod .. " + D",        shell("home", "rofi -show drun"))
+bind("ALT + SPACE",        shell("home", "rofi -show drun"))
 -- Super sola, al soltarla: el cubo de los escritorios.
-bind(mod .. " + SUPER_L",  run("quickshell ipc -p ~/.local/share/macdots/quickshell/apps/Cube.qml call cube toggle || (quickshell --no-duplicate -p ~/.local/share/macdots/quickshell/apps/Cube.qml >/dev/null 2>&1 &)"), { release = true })
-bind(mod .. " + Tab",      run("mac shell call home toggle windows || rofi -show window"))
+bind(mod .. " + SUPER_L",  shell("cube"), { release = true })
+bind(mod .. " + Tab",      shell("windows", "rofi -show window"))
 bind(mod .. " + R",        run("rofi -show run"))
 
 -- Menús y utilidades
 -- Bloqueo de MacDots; si falla, `mac` abre hyprlock.
 bind(mod .. " + L",            run("mac shell lock"))
-bind(mod .. " + SHIFT + V",    run("mac shell call home toggle clipboard || rofi-clipboard"))
+bind(mod .. " + SHIFT + V",    shell("clipboard", "rofi-clipboard"))
 bind(mod .. " + period",       run("rofi -modi emoji -show emoji -emoji-format '{emoji}  {name}'"))
 bind(mod .. " + W",            run("mac app settings network"))
 bind(mod .. " + B",            run("mac app settings network"))
 bind(mod .. " + A",            run("mac app settings sound"))
-bind(mod .. " + N",            run("mac shell call popovers toggle notifications"))
+bind(mod .. " + N",            shell("notifications"))
 bind(mod .. " + M",            run("mac app chat"))
 bind(mod .. " + Escape",       run("mac app settings session"))
 bind("CTRL + SHIFT + Escape",  run("mac app tasks"))

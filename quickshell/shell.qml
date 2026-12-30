@@ -1,9 +1,11 @@
 //@ pragma AppId dev.macorredor.MacDots.Chat
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import qs.modules.bar
 import qs.modules.chat
+import qs.modules.cube
 import qs.modules.desktop
 import qs.modules.help
 import qs.modules.home
@@ -33,6 +35,42 @@ ShellRoot {
     }
 
     HomeWindow {}
+
+    // Without the graphics card `mac shell` opens it apart.
+    LazyLoader {
+        active: Quickshell.env("QT_QUICK_BACKEND") !== "software"
+
+        CubeWindow {}
+    }
+
+    // The keys of Hyprland come straight here, with no program in between.
+    GlobalShortcut {
+        appid: "macdots"
+        name: "home"
+
+        onPressed: Home.toggle("")
+    }
+
+    GlobalShortcut {
+        appid: "macdots"
+        name: "windows"
+
+        onPressed: Home.toggle("windows")
+    }
+
+    GlobalShortcut {
+        appid: "macdots"
+        name: "clipboard"
+
+        onPressed: Home.toggle("clipboard")
+    }
+
+    GlobalShortcut {
+        appid: "macdots"
+        name: "notifications"
+
+        onPressed: Popovers.toggleOn("notifications", Screens.focused)
+    }
 
     Popups {}
 

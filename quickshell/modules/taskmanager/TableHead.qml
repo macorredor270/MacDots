@@ -70,6 +70,11 @@ Rectangle {
 
                     Label {
                         color: head.current || mouse.containsMouse ? Colors.text : Colors.textMuted
+                        Behavior on color {
+                            ColorAnimation {
+                                duration: Motion.fast
+                            }
+                        }
                         font.pixelSize: Typography.small
                         text: head.modelData.text
                     }

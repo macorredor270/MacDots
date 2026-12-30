@@ -27,6 +27,12 @@ sh tests/updater.sh
 zsh tests/shell-compat.zsh
 ```
 
+By hand, inside Hyprland, after touching how things are drawn or animated:
+
+```bash
+sh tests/fps.sh                        # every screen moves at its own rate, from 40 to 144 Hz
+```
+
 Package names: `macd`, `mac`, `macdots-install`, `macdots-server`, `macdots-proto`, `xtask`.
 
 `./install.sh --simular` is the installer's dry run. Without `--simular` it changes the real system.

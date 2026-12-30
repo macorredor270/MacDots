@@ -46,6 +46,12 @@ Column {
                 activeFocusOnTab: true
                 border.color: current || activeFocus ? Colors.accent : Colors.line
                 color: mouse.containsMouse || current ? Colors.hover : Colors.control
+
+                Behavior on color {
+                    ColorAnimation {
+                        duration: Motion.fast
+                    }
+                }
                 focus: current
                 height: 60
                 radius: Metrics.radiusControl + 2

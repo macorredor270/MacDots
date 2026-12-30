@@ -20,8 +20,16 @@ const APP_USAGE: &str = "usage: mac app <settings|wallpapers|tasks|updates|help|
 const MAX_LOG: u64 = 2 * 1024 * 1024;
 /// Pixels per second the processor draws without losing frames: 4K at 75 Hz.
 const SOFTWARE_LIMIT: f64 = 625e6;
-/// Drawing with the processor, animations move every 16 ms whatever the screen can show.
-const SOFTWARE_RATE: f64 = 63.0;
+/// What a virtual machine has instead of a card: there the processor would draw anyway.
+const NO_CARD: [&str; 7] = [
+    "virtio_gpu",
+    "virtio-pci",
+    "vmwgfx",
+    "qxl",
+    "bochs-drm",
+    "vkms",
+    "vgem",
+];
 
 pub fn run(args: &[String]) -> Result<(), String> {
     match args.first().map(String::as_str) {
@@ -122,7 +130,7 @@ fn open_in_bar(window: &str) -> Result<(), String> {
 }
 
 fn quickshell(entry: &str) -> Result<Command, String> {
-    quickshell_with(entry, true, draws_by_software(SOFTWARE_RATE, false))
+    quickshell_with(entry, true, draws_by_software(false))
 }
 
 fn quickshell_with(entry: &str, no_duplicate: bool, software: bool) -> Result<Command, String> {
@@ -153,31 +161,64 @@ fn quickshell_with(entry: &str, no_duplicate: bool, software: bool) -> Result<Co
         .stderr(errors);
     if software {
         command.env("QT_QUICK_BACKEND", "software");
+    } else {
+        // Each window moves with its own screen. Without it, they all follow the first one: another
+        // at 40 Hz throws half away and another at 144 Hz does not go beyond it.
+        command.env("QSG_USE_SIMPLE_ANIMATION_DRIVER", "1");
     }
     Ok(command)
 }
 
-/// About 50 MB less and no video memory, on screens where it is as smooth as the graphics card.
+/// The card draws at the rate of each screen, and the bar and the cube share one process. With the
+/// processor everything moves every 16 ms, whatever the screen shows.
 /// `MACDOTS_GPU` decides instead: 1, the card; 0, the processor.
-fn draws_by_software(fastest: f64, inherited: bool) -> bool {
-    if let Some(card) = env::var_os("MACDOTS_GPU").filter(|value| !value.is_empty()) {
-        return card == "0";
-    }
-    if !inherited && env::var_os("QT_QUICK_BACKEND").is_some_and(|v| !v.is_empty()) {
-        return false;
-    }
-    util::output_trim("hyprctl", &["monitors", "-j"])
-        .is_none_or(|json| processor_is_enough(&json, fastest))
+fn draws_by_software(inherited: bool) -> bool {
+    forced(inherited).unwrap_or_else(|| !has_card(Path::new("/sys/class/drm")))
 }
 
-fn processor_is_enough(monitors: &str, fastest: f64) -> bool {
+/// The lock does not need the card, which may come back wrong from a suspension, unless the
+/// processor cannot keep up.
+fn locks_by_software() -> bool {
+    forced(false).unwrap_or_else(|| {
+        util::output_trim("hyprctl", &["monitors", "-j"])
+            .is_none_or(|json| load(&json) <= SOFTWARE_LIMIT)
+    })
+}
+
+fn forced(inherited: bool) -> Option<bool> {
+    if let Some(card) = env::var_os("MACDOTS_GPU").filter(|value| !value.is_empty()) {
+        return Some(card == "0");
+    }
+    // Quickshell reads it by itself.
+    (!inherited && env::var_os("QT_QUICK_BACKEND").is_some_and(|v| !v.is_empty())).then_some(false)
+}
+
+fn has_card(class: &Path) -> bool {
+    fs::read_dir(class)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|entry| {
+            entry.file_name().to_string_lossy().starts_with("renderD")
+                && fs::read_link(entry.path().join("device/driver")).is_ok_and(|driver| {
+                    driver
+                        .file_name()
+                        .is_some_and(|name| !NO_CARD.iter().any(|virtual_one| name == *virtual_one))
+                })
+        })
+}
+
+fn load(monitors: &str) -> f64 {
     let monitors: serde_json::Value = serde_json::from_str(monitors).unwrap_or_default();
     let value = |monitor: &serde_json::Value, key: &str| monitor[key].as_f64().unwrap_or_default();
-    monitors.as_array().into_iter().flatten().all(|monitor| {
-        let rate = value(monitor, "refreshRate");
-        rate <= fastest
-            && value(monitor, "width") * value(monitor, "height") * rate <= SOFTWARE_LIMIT
-    })
+    monitors
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|monitor| {
+            value(monitor, "width") * value(monitor, "height") * value(monitor, "refreshRate")
+        })
+        .fold(0.0, f64::max)
 }
 
 /// Opens what the user wants at login, once per session: the bar may start many times.
@@ -201,7 +242,10 @@ fn autostart() {
 
 fn start() -> Result<(), String> {
     autostart();
-    match quickshell("quickshell") {
+    let software = draws_by_software(false);
+    // `quickshell` takes it from the environment too, when it is not decided here.
+    open_cube(software || env::var_os("QT_QUICK_BACKEND").is_some_and(|it| it == "software"));
+    match quickshell_with("quickshell", true, software) {
         Ok(mut command) => Err(format!("quickshell: {}", command.exec())),
         Err(message) => {
             // From the start of the session there is no terminal to read this.
@@ -260,7 +304,7 @@ fn restart() -> Result<(), String> {
     }
     // Asked from the bar, what it was drawn with comes inherited: it is decided again.
     let inherited = env::var_os("QT_QUICK_BACKEND").is_some_and(|backend| backend == "software");
-    let software = draws_by_software(SOFTWARE_RATE, inherited);
+    let software = draws_by_software(inherited);
     let mut command = quickshell_with("quickshell", true, software)?;
     if inherited && !software {
         command.env_remove("QT_QUICK_BACKEND");
@@ -270,16 +314,22 @@ fn restart() -> Result<(), String> {
         .spawn()
         .map(drop)
         .map_err(|error| format!("quickshell: {error}"))?;
-    if project()?.join("quickshell/apps/Cube.qml").is_file() {
-        // Cube uses its own GPU-accelerated process (see autostart.lua).
-        if let Ok(mut cube) = quickshell_with("quickshell/apps/Cube.qml", true, false) {
-            // Asked from the bar, it would inherit its drawing without the card: a black screen.
-            cube.env_remove("QT_QUICK_BACKEND");
-            cube.process_group(0);
-            let _ = cube.spawn();
+    open_cube(software);
+    Ok(())
+}
+
+/// The cube needs the graphics card: with it, it is part of the bar; without it, another process.
+fn open_cube(software: bool) {
+    if !software {
+        return;
+    }
+    if let Ok(mut cube) = quickshell_with("quickshell/apps/Cube.qml", true, false) {
+        // It would inherit the drawing without the card: a black screen.
+        cube.env_remove("QT_QUICK_BACKEND").process_group(0);
+        if let Err(error) = cube.spawn() {
+            eprintln!("mac: quickshell: {error}");
         }
     }
-    Ok(())
 }
 
 /// Its own process: the lock survives the bar. If it fails, hyprlock takes its place.
@@ -297,16 +347,12 @@ fn lock() -> Result<(), String> {
     if let Ok(lock_entry) = project().map(|root| root.join("quickshell/lock.qml")) {
         let _ = kill_entry(&lock_entry);
     }
-    let unlocked = quickshell_with(
-        "quickshell/lock.qml",
-        false,
-        draws_by_software(f64::INFINITY, false),
-    )
-    .and_then(|mut command| {
-        let status = command.env("MACDOTS_LOCK", "1").status();
-        status.map_err(|error| error.to_string())
-    })
-    .is_ok_and(|status| status.success());
+    let unlocked = quickshell_with("quickshell/lock.qml", false, locks_by_software())
+        .and_then(|mut command| {
+            let status = command.env("MACDOTS_LOCK", "1").status();
+            status.map_err(|error| error.to_string())
+        })
+        .is_ok_and(|status| status.success());
     if unlocked {
         return Ok(());
     }
@@ -331,20 +377,32 @@ fn preview() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn only_very_demanding_screens_need_the_graphics_card() {
-        let enough = |width: u32, height: u32, rate: f64, fastest: f64| {
-            super::processor_is_enough(
-                &format!(
-                    r#"[{{"width":1920,"height":1080,"refreshRate":60}},{{"width":{width},"height":{height},"refreshRate":{rate}}}]"#
-                ),
-                fastest,
-            )
+    fn only_very_demanding_screens_lock_with_the_graphics_card() {
+        let load = |width: u32, height: u32, rate: f64| {
+            super::load(&format!(
+                r#"[{{"width":1920,"height":1080,"refreshRate":60}},{{"width":{width},"height":{height},"refreshRate":{rate}}}]"#
+            ))
         };
-        assert!(enough(3840, 2160, 75.0, f64::INFINITY));
-        assert!(!enough(3840, 2160, 144.0, f64::INFINITY));
-        assert!(enough(3840, 2160, 60.0, super::SOFTWARE_RATE));
-        assert!(!enough(1920, 1080, 74.973, super::SOFTWARE_RATE));
-        assert!(!enough(2880, 1920, 120.0, super::SOFTWARE_RATE));
-        assert!(super::processor_is_enough("not json", super::SOFTWARE_RATE));
+        assert!(load(3840, 2160, 75.0) <= super::SOFTWARE_LIMIT);
+        assert!(load(3840, 2160, 144.0) > super::SOFTWARE_LIMIT);
+        assert!(super::load("not json") <= super::SOFTWARE_LIMIT);
+    }
+
+    #[test]
+    fn a_virtual_card_does_not_count() {
+        let class = std::env::temp_dir().join(format!("macdots-drm-{}", std::process::id()));
+        let add = |name: &str, driver: &str| {
+            let device = class.join(name).join("device");
+            std::fs::create_dir_all(&device).unwrap();
+            std::os::unix::fs::symlink(format!("/drivers/{driver}"), device.join("driver"))
+                .unwrap();
+        };
+        assert!(!super::has_card(&class));
+        add("renderD128", "virtio_gpu");
+        add("card0", "amdgpu");
+        assert!(!super::has_card(&class));
+        add("renderD129", "i915");
+        assert!(super::has_card(&class));
+        std::fs::remove_dir_all(&class).unwrap();
     }
 }

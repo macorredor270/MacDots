@@ -51,7 +51,6 @@ PanelWindow {
         if (focused)
             screen = focused;
         field.focusInput();
-        appear.start();
     }
 
     Rectangle {
@@ -59,6 +58,16 @@ PanelWindow {
 
         anchors.fill: parent
         color: Colors.scrim
+        opacity: 0
+    }
+
+    FirstFrame {
+        shown: root.visible
+
+        onDrawnChanged: {
+            if (drawn)
+                appear.start();
+        }
     }
 
     ParallelAnimation {
@@ -95,6 +104,8 @@ PanelWindow {
 
         Rectangle {
             id: dialog
+
+            opacity: 0
 
             anchors.centerIn: parent
             border.color: Colors.line

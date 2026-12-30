@@ -155,6 +155,11 @@ FocusScope {
         default property alias end: trailing.data
 
         color: hover.hovered ? Colors.hover : "transparent"
+        Behavior on color {
+            ColorAnimation {
+                duration: Motion.fast
+            }
+        }
         height: Metrics.control
         width: column.width
 

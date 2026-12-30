@@ -58,7 +58,7 @@ MacDots/
 ├── quickshell/                    QML: solo pinta
 │   ├── shell.qml                  entrada de la barra y las ventanas
 │   ├── apps/                      una entrada por aplicación, cada una en su proceso: Settings, Wallpapers,
-│   │                              Tasks, Updates, Help, Cube. Los enlaces a las demás carpetas hacen falta para que `qs.` las encuentre
+│   │                              Tasks, Updates, Help, Cube (solo si la barra va sin gráfica). Los enlaces a las demás carpetas hacen falta para que `qs.` las encuentre
 │   ├── lock.qml                   entrada del bloqueo, en otro proceso
 │   ├── theme/                     Colors · Metrics · Typography · Motion
 │   ├── services/                  Macd (cliente del demonio) · I18n · Popovers · Audio · Wifi · Notifications…
@@ -68,6 +68,7 @@ MacDots/
 │   │   ├── bar/                   Launcher, Workspaces, Media, Clock, Tray, System, Output
 │   │   ├── popovers/              PopoverHost y su contenido: Calendar, System, Connections, Media…
 │   │   ├── home/                  Inicio: el panel para buscar y abrir
+│   │   ├── cube/                  los escritorios en un cubo, con Super
 │   │   ├── desktop/               sin ventana: NightLight, Timezone, Wallpapers, avisos del chat y de versiones
 │   │   ├── notifications/  osd/  passwords/
 │   │   ├── settings/              SettingsWindow, sus filas y *Page: Desktop, Bar, Displays, Input, Sound,

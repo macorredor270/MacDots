@@ -37,6 +37,11 @@ Rectangle {
     border.color: activeFocus ? Colors.accent : "transparent"
     border.width: 2
     color: mouse.pressed || menu.visible ? Colors.track : mouse.containsMouse ? Colors.pressed : Colors.control
+    Behavior on color {
+        ColorAnimation {
+            duration: Motion.fast
+        }
+    }
     implicitHeight: Metrics.control
     implicitWidth: hasText ? Math.min(260, shown.implicitWidth + arrow.size + Metrics.space3 * 2 + Metrics.space2 - 2) : Metrics.control
     opacity: enabled ? 1 : 0.4

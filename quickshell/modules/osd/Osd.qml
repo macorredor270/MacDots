@@ -14,6 +14,7 @@ PanelWindow {
     property string caption
     property bool dimmed
     property bool shown
+    readonly property bool present: shown && first.drawn
 
     function show(icon: string, percent: int, caption: string, dimmed: bool, isAudio: bool): void {
         if ((isAudio && settling.running) || !(Macd.settings.osdEnabled ?? true) || Popovers.current === "connections")
@@ -104,17 +105,23 @@ PanelWindow {
         }
     }
 
+    FirstFrame {
+        id: first
+
+        shown: root.visible
+    }
+
     Rectangle {
         id: box
 
         border.color: Colors.line
         color: Colors.raised
         height: 44
-        opacity: root.shown ? 1 : 0
+        opacity: root.present ? 1 : 0
         radius: Metrics.radiusMenu
-        scale: root.shown ? 1 : 0.94
+        scale: root.present ? 1 : 0.94
         width: parent.width
-        y: root.shown ? 0 : 20
+        y: root.present ? 0 : 20
 
         Behavior on opacity {
             Glide {

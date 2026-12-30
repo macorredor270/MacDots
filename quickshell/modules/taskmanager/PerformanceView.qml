@@ -186,6 +186,11 @@ FocusScope {
                 border.color: activeFocus ? Colors.accent : "transparent"
                 border.width: 2
                 color: root.chosen === part?.id ? Colors.control : mouse.containsMouse ? Colors.hover : "transparent"
+                Behavior on color {
+                    ColorAnimation {
+                        duration: Motion.fast
+                    }
+                }
                 focus: index === 0
                 implicitHeight: 56
                 radius: Metrics.radiusControl

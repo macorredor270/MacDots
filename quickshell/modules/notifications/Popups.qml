@@ -11,6 +11,8 @@ PanelWindow {
     id: root
 
     property bool showing
+    // On the screen since the first of these came: before, they would come in with nobody looking.
+    property bool ready
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "macdots-notifications"
@@ -42,7 +44,19 @@ PanelWindow {
 
         interval: Motion.notificationIn
 
-        onTriggered: root.showing = false
+        onTriggered: {
+            root.showing = false;
+            root.ready = false;
+        }
+    }
+
+    FirstFrame {
+        shown: root.visible
+
+        onDrawnChanged: {
+            if (drawn)
+                root.ready = true;
+        }
     }
 
     Connections {
@@ -108,7 +122,7 @@ PanelWindow {
         }
         // Keeps the cards that stay, and with them their timers.
         model: ScriptModel {
-            values: Notifications.popups
+            values: root.ready ? Notifications.popups : []
         }
         remove: Transition {
             NumberAnimation {
