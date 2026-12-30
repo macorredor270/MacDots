@@ -61,6 +61,7 @@ Scope {
             awaitingRelease = false;
             openMenus = [];
             mouseArea.wheelDelta = 0;
+            mouseArea.gliding = false;
             Hyprland.refreshToplevels();
             Macd.send("get_palette", {});
             Macd.send("get_settings", {});
@@ -166,6 +167,7 @@ Scope {
                 dragging = false;
                 goal = Math.round(position);
             }
+            mouseArea.land();
             turn(goal);
             const id = Math.round(wrap(goal)) + 1;
             leave(id, "");
@@ -308,6 +310,7 @@ Scope {
             Keys.onPressed: event => {
                 if (!root.opened)
                     return;
+                mouseArea.land();
                 if (event.key === Qt.Key_Escape) {
                     event.accepted = true;
                     root.cancel();
@@ -473,9 +476,55 @@ Scope {
             property real start
             property bool moved
             property real wheelDelta
+            // Two fingers on a touchpad: the cube goes with them, and lands when they leave.
+            property bool gliding
+            property bool sideways
+            property real pace
+            property real lastMove
+
+            function glide(wheel: WheelEvent): void {
+                const now = Date.now();
+                if (!gliding) {
+                    gliding = true;
+                    sideways = Math.abs(wheel.pixelDelta.x) >= Math.abs(wheel.pixelDelta.y);
+                    start = root.goal;
+                    pace = 0;
+                    lastMove = now - 16;
+                    root.dragging = true;
+                }
+                // The way it started: a finger never goes perfectly straight.
+                const by = -(sideways ? wheel.pixelDelta.x : wheel.pixelDelta.y) / 380;
+                pace = 0.6 * pace + 0.4 * by / Math.max(4, now - lastMove);
+                lastMove = now;
+                // One face at a time, two with a long swipe: past that nobody knows where it is.
+                root.position = Math.max(start - 2, Math.min(start + 2, root.position + by));
+                landing.restart();
+            }
+
+            function land(): void {
+                landing.stop();
+                if (!gliding)
+                    return;
+                gliding = false;
+                root.dragging = false;
+                const moved = root.position - start;
+                // Resting two fingers is not a swipe; a short but clear one is enough to change.
+                const gone = Math.abs(moved) < 0.15 ? 0 : moved + pace * 90;
+                const faces = Math.abs(gone) < 0.22 ? 0 : Math.abs(gone) < 1.6 ? 1 : 2;
+                root.turn(start + Math.sign(gone) * faces);
+            }
 
             anchors.fill: parent
             enabled: root.opened
+
+            // Wayland says when the fingers stop with an event that has nothing to move.
+            Timer {
+                id: landing
+
+                interval: 70
+
+                onTriggered: mouseArea.land()
+            }
 
             onCanceled: {
                 root.dragging = false;
@@ -509,6 +558,10 @@ Scope {
                     root.enter();
             }
             onWheel: wheel => {
+                if (wheel.pixelDelta.x !== 0 || wheel.pixelDelta.y !== 0) {
+                    glide(wheel);
+                    return;
+                }
                 const delta = wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : wheel.angleDelta.x;
                 if (delta === 0)
                     return;

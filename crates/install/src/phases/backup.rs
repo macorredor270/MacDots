@@ -117,7 +117,7 @@ const PROPIAS: [&str; 23] = [
 ];
 
 /// Archivos de sistema que el instalador puede escribir o cambiar.
-pub const SISTEMA: [&str; 43] = [
+pub const SISTEMA: [&str; 63] = [
     "etc/security/faillock.conf",
     "etc/ssh/sshd_config.d",
     "etc/ufw",
@@ -150,6 +150,26 @@ pub const SISTEMA: [&str; 43] = [
     "etc/pam.d/sddm",
     "var/lib/sddm/state.conf",
     "etc/xdg/autostart",
+    "etc/sdboot-manage.conf",
+    "etc/ssh/sshd_config",
+    "etc/dracut.conf.d",
+    "etc/booster.yaml",
+    "boot/grub/grub.cfg",
+    "boot/efi/limine.conf",
+    "boot/efi/limine/limine.conf",
+    "boot/efi/EFI/limine/limine.conf",
+    "boot/efi/EFI/arch-limine/limine.conf",
+    "boot/efi/EFI/BOOT/limine.conf",
+    "boot/efi/loader/loader.conf",
+    "boot/efi/loader/entries",
+    "boot/EFI/arch-limine/limine.conf",
+    "efi/limine/limine.conf",
+    "efi/EFI/limine/limine.conf",
+    "efi/EFI/arch-limine/limine.conf",
+    "efi/EFI/BOOT/limine.conf",
+    "efi/loader/loader.conf",
+    "efi/loader/entries",
+    "boot/boot/limine.conf",
     "boot/limine.conf",
     "boot/loader/loader.conf",
     "boot/loader/entries",
@@ -164,10 +184,8 @@ pub const SISTEMA: [&str; 43] = [
 ];
 
 /// Cachés: se regeneran solas y pesan mucho.
-const EXCLUIR: [&str; 16] = [
+const EXCLUIR: [&str; 13] = [
     "--exclude-caches",
-    "--exclude=*/bak",
-    "--exclude=*.bak*",
     "--exclude=*/node_modules",
     "--exclude=*/Cache",
     "--exclude=*/cache",
@@ -179,7 +197,6 @@ const EXCLUIR: [&str; 16] = [
     "--exclude=*/DawnGraphiteCache",
     "--exclude=*/DawnWebGPUCache",
     "--exclude=*/Crashpad",
-    "--exclude=*/logs",
     "--exclude=*.sock",
 ];
 
@@ -302,6 +319,32 @@ fn salida(program: &str, args: &[&str]) -> String {
         .unwrap_or_default()
 }
 
+/// De estas rutas de `/`, las que existen. Con `sudo`: /boot suele estar cerrado a los demás, y
+/// lo que no se ve parecería que no está y se quedaría sin copia.
+fn existentes(rutas: &[&str], root: bool) -> Vec<String> {
+    if !root {
+        return rutas
+            .iter()
+            .filter(|r| existe(&Path::new("/").join(r)))
+            .map(|r| (*r).to_string())
+            .collect();
+    }
+    // Acaba mal en cuanto falta una, pero enseña las demás.
+    orden_sudo()
+        .args(["ls", "-1d", "--"])
+        .args(rutas.iter().map(|r| format!("/{r}")))
+        .env("LC_ALL", "C")
+        .output()
+        .map(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .filter_map(|l| l.strip_prefix('/'))
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// Ficha del sistema: lo necesario para volver a dejarlo como estaba.
 fn ficha(ctx: &Ctx, dir: &Path) -> std::io::Result<()> {
     fs::create_dir_all(dir)?;
@@ -353,10 +396,18 @@ fn ficha(ctx: &Ctx, dir: &Path) -> std::io::Result<()> {
         dir.join("servicios-usuario.txt"),
         salida("systemctl", &usuario_srv),
     )?;
-    let hay = |r: &str| existe(&Path::new("/").join(r));
+    let posibles: Vec<&str> = system::OWN
+        .into_iter()
+        .flat_map(|r| [Some(r), system::previous(r)])
+        .flatten()
+        .collect();
+    let hay = existentes(&posibles, ctx.do_sistema);
     let nuevos: Vec<&str> = system::OWN
         .into_iter()
-        .filter(|r| !hay(r) && !system::previous(r).is_some_and(hay))
+        .filter(|r| {
+            !hay.iter()
+                .any(|h| h == r || Some(h.as_str()) == system::previous(r))
+        })
         .collect();
     fs::write(dir.join("sistema-nuevo.txt"), nuevos.join("\n") + "\n")?;
     Ok(())
@@ -401,11 +452,7 @@ fn copia_sistema(ctx: &mut Ctx) -> bool {
         ctx.nota("sin sudo: se saltan los pasos de sistema");
         return false;
     }
-    let rutas: Vec<String> = SISTEMA
-        .iter()
-        .filter(|r| existe(&Path::new("/").join(r)))
-        .map(|r| (*r).to_string())
-        .collect();
+    let rutas = existentes(&SISTEMA, true);
     let destino = ctx
         .home
         .join(format!(".dotfiles-sistema-{}.tar.gz", ctx.stamp));
@@ -427,7 +474,10 @@ fn copia_sistema(ctx: &mut Ctx) -> bool {
         true
     } else {
         let _ = ctx.run("rm", &["-f", &destino_s], true);
-        ctx.aviso("no pude copiar /etc y /boot: sigo, la carpeta personal sí está a salvo");
+        ctx.fallo("no pude copiar /etc y /boot: no toco el sistema");
+        ctx.do_paquetes = false;
+        ctx.do_sistema = false;
+        ctx.do_rendimiento = false;
         false
     }
 }
@@ -556,7 +606,8 @@ pub fn fase_copia(ctx: &mut Ctx) -> Result<(), String> {
     }
     ctx.fase("Copia de seguridad");
     let existentes = tars(&ctx.home);
-    if ctx.applied.exists() && !existentes.is_empty() {
+    // También si la primera instalación se quedó a medias: la copia buena es la de antes.
+    if (ctx.applied.exists() || ctx.manifest.exists()) && !existentes.is_empty() {
         // Con KDE, una copia anterior sin KDE no vale: se hace otra.
         let con_kde = existentes
             .last()

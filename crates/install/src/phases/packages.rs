@@ -156,7 +156,10 @@ pub fn instalar_pacman(ctx: &mut Ctx, nombres: &[String]) {
     ));
     let mut args: Vec<&str> = vec!["-S", "--needed", "--noconfirm"];
     args.extend(disponibles.iter().map(String::as_str));
-    if ctx.run("pacman", &args, true) {
+    // `--ask 4`: sí a cambiar un paquete por otro incompatible con él (pulseaudio por
+    // pipewire-pulse). Sin preguntas, pacman respondería que no; la copia guarda cuáles había.
+    let con_cambios: Vec<&str> = args.iter().copied().chain(["--ask", "4"]).collect();
+    if ctx.pacman(&args) || (!ctx.fallo_sistemico() && ctx.pacman(&con_cambios)) {
         ctx.ok(frase!(
             "pacman: {n} paquetes instalados",
             n = disponibles.len()
@@ -171,18 +174,58 @@ pub fn instalar_pacman(ctx: &mut Ctx, nombres: &[String]) {
         }
         ctx.aviso("falló la instalación en bloque; pruebo uno a uno");
         for p in &disponibles {
-            if !ctx.run(
-                "pacman",
-                &["-S", "--needed", "--noconfirm", p.as_str()],
-                true,
-            ) {
+            if !ctx.pacman(&["-S", "--needed", "--noconfirm", "--ask", "4", p.as_str()]) {
                 ctx.fallo(frase!("no se pudo instalar: {p}", p));
             }
         }
     }
 }
 
-fn asegurar_paru(ctx: &mut Ctx) -> Option<String> {
+/// ¿Hay un gestor de paquetes en marcha?
+fn pacman_en_uso() -> bool {
+    [
+        "pacman",
+        "paru",
+        "yay",
+        "pamac",
+        "pamac-daemon",
+        "octopi",
+        "packagekitd",
+        "makepkg",
+    ]
+    .iter()
+    .any(|p| crate::context::command_ok("pgrep", &["-x", p]))
+}
+
+/// Espera a que acabe otro gestor de paquetes; un bloqueo sin dueño es de uno que se cortó.
+pub fn desbloquear_pacman(ctx: &mut Ctx) -> bool {
+    let bloqueo = Path::new("/var/lib/pacman/db.lck");
+    for _ in 0..60 {
+        if !bloqueo.exists() {
+            return true;
+        }
+        if !pacman_en_uso() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_secs(2));
+    }
+    if pacman_en_uso() || !ctx.run("rm", &["-f", &bloqueo.to_string_lossy()], true) {
+        return false;
+    }
+    ctx.ok("quitado el bloqueo que dejó un pacman cortado a medias");
+    true
+}
+
+/// Lo del AUR que hace falta para tener imagen es un fallo; un cursor, algo pendiente.
+fn fallo_aur(ctx: &mut Ctx, imprescindible: bool, msg: crate::language::Frase) {
+    if imprescindible {
+        ctx.fallo(msg);
+    } else {
+        ctx.pendiente(msg);
+    }
+}
+
+fn asegurar_paru(ctx: &mut Ctx, imprescindible: bool) -> Option<String> {
     if crate::context::which("paru").is_some() {
         ctx.ok("paru ya está instalado");
         return Some("paru".to_string());
@@ -209,7 +252,11 @@ fn asegurar_paru(ctx: &mut Ctx) -> Option<String> {
         ],
         false,
     ) {
-        ctx.fallo("no pude clonar paru-bin: salto el AUR");
+        fallo_aur(
+            ctx,
+            imprescindible,
+            frase!("no pude clonar paru-bin: salto el AUR"),
+        );
         ctx.aur = false;
         return None;
     }
@@ -227,7 +274,11 @@ fn asegurar_paru(ctx: &mut Ctx) -> Option<String> {
         ctx.ok("paru instalado");
         Some("paru".to_string())
     } else {
-        ctx.fallo("no pude instalar paru: salto el AUR");
+        fallo_aur(
+            ctx,
+            imprescindible,
+            frase!("no pude instalar paru: salto el AUR"),
+        );
         ctx.aur = false;
         None
     }
@@ -347,8 +398,24 @@ fn nvidia_dropin() -> &'static str {
      fi\n"
 }
 
+/// El módulo de cualquiera de los kernels instalados: tras actualizarlo, el que está en marcha
+/// ya no tiene los suyos y no por eso hay que repetir la instalación.
+fn modulo_nvidia_drm() -> String {
+    fs::read_dir("/usr/lib/modules")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().join("pkgbase").is_file())
+        .filter_map(|e| {
+            let kernel = e.file_name().to_string_lossy().into_owned();
+            salida("modinfo", &["-k", &kernel, "nvidia_drm"])
+        })
+        .find(|info| info.contains("modeset"))
+        .unwrap_or_default()
+}
+
 fn configurar_nvidia(ctx: &mut Ctx) {
-    let info = salida("modinfo", &["nvidia_drm"]).unwrap_or_default();
+    let info = modulo_nvidia_drm();
     if !info.contains("modeset") {
         ctx.aviso("nvidia_drm aún no está disponible: reinicia y repite `./install.sh`");
         ctx.pendiente_reinicio = true;
@@ -429,7 +496,7 @@ pub fn fase_paquetes(ctx: &mut Ctx) {
     descargas_en_paralelo(ctx);
     // Primero las firmas: con un keyring viejo falla todo lo demás («unknown trust»).
     ctx.say("  sincronizando repositorios y firmas");
-    if !ctx.run("pacman", &["-Syy", "--noconfirm"], true) {
+    if !ctx.pacman(&["-Syy", "--noconfirm"]) {
         ctx.fallo("no pude sincronizar los repositorios (¿sin conexión?): no instalo paquetes");
         return;
     }
@@ -440,12 +507,19 @@ pub fn fase_paquetes(ctx: &mut Ctx) {
     if !llaveros.is_empty() {
         let mut a = vec!["-S", "--needed", "--noconfirm"];
         a.extend(&llaveros);
-        if !ctx.run("pacman", &a, true) {
+        // Un llavero sin crear o dañado se rehace con las firmas que trae el sistema.
+        if !ctx.pacman(&a)
+            && !(ctx.run("pacman-key", &["--init"], true)
+                && ctx.run("pacman-key", &["--populate"], true)
+                && ctx.pacman(&a))
+        {
             ctx.aviso("no pude actualizar las firmas: sigo, pero si falla prueba «sudo pacman -S archlinux-keyring»");
         }
     }
     ctx.say("  actualizando el sistema (pacman -Su)");
-    if ctx.run("pacman", &["-Su", "--noconfirm"], true) {
+    if ctx.pacman(&["-Su", "--noconfirm"])
+        || (!ctx.fallo_sistemico() && ctx.pacman(&["-Su", "--noconfirm", "--ask", "4"]))
+    {
         ctx.ok("sistema actualizado");
     } else {
         ctx.fallo(
@@ -565,7 +639,8 @@ pub fn fase_paquetes(ctx: &mut Ctx) {
 }
 
 fn instalar_aur(ctx: &mut Ctx, aur: Vec<String>) {
-    if let Some(helper) = asegurar_paru(ctx) {
+    let hace_falta = |p: &str| p.contains("nvidia");
+    if let Some(helper) = asegurar_paru(ctx, aur.iter().any(|p| hace_falta(p))) {
         let mut faltan = Vec::new();
         for p in aur {
             if crate::context::command_ok("pacman", &["-Qq", &p]) {
@@ -582,10 +657,11 @@ fn instalar_aur(ctx: &mut Ctx, aur: Vec<String>) {
                 ctx.ok(frase!("AUR: {faltan}", faltan = faltan.join(" ")));
             } else {
                 if ctx.fallo_sistemico() {
-                    ctx.fallo(frase!(
-                        "AUR: no se instalaron {faltan}",
-                        faltan = faltan.join(" ")
-                    ));
+                    fallo_aur(
+                        ctx,
+                        faltan.iter().any(|p| hace_falta(p)),
+                        frase!("AUR: no se instalaron {faltan}", faltan = faltan.join(" ")),
+                    );
                     return;
                 }
                 ctx.aviso("AUR en bloque falló; uno a uno");
@@ -595,7 +671,7 @@ fn instalar_aur(ctx: &mut Ctx, aur: Vec<String>) {
                         &["-S", "--needed", "--noconfirm", p.as_str()],
                         false,
                     ) {
-                        ctx.fallo(frase!("AUR: {p}", p));
+                        fallo_aur(ctx, hace_falta(p), frase!("AUR: {p}", p));
                     }
                 }
             }

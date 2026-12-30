@@ -193,7 +193,7 @@ fn listar(home: &Path, lista: &[Copia]) {
     }
     println!(
         "\nPara volver a como estabas antes de MacDots:\n  mac restaurar original\n\
-         Con los archivos de sistema (gestor de sesión, arranque, servicios):\n  mac restaurar original --sistema"
+         Con el sistema y los paquetes, el equipo entero como antes:\n  mac restaurar original --completo"
     );
 }
 
@@ -516,6 +516,114 @@ fn archivos_nuevos(lista: &str) -> Vec<&str> {
         .collect()
 }
 
+/// Los servicios que encendió MacDots y antes no estaban. Sin pararlos: podría ser tu red.
+fn servicios_sistema(antes: &str) {
+    let nombres = |t: &str| -> BTreeSet<String> {
+        t.lines()
+            .filter_map(|l| l.split_whitespace().next())
+            .map(String::from)
+            .collect()
+    };
+    let antes = nombres(antes);
+    if antes.is_empty() {
+        return;
+    }
+    let ahora = nombres(
+        &util::output_trim(
+            "systemctl",
+            &[
+                "list-unit-files",
+                "--state=enabled",
+                "--no-legend",
+                "--no-pager",
+            ],
+        )
+        .unwrap_or_default(),
+    );
+    let sobran: Vec<&str> = system::UNITS
+        .into_iter()
+        .filter(|u| ahora.contains(*u) && !antes.contains(*u))
+        .collect();
+    if sobran.is_empty() {
+        return;
+    }
+    let mut a = vec!["systemctl", "disable"];
+    a.extend(&sobran);
+    if sudo(&a) {
+        println!("✓ servicios que no tenías, apagados: {}", sobran.join(" "));
+    } else {
+        println!("! no pude apagar estos servicios: {}", sobran.join(" "));
+    }
+}
+
+/// Configuración de un gestor de arranque en un sitio que la copia no conocía: el instalador
+/// dejó la de antes a su lado.
+fn cargadores_a_su_sitio(en_copia: &BTreeSet<String>) {
+    let lista = Command::new("sudo")
+        .args([
+            "find",
+            "/boot",
+            "/efi",
+            "/etc/mkinitcpio.d",
+            "-xdev",
+            "-name",
+            "*.macdots-backup",
+        ])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .unwrap_or_default();
+    for guardado in lista.lines() {
+        let Some(suyo) = guardado.strip_suffix(".macdots-backup") else {
+            continue;
+        };
+        if !en_copia.contains(suyo.trim_start_matches('/')) && !sudo(&["cp", "--", guardado, suyo])
+        {
+            println!("! no pude devolver {suyo}");
+            continue;
+        }
+        let _ = sudo(&["rm", "-f", "--", guardado]);
+        println!("✓ {suyo} como estaba");
+    }
+}
+
+/// Las entradas de arranque de kernels que ya no están: volverían a un menú que no arranca.
+fn entradas_muertas(miembros: &[String]) -> Vec<String> {
+    miembros
+        .iter()
+        .filter(|m| m.contains("loader/entries/") && m.ends_with(".conf"))
+        .filter(|m| {
+            !Command::new("sudo")
+                .args(["test", "-e", &format!("/{m}")])
+                .status()
+                .is_ok_and(|s| s.success())
+        })
+        .cloned()
+        .collect()
+}
+
+fn regenerar_arranque() -> bool {
+    let (orden, args): (&str, &[&str]) = if util::has("limine-mkinitcpio") {
+        ("limine-mkinitcpio", &[])
+    } else if util::has("mkinitcpio") {
+        ("mkinitcpio", &["-P"])
+    } else if util::has("dracut") {
+        ("dracut", &["--regenerate-all", "--force"])
+    } else if util::has("booster") {
+        ("booster", &["build", "--force"])
+    } else {
+        return true;
+    };
+    let mut a = vec![orden];
+    a.extend(args);
+    let hecho = sudo(&a);
+    if hecho {
+        println!("✓ initramfs regenerado");
+    } else {
+        println!("! {} falló: revísalo antes de reiniciar", a.join(" "));
+    }
+    hecho
+}
+
 fn restaurar_sistema(home: &Path, copia: &Copia, guardado: &Path) -> Result<(), String> {
     let Some(sis) = &copia.sistema else {
         println!("· esta copia no tiene archivos de sistema: me salto /etc y /boot");
@@ -550,11 +658,23 @@ fn restaurar_sistema(home: &Path, copia: &Copia, guardado: &Path) -> Result<(), 
         }
     }
     let sis_s = sis.to_string_lossy().into_owned();
-    if !sudo(&["tar", "-C", "/", "-xzpf", &sis_s]) {
-        return Err("no pude restaurar los archivos de sistema".into());
+    let en_copia = miembros(sis)?;
+    let fuera: Vec<String> = entradas_muertas(&en_copia)
+        .iter()
+        .map(|m| format!("--exclude={m}"))
+        .collect();
+    let mut a = vec!["tar", "-C", "/", "-xzpf", sis_s.as_str()];
+    a.extend(fuera.iter().map(String::as_str));
+    // Aunque algo no se pueda escribir se sigue: sin rehacer el arranque quedaría a medias.
+    let mut bien = sudo(&a);
+    if bien {
+        println!("✓ archivos de sistema restaurados");
+    } else {
+        println!("! algún archivo de sistema no se pudo restaurar: sigo con lo demás");
     }
-    println!("✓ archivos de sistema restaurados");
+    cargadores_a_su_sitio(&en_copia.into_iter().collect());
     let _ = sudo(&["systemctl", "daemon-reload"]);
+    servicios_sistema(&leer_tar(&copia.tar, &format!("{ficha}/servicios.txt")));
 
     // La shell de antes (MacDots pone zsh).
     let shell = leer_tar(&copia.tar, &format!("{ficha}/shell"));
@@ -569,18 +689,13 @@ fn restaurar_sistema(home: &Path, copia: &Copia, guardado: &Path) -> Result<(), 
     }
 
     // Arranque: initramfs y menú, porque /etc/mkinitcpio* y grub han vuelto.
-    if util::has("mkinitcpio") {
-        if sudo(&["mkinitcpio", "-P"]) {
-            println!("✓ initramfs regenerado");
-        } else {
-            println!("! mkinitcpio -P falló: revísalo antes de reiniciar");
-        }
-    }
+    bien &= regenerar_arranque();
     if Path::new("/boot/grub/grub.cfg").exists() && util::has("grub-mkconfig") {
         if sudo(&["grub-mkconfig", "-o", "/boot/grub/grub.cfg"]) {
             println!("✓ menú de GRUB regenerado");
         } else {
             println!("! grub-mkconfig falló: revísalo antes de reiniciar");
+            bien = false;
         }
     }
     if util::has("limine-update") {
@@ -636,7 +751,8 @@ fn restaurar_sistema(home: &Path, copia: &Copia, guardado: &Path) -> Result<(), 
             );
         }
     }
-    Ok(())
+    bien.then_some(())
+        .ok_or_else(|| "el sistema no quedó restaurado del todo: mira los avisos de arriba".into())
 }
 
 pub fn run(args: &[String]) -> Result<(), String> {
@@ -650,6 +766,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     for a in args {
         match a.as_str() {
             "--sistema" => sistema = true,
+            "--completo" => (sistema, paquetes) = (true, true),
             "--si" | "-y" => si = true,
             "--todo" => todo = true,
             "--paquetes" => paquetes = true,
@@ -658,7 +775,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
                     "mac restaurar                    lista las copias\n\
                      mac restaurar original [--sistema]   vuelve a antes de MacDots\n\
                      mac restaurar FECHA [--sistema]      vuelve a esa copia\n\
-                     \n  --sistema  también /etc y /boot, shell, servicios e initramfs (pide sudo)\n  --paquetes quita lo instalado después de la copia y reinstala lo que faltaba con su versión exacta\n             (pacman -U desde ~/.dotfiles-backup-FECHA-paquetes o la caché) y el mismo motivo de instalación\n             (pide confirmación). Se hace antes que --sistema\n  Con KDE en la copia, --sistema devuelve también sus datos (kwallet, plasma, konsole…) y la sesión de SDDM\n  --todo     revierte también lo que MacDots no toca (navegador, editor…)\n  --si       no preguntar"
+                     \n  --completo todo: --sistema y --paquetes, el equipo como antes de MacDots\n  --sistema  también /etc y /boot, shell, servicios e initramfs (pide sudo)\n  --paquetes quita lo instalado después de la copia y reinstala lo que faltaba con su versión exacta\n             (pacman -U desde ~/.dotfiles-backup-FECHA-paquetes o la caché) y el mismo motivo de instalación\n             (pide confirmación). Se hace antes que --sistema\n  Con KDE en la copia, --sistema devuelve también sus datos (kwallet, plasma, konsole…) y la sesión de SDDM\n  --todo     revierte también lo que MacDots no toca (navegador, editor…)\n  --si       no preguntar"
                 );
                 return Ok(());
             }

@@ -111,6 +111,14 @@ needs_build() {
   [ -n "$(find "$REPO_DIR/Cargo.toml" "$REPO_DIR/crates/install" "$REPO_DIR/crates/proto/src" -newer "$BIN" -type f -print 2>/dev/null)" ]
 }
 
+# Un sistema recién puesto, o sin actualizar en días, tiene una lista de paquetes que el espejo ya
+# no guarda (404). Entonces se actualiza entero: solo la lista dejaría una actualización a medias.
+instalar_rust() {
+  "$@" pacman -S --needed --noconfirm rust base-devel git && return 0
+  "$@" pacman -Sy --needed --noconfirm archlinux-keyring || true
+  step "$(t "no se pudo instalar Rust")" "$@" pacman -Syu --needed --noconfirm rust base-devel git
+}
+
 ensure_cargo() {
   if command -v cargo >/dev/null 2>&1; then
     return 0
@@ -126,9 +134,9 @@ ensure_cargo() {
   if command -v pacman >/dev/null 2>&1; then
     say "$(t "Instalando lo necesario para empezar: rust, base-devel y git")"
     if [ "$(id -u)" -eq 0 ]; then
-      step "$(t "no se pudo instalar Rust")" pacman -S --needed --noconfirm rust base-devel git
+      instalar_rust
     elif command -v sudo >/dev/null 2>&1; then
-      step "$(t "no se pudo instalar Rust")" sudo pacman -S --needed --noconfirm rust base-devel git
+      instalar_rust sudo
     else
       err "$(t "no se pudo instalar Rust")" "$(t "No se pudieron obtener permisos de administrador (sudo).")" \
         "su -c 'pacman -S --needed rust base-devel git'"

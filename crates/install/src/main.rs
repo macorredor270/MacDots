@@ -549,10 +549,11 @@ fn preflight(ctx: &mut Ctx) -> Result<(), Frase> {
         ctx.aviso("lo has lanzado con sudo: mejor ejecútalo sin sudo");
     }
 
-    let faltan: Vec<&str> = ["tar", "install", "mktemp", "df", "git", "cargo"]
+    let faltan: Vec<&str> = ["tar", "install", "mktemp", "df"]
         .into_iter()
         .filter(|p| which(p).is_none())
         .collect();
+    // Rust, git y base-devel no: los pone la fase de paquetes, y lo publicado ya viene compilado.
     if !faltan.is_empty() {
         ctx.fallo(frase!(
             "faltan herramientas básicas: {faltan} (instala base-devel, tar y rust)",
@@ -671,6 +672,7 @@ fn preflight(ctx: &mut Ctx) -> Result<(), Frase> {
             .unwrap_or(false)
         {
             ctx.ok("sudo listo");
+            context::mantener_sudo();
         } else {
             ctx.fallo("sin sudo: se saltan los pasos de sistema");
             if std::env::var_os("MACDOTS_SISTEMA").is_some() {
@@ -687,7 +689,7 @@ fn preflight(ctx: &mut Ctx) -> Result<(), Frase> {
     if ctx.do_paquetes
         && ctx.quiere("paquetes")
         && !ctx.opts.simular
-        && std::path::Path::new("/var/lib/pacman/db.lck").exists()
+        && !packages::desbloquear_pacman(ctx)
     {
         ctx.fallo("pacman está bloqueado (/var/lib/pacman/db.lck): no instalo paquetes");
         ctx.do_paquetes = false;
@@ -742,11 +744,15 @@ fn instalar(ctx: &mut Ctx) -> Result<(), Frase> {
         detect::fase_reconocimiento,
     );
     paso(ctx, avance.as_ref(), "perfil", machine::fase_perfil);
+    let mut a_salvo = true;
     paso(ctx, avance.as_ref(), "copia", |ctx| {
-        if backup::fase_copia(ctx).is_err() {
-            ctx.nota("sigo: cada archivo que sustituya se guarda aparte antes");
-        }
+        a_salvo = backup::fase_copia(ctx).is_ok();
     });
+    if !a_salvo {
+        return Err(frase!(
+            "sin copia de seguridad no cambio nada: libera espacio y vuelve a ejecutar ./install.sh"
+        ));
+    }
     paso(
         ctx,
         avance.as_ref(),

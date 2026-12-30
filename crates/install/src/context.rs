@@ -145,6 +145,42 @@ pub fn orden_sudo() -> Command {
     c
 }
 
+/// Descargar y compilar dura más que el permiso de `sudo`: sin renovarlo, a mitad volvería a
+/// pedir la contraseña y, si no hay nadie delante, fallaría el resto.
+pub fn mantener_sudo() {
+    std::thread::spawn(|| {
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(50));
+            let renovado = Command::new("sudo")
+                .args(["-n", "-v"])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .is_ok_and(|s| s.success());
+            if !renovado {
+                return;
+            }
+        }
+    });
+}
+
+fn fallo_de_red(salida: &str) -> bool {
+    let s = salida.to_lowercase();
+    [
+        "failed retrieving",
+        "failed to retrieve",
+        "failed to synchronize",
+        "could not resolve",
+        "timed out",
+        "too slow",
+        "connection reset",
+        "returned error: ",
+    ]
+    .iter()
+    .any(|pista| s.contains(pista))
+}
+
 pub struct Ctx {
     pub opts: Options,
     pub repo: PathBuf,
@@ -598,6 +634,29 @@ impl Ctx {
                 false
             }
         }
+    }
+
+    /// `pacman` como root. Un espejo que falla un momento no obliga a repetir la instalación.
+    pub fn pacman(&mut self, args: &[&str]) -> bool {
+        for intento in 1..=3 {
+            if self.run("pacman", args, true) {
+                return true;
+            }
+            if intento == 3 || !fallo_de_red(&self.ultima_salida) {
+                break;
+            }
+            let caducado = self.ultima_salida.contains("404");
+            self.nota(frase!(
+                "falló la descarga: lo intento otra vez ({n} de 3)",
+                n = intento + 1
+            ));
+            std::thread::sleep(std::time::Duration::from_secs(4 * intento));
+            // La lista de paquetes es más vieja que el espejo.
+            if caducado && !args.contains(&"-Syy") {
+                let _ = self.run("pacman", &["-Syy", "--noconfirm"], true);
+            }
+        }
+        false
     }
 
     /// Una orden que falla es un aviso; quien la pidió decide si es un fallo.

@@ -1,7 +1,7 @@
 //! Files that only MacDots creates in the system, for the installer and `mac restaurar`.
 
 /// Relative to `/`. If they were not there before, restoring sets them aside.
-pub const OWN: [&str; 20] = [
+pub const OWN: [&str; 29] = [
     "etc/sddm.conf.d/zz-macdots.conf",
     "etc/grub.d/99_macdots",
     "etc/mkinitcpio.conf.d/90-macdots-plymouth.conf",
@@ -22,6 +22,46 @@ pub const OWN: [&str; 20] = [
     "etc/systemd/system/getty@tty1.service.d",
     "etc/snapper/configs/root",
     "etc/ssh/sshd_config.d/50-macdots.conf",
+    "usr/share/macdots",
+    "usr/share/plymouth/themes/macdots",
+    "usr/share/sddm/themes/macdots",
+    "boot/grub/themes/macdots",
+    "boot/syslinux/macdots.png",
+    "boot/macdots",
+    "boot/efi/macdots",
+    "efi/macdots",
+    "var/lib/macdots",
+];
+
+/// Services that the installer turns on. Restoring turns off those that were not before.
+pub const UNITS: [&str; 27] = [
+    "NetworkManager.service",
+    "systemd-resolved.service",
+    "systemd-timesyncd.service",
+    "bluetooth.service",
+    "fstrim.timer",
+    "paccache.timer",
+    "pkgfile-update.timer",
+    "power-profiles-daemon.service",
+    "tuned-ppd.service",
+    "iio-sensor-proxy.service",
+    "switcheroo-control.service",
+    "qemu-guest-agent.service",
+    "vmtoolsd.service",
+    "vboxservice.service",
+    "nvidia-suspend.service",
+    "nvidia-hibernate.service",
+    "nvidia-resume.service",
+    "thermald.service",
+    "ananicy-cpp.service",
+    "sddm.service",
+    "ufw.service",
+    "sshguard.service",
+    "snapper-cleanup.timer",
+    "grub-btrfsd.service",
+    "max-performance.service",
+    "scx-sched.service",
+    "NetworkManager-wait-online.service",
 ];
 
 /// Name in 1.x and name now. The copies made by 1.x list the old ones.
